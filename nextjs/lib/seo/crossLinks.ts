@@ -102,7 +102,7 @@ const CATEGORY_GUIDES: Record<string, readonly string[]> = {
  * nicht über den Slug.
  */
 const BEZIRK_GUIDES: Record<string, readonly string[]> = {
-  mitte: ['restaurants-mitte'],
+  mitte: ['restaurants-mitte', 'essen-torstrasse'],
   kreuzberg: ['restaurants-kreuzberg'],
   neukoelln: ['restaurants-neukoelln'],
   'prenzlauer-berg': ['restaurants-prenzlauer-berg'],

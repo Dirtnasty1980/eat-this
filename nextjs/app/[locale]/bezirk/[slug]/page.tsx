@@ -135,9 +135,12 @@ export default async function BezirkDetailPage({ params }: PageProps) {
     permanentRedirect(locale === 'de' ? '/bezirk' : `/${locale}/bezirk`);
   }
 
-  const bezirkDescription = pickLocale(b.description, b.descriptionEn, loc);
-  // A concise Sanity introduction keeps the first recommendations close to the title.
-  const heroLede = bezirkDescription ? firstSentence(bezirkDescription) : '';
+  const description = pickLocale(b.description, b.descriptionEn, loc)?.trim() ?? '';
+  const heroLede = firstSentence(description);
+  const isMitte = slug === 'mitte';
+  const editorial = isMitte
+    ? description.slice(heroLede.length).trim().split(/\r?\n\s*\r?\n/).filter(Boolean)
+    : [];
   // Kuratierte Bestenliste aus dem Studio; ohne Pflege (oder unter
   // MIN_CURATED) fällt `top` leer aus und die Seite bleibt rein alphabetisch.
   const { top, rest } = rankCurated(restaurants, b.topSpots);
@@ -177,7 +180,8 @@ export default async function BezirkDetailPage({ params }: PageProps) {
         <DistrictHeader
           slug={slug}
           name={b.name}
-          description={heroLede || ''}
+          title={isMitte ? (de ? 'Restaurants in Berlin-Mitte' : 'Where to eat in Berlin Mitte') : undefined}
+          description={heroLede}
           locale={loc}
         />
 
@@ -220,8 +224,13 @@ export default async function BezirkDetailPage({ params }: PageProps) {
             </HubFilterGroup>
 
             <HubFilterUnfiltered>
-              <IssueGuides guides={guides} locale={loc} interlude
-                 />
+              {editorial.length > 0 && (
+                <section className={styles.districtEditorial} aria-labelledby="district-editorial-title">
+                  <h2 id="district-editorial-title">{de ? 'Von Kaffee bis Abendessen' : 'From coffee to dinner'}</h2>
+                  {editorial.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+                </section>
+              )}
+              <IssueGuides guides={guides} locale={loc} interlude />
             </HubFilterUnfiltered>
 
             {directory.length > 0 && (

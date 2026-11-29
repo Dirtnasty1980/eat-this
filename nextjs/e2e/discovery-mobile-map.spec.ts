@@ -68,7 +68,7 @@ for (const locale of ['de', 'en'] as const) {
       await page.screenshot({ path: `/tmp/eat-this-map-redesign/qa/${isMobile ? 'phone' : 'desktop'}-${locale}-${motion}-overview.png` });
       await selectDistrict(page, 'mitte', isMobile);
       await expect(page).toHaveURL(`${prefix}/bezirk/mitte`);
-      await expect(page.locator('h1')).toHaveText('Mitte');
+      await expect(page.locator('h1')).toHaveText(locale === 'de' ? 'Restaurants in Berlin-Mitte' : 'Where to eat in Berlin Mitte');
       await expect(page.locator('[data-district-outline="mitte"]')).toBeVisible();
       await expect(page.locator('[data-district-outline] path')).toHaveAttribute('d', outline!);
       expect(await page.locator('#restaurants [data-spot-card]').count()).toBeGreaterThan(0);
