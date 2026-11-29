@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
 import {
   getRestaurantsByCategory,
   getCategoryBySlug,
@@ -9,11 +10,7 @@ import {
   getGuideTeaser,
 } from '@/lib/sanity.server';
 import { localizedCategoryName, localizedCategoryBlurb } from '@/lib/categories';
-import {
-  buildCategoryTitle,
-  buildCategoryDescription,
-  buildCategoryHeading,
-} from '@/lib/seo/categoryMeta';
+import { buildCategoryTitle, buildCategoryDescription } from '@/lib/seo/categoryMeta';
 import { rankCurated } from '@/lib/curated-ranking';
 import type { RestaurantCard } from '@/lib/types';
 import { categoryDistrictLinks, categoryGuideSlugs } from '@/lib/seo/crossLinks';
@@ -266,7 +263,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
       <main className={styles.page}>
         <DiscoveryDetail
           slug={slug}
-          name={buildCategoryHeading(slug, label, loc)}
+          name={label}
           description={blurb || ''}
           updated={updated}
           locale={loc}
@@ -316,6 +313,13 @@ export default async function KategorieDetailPage({ params }: PageProps) {
             </HubFilterGroup>
 
             <HubFilterUnfiltered>
+              {slug === 'lunch' && (
+                <p className={styles.relatedPilotPage}>
+                  <Link href="/bezirk/mitte">
+                    {de ? 'Restaurants in Berlin-Mitte' : 'Where to eat in Berlin Mitte'}
+                  </Link>
+                </p>
+              )}
               <IssueGuides
                 guides={guides}
                 locale={loc}

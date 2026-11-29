@@ -3,9 +3,10 @@ import { Link } from '@/i18n/navigation';
 import geography from '@/lib/berlin-discovery-map.json';
 import styles from './DistrictHeader.module.css';
 
-export default function DistrictHeader({ slug, name, description, locale }: {
+export default function DistrictHeader({ slug, name, title, description, locale }: {
   slug: string;
   name: string;
+  title?: string;
   description: string;
   locale: 'de' | 'en';
 }) {
@@ -25,7 +26,12 @@ export default function DistrictHeader({ slug, name, description, locale }: {
     <Link className={styles.back} href="/bezirk" aria-label={de ? 'Zur Berlin-Karte' : 'Back to the Berlin map'}>Berlin</Link>
     <div className={styles.hero}>
       <div className={styles.heading}>
-        <h1 className={styles.title} style={{ '--title-fit': `${100 / (name.length * 0.68)}cqi` } as CSSProperties}>{name}</h1>
+        <h1
+          className={title ? `${styles.title} ${styles.editorialTitle}` : styles.title}
+          style={title ? undefined : { '--title-fit': `${100 / (name.length * 0.68)}cqi` } as CSSProperties}
+        >
+          {title ?? name}
+        </h1>
         {description && <p className={styles.description}>{description}</p>}
       </div>
       {area && <svg className={styles.outline} data-district-outline={slug}
