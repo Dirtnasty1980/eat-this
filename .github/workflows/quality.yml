@@ -199,7 +199,7 @@ jobs:
   e2e:
     needs: nextjs
     if: needs.nextjs.outputs.browser == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     strategy:
@@ -230,7 +230,7 @@ jobs:
       - name: Install Chromium and WebKit
         timeout-minutes: 18
         run: |
-          sudo sed -i 's#mirror+file:/etc/apt/apt-mirrors.txt#http://archive.ubuntu.com/ubuntu/#g' \
+          sudo sed -i 's#mirror+file:/etc/apt/apt-mirrors.txt#https://archive.ubuntu.com/ubuntu/#g' \
             /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list 2>/dev/null || true
           for attempt in 1 2; do
             if timeout 8m npx playwright install --with-deps chromium webkit; then exit 0; fi
