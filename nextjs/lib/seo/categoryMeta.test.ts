@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { RestaurantCard } from '../types';
-import { buildCategoryTitle, buildCategoryDescription, buildCategoryHeading } from './categoryMeta';
+import { buildCategoryTitle, buildCategoryDescription } from './categoryMeta';
 import { buildBrandedTitle } from './metadata-text';
 
 function r(name: string): RestaurantCard {
@@ -13,6 +13,7 @@ describe('buildCategoryTitle', () => {
     expect(buildCategoryTitle('coffee', 'Kaffee', 'de')).toBe('Kaffee in Berlin: Die besten Cafés');
     expect(buildCategoryTitle('coffee', 'Coffee', 'en')).toBe('The Best Coffee & Cafés in Berlin');
     expect(buildCategoryTitle('drinks', 'Drinks', 'de')).toBe('Die besten Bars in Berlin');
+    expect(buildCategoryTitle('lunch', 'Lunch', 'de')).toBe('Die besten Lunch-Spots in Berlin');
   });
 
   it('stays brandless — layout template appends the brand', () => {
@@ -57,14 +58,6 @@ describe('buildCategoryTitle', () => {
 
   it('falls back to "{label} in Berlin" for unknown slugs', () => {
     expect(buildCategoryTitle('ramen', 'Ramen', 'de')).toBe('Ramen in Berlin');
-  });
-});
-
-describe('buildCategoryHeading', () => {
-  it('names German lunch as Mittagessen in its H1 without changing the category label', () => {
-    expect(buildCategoryHeading('lunch', 'Lunch', 'de')).toBe('Mittagessen');
-    expect(buildCategoryHeading('lunch', 'Lunch', 'en')).toBe('Lunch');
-    expect(buildCategoryHeading('pizza', 'Pizza', 'de')).toBe('Pizza');
   });
 });
 

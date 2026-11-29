@@ -3,6 +3,11 @@
 .hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(180px, 1fr); align-items: center; gap: 48px; padding: 8px 0 12px; }
 .heading { min-width: 0; container-type: inline-size; }
 .title { margin: 0 0 22px; font-size: min(108px, 16cqi, var(--title-fit)); line-height: 1.08; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
+.title.editorialTitle {
+  font-size: clamp(30px, 11cqi, 72px);
+  white-space: normal;
+  text-wrap: balance;
+}
 .description { max-width: 48ch; margin: 0; font-size: 20px; line-height: 1.5; }
 .outline { display: block; justify-self: center; width: min(100%, calc(260px * var(--district-ratio))); max-width: 340px; height: auto; aspect-ratio: var(--district-ratio); fill: transparent; stroke: var(--et-fg); stroke-width: 1.5; }
 .header a:active { color: var(--et-link); text-decoration: none; }

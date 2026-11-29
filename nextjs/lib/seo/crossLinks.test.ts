@@ -115,7 +115,8 @@ describe('bezirkGuideSlugs', () => {
   // aufeinander.
   it('pairs each district hub with its guide', () => {
     expect(bezirkGuideSlugs('kreuzberg')).toEqual(['restaurants-kreuzberg']);
-    expect(bezirkGuideSlugs('mitte')).toEqual(['restaurants-mitte']);
+    expect(bezirkGuideSlugs('mitte')).toEqual(['restaurants-mitte', 'essen-torstrasse']);
+    expect(articleHubLink('essen-torstrasse')?.href).toBe('/bezirk/mitte');
   });
 
   // Der einzige Guide, dessen Slug nicht dem Muster `restaurants-<bezirk>`

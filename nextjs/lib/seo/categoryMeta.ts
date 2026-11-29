@@ -33,7 +33,7 @@ const CATEGORY_TITLES: Record<string, { de: string; en: string }> = {
   // „where to go for lunch" haben ein Vielfaches der Impressionen von „lunch
   // spots" in allen Varianten. Die H2 darunter trägt „lunch spots".
   lunch: {
-    de: 'Mittagessen in Berlin: Die besten Lunch-Spots',
+    de: 'Die besten Lunch-Spots in Berlin',
     en: 'The Best Restaurants for Lunch in Berlin',
   },
   drinks: { de: 'Die besten Bars in Berlin', en: 'The Best Bars in Berlin' },
@@ -60,11 +60,6 @@ export function buildCategoryTitle(slug: string, label: string, locale: Loc): st
   const curated = CATEGORY_TITLES[slug];
   if (curated) return curated[locale];
   return `${label} in Berlin`;
-}
-
-/** Die H1 folgt der Suchsprache; der Kategorie-Name bleibt für Navigation und Filter unverändert. */
-export function buildCategoryHeading(slug: string, label: string, locale: Loc): string {
-  return slug === 'lunch' && locale === 'de' ? 'Mittagessen' : label;
 }
 
 /**

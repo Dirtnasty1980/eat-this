@@ -91,6 +91,7 @@ const HUB_BY_ARTICLE: Record<string, ArticleHubLink> = {
     'All fast food spots in Berlin'
   ),
   'restaurants-mitte': BEZIRK('mitte', 'Mitte'),
+  'essen-torstrasse': BEZIRK('mitte', 'Mitte'),
   'restaurants-kreuzberg': BEZIRK('kreuzberg', 'Kreuzberg'),
   'restaurants-neukoelln': BEZIRK('neukoelln', 'Neukölln'),
   'restaurants-charlottenburg': BEZIRK('charlottenburg', 'Charlottenburg'),
