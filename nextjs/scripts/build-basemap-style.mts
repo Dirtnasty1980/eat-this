@@ -255,21 +255,24 @@ style.layers = style.layers.filter((layer: { id: string }) => !BUILDING_LAYERS.i
             ? 0.24
             : 0.16;
 
-  const hidden = 'rgba(0, 0, 0, 0)';
+  // Die Druckfassung lässt Grenzen, Schatten, Wohngebietsflächen,
+  // Straßenkonturen und gestrichelte Gleise beim Erzeugen des Stils aus.
+  style.layers = style.layers.filter(({ id }: { id: string }) =>
+    !id.startsWith('boundary') &&
+    id !== 'water_shadow' &&
+    id !== 'landuse_residential' &&
+    !/_case(_|$)/.test(id) &&
+    !id.endsWith('rail_dash')
+  );
   for (const layer of style.layers) {
     const id: string = layer.id;
     const p = layer.paint ?? {};
     if (layer.type === 'background') p['background-color'] = paper;
-    else if (/^boundary/.test(id)) p['line-color'] = hidden;
     else if (id === 'water') p['fill-color'] = water;
     else if (id === 'waterway') p['line-color'] = water;
-    else if (id === 'water_shadow') p['fill-color'] = hidden;
     else if (/^(landcover|park_)/.test(id)) p['fill-color'] = ink(dark ? 0.06 : 0.045);
-    else if (id === 'landuse_residential') p['fill-color'] = hidden;
     else if (id === 'landuse') p['fill-color'] = ink(0.03);
     else if (/^aeroway/.test(id)) p['line-color'] = ink(0.12);
-    else if (/_case(_|$)/.test(id)) p['line-color'] = hidden;
-    else if (/rail_dash$/.test(id)) p['line-color'] = hidden;
     else if (/(^|_)rail$/.test(id)) p['line-color'] = ink(/^tunnel/.test(id) ? 0.18 : 0.42);
     else if (/_path$/.test(id)) p['line-color'] = ink(0.14);
     else if (/_fill/.test(id)) {
@@ -316,9 +319,7 @@ style.layers = style.layers.filter((layer: { id: string }) => !BUILDING_LAYERS.i
   }
 }
 
-/* Alle drei Fremdadressen der Vorlage umhängen. Der Quellname `carto` bleibt
-   stehen: jede der 93 Layer-Definitionen verweist darauf, und ein Umbenennen
-   brächte nichts ausser einem grösseren Diff. */
+/* Die Ebenen referenzieren die Vektorquelle unter ihrem Vorlagennamen. */
 const sourceIds = Object.keys(style.sources);
 if (sourceIds.length !== 1) throw new Error(`Erwartet genau eine Quelle, gefunden: ${sourceIds}`);
 style.sources[sourceIds[0]].url = TILES_URL;

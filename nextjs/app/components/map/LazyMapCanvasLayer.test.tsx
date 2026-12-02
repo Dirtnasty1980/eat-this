@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type MapCanvasLayer from './MapCanvasLayer';
 
 const download = vi.hoisted(() => {
   let finish!: () => void;
   const ready = new Promise<void>((resolve) => { finish = resolve; });
-  return { ready, finish };
+  return { ready, finish, started: vi.fn() };
 });
 
 vi.mock('./MapCanvasLayer', async () => {
+  download.started();
   await download.ready;
   return {
     default: ({ displayedRestaurants }: ComponentProps<typeof MapCanvasLayer>) => (
@@ -22,7 +23,14 @@ vi.mock('./MapCanvasLayer', async () => {
 import LazyMapCanvasLayer from './LazyMapCanvasLayer';
 
 describe('Map canvas download', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
   it('keeps the placeholder and honours changed filters when a slow download completes', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.useFakeTimers();
     const props: ComponentProps<typeof MapCanvasLayer> = {
       mapRef: { current: null },
       getInitialCamera: () => null,
@@ -36,6 +44,10 @@ describe('Map canvas download', () => {
     };
     const { container, rerender } = render(<LazyMapCanvasLayer {...props} />);
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(349); });
+    expect(download.started).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    vi.useRealTimers();
     const restaurant = { _id: 'filtered', name: 'Filtered spot' } as ComponentProps<typeof MapCanvasLayer>['displayedRestaurants'][number];
     rerender(<LazyMapCanvasLayer {...props} displayedRestaurants={[restaurant]} />);
     await act(async () => { download.finish(); await download.ready; });

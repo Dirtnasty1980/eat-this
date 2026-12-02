@@ -89,6 +89,27 @@ describe('useMapLocationFollow', () => {
     expect(args.camera.flyToSpot).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['ready', 'map interaction', 'inactive'] as const)(
+    'handles an early locate request when the outcome is %s',
+    async (outcome) => {
+      const args = harness();
+      args.mapRef.current = null;
+      const { result, rerender } = renderHook(props => useMapLocationFollow(props), { initialProps: args });
+      await act(async () => { await result.current.locate(); });
+      const located = { ...args, geolocation: { ...args.geolocation, location: berlin } };
+      rerender(located);
+      expect(args.camera.flyToSpot).not.toHaveBeenCalled();
+
+      if (outcome === 'map interaction') result.current.stopFollowing();
+      if (outcome === 'inactive') rerender({ ...located, isActive: false });
+      args.mapRef.current = {} as MapRef;
+      act(() => { vi.advanceTimersByTime(120); });
+
+      if (outcome === 'ready') expect(args.camera.flyToSpot).toHaveBeenCalledWith(berlin, expect.anything());
+      else expect(args.camera.flyToSpot).not.toHaveBeenCalled();
+    },
+  );
+
   it('inside a detail follows only the fix answering the locate click', async () => {
     const args = { ...harness(), detailId: 'spot' };
     const { result, rerender } = renderHook(props => useMapLocationFollow(props), { initialProps: args });

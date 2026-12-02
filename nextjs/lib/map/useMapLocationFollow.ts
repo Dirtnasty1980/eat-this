@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { MapRef } from 'react-map-gl/maplibre';
-import { hasGeolocationPermission, type useUserLocation } from './useUserLocation';
+import { hasGeolocationPermission, type UserLocation, type useUserLocation } from './useUserLocation';
 import { getUserLocationZoom, type useMapCamera } from './useMapCamera';
 import { pollUntilMapReady } from './pollUntilMapReady';
 
@@ -21,7 +21,28 @@ export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, 
   const followingRef = useRef(false);
   const detailOpenRef = useRef(Boolean(detailId));
   detailOpenRef.current = Boolean(detailId);
-  const stopFollowing = useCallback(() => { followingRef.current = false; }, []);
+  const cancelLocationFlight = useRef<(() => void) | null>(null);
+  const stopFollowing = useCallback(() => {
+    followingRef.current = false;
+    cancelLocationFlight.current?.();
+    cancelLocationFlight.current = null;
+  }, []);
+  useEffect(() => stopFollowing, [isActive, stopFollowing]);
+
+  const centreWhenReady = useCallback((position: UserLocation, duration: number) => {
+    cancelLocationFlight.current?.();
+    cancelLocationFlight.current = pollUntilMapReady({
+      mapRef,
+      onReady: () => {
+        flyToSpot(position, {
+          zoom: getUserLocationZoom(),
+          duration,
+          padding: getFlyPaddingRef.current(),
+        });
+      },
+    });
+  }, [flyToSpot, getFlyPaddingRef, mapRef]);
+
   // Watch only with an existing grant, including while waiting for the first fix.
   const [watchRound, setWatchRound] = useState(0);
   useEffect(() => {
@@ -49,14 +70,14 @@ export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, 
     userInteractedRef.current = true;
     followingRef.current = true;
     if (location) {
-      flyToSpot(location, { zoom: getUserLocationZoom(), duration: 600, padding: getFlyPadding() });
+      centreWhenReady(location, 600);
     }
     if (location && locationPermitted) {
       setWatchRound((round) => round + 1);
       return;
     }
     await requestLocation();
-  }, [location, locationPermitted, requestLocation, flyToSpot, getFlyPadding]);
+  }, [location, locationPermitted, requestLocation, centreWhenReady]);
 
   // A locate click follows subsequent fixes. Inside a detail it follows just
   // the answering fix; opening a different detail or dragging stops following.
@@ -66,11 +87,11 @@ export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, 
     followedLocationRef.current = location;
     if (!location || !isActive || !followingRef.current) return;
     if (detailOpenRef.current) followingRef.current = false;
-    flyToSpot(location, { zoom: getUserLocationZoom(), duration: 800, padding: getFlyPadding() });
-  }, [location, isActive, flyToSpot, getFlyPadding]);
+    centreWhenReady(location, 800);
+  }, [location, isActive, centreWhenReady]);
   useEffect(() => {
-    if (detailId) followingRef.current = false;
-  }, [detailId]);
+    if (detailId) stopFollowing();
+  }, [detailId, stopFollowing]);
 
   /* Default camera = the user's position. Request it once on mount and, as
      soon as it resolves, centre the map there — unless the user already
