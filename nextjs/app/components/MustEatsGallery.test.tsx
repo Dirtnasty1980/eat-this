@@ -137,18 +137,36 @@ describe('MustEatsGallery', () => {
     expect(set).not.toContain('Alle Karten zeigen');
   });
 
-  it('captions each face-up card with dish and spot link — no number, no description', () => {
+  it('captions each face-up card with dish, spot link and ordering text', () => {
     const feature = section(render(), 'open');
     expect(feature).not.toMatch(/>Nr\. 002</);
     expect(feature).toContain('Dish 2');
     expect(feature).toContain('href="/restaurant/spot-2"');
     expect(feature).not.toContain('Mitte');
-    expect(feature).not.toContain('Text 2');
+    expect(feature).toContain('data-order-tip="">Text 2<');
+    expect(feature).not.toContain('Text EN 2');
     expect(feature).not.toContain('Verdeckt');
   });
 
-  it('links the spot under its locale on /en', () => {
-    expect(render(DATA, 'en')).toContain('href="/en/restaurant/spot-2"');
+  it('localizes the ordering text and spot link for English guests', () => {
+    const feature = section(render(DATA, 'en'), 'open');
+    expect(feature).toContain('href="/en/restaurant/spot-2"');
+    expect(feature).toContain('data-order-tip="">Text EN 2<');
+    expect(feature).not.toContain('>Text 2<');
+  });
+
+  it('uses the localized catalogue tip from the spot when supplied', () => {
+    const card = open(12, {
+      orderTip: 'Mit Bananenbrot bestellen.',
+      orderTipEn: 'Order with banana bread.',
+    });
+    const data = { mustEats: [card], revealedMustEatIds: [card._id] };
+    const german = section(render(data), 'open');
+    const english = section(render(data, 'en'), 'open');
+    expect(german).toContain('data-order-tip="">Mit Bananenbrot bestellen.<');
+    expect(english).toContain('data-order-tip="">Order with banana bread.<');
+    expect(german).not.toContain('Text 12');
+    expect(english).not.toContain('Text EN 12');
   });
 
   it('shows a price only when it carries a number', () => {
@@ -165,6 +183,7 @@ describe('MustEatsGallery', () => {
     expect(set).toContain('>Hidden 1<');
     expect(set).not.toContain('Hidden 1 Mitte');
     expect(set).not.toMatch(/<a[^>]*>Hidden/);
+    expect(set).not.toContain('data-order-tip');
   });
 
   it('drops the covered section when every card is face-up', () => {

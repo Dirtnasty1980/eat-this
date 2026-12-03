@@ -96,6 +96,8 @@ export const mapMustEatsQuery = `
     _id,
     cardVersion,
     revealedForAnon,
+    "orderTip": restaurantRef->mustEatOrderTip,
+    "orderTipEn": restaurantRef->mustEatOrderTipEn,
     "previewCategory": *[_type == "category" && packPreview._ref == ^._id][0].slug.current,
     order,
     "restaurant": restaurantRef-> {
