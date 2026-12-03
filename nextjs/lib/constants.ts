@@ -10,6 +10,12 @@ export const OG_PACK_VERSION = 8;
 // whenever either file changes.
 export const OG_CARD_VERSION = 9;
 
+export const HOME_PREVIEW_IMAGE = {
+  url: `${SITE_URL}/pics/og-card-square.png?v=${OG_CARD_VERSION}`,
+  width: 1200,
+  height: 1200,
+} as const;
+
 // Brand logo for Google (Organization, article publisher): the "e" on paper, square like Google shows it.
 // Same file as the 512 px favicon (scripts/build-brand-icons.mts); the version follows the favicon links.
 export const BRAND_LOGO = {
