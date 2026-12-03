@@ -11,7 +11,7 @@ import { getHomeData } from '@/lib/home/getHomeData';
 import { getHomeInitialMapData } from '@/lib/map/server-initial-map-data';
 import { buildHomeJsonLd } from '@/lib/json-ld';
 import { getLandingFaqs } from '@/lib/landing/faqs';
-import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
+import { HOME_PREVIEW_IMAGE, OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 
 // Public Must-Eat previews are hydrated from the private store only after the
 // request-time reveal policy is known. Do not pre-render them in CI/builds,
@@ -31,7 +31,11 @@ const DESCRIPTION = {
   de: 'Pizza bei Gazzo, Kaffee bei Kolo. Entdecke Restaurants, Cafés und Bars auf unserer Berlin Food Map. Unsere Lieblingsgerichte gibt’s als Must-Eat-Karten zum Sammeln.',
   en: 'Pizza at Gazzo, coffee at Kolo. Discover restaurants, cafés and bars on our Berlin Food Map. Our favorite dishes are featured on collectible Must Eat cards.',
 };
-const OG_IMAGE = `${SITE_URL}/pics/og-card.png?v=${OG_CARD_VERSION}`;
+const PREVIEW_IMAGE_ALT = {
+  de: 'Frau mit Gabel und Rotweinglas über einem leeren Teller',
+  en: 'Woman with a fork and a glass of red wine over an empty plate',
+};
+const TWITTER_IMAGE = `${SITE_URL}/pics/og-card.png?v=${OG_CARD_VERSION}`;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
@@ -48,16 +52,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description,
       url: localeUrl(locale, '/'),
       locale: locale === 'en' ? 'en_US' : 'de_DE',
-      images: [
-        { url: OG_IMAGE, width: 1200, height: 630, alt: 'eat this. – We tell you what to eat' },
-      ],
+      images: [{ ...HOME_PREVIEW_IMAGE, alt: PREVIEW_IMAGE_ALT[locale] }],
     },
     twitter: {
       card: 'summary_large_image',
       site: '@eatthisdotcom',
       title,
       description,
-      images: [OG_IMAGE],
+      images: [TWITTER_IMAGE],
     },
     alternates: buildHreflangAlternates('/', locale),
   };
