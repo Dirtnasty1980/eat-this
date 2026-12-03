@@ -44,7 +44,7 @@ const SET_SIZES = '(max-width: 767px) 30vw, (max-width: 1023px) 18vw, 210px';
 const SET_ROW = { phone: 3, tablet: 5, desktop: 6 } as const;
 
 export default function MustEatsGallery({ initialMapData, copy, coverIds }: Props) {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
 
   const seed = useMemo(() => ({ ...initialMapData, restaurants: [], categories: [], totalCount: 0 }), [initialMapData]);
   const visible = useVisibleMustEats(seed);
@@ -135,7 +135,7 @@ export default function MustEatsGallery({ initialMapData, copy, coverIds }: Prop
           </header>
           {/* Ein Raster, das nur nach unten läuft, am Telefon zwei Karten je
               Reihe. Unter jeder Karte die Bildunterschrift wie im Heft: Gericht
-              und Spot. Die Nummer steht schon auf der Karte; im aria-label
+              mit Spot und Bestellhinweis. Die Nummer steht schon auf der Karte; im aria-label
               bleibt sie, als Orientierung beim Vorlesen. */}
           <ol className={styles.feature}>
             {open.map((m) => {
@@ -145,6 +145,9 @@ export default function MustEatsGallery({ initialMapData, copy, coverIds }: Prop
                 normalizeName(m.restaurant.name),
                 m.restaurant.district
               );
+              const description = lang === 'de' ? m.description : m.descriptionEn;
+              const spotTip = lang === 'de' ? m.orderTip : m.orderTipEn;
+              const orderTip = spotTip?.trim() || description?.replace(/\s*\|\s*/g, '. ').trim();
               return (
                 <li key={m._id} className={styles.featureItem}>
                   {renderCard(m, OPEN_SIZES, [no && `${copy.numberLabel} ${no}`, dish].filter(Boolean).join(', '))}
@@ -165,6 +168,7 @@ export default function MustEatsGallery({ initialMapData, copy, coverIds }: Prop
                         )}
                       </p>
                     )}
+                    {orderTip && <p className={styles.orderTip} data-order-tip="">{orderTip}</p>}
                     {/* Nur ein Preis mit Zahl: in Sanity steht teils nur „€“. */}
                     {/\d/.test(m.price ?? '') && <p className={styles.price}>{m.price!.trim()}</p>}
                   </div>

@@ -16,13 +16,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const en = locale === 'en';
   const copy = en
     ? {
-        title: 'Must Eats',
-        description: "Eat This Must Eats - the dishes you can't miss in Berlin.",
+        title: 'Must Eats in Berlin',
+        description:
+          'What to order in Berlin and where to find it. Discover our picks and collect your favourites as cards.',
       }
     : {
-        title: 'Must Eats',
+        title: 'Must Eats in Berlin',
         description:
-          'Die Must Eats von Eat This - die Gerichte, die du in Berlin nicht verpassen darfst.',
+          'Was du in Berlin bestellen solltest und wo du es bekommst. Entdecke unsere Empfehlungen und sammle deine Favoriten als Karten.',
       };
   const alternates = buildHreflangAlternates('/must-eats', en ? 'en' : 'de');
 
