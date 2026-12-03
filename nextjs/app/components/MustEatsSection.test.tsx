@@ -126,7 +126,7 @@ describe('MustEatsSection', () => {
 
     const copy = galleryCopy.mock.calls[0][0];
     expect(copy.openKicker).toBe('Eine erste Auswahl');
-    expect(copy.openTitle).toBe('Was probierst du als Nächstes?');
+    expect(copy.openTitle).toBe('Was du wo bestellen solltest');
     expect(copy.openTitle).not.toMatch(/\d/);
   });
 

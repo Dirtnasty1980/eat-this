@@ -46,3 +46,25 @@ for (const locale of ['de', 'en'] as const) {
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test.describe('catalogue recommendations with JavaScript disabled', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const locale of ['de', 'en'] as const) {
+    test(`serves ordering tips and spot links in the initial ${locale} page`, async ({ page }) => {
+      const prefix = locale === 'en' ? '/en' : '';
+      await page.goto(`${prefix}/must-eats`);
+      await expect(page).toHaveTitle(/Must Eats in Berlin/);
+      await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+
+      const cards = page.locator('[data-band="open"] ol > li');
+      await expect(cards.first()).toBeVisible();
+      for (const card of await cards.all()) {
+        await expect(card.getByRole('heading', { level: 3 })).not.toBeEmpty();
+        await expect(card.getByRole('link')).toHaveAttribute('href', new RegExp(`^${prefix}/restaurant/.+$`));
+        await expect(card.locator('[data-order-tip]')).not.toBeEmpty();
+      }
+      await expect(page.locator('[data-band="set"] [data-order-tip]')).toHaveCount(0);
+    });
+  }
+});

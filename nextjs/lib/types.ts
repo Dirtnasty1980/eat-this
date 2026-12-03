@@ -272,6 +272,9 @@ export interface MapMustEat {
   _id: string;
   /** Immutable private content selected by the published Sanity document. */
   cardVersion?: string;
+  /** Public spot copy for the catalogue, when a card is face-up. */
+  orderTip?: string | null;
+  orderTipEn?: string | null;
   // dish/image/description/price are the paid content: the server strips them
   // for covered (face-down) cards (see lib/map/stripCoveredMustEats.ts), so
   // they're only present when the card is face-up for this viewer.

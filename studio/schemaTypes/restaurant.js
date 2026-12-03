@@ -41,6 +41,12 @@ export default {
     {name: 'kurz', title: 'Kurzbeschreibung', description: 'Für Vorschauen und Google. Höchstens 160 Zeichen.', options: {columns: 2}},
     {name: 'lang', title: 'Beschreibung', description: 'Der Text auf der Spot-Seite, Absätze durch eine Leerzeile getrennt. Höchstens 2000 Zeichen.', options: {columns: 2}},
     {name: 'tipp', title: 'Insider-Tipp', description: 'Ein Satz fürs Popup auf der Map.', options: {columns: 2}},
+    {
+      name: 'mustEatTipp',
+      title: 'Bestellhinweis für Must Eats',
+      description: 'Optionaler öffentlicher Satz für die offene Must-Eat-Karte in der Übersicht.',
+      options: {columns: 2},
+    },
     {name: 'links', title: 'Links', options: {columns: 2}},
     {name: 'ort', title: 'Position auf der Map', options: {collapsible: true, collapsed: true, columns: 2}},
   ],
@@ -208,6 +214,23 @@ export default {
       type: 'string',
       group: 'texte',
       fieldset: 'tipp',
+    },
+
+    {
+      name: 'mustEatOrderTip',
+      title: 'Deutsch',
+      type: 'string',
+      group: 'texte',
+      fieldset: 'mustEatTipp',
+      validation: (Rule) => Rule.max(160),
+    },
+    {
+      name: 'mustEatOrderTipEn',
+      title: 'Englisch',
+      type: 'string',
+      group: 'texte',
+      fieldset: 'mustEatTipp',
+      validation: (Rule) => Rule.max(160),
     },
 
     // ── Fotos ──────────────────────────────────────────────────────────────
