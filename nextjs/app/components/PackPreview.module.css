@@ -7,4 +7,7 @@
 .spot { margin: 0 0 8px; color: var(--et-copy); font-size: 14px; line-height: 1.4; }
 .description { margin: 20px 0 0; font-size: var(--et-type-body); line-height: 1.5; }
 .note { margin: 16px 0 0; color: var(--et-copy); font-size: 14px; line-height: 1.5; }
-@media (max-width: 699px) { .preview { grid-template-columns: 1fr; gap: 20px; padding: 24px 20px; } .cardLink { width: 190px; justify-self: center; } }
+@media (max-width: 699px) {
+  .preview { grid-template-columns: 1fr; gap: 20px; padding: 24px 20px; text-align: center; }
+  .cardLink { width: 190px; justify-self: center; }
+}
