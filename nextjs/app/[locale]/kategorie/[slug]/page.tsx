@@ -164,7 +164,6 @@ export default async function KategorieDetailPage({ params }: PageProps) {
   // Kuratierte Bestenliste oben, vollständiges A–Z darunter. Ohne gepflegte
   // `topSpots` ist `top` leer und die Seite rendert eine Liste.
   const { top, rest } = rankCurated(restaurants, c.topSpots);
-  const showCuratedPizzaTips = loc === 'en' && slug === 'pizza' && top.length > 0;
   // Anzeigereihenfolge = JSON-LD-Reihenfolge: `position` ist eine
   // Rangbehauptung, Schema und Seite dürfen sich nicht widersprechen.
   const orderedRestaurants = [...top, ...rest];
@@ -301,7 +300,6 @@ export default async function KategorieDetailPage({ params }: PageProps) {
                     locale={loc}
                     facetsOf={districtSlugsOf}
                     showDistrict
-                    showTipsInline={showCuratedPizzaTips}
                   />
                 ) : (
                   <IssueRegister
@@ -334,14 +332,8 @@ export default async function KategorieDetailPage({ params }: PageProps) {
               <HubFilterGroup slugs={districtSlugsIn(continuation)}>
                 <section>
                   <h2 className={styles.secTitle}>{de ? 'Noch mehr gute Adressen' : 'More great spots'}</h2>
-                  <IssueSpots
-                    restaurants={continuation}
-                    locale={loc}
-                    facetsOf={districtSlugsOf}
-                    showDistrict
-                    layout="compact"
-                    showTipsInline={showCuratedPizzaTips}
-                  />
+                  <IssueSpots restaurants={continuation} locale={loc}
+                    facetsOf={districtSlugsOf} showDistrict layout="compact" />
                 </section>
               </HubFilterGroup>
             )}
