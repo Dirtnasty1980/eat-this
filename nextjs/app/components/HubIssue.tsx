@@ -106,15 +106,15 @@ function Photo({
 }
 
 /**
- * Kompakte Empfehlungen: Foto, Name, Beschreibung; der Tipp öffnet sich
- * bei Bedarf. Der Namenslink macht die ganze Karte anklickbar; das native
- * Tipp-Element bleibt unabhängig davon bedienbar.
+ * Der Namenslink macht die ganze Karte anklickbar; aufklappbare Tipps bleiben
+ * unabhängig davon bedienbar.
  */
 export function IssueSpots({
   restaurants,
   locale,
   facetsOf,
   showDistrict = false,
+  showTipsInline = false,
   layout = 'grid',
 }: {
   restaurants: Spot[];
@@ -122,6 +122,7 @@ export function IssueSpots({
   facetsOf: (r: Spot) => string[];
   /** Bezirk in der Metazeile — auf den Kategorieseiten. */
   showDistrict?: boolean;
+  showTipsInline?: boolean;
   layout?: 'grid' | 'editorial' | 'compact' | 'district';
 }) {
   const de = locale === 'de';
@@ -132,7 +133,9 @@ export function IssueSpots({
         const name = normalizeName(r.name);
         const meta = metaLine(r, locale, showDistrict);
         const desc = pickLocale(r.shortDescription, r.shortDescriptionEn, locale);
-        const tip = pickLocale(r.tip, r.tipEn, locale);
+        const tip = showTipsInline
+          ? (de ? r.tip : r.tipEn)?.trim()
+          : pickLocale(r.tip, r.tipEn, locale);
         return (
           <HubFilterCard key={r._id} slugs={facetsOf(r)}>
             <article className={styles.spot} id={spotAnchor(r.slug)} data-spot-card>
@@ -154,10 +157,13 @@ export function IssueSpots({
                   />
                 </span>
               </span>
-              {desc && <div className={styles.text}>
-                {desc && <p>{desc}</p>}
-              </div>}
-              {layout === 'grid' && tip && (
+              {(desc || (showTipsInline && tip)) && (
+                <div className={styles.text}>
+                  {desc && <p>{desc}</p>}
+                  {showTipsInline && tip && <p><strong>{tip}</strong></p>}
+                </div>
+              )}
+              {layout === 'grid' && !showTipsInline && tip && (
                 <details className={styles.tip}>
                   <summary className={styles.tipLabel}>{de ? 'Unser Tipp' : 'Our tip'}</summary>
                   <p>{tip}</p>

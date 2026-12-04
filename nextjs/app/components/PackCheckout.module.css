@@ -1,0 +1,21 @@
+.checkout {
+  display: grid;
+  justify-self: center;
+  justify-items: center;
+  width: min(100%, 264px);
+  gap: 8px;
+  text-align: center;
+}
+
+.button,
+.payment {
+  width: 100%;
+}
+
+.payment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

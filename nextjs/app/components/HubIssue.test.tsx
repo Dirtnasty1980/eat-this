@@ -84,6 +84,24 @@ describe('IssueRegister', () => {
 });
 
 describe('IssueSpots on a category page', () => {
+  it('renders a localized ordering tip as public text in editorial cards', () => {
+    const html = renderToStaticMarkup(
+      <IssueSpots
+        restaurants={[
+          spot('pizza', { tip: 'Die Margherita nehmen.', tipEn: 'Order the Margherita.' }),
+          spot('other', { tip: 'Zum Teilen bestellen.' }),
+        ]}
+        locale="en"
+        facetsOf={facets}
+        layout="editorial"
+        showTipsInline
+      />
+    );
+    expect(html).toContain('<strong>Order the Margherita.</strong>');
+    expect(html).not.toContain('<details');
+    expect(html).not.toContain('Zum Teilen bestellen.');
+  });
+
   it('names the district, which the page itself does not', () => {
     const html = renderToStaticMarkup(
       <IssueSpots

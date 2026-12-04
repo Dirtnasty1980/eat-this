@@ -9,10 +9,8 @@ import { categoryArt } from '@/lib/categoryArt';
 import { hreflangAlternates } from '@/lib/seo/metadata';
 import { buildBrandedTitle } from '@/lib/seo/metadata-text';
 import { resolvePackByUrlSlug } from '@/lib/pack/packDetail';
-import PackPrice from '@/app/components/PackPrice';
-import PackBuyButton from './PackBuyButton';
+import PackCheckout from '@/app/components/PackCheckout';
 import AllBerlinBoard from '@/app/components/AllBerlinBoard';
-import { PaymentMarks, PAYMENT_MARK_NAMES } from '@/app/components/PaymentMarks';
 import styles from './PackDetail.module.css';
 
 interface PageProps {
@@ -47,23 +45,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 const copy = {
   de: {
     pack: 'Pack',
-    cta: 'Pack kaufen',
-    pending: 'Weiter zu Stripe …',
-    owned: 'Zur Map',
-    error: 'Da ging was schief. Versuch es nochmal.',
-    payment: 'Zahlungsarten',
     soon: 'Kommt bald',
-    map: '/map',
   },
   en: {
     pack: 'Pack',
-    cta: 'Buy pack',
-    pending: 'Going to Stripe …',
-    owned: 'Open map',
-    error: 'Something went wrong. Please try again.',
-    payment: 'Payment methods',
     soon: 'Coming soon',
-    map: '/map',
   },
 } as const;
 
@@ -128,26 +114,7 @@ export default async function PackDetailPage({ params }: PageProps) {
               {empty ? (
                 <p className={styles.soon}>{t.soon}</p>
               ) : (
-                <>
-                  <PackPrice amountCents={pack.amountCents} locale={loc} />
-                  <PackBuyButton
-                    packId={pack.packId}
-                    packName={pack.displayName}
-                    amountCents={pack.amountCents}
-                    locale={loc}
-                    errorClassName={styles.ctaError}
-                    label={t.cta}
-                    pendingLabel={t.pending}
-                    ownedLabel={t.owned}
-                    ownedHref={t.map}
-                    errorLabel={t.error}
-                  />
-                  <PaymentMarks
-                    height={24}
-                    label={`${t.payment}: ${PAYMENT_MARK_NAMES.join(', ')}`}
-                    className={styles.paymentLogos}
-                  />
-                </>
+                <PackCheckout pack={pack} locale={loc} />
               )}
             </div>
           </section>

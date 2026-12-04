@@ -11,3 +11,14 @@ it('ordnet nur feste Herkunftskategorien zu und verwechselt interne Aufrufe nich
   expect(channelHint('?utm_medium=email&utm_campaign=private')).toBe('email');
   expect(channelHint('?utm_medium=beliebiger-text')).toBeNull();
 });
+
+it('zählt erkennbare KI-Verweise über die feste Kanalkategorie', () => {
+  expect(channelOf('https://chatgpt.com/', null)).toBe('ai');
+  expect(channelOf('https://gemini.google.com/', null)).toBe('ai');
+  expect(channelOf('https://www.perplexity.ai/', null)).toBe('ai');
+  expect(channelOf('https://evil.example/?next=https://chatgpt.com/', null)).toBe('referral');
+  expect(channelOf('https://chatgpt.com.evil.example/', null)).toBe('referral');
+  expect(channelOf('', channelHint('?utm_source=chatgpt.com'))).toBe('ai');
+  expect(channelHint('?utm_source=chatgpt.com&entry=private&utm_medium=email')).toBe('email');
+  expect(channelHint('?utm_source=chatgpt.com.evil.example')).toBeNull();
+});

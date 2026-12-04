@@ -1,9 +1,7 @@
 import Image from '@/app/components/SiteImage';
 import { categoryArt } from '@/lib/categoryArt';
-import PackPrice from '@/app/components/PackPrice';
+import PackCheckout from './PackCheckout';
 import { CATALOG } from '@/lib/stripe-catalog';
-import PackBuyButton from '@/app/[locale]/pack/[slug]/PackBuyButton';
-import { PaymentMarks, PAYMENT_MARK_NAMES } from './PaymentMarks';
 import styles from './AllBerlinBoard.module.css';
 
 /* Shared offer: a visual hero on /packs and a compact upgrade on detail pages.
@@ -24,22 +22,16 @@ const FAN: string[] = [
 
 interface Props {
   locale: 'de' | 'en';
-  /** `hero` shows the pack fan and payment marks; `upsell` stays compact. */
+  /** Layout for the overview or the inset offer on pack details. */
   variant: 'hero' | 'upsell';
   headingLevel: 'h1' | 'h2';
   /** Erste Ansicht der Seite: alle neun Packs laden ohne Lazy-Loading. */
   priority?: boolean;
 }
 
-const copy = {
-  de: {
-    kickerUpsell: 'Lieber alles auf einmal',
-    trust: 'Sicher bezahlen via Stripe',
-  },
-  en: {
-    kickerUpsell: 'Want it all?',
-    trust: 'Secure checkout via Stripe',
-  },
+const kickerUpsell = {
+  de: 'Lieber alles auf einmal',
+  en: 'Want it all?',
 } as const;
 
 export default function AllBerlinBoard({
@@ -48,7 +40,6 @@ export default function AllBerlinBoard({
   headingLevel,
   priority = false,
 }: Props) {
-  const t = copy[locale];
   const Heading = headingLevel;
   const hero = variant === 'hero';
   const pack = CATALOG['all-berlin'];
@@ -68,7 +59,7 @@ export default function AllBerlinBoard({
       aria-labelledby="all-berlin-board-title"
     >
       <div className={styles.copy}>
-        {!hero && <p className={`et-label ${styles.kicker}`}>{t.kickerUpsell}</p>}
+        {!hero && <p className={`et-label ${styles.kicker}`}>{kickerUpsell[locale]}</p>}
         <Heading id="all-berlin-board-title" className={styles.title}>
           All Berlin
         </Heading>
@@ -107,25 +98,7 @@ export default function AllBerlinBoard({
         </div>)}
       </div>
       <div className={styles.actions}>
-        <PackPrice amountCents={pack.amountCents} locale={locale} />
-        <PackBuyButton
-          className={styles.buyButton}
-          packId={pack.packId}
-          packName={pack.displayName}
-          amountCents={pack.amountCents}
-          locale={locale}
-          label={locale === 'de' ? 'All Berlin kaufen' : 'Buy All Berlin'}
-          pendingLabel={locale === 'de' ? 'Weiter zu Stripe …' : 'Going to Stripe …'}
-          ownedLabel={locale === 'de' ? 'Zur Map' : 'Open map'}
-          ownedHref="/map"
-          errorLabel={locale === 'de' ? 'Da ging was schief. Versuch es nochmal.' : 'Something went wrong. Please try again.'}
-          errorClassName={styles.error}
-        />
-        <PaymentMarks
-          height={24}
-          label={`${t.trust}: ${PAYMENT_MARK_NAMES.join(', ')}`}
-          className={styles.pay}
-        />
+        <PackCheckout pack={pack} locale={locale} />
       </div>
     </section>
   );
