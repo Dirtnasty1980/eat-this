@@ -9,27 +9,23 @@
 .lead { max-width: 32ch; margin: 14px auto 0; color: var(--et-copy); font-size: 18px; line-height: 1.4; }
 .stage { min-width: 0; padding: 0 28px; }
 .fanPack { position: relative; height: auto; transform-origin: 50% 90%; filter: drop-shadow(0 8px 8px rgb(0 0 0 / .16)); }
-.benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; text-align: center; }
 .benefits h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.1; letter-spacing: -.035em; }
-.benefits p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--et-copy); }
-.actions { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.buyButton { width: min(100%, 340px); }
-.pay { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.error { margin: 0; color: var(--et-link); }
+.benefits p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--et-copy); text-wrap: balance; }
+.actions { display: grid; }
 .boardUpsell .title { font-size: clamp(48px, 6vw, 80px); }
 @media (min-width: 900px) {
  .board { grid-template-columns: 1fr 1.22fr; grid-template-rows: auto auto auto; grid-template-areas: 'copy art' 'benefits art' 'actions art'; gap: 28px 48px; align-content: center; align-items: center; padding-block: 40px; }
- .copy { grid-area: copy; text-align: left; align-self: end; }
- .lead { margin-inline: 0; }
+ .copy { grid-area: copy; align-self: end; }
  .stage { grid-area: art; padding: 12px 8px; }
  .benefits { grid-area: benefits; }
- .actions { grid-area: actions; align-self: start; justify-items: start; text-align: left; }
- .pay { justify-content: flex-start; }
+ .actions { grid-area: actions; align-self: start; }
 }
+
 @media (max-width: 640px) {
  .board { gap: 16px; padding-top: 12px; }
  .lead { font-size: 17px; margin-top: 12px; }
- .benefits { gap: 12px; text-align: center; }
+ .benefits { gap: 12px; }
  .benefits h3 { font-size: 19px; }
  .benefits p { font-size: 13px; }
 }
@@ -57,14 +53,14 @@
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
 
 .board { grid-template-columns: 1fr 1fr; grid-template-areas: 'copy art' 'benefits art' 'actions art'; gap: 18px 24px; padding-block: 20px; align-items: center; }
-.copy { grid-area: copy; text-align: left; }
+.copy { grid-area: copy; }
 .title { font-size: 36px; }
 .boardUpsell .title { font-size: 44px; }
-.lead { font-size: 16px; margin-inline: 0; }
+.lead { font-size: 16px; }
 .stage { grid-area: art; padding: 0 12px; }
 .benefits { grid-area: benefits; gap: 10px; }
 .benefits h3 { font-size: 16px; }
-.actions { grid-area: actions; justify-items: start; }
+.actions { grid-area: actions; }
 
 .board:not(.boardUpsell) {
   grid-template-columns: minmax(0, 1fr);
@@ -72,10 +68,6 @@
   justify-items: center;
 }
 .board:not(.boardUpsell) .stage { width: min(100%, 520px); }
-.board:not(.boardUpsell) .copy,
-.board:not(.boardUpsell) .actions { text-align: center; }
-.board:not(.boardUpsell) .lead { margin-inline: auto; }
 .board:not(.boardUpsell) .benefits { width: min(100%, 640px); }
-.board:not(.boardUpsell) .actions { width: 100%; justify-items: center; }
-.board:not(.boardUpsell) .pay { justify-content: center; }
+.board:not(.boardUpsell) .actions { width: 100%; }
 }

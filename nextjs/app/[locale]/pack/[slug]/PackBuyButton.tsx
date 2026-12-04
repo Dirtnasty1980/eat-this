@@ -17,7 +17,6 @@ interface Props {
   ownedHref: string;
   errorLabel: string;
   className?: string;
-  errorClassName?: string;
 }
 
 // Kicks off Stripe Hosted Checkout for a single pack. Signed-in users send
@@ -35,7 +34,6 @@ export default function PackBuyButton({
   ownedHref,
   errorLabel,
   className,
-  errorClassName,
 }: Props) {
   const { user } = useAuth();
   const owned = usePackOwnership();
@@ -114,7 +112,7 @@ export default function PackBuyButton({
       >
         {state === 'pending' ? pendingLabel : label}
       </button>
-      {state === 'error' && <p className={errorClassName ?? styles.ctaError}>{errorLabel}</p>}
+      {state === 'error' && <p className={styles.ctaError}>{errorLabel}</p>}
     </>
   );
 }
