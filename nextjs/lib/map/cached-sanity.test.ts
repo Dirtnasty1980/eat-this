@@ -4,7 +4,7 @@ const fetchMock = vi.fn();
 vi.mock('@/lib/sanity', () => ({ client: { fetch: (...args: unknown[]) => fetchMock(...args) } }));
 
 import { getCachedMapData, getCachedMustEats, getCachedMustEatsForPage } from './cached-sanity';
-import { mapMustEatsQuery, mapRestaurantsQuery } from './queries';
+import { grantableMustEatIdsQuery, mapMustEatsQuery, mapRestaurantsQuery } from './queries';
 
 describe('getCachedMustEats', () => {
   beforeEach(() => {
@@ -110,5 +110,21 @@ describe('getCachedMapData bei gleichzeitigen Aufrufen', () => {
     await expect(first).rejects.toThrow('Socket timed out');
 
     await expect(getCachedMapData()).resolves.toMatchObject({ restaurants: [] });
+  });
+});
+
+
+it('darf eine im Katalogcache noch sichtbare Archivkarte nicht mehr vergeben', async () => {
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (query: string) => {
+    if (query === mapMustEatsQuery) return [{ _id: 'closed' }, { _id: 'active' }];
+    if (query === grantableMustEatIdsQuery) return ['active'];
+    return [];
+  });
+
+  expect((await getCachedMapData({ forGrant: true })).mustEats).toEqual([{ _id: 'active' }]);
+  expect(fetchMock).toHaveBeenCalledWith(grantableMustEatIdsQuery, {}, {
+    useCdn: false,
+    cache: 'no-store',
   });
 });

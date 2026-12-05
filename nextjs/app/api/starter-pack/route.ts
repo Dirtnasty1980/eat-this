@@ -71,7 +71,7 @@ export async function POST(req: Request) {
     typeof body?.mustEatId === 'string' && body.mustEatId.length <= 120 ? body.mustEatId : null;
 
   const [{ restaurants: all, mustEats: allMustEats }, ent, unlockedIds] = await Promise.all([
-    getCachedMapData(),
+    getCachedMapData({ forGrant: true }),
     resolveEntitlements(uid, identity),
     getUnlockedMustEatIds(uid),
   ]);

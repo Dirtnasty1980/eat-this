@@ -26,6 +26,8 @@ interface ResolvedEntitlements {
   categorySlugs: Set<string>;
   /** Einzelkarten: der Kauf-Schnappschuss und die Karten aus Einladungen. */
   mustEatIds: Set<string>;
+  cardGrantedAt: Map<string, number>;
+  packGrantedAt: Map<string, number>;
 }
 
 const EMPTY_RESOLVED = (): ResolvedEntitlements => ({
@@ -33,14 +35,20 @@ const EMPTY_RESOLVED = (): ResolvedEntitlements => ({
   hasAllBerlin: false,
   categorySlugs: new Set(),
   mustEatIds: new Set(),
+  cardGrantedAt: new Map(),
+  packGrantedAt: new Map(),
 });
+
+function rememberEarliest(grants: Map<string, number>, key: string, time: number) {
+  grants.set(key, Math.min(grants.get(key) ?? Infinity, time));
+}
 
 // Pure reducer — exported separately so it's testable without mocking Firestore.
 // `bonuses` carries the cards a referral awarded; they union into the same set
 // a purchase writes, because a card is a card wherever it came from.
 export function reduceEntitlements(
   docs: Entitlement[],
-  bonuses: { mustEatIds?: string[] }[] = []
+  bonuses: { mustEatIds?: string[]; createdAt?: FirebaseFirestore.Timestamp }[] = []
 ): ResolvedEntitlements {
   const out = EMPTY_RESOLVED();
   for (const data of docs) {
@@ -49,10 +57,20 @@ export function reduceEntitlements(
     } else if (data.type === 'category' && data.slug) {
       out.categorySlugs.add(data.slug);
     }
-    for (const id of data.mustEatIds ?? []) out.mustEatIds.add(id);
+    const grantedAt = data.purchasedAt?.toMillis?.();
+    const pack = data.type === 'all-berlin' ? data.type : data.type === 'category' ? data.slug : null;
+    if (pack && grantedAt !== undefined) rememberEarliest(out.packGrantedAt, pack, grantedAt);
+    for (const id of data.mustEatIds ?? []) {
+      out.mustEatIds.add(id);
+      // Ältere Einträge ohne Zeitstempel belegen nur die ausdrücklich gewährten Karten.
+      rememberEarliest(out.cardGrantedAt, id, grantedAt ?? -Infinity);
+    }
   }
   for (const b of bonuses) {
-    for (const id of b.mustEatIds ?? []) out.mustEatIds.add(id);
+    for (const id of b.mustEatIds ?? []) {
+      out.mustEatIds.add(id);
+      rememberEarliest(out.cardGrantedAt, id, b.createdAt?.toMillis?.() ?? -Infinity);
+    }
   }
   return out;
 }
@@ -108,9 +126,9 @@ export async function resolveEntitlements(
   ]);
 
   const docs = entSnap.docs.map((d) => d.data() as Entitlement);
-  const bonuses = bonusSnap.docs.map((d) => ({
-    mustEatIds: (d.data().mustEatIds ?? []) as string[],
-  }));
+  const bonuses = bonusSnap.docs.map((d) =>
+    d.data() as { mustEatIds?: string[]; createdAt?: FirebaseFirestore.Timestamp }
+  );
   return reduceEntitlements(docs, bonuses);
 }
 
