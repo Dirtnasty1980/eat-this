@@ -2,8 +2,9 @@ import 'server-only';
 import { cache } from 'react';
 import { getAdminAuth } from '@/lib/firebase/admin';
 import { resolveEntitlements } from '@/lib/firebase/entitlements';
-import { getUnlockedMustEatIds } from '@/lib/firebase/unlockedMustEats.server';
+import { getUnlockedMustEatDates } from '@/lib/firebase/unlockedMustEats.server';
 import { getCachedMapData } from '@/lib/map/cached-sanity';
+import { getCollectedArchivedMustEats } from '@/lib/must-eat/archive.server';
 import { composeAccountSurface } from '@/lib/map/visible-restaurants.server';
 import { UID_SHAPE } from '@/lib/referral/constants';
 import { getPublicMustEatIds } from '@/lib/map/server-initial-map-data';
@@ -113,17 +114,20 @@ export const getPublicDeck = cache(async (uid: string): Promise<PublicDeck | nul
     admin: account.customClaims?.admin === true,
   };
 
-  const [ent, unlockedIds, { restaurants: all, mustEats: allMustEats }, publicMustEatIds] =
+  const [ent, reveals, { restaurants: all, mustEats: allMustEats }, publicMustEatIds] =
     await Promise.all([
       resolveEntitlements(uid, identity),
-      getUnlockedMustEatIds(uid),
+      getUnlockedMustEatDates(uid),
       getCachedMapData(),
       getPublicMustEatIds(),
     ]);
 
   /* Dieselbe Ableitung wie /api/map-data — eine Funktion, nicht zwei Kopien: das
      geteilte Deck und das Profil desselben Kontos zeigen dieselbe Zahl. */
-  const surface = await composeAccountSurface({ all, allMustEats, ent, unlockedIds });
+  const [surface, archivedMustEats] = await Promise.all([
+    composeAccountSurface({ all, allMustEats, ent, unlockedIds: new Set(reveals.keys()) }),
+    getCollectedArchivedMustEats(uid, ent, reveals),
+  ]);
 
   const districtByRest = new Map(
     surface.restaurants.map((r) => [r._id, r.bezirk?.name ?? r.district ?? FALLBACK_DISTRICT])
@@ -135,15 +139,15 @@ export const getPublicDeck = cache(async (uid: string): Promise<PublicDeck | nul
      daneben: Reihenfolge und Nummerierung muessen zwischen /profile und
      /deck/<uid> uebereinstimmen, sonst traegt dieselbe Karte zwei Zahlen. */
   const album = buildAlbum(
-    ownedMustEats,
-    surface.faceUpIds,
-    (m) => districtByRest.get(m.restaurant._id) ?? FALLBACK_DISTRICT
+    [...ownedMustEats, ...archivedMustEats],
+    new Set([...surface.faceUpIds, ...archivedMustEats.map(({ _id }) => _id)]),
+    (m) => districtByRest.get(m.restaurant._id) ?? m.restaurant.district ?? FALLBACK_DISTRICT
   );
 
   /* Nur der oeffentliche Satz bekommt ein Bild — siehe PublicDeck.cards. */
   const cards = album.slots.map((slot): PublicDeckCard => {
     if (!slot.collected) return { kind: 'missing' };
-    if (!publicMustEatIds.has(slot.id)) return { kind: 'held' };
+    if (slot.mustEat?.archived || !publicMustEatIds.has(slot.id)) return { kind: 'held' };
     return { kind: 'shown', image: `/api/must-eat-image/${encodeURIComponent(slot.id)}` };
   });
 

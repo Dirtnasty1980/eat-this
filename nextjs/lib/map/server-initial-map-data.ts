@@ -88,10 +88,9 @@ export function getPublicMustEatIds(): Promise<Set<string>> {
 }
 
 /** Image requests may select only the content referenced by published metadata. */
-export async function getPublishedMustEatContentKey(id: string): Promise<string> {
+export async function getPublishedMustEatContentKey(id: string): Promise<string | null> {
   const card = (await getCachedMustEats()).find((candidate) => candidate._id === id);
-  if (!card) throw new Error('Must-Eat is not published');
-  return mustEatContentKey(card._id, card.cardVersion);
+  return card ? mustEatContentKey(card._id, card.cardVersion) : null;
 }
 
 /**

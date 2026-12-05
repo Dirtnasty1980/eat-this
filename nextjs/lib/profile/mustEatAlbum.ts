@@ -61,7 +61,9 @@ export function buildAlbum(
   /* Nach der Kartennummer, nicht nach Bezirk: das Raster ist ein Stapel, die
      Bezirke sind Reiter. `_id` ist der letzte Notnagel, damit ein Must-Eat ohne
      `order` trotzdem fest liegt. */
-  const sorted = sortByCardNumber(all);
+  // Beim Schließen können Katalog und Archiv kurz unterschiedliche Stände liefern.
+  // Der Archivplatz steht zuletzt in der Eingabe und gewinnt für dieselbe Karte.
+  const sorted = sortByCardNumber([...new Map(all.map((card) => [card._id, card])).values()]);
 
   const slots: AlbumSlot[] = sorted.map((m) => {
     const collected = isAlbumMustEatCollected(m, faceUpIds);

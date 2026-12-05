@@ -83,32 +83,43 @@ export const restaurantMapDetailQuery = `
   }
 `;
 
-/* Derselbe Katalogfilter wie oben: eine Karte an einem geschlossenen Lokal
-   stuende sonst in Album und Pack-Zahl, waehrend die Map den Spot weglaesst.
-   Alle vier Flaechen (Map, Album, geteiltes Deck, Pack-Zahl) muessen dieselbe
-   Menge meinen.
+const mustEatProjection = (district = 'district') => `
+  _id,
+  cardVersion,
+  order,
+  "restaurant": restaurantRef-> {
+    _id,
+    name,
+    "slug": slug.current,
+    lat,
+    lng,
+    ${district},
+    address,
+    "photo": ${publishableRestaurantImageUrl('image', 'mapCard')}
+  }
+`;
 
-   Sortiert nach Kartennummer: das Must-Eat-Detail blaettert durch genau diese
-   Liste (Vor/Zurueck, „3 / 39"), und mehrere Karten eines Spots stehen in ihrer
-   Reihenfolge. */
+// Aktive Karten bilden den Stapel für Map, Freischaltungen und Packs.
 export const mapMustEatsQuery = `
   *[_type == "mustEat" && ${liveRestaurant('restaurantRef->')}] | order(order asc, _id asc) {
-    _id,
-    cardVersion,
+    ${mustEatProjection()},
     revealedForAnon,
     "orderTip": restaurantRef->mustEatOrderTip,
     "orderTipEn": restaurantRef->mustEatOrderTipEn,
-    "previewCategory": *[_type == "category" && packPreview._ref == ^._id][0].slug.current,
-    order,
-    "restaurant": restaurantRef-> {
-      _id,
-      name,
-      "slug": slug.current,
-      lat,
-      lng,
-      district,
-      address,
-      "photo": ${publishableRestaurantImageUrl('image', 'mapCard')}
-    }
+    "previewCategory": *[_type == "category" && packPreview._ref == ^._id][0].slug.current
   }
+`;
+
+// Archivkarten werden für das Album über bereits erworbene Freischaltungen ausgewählt.
+export const archivedMustEatsQuery = `
+  *[_type == "mustEat" && restaurantRef->isOpen == false
+    && dateTime(_createdAt) < dateTime(restaurantRef->mustEatsRetiredAt)] {
+    ${mustEatProjection('"district": coalesce(bezirkRef->name, district)')},
+    "retiredAt": restaurantRef->mustEatsRetiredAt,
+    "categorySlugs": restaurantRef->mustEatsRetiredPackSlugs
+  }
+`;
+
+export const grantableMustEatIdsQuery = `
+  *[_type == "mustEat" && ${liveRestaurant('restaurantRef->')}]._id
 `;

@@ -270,6 +270,8 @@ export interface MapRestaurant {
 
 export interface MapMustEat {
   _id: string;
+  /** Gesammelte Karte eines dauerhaft geschlossenen Spots. */
+  archived?: true;
   /** Immutable private content selected by the published Sanity document. */
   cardVersion?: string;
   /** Public spot copy for the catalogue, when a card is face-up. */

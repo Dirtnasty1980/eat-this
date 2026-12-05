@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   /** Der Stapel aus Sanity, für jedes Konto derselbe. */
   mustEats: [] as MapMustEat[],
   revealed: new Set<string>(),
+  archived: [] as MapMustEat[],
   /* Der kuratierte Anon-Satz — genau die Karten, die
      /api/must-eat-image ohne Cookie ausliefert. */
   publicMustEatIds: new Set<string>(),
@@ -40,7 +41,7 @@ vi.mock('@/lib/firebase/entitlements', () => ({
   resolveEntitlements: async () => state.ent,
 }));
 vi.mock('@/lib/firebase/unlockedMustEats.server', () => ({
-  getUnlockedMustEatIds: async () => state.unlocked,
+  getUnlockedMustEatDates: async () => new Map([...state.unlocked].map((id) => [id, 0])),
 }));
 vi.mock('@/lib/map/cached-sanity', () => ({
   getCachedMapData: async () => ({ restaurants: ALL_RESTAURANTS, mustEats: state.mustEats }),
@@ -55,6 +56,9 @@ vi.mock('@/lib/map/server-initial-map-data', () => ({
    eine Stelle, an der „was sieht dieses Konto" definiert ist; /api/map-data
    benutzt dieselbe. Die Ableitung selbst hat ihren eigenen Test:
    lib/map/__tests__/account-surface.test.ts. */
+vi.mock('@/lib/must-eat/archive.server', () => ({
+  getCollectedArchivedMustEats: async () => state.archived,
+}));
 vi.mock('@/lib/map/visible-restaurants.server', () => ({
   composeAccountSurface: async () => ({
     restaurants: state.visibleRestaurants,
@@ -126,6 +130,7 @@ afterEach(() => {
   };
   state.visibleRestaurants = [];
   state.mustEats = [];
+  state.archived = [];
   state.revealed = new Set();
   state.publicMustEatIds = new Set();
 });
@@ -133,6 +138,16 @@ afterEach(() => {
 const OK_UID = 'Z2IJ8CJsEeQVlV5X4TiwhaOE7423';
 
 describe('getPublicDeck', () => {
+  it('counts an archive card as held even if a stale public set still lists it', async () => {
+    state.archived = [{ ...mustEat('archived', 'closed', true), archived: true }];
+    state.publicMustEatIds = new Set(['archived']);
+
+    const deck = await getPublicDeck(OK_UID);
+
+    expect(deck).toMatchObject({ revealed: 1, total: 1, cards: [{ kind: 'held' }] });
+    expect(JSON.stringify(deck)).not.toContain('archived');
+  });
+
   /* Die Seite ist die einzige Stelle, an der Kontodaten an Unangemeldete
      gehen — jedes nutzerbezogene Dokument ist in firestore.rules sonst nur
      fuer seinen Eigentuemer lesbar. Was das Objekt nicht nennt, kann nicht
