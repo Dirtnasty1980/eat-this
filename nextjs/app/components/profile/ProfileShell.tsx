@@ -64,6 +64,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
     restaurants: ownedRestaurants,
     hasFetchedRestaurants,
     mustEats,
+    archivedMustEats,
     revealedMustEatIds,
     fullCatalog,
     loading: mapDataLoading,
@@ -73,10 +74,16 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
     uid: user?.uid ?? null,
     authLoading,
     firebaseUid,
+    includeAlbum: true,
   });
   const unlockedIds = useMemo(
-    () => new Set<string>([...storedUnlockedIds, ...publicFaceUpIds, ...revealedMustEatIds]),
-    [storedUnlockedIds, publicFaceUpIds, revealedMustEatIds]
+    () => new Set<string>([
+      ...storedUnlockedIds,
+      ...publicFaceUpIds,
+      ...revealedMustEatIds,
+      ...archivedMustEats.map(({ _id }) => _id),
+    ]),
+    [storedUnlockedIds, publicFaceUpIds, revealedMustEatIds, archivedMustEats]
   );
   /* Der Zwischenspeicher malt zuerst, und dort sind nur die öffentlichen Karten
      offen; die Zahl spränge nach dem Abruf auf den echten Stand. Sie zeigt sich
@@ -88,7 +95,8 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
     else if (sawFetch.current) setFreshData(true);
   }, [mapDataLoading]);
 
-  const hasMapData = ownedRestaurants.length > 0 || mustEats.length > 0;
+  const hasMapData =
+    ownedRestaurants.length > 0 || mustEats.length > 0 || archivedMustEats.length > 0;
   const ownedRestaurantIds = useMemo(
     () => new Set(ownedRestaurants.map((r) => r._id)),
     [ownedRestaurants]
@@ -99,10 +107,10 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
     ])),
     [ownedRestaurants, hasFetchedRestaurants]
   );
-  // Only Must-Eats whose spot the user owns appear in the album.
+  // Das Album enthält aktive Karten und bereits gesammelte Archivkarten.
   const ownedMustEats = useMemo(
-    () => mustEats.filter((m) => ownedRestaurantIds.has(m.restaurant._id)),
-    [mustEats, ownedRestaurantIds]
+    () => [...mustEats.filter((m) => ownedRestaurantIds.has(m.restaurant._id)), ...archivedMustEats],
+    [mustEats, ownedRestaurantIds, archivedMustEats]
   );
   // Die Sammlung gruppiert nach Bezirk. MapMustEat.restaurant traegt zwar ein
   // freies `district`, aber nicht das kuratierte `bezirk`-Objekt — der Join
@@ -201,7 +209,10 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
             unlockedAt={unlockedAt}
           />
           {tab === 'deck' && (
-            <ProfileRecentReveals mustEats={ownedMustEats} unlockedAt={unlockedAt} />
+            <ProfileRecentReveals
+              mustEats={ownedMustEats.filter((card) => !card.archived)}
+              unlockedAt={unlockedAt}
+            />
           )}
         </div>
         <div

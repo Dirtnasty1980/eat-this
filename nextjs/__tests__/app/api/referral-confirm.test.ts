@@ -70,6 +70,8 @@ const EMPTY_ENT = {
   hasAllBerlin: false,
   categorySlugs: new Set<string>(),
   mustEatIds: new Set<string>(),
+  cardGrantedAt: new Map(),
+  packGrantedAt: new Map(),
 };
 
 /** Was für dieses Konto offen liegt — die einzige Quelle, aus der die Route
