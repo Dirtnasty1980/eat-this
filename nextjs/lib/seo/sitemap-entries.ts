@@ -26,7 +26,7 @@ export interface SitemapEntry {
 // in [...slug]/page.tsx; listing them here would send a conflicting signal.
 // `''` (root) is the home page, self-canonical, and leads the sitemap. `/map`
 // follows it: the two are the only pages that claim the whole city.
-const STATIC_PATHS = ['', '/map', '/news', '/bezirk', '/kategorie', '/about'] as const;
+const STATIC_PATHS = ['', '/map', '/must-eats', '/news', '/bezirk', '/kategorie', '/about'] as const;
 
 function withAlternates(
   path: string,
