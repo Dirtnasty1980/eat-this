@@ -1,6 +1,6 @@
 import { readSanity } from '@/lib/sanity-read';
 import { SANITY_LIVE_SURFACE_SECONDS, SANITY_REVALIDATE_SECONDS } from '@/lib/constants';
-import { mapRestaurantsQuery, mapMustEatsQuery } from './queries';
+import { archivedMustEatsQuery, grantableMustEatIdsQuery, mapRestaurantsQuery, mapMustEatsQuery } from './queries';
 import { allCategoriesQuery } from '@/lib/queries';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import type { CategoryDef } from '@/lib/categories';
@@ -41,6 +41,15 @@ export function getCachedMustEats(): Promise<MapMustEat[]> {
   return readSanity<MapMustEat[]>(mapMustEatsQuery, {}, MAP_CACHE_OPTIONS);
 }
 
+interface ArchivedMustEat extends MapMustEat {
+  retiredAt: string;
+  categorySlugs: (string | null)[] | null;
+}
+
+export function getCachedArchivedMustEats(): Promise<ArchivedMustEat[]> {
+  return readSanity<ArchivedMustEat[]>(archivedMustEatsQuery, {}, MAP_CACHE_OPTIONS);
+}
+
 /**
  * Die Karten für vorgebaute Seiten (Spot, Artikel). Eine Seite erbt die
  * kürzeste Frist ihrer Fetches: mit den fünf Minuten der Map liefe sie alle
@@ -74,7 +83,9 @@ function readCatalog() {
   ]);
 }
 
-export async function getCachedMapData(): Promise<CachedMapData> {
+export async function getCachedMapData(
+  { forGrant = false }: { forGrant?: boolean } = {}
+): Promise<CachedMapData> {
   if (catalogRead) await catalogRead;
   const read = readCatalog();
   catalogRead ??= read.then(
@@ -85,13 +96,20 @@ export async function getCachedMapData(): Promise<CachedMapData> {
       catalogRead = null;
     }
   );
-  const [restaurants, mustEats, categories] = await read;
+  // Eine Kartenvergabe darf sich nicht auf die noch im öffentlichen Cache liegenden Spots stützen.
+  const [[restaurants, mustEats, categories], grantableIds] = await Promise.all([
+    read,
+    forGrant
+      ? readSanity<string[]>(grantableMustEatIdsQuery, {}, { useCdn: false, cache: 'no-store' })
+      : null,
+  ]);
+  const grantable = grantableIds && new Set(grantableIds);
   return {
     restaurants: restaurants.map((r) => {
       const searchText = searchTextOf(r);
       return searchText ? { ...r, searchText } : r;
     }),
-    mustEats,
+    mustEats: grantable ? mustEats.filter(({ _id }) => grantable.has(_id)) : mustEats,
     categories,
   };
 }

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clientIpFromXff } from '@/lib/clientIp';
 import { berlinDay, countSalt, visitorHash } from '@/lib/analytics/visitorHash';
 import { getPublicMustEatIds, getPublishedMustEatContentKey } from '@/lib/map/server-initial-map-data';
+import { getCollectedArchivedMustEatContentKey } from '@/lib/must-eat/archive.server';
 import { renderPrivateMustEatImage, type ImageVariant } from '@/lib/must-eat/private-image';
 import {
   PREMIUM_ACCESS_TTL_SECONDS,
@@ -97,6 +98,12 @@ async function refuseWhenRateLimited(request: NextRequest): Promise<void> {
   if (!limit.allowed) throw new ImageRateLimited(limit.reason);
 }
 
+function forbidden(): NextResponse {
+  const response = NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  response.headers.set('Cache-Control', NO_STORE);
+  return response;
+}
+
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!SAFE_ID.test(id)) {
@@ -114,9 +121,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Nur eine verdeckte Karte braucht die Session-Runde: `verifySessionCookie`
   // geht an Firebase Admin, und ein aufgedecktes Bild ist ohne Cookie erlaubt.
   let allowed = isPublic;
+  let sessionUid: string | null = null;
   if (!allowed) {
     const capability = request.cookies.get(premiumAccessCookieName())?.value;
-    const sessionUid = await readPremiumSessionUid(
+    sessionUid = await readPremiumSessionUid(
       request.cookies.get(premiumSessionCookieName())?.value
     );
     const cookieAccess = sessionUid
@@ -126,11 +134,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         : null;
     allowed = cookieAccess?.has(id) ?? false;
   }
-  if (!allowed) {
-    const response = NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    response.headers.set('Cache-Control', NO_STORE);
-    return response;
-  }
+  if (!allowed && !sessionUid) return forbidden();
 
   const query = request.nextUrl.searchParams;
   const width = pickWidth(query.get('w'));
@@ -139,13 +143,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     : null;
 
   try {
-    const contentKey = await getPublishedMustEatContentKey(id);
+    const activeKey = allowed ? await getPublishedMustEatContentKey(id) : null;
+    // Eine Archivkarte braucht einen bisherigen Besitznachweis, auch bei einem noch gültigen Bildschlüssel.
+    const contentKey =
+      activeKey ?? (sessionUid ? await getCollectedArchivedMustEatContentKey(sessionUid, id) : null);
+    if (!contentKey) return forbidden();
     const image = await renderPrivateMustEatImage(contentKey, variant, () =>
       refuseWhenRateLimited(request)
     );
     return new NextResponse(new Uint8Array(image.body), {
       headers: {
-        'Cache-Control': isPublic ? PUBLIC_CACHE_CONTROL : COVERED_CACHE_CONTROL,
+        'Cache-Control': isPublic && activeKey ? PUBLIC_CACHE_CONTROL : COVERED_CACHE_CONTROL,
         'Content-Type': image.contentType,
         'Content-Disposition': 'inline',
         'X-Content-Type-Options': 'nosniff',

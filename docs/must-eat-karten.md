@@ -69,3 +69,9 @@ Alle drei Skripte arbeiten mit `.env.local`, also auf **prod**.
 ## Nach dem Publizieren
 
 `/restaurant/<slug>` und `/en/restaurant/<slug>` abrufen, bevor „live“ gemeldet wird. Kartenbilder sieht nur, wer angemeldet ist; als Gast bleibt die Karte verdeckt. Bilder können wegen Caching bis zu eine Stunde brauchen, bis sie überall neu sind.
+
+## Spot dauerhaft schließen
+
+1. App mit Archivunterstützung und das zugehörige Studio-Schema zuerst ausrollen.
+2. Im selben Spot-Entwurf „Gibt es noch“ ausschalten, „Freischaltungen beendet am“ auf den Übergang in der App setzen und die Slugs der bisherigen Booster-Pack-Kategorien eintragen. Das Must-Eat-Dokument und seine Bildfassung bleiben veröffentlicht.
+3. Nach Freigabe den Spot veröffentlichen. Auf DE und EN prüfen, dass der Spot aus dem aktiven Katalog verschwunden ist und ein Konto mit vorheriger Freischaltung die Karte im Album sieht. Ein Konto ohne vorherige Freischaltung erhält sie auch über ein später gekauftes Pack nicht.

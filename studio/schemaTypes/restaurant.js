@@ -76,6 +76,56 @@ export default {
       fieldset: 'status',
       initialValue: true,
       description: 'Aus = dauerhaft geschlossen. Der Spot fliegt aus allen Listen.',
+      validation: (Rule) =>
+        Rule.custom(async (value, {document, getClient}) => {
+          if (value !== false || !document?._id) return true
+          const id = document._id.replace(/^drafts\./, '')
+          const client = getClient({apiVersion: '2024-01-01'}).withConfig({useCdn: false})
+          const {hasCards, archive, packSlugs} = await client.fetch(
+            `{
+              "hasCards": count(*[_type == "mustEat" && restaurantRef._ref == $id]) > 0,
+              "archive": *[_id == $id && isOpen == false && defined(mustEatsRetiredAt)][0]{
+                "cutoff": mustEatsRetiredAt, "slugs": mustEatsRetiredPackSlugs
+              },
+              "packSlugs": *[_type == "category" && _id in $categoryIds && defined(slug.current)].slug.current
+            }`,
+            {id, categoryIds: (document.categories ?? []).flatMap((category) => category?._ref || [])},
+            {perspective: 'published'},
+          )
+          if (!hasCards && !archive) return true
+          const cutoff = Date.parse(document.mustEatsRetiredAt)
+          if (!Number.isFinite(cutoff) || cutoff > Date.now()) {
+            return 'Gib für das Ende der Freischaltungen einen Zeitpunkt bis jetzt an.'
+          }
+          const savedSlugs = new Set(document.mustEatsRetiredPackSlugs ?? [])
+          const expectedSlugs = new Set(archive ? archive.slugs ?? [] : packSlugs)
+          const sameSlugs = savedSlugs.size === expectedSlugs.size &&
+            [...expectedSlugs].every((slug) => savedSlugs.has(slug))
+          if (archive && (cutoff !== Date.parse(archive.cutoff) || !sameSlugs)) {
+            return 'Zeitpunkt und Kategorie-Slugs eines veröffentlichten Must-Eat-Archivs sind festgeschrieben.'
+          }
+          return sameSlugs || 'Übertrage die aktuellen Kategorie-Slugs in das Must-Eat-Archiv.'
+        }),
+    },
+    {
+      name: 'mustEatsRetiredAt',
+      title: 'Freischaltungen beendet am',
+      type: 'datetime',
+      group: 'spot',
+      fieldset: 'status',
+      description: 'Bei dauerhafter Schließung bleiben Must-Eat-Karten für Konten sichtbar, die sie vor diesem Zeitpunkt gesammelt haben.',
+      hidden: ({document}) => document?.isOpen !== false,
+    },
+    {
+      name: 'mustEatsRetiredPackSlugs',
+      title: 'Kategorien bei Ende der Freischaltungen',
+      type: 'array',
+      of: [{type: 'string'}],
+      group: 'spot',
+      fieldset: 'status',
+      description: 'Die Slugs der zu diesem Zeitpunkt zugehörigen Booster Packs. Frühere Käufer behalten damit ihre Karte, auch wenn sich die Kategorien später ändern.',
+      hidden: ({document}) => !document?.mustEatsRetiredAt,
+      validation: (Rule) => Rule.unique(),
     },
     {
       name: 'isClosed',

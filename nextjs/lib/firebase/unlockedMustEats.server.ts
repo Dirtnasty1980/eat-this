@@ -15,14 +15,28 @@ export async function getUnlockedMustEatIds(uid: string): Promise<Set<string>> {
   return new Set(snap.docs.map((d) => d.id));
 }
 
+export async function getUnlockedMustEatDates(uid: string): Promise<Map<string, number>> {
+  const snap = await unlockedCollection(uid).select('firstUnlockedAt', 'unlockedAt').get();
+  return new Map(snap.docs.map((doc) => [
+    doc.id,
+    (doc.get('firstUnlockedAt') ?? doc.get('unlockedAt'))?.toMillis?.() ?? -Infinity,
+  ]));
+}
+
 /** Persist only non-sensitive reveal metadata. A replacing write deliberately
  *  removes the legacy owner-readable `dish` field if the card is re-revealed. */
 export async function unlockMustEat(
   uid: string,
   mustEat: Pick<MapMustEat, '_id' | 'restaurant'>
 ): Promise<void> {
-  await unlockedCollection(uid).doc(mustEat._id).set({
-    restaurantId: mustEat.restaurant._id,
-    unlockedAt: FieldValue.serverTimestamp(),
+  const ref = unlockedCollection(uid).doc(mustEat._id);
+  await getAdminFirestore().runTransaction(async (tx) => {
+    const current = await tx.get(ref);
+    const now = FieldValue.serverTimestamp();
+    tx.set(ref, {
+      restaurantId: mustEat.restaurant._id,
+      firstUnlockedAt: current.get('firstUnlockedAt') ?? current.get('unlockedAt') ?? now,
+      unlockedAt: now,
+    });
   });
 }

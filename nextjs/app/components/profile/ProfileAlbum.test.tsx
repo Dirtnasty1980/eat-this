@@ -92,6 +92,22 @@ describe('ProfileAlbum', () => {
     expect(screen.getAllByRole('region')).toHaveLength(2);
   });
 
+  it('opens a collected archive card without sending the viewer to a closed spot', () => {
+    const card = {
+      ...spot('archive', 'Closed Spot', 18, 'closed'),
+      archived: true as const,
+      dish: 'Collected card',
+      image: '/api/must-eat-image/archive',
+    };
+    render(<ProfileAlbum mustEats={[card]} faceUpIds={new Set(['archive'])} />);
+
+    fireEvent.click(screen.getByRole('button', { name: card.dish }));
+
+    expect(screen.getByTestId('zoom')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('1');
+  });
+
   it('holds back the count and the hand until the data of this visit is there', () => {
     const open: MapMustEat = {
       _id: 'o1',

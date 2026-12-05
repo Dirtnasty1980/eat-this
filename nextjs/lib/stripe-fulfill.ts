@@ -50,7 +50,8 @@ export type FulfillmentResult =
 async function categoryMustEatIds(slug: string): Promise<string[]> {
   const rows = await sanity.fetch<{ _id: string }[]>(
     `*[_type == "mustEat" && defined(restaurantRef._ref) && ${liveRestaurant('restaurantRef->')} && $slug in restaurantRef->categories[defined(@->_id)]->slug.current]{ _id }`,
-    { slug }
+    { slug },
+    { useCdn: false, cache: 'no-store' }
   );
   return rows.map((r) => r._id);
 }

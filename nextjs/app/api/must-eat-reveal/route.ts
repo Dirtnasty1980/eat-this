@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   }
 
   const [{ restaurants: all, mustEats: allMustEats }, ent, unlockedIds] = await Promise.all([
-    getCachedMapData(),
+    getCachedMapData({ forGrant: true }),
     resolveEntitlements(uid, identity),
     getUnlockedMustEatIds(uid),
   ]);
