@@ -55,7 +55,9 @@ test.describe('catalogue recommendations with JavaScript disabled', () => {
       const prefix = locale === 'en' ? '/en' : '';
       await page.goto(`${prefix}/must-eats`);
       await expect(page).toHaveTitle(/Must Eats in Berlin/);
-      await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+      const robots = page.locator('meta[name=robots]');
+      await expect(robots).toHaveAttribute('content', /^index,\s*follow(?:,|$)/);
+      await expect(robots).not.toHaveAttribute('content', /(?:^|,)\s*(?:noindex|nofollow|none)\s*(?:,|$)/i);
 
       const cards = page.locator('[data-band="open"] ol > li');
       await expect(cards.first()).toBeVisible();
