@@ -3,7 +3,12 @@ import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getPublicMustEatIds = vi.fn()
-const getPublishedMustEatContentKey = vi.fn(async (id: string) => id)
+const getPublishedMustEatContentKey = vi.fn(async (id: string): Promise<string | null> => id)
+const getCollectedArchivedMustEatContentKey = vi.fn()
+vi.mock('@/lib/must-eat/archive.server', () => ({
+  getCollectedArchivedMustEatContentKey: (uid: string, id: string) =>
+    getCollectedArchivedMustEatContentKey(uid, id),
+}))
 vi.mock('@/lib/map/server-initial-map-data', () => ({
   getPublicMustEatIds: () => getPublicMustEatIds(),
   getPublishedMustEatContentKey: (id: string) => getPublishedMustEatContentKey(id),
@@ -111,6 +116,7 @@ beforeEach(() => {
   vi.stubEnv('COUNT_SALT', 'test-salt')
   checkWindowedRateLimit.mockResolvedValue({ allowed: true })
   getPublicMustEatIds.mockResolvedValue(new Set())
+  getCollectedArchivedMustEatContentKey.mockResolvedValue(null)
   readPremiumSessionUid.mockResolvedValue(null)
   getPrivateMustEatContent.mockResolvedValue({
     imageObjectPath: 'premium/must-eats/m1/hash.webp',
@@ -130,6 +136,29 @@ describe('/api/must-eat-image/[id]', () => {
 
     expect(response.status).toBe(403)
     expect(getPrivateMustEatContent).not.toHaveBeenCalled()
+    expect(file).not.toHaveBeenCalled()
+  })
+
+  it('serves archived images privately to the existing owner without a map capability', async () => {
+    readPremiumSessionUid.mockResolvedValue('owner')
+    getCollectedArchivedMustEatContentKey.mockResolvedValueOnce('m1')
+
+    const response = await GET(request(), { params: Promise.resolve({ id: 'm1' }) })
+
+    expect(getCollectedArchivedMustEatContentKey).toHaveBeenCalledWith('owner', 'm1')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe(COVERED_CACHE)
+  })
+
+  it('requires an archive ownership check even if a stale map capability lists the card', async () => {
+    readPremiumSessionUid.mockResolvedValue('non-owner')
+    getPublishedMustEatContentKey.mockResolvedValueOnce(null)
+    const cookie = `${premiumAccessCookieName()}=${createPremiumAccessToken(['m1'], 'non-owner')}`
+
+    const response = await GET(request(cookie), { params: Promise.resolve({ id: 'm1' }) })
+
+    expect(getCollectedArchivedMustEatContentKey).toHaveBeenCalledWith('non-owner', 'm1')
+    expect(response.status).toBe(403)
     expect(file).not.toHaveBeenCalled()
   })
 

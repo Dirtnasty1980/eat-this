@@ -43,6 +43,8 @@ const EMPTY_ENT = {
   hasAllBerlin: false,
   categorySlugs: new Set<string>(),
   mustEatIds: new Set<string>(),
+  cardGrantedAt: new Map(),
+  packGrantedAt: new Map(),
 };
 
 function compose(over: Record<string, unknown> = {}) {

@@ -86,6 +86,8 @@ beforeEach(() => {
     hasAllBerlin: false,
     categorySlugs: new Set(),
     mustEatIds: new Set(),
+    cardGrantedAt: new Map(),
+    packGrantedAt: new Map(),
   });
   vi.mocked(composeAccountSurface).mockResolvedValue({
     restaurants: [{ _id: 'r1' }] as never[],

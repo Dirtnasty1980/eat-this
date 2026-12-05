@@ -72,6 +72,7 @@ export default function ProfileAlbum({
      *  oder dieselbe in der Hand. */
     hideKey: string;
     open: boolean;
+    archived: boolean;
     where: string | null;
   } | null>(null);
   // Hide the origin card while its zoomed clone is on screen; reveal it again in
@@ -102,6 +103,7 @@ export default function ProfileAlbum({
       id: slot.id,
       hideKey: key,
       open,
+      archived: slot.mustEat?.archived === true,
       where: slot.where ?? null,
     });
   };
@@ -245,7 +247,7 @@ export default function ProfileAlbum({
         placeholderUrl={expanded?.placeholderUrl ?? null}
         originRect={expanded?.rect ?? null}
         action={
-          expanded ? (
+          expanded && !expanded.archived ? (
             <MapIntentLink
               href={`/map?me=${encodeURIComponent(expanded.id)}`}
               rel="nofollow"

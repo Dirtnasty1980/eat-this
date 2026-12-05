@@ -25,6 +25,7 @@ interface UseMapDataArgs {
    *  skip the initial fetch entirely; signed-in users still refetch on mount
    *  to pull the cards their account has face up. */
   initialMapData?: InitialMapData;
+  includeAlbum?: boolean;
 }
 
 interface MapData {
@@ -32,6 +33,7 @@ interface MapData {
   /** A catalog response has arrived since this hook mounted. */
   hasFetchedRestaurants: boolean;
   mustEats: MapMustEat[];
+  archivedMustEats: MapMustEat[];
   categories: CategoryDef[];
   /** Total restaurant count in Sanity — independent of trial cap / entitlements.
    *  Surfaced so the sheet-count-mini reads catalog size, not filtered result. */
@@ -67,7 +69,15 @@ interface MapData {
 // "useLayoutEffect does nothing on the server" warning during SSR).
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-export function useMapData({ uid, authLoading, firebaseUid, initialMapData }: UseMapDataArgs): MapData {
+const EMPTY_ARCHIVE: MapMustEat[] = [];
+
+export function useMapData({
+  uid,
+  authLoading,
+  firebaseUid,
+  initialMapData,
+  includeAlbum = false,
+}: UseMapDataArgs): MapData {
   // First paint must match the SSR output (the anon `initialMapData`): the
   // server cannot read the per-uid localStorage cache. The signed-in cache is
   // swapped in by a layout effect right after hydration, before paint; the live
@@ -81,6 +91,7 @@ export function useMapData({ uid, authLoading, firebaseUid, initialMapData }: Us
   const [mustEats, setMustEats] = useState<MapMustEat[]>(() =>
     sortByCardNumber(initialMapData?.mustEats ?? [])
   );
+  const [archivedMustEats, setArchivedMustEats] = useState<MapMustEat[]>(EMPTY_ARCHIVE);
   const [categories, setCategories] = useState<CategoryDef[]>(initialMapData?.categories ?? []);
   const [totalCount, setTotalCount] = useState(initialMapData?.totalCount ?? 0);
   // Nie aus dem SSR-Anon-View: der kennt kein Konto.
@@ -171,7 +182,8 @@ export function useMapData({ uid, authLoading, firebaseUid, initialMapData }: Us
           const token = await auth.currentUser.getIdToken();
           headers['Authorization'] = `Bearer ${token}`;
         }
-        const r = await fetch('/api/map-data', { headers });
+        const url = includeAlbum && uid ? '/api/map-data?album=1' : '/api/map-data';
+        const r = await fetch(url, { headers });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const json = await r.json();
         if (fetchUidRef.current !== uid || appliedReqRef.current > reqId) return;
@@ -187,6 +199,7 @@ export function useMapData({ uid, authLoading, firebaseUid, initialMapData }: Us
         setRestaurants(next.restaurants);
         setHasFetchedRestaurants(true);
         setMustEats(sortByCardNumber(next.mustEats));
+        setArchivedMustEats(json.archivedMustEats ?? EMPTY_ARCHIVE);
         setCategories(next.categories);
         setTotalCount(next.totalCount);
         setFullCatalog(next.fullCatalog === true);
@@ -201,7 +214,7 @@ export function useMapData({ uid, authLoading, firebaseUid, initialMapData }: Us
         if (latestReqRef.current === reqId) setLoading(false);
       }
     })();
-  }, [fetchUid, tick]);
+  }, [fetchUid, tick, includeAlbum]);
 
   /* The hourly ID-token refresh runs the auth sync again for the same account.
      `fetchUid` does not change then, so refetch here: the response renews the
@@ -258,6 +271,7 @@ export function useMapData({ uid, authLoading, firebaseUid, initialMapData }: Us
     restaurants,
     hasFetchedRestaurants,
     mustEats: visible.mustEats,
+    archivedMustEats: !authLoading && uid && dataUid === uid ? archivedMustEats : EMPTY_ARCHIVE,
     categories,
     totalCount,
     fullCatalog,

@@ -54,6 +54,7 @@ vi.mock('@/lib/map', () => ({
     restaurants: state.restaurants,
     hasFetchedRestaurants: state.hasFetchedRestaurants,
     mustEats: [],
+    archivedMustEats: [],
     revealedMustEatIds: new Set<string>(),
     loading: state.mapLoading,
     error: state.mapError,

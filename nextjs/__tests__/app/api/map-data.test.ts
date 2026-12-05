@@ -4,6 +4,8 @@ vi.mock('@/lib/map/cached-sanity', () => ({
   getCachedMapData: vi.fn(),
 }))
 
+vi.mock('@/lib/must-eat/archive.server', () => ({ getCollectedArchivedMustEats: vi.fn() }))
+
 vi.mock('@/lib/must-eat/private-store', () => ({
   hydrateAuthorizedMustEats: vi.fn(async (mustEats: unknown[]) => mustEats),
 }))
@@ -31,18 +33,20 @@ vi.mock('@/lib/firebase/admin', () => ({
 
 vi.mock('@/lib/firebase/unlockedMustEats.server', () => ({
   getUnlockedMustEatIds: vi.fn().mockResolvedValue(new Set<string>()),
+  getUnlockedMustEatDates: vi.fn().mockResolvedValue(new Map<string, number>()),
 }))
 
 import { GET } from '@/app/api/map-data/route'
 import { getCachedMapData } from '@/lib/map/cached-sanity'
+import { getCollectedArchivedMustEats } from '@/lib/must-eat/archive.server'
 import { resolveEntitlements } from '@/lib/firebase/entitlements'
 import { getUnlockedMustEatIds } from '@/lib/firebase/unlockedMustEats.server'
 import { REVEALED_TARGET } from '@/lib/map/revealed-must-eats'
 
-function mkReq(token: string | null = null): Request {
+function mkReq(token: string | null = null, query = ''): Request {
   const headers = new Headers()
   if (token) headers.set('authorization', `Bearer ${token}`)
-  return new Request('https://example.com/api/map-data', { headers })
+  return new Request('https://example.com/api/map-data' + query, { headers })
 }
 
 function mkRestaurant(id: string, opts: Partial<{ categories: { slug: string }[] }> = {}) {
@@ -67,6 +71,8 @@ const baseEnt = {
   hasAllBerlin: false,
   categorySlugs: new Set<string>(),
   mustEatIds: new Set<string>(),
+  cardGrantedAt: new Map(),
+  packGrantedAt: new Map(),
 }
 
 beforeEach(() => {
@@ -287,5 +293,30 @@ describe('/api/map-data — welche Karten offen liegen', () => {
 
     await GET(mkReq(null))
     expect(getUnlockedMustEatIds).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('/api/map-data — Archiv im Profil', () => {
+  it('liefert Archivkarten nur im authentifizierten Albumabruf', async () => {
+    const archived = { ...mkMustEat('archived', 'closed'), archived: true } as const
+    vi.mocked(getCachedMapData).mockResolvedValue({ restaurants: [], mustEats: [], categories: [] })
+    vi.mocked(resolveEntitlements).mockResolvedValue(baseEnt)
+    vi.mocked(getCollectedArchivedMustEats).mockResolvedValue([archived as any])
+
+    const map = await (await GET(mkReq('valid-token'))).json()
+    const anonymousAlbum = await (await GET(mkReq(null, '?album=1'))).json()
+    expect(map).not.toHaveProperty('archivedMustEats')
+    expect(anonymousAlbum).not.toHaveProperty('archivedMustEats')
+    expect(getCollectedArchivedMustEats).not.toHaveBeenCalled()
+
+    const response = await GET(mkReq('valid-token', '?album=1'))
+    expect(getCachedMapData).toHaveBeenLastCalledWith({ forGrant: true })
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(await response.json()).toMatchObject({
+      restaurants: [],
+      mustEats: [],
+      archivedMustEats: [archived],
+    })
   })
 })

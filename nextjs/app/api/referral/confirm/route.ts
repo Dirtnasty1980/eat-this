@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
   try {
     const [{ restaurants: all, mustEats: allMustEats }, inviterEnt, inviterUnlocked, friendEnt] =
       await Promise.all([
-        getCachedMapData(),
+        getCachedMapData({ forGrant: true }),
         resolveEntitlements(inviterUid, inviterIdentity),
         getUnlockedMustEatIds(inviterUid),
         resolveEntitlements(friendUid),
