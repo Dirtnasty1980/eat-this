@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { TEMPLATE_REVISED } from '@/lib/constants';
+import { SITE_URL, TEMPLATE_REVISED } from '@/lib/constants';
 
 // Answer each of the four Sanity reads by its document type.
 vi.mock('@/lib/sanity-read', () => ({
@@ -36,5 +36,18 @@ describe('sitemapEntries – spots', () => {
 
   it('takes the revision over the creation when it is later', async () => {
     expect(await lastmodOf('/restaurant/young-rewritten')).toBe('2026-11-16');
+  });
+});
+
+describe('sitemapEntries – Must Eats', () => {
+  it('lists both languages once with reciprocal alternates', async () => {
+    const de = `${SITE_URL}/must-eats`;
+    const en = `${SITE_URL}/en/must-eats`;
+    const entries = (await sitemapEntries()).filter(({ url }) => url === de || url === en);
+
+    expect(entries.map(({ url }) => url)).toEqual([de, en]);
+    for (const { alternates } of entries) {
+      expect(alternates).toEqual({ de, en, 'x-default': de });
+    }
   });
 });

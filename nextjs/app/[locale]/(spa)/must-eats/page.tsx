@@ -30,7 +30,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: copy.title,
     description: copy.description,
-    robots: 'noindex,follow',
     alternates,
     openGraph: {
       title: copy.title,
