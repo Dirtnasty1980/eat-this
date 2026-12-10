@@ -87,6 +87,7 @@ export async function sendMagicLinkEmail(params: {
   locale: MailLocale;
   /** Stable logical-send key for retry-safe trusted callers. */
   idempotencyKey?: string;
+  purchase?: boolean;
 }): Promise<SendMagicLinkResult> {
   const { email, continueUrl, appUrl, locale, idempotencyKey } = params;
 
@@ -109,12 +110,16 @@ export async function sendMagicLinkEmail(params: {
   // above the fold, no artwork); only a new address gets the product pitch.
   // `getUserByEmail` throws `auth/user-not-found` for a brand-new email — treat
   // that (or any error) as new.
-  let returning = false;
-  try {
-    await getAdminAuth().getUserByEmail(email);
-    returning = true;
-  } catch {
-    returning = false;
+  // A guest purchase always gets the transactional mail, even before a
+  // Firebase profile exists.
+  let returning = params.purchase === true;
+  if (!returning) {
+    try {
+      await getAdminAuth().getUserByEmail(email);
+      returning = true;
+    } catch {
+      returning = false;
+    }
   }
 
   const resendKey = process.env.RESEND_API_KEY;

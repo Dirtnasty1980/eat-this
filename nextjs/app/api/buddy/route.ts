@@ -1,7 +1,8 @@
+import { readBody } from '@/lib/http/readBody';
 import { createHash } from 'node:crypto';
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
-import { checkWindowedRateLimit } from '@/lib/rateLimit';
+import { allowBurst, checkWindowedRateLimit } from '@/lib/rateLimit';
 import {
   sessionLimitsFromEnv,
   ipLimitsFromEnv,
@@ -55,6 +56,7 @@ function parseBody(body: unknown):
       return { ok: false };
     messages.push({ role, content: content.slice(0, MAX_CONTENT) });
   }
+  if (messages.at(-1)?.role !== 'user' || !messages.at(-1)?.content.trim()) return { ok: false };
   const locale: Locale = b.locale === 'en' ? 'en' : 'de';
   let geo: { lat: number; lng: number } | undefined;
   if (typeof b.geo === 'object' && b.geo !== null) {
@@ -129,7 +131,7 @@ function clientIpHash(request: Request): string | null {
     request.headers.get('x-forwarded-for'),
     request.headers.get('x-real-ip')
   );
-  if (!ip) return null;
+  if (!ip && process.env.NODE_ENV !== 'production') return null;
   const salt = process.env.BUDDY_IP_SALT;
   if (!salt) {
     if (process.env.NODE_ENV === 'production') {
@@ -138,15 +140,21 @@ function clientIpHash(request: Request): string | null {
     return createHash('sha256').update(`${ip}:eat-this-buddy-dev`).digest('hex').slice(0, 40);
   }
   return createHash('sha256')
-    .update(ip + salt)
+    .update((ip ?? 'unknown') + salt)
     .digest('hex')
     .slice(0, 40);
 }
 
 export async function POST(request: Request) {
+  const ipHash = clientIpHash(request);
+  if (ipHash && !allowBurst('buddy:' + ipHash, Math.max(10, ipLimitsFromEnv().perMinute * 2))) {
+    return NextResponse.json({ error: 'rate_limited', reason: 'per_minute' }, { status: 429 });
+  }
   let raw: unknown;
   try {
-    raw = await request.json();
+    const body = await readBody(request, 128 * 1024);
+    if (body === null) return new Response(null, { status: 413 });
+    raw = JSON.parse(body);
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
   }
@@ -155,7 +163,6 @@ export async function POST(request: Request) {
 
   // IP limit first (the real abuse guard — sessionId is client-controlled),
   // then the per-session limit. Either tripping returns 429 before any LLM work.
-  const ipHash = clientIpHash(request);
   if (ipHash) {
     // `deny`: jede durchgelassene Anfrage kostet Anthropic-Tokens.
     const ipLimit = await checkWindowedRateLimit(`buddy:ip:${ipHash}`, ipLimitsFromEnv(), 'deny');

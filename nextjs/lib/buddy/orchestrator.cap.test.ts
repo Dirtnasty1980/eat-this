@@ -147,6 +147,21 @@ describe('Deckel für search_spots pro Runde', () => {
     expect(toolResultsIn(seen[1]).every((r) => !r.is_error)).toBe(true);
   });
 
+  it('limits repeated article and saved-list calls even within one model turn', async () => {
+    let articles = 0;
+    let saved = 0;
+    const calls = Array.from({ length: 10 }, (_, i) => ({
+      id: String(i), name: i % 2 ? 'search_articles' : 'list_saved_spots', input: { query: 'pizza' },
+    }));
+    const { seen } = await run([turnOf(calls), turnOf()], {
+      searchArticles: async () => { articles++; return []; },
+      listSavedSpots: async () => { saved++; return []; },
+    });
+    expect(articles).toBe(3);
+    expect(saved).toBe(1);
+    expect(toolResultsIn(seen[1]).filter((result) => result.is_error)).toHaveLength(6);
+  });
+
   it('lässt eine normale Frage mit einer Suche unberührt', async () => {
     const { spotCalls, seen } = await run([turnOf(searches('s', 1)), turnOf()]);
 

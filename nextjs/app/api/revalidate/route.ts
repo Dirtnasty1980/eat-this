@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextRequest, NextResponse } from 'next/server';
 import { envNumber } from '@/lib/env';
 import { revalidateTag, revalidatePath } from 'next/cache';
@@ -83,8 +84,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'secret_missing' }, { status: 500 });
   }
 
-  const rawBody = await req.text();
   const sig = req.headers.get('sanity-webhook-signature');
+  if (!sig) return NextResponse.json({ error: 'invalid_signature' }, { status: 401 });
+  const rawBody = await readBody(req, 1024 * 1024);
+  if (rawBody === null) return new Response(null, { status: 413 });
 
   if (!isValidSanitySignature(rawBody, sig, secret)) {
     return NextResponse.json({ error: 'invalid_signature' }, { status: 401 });

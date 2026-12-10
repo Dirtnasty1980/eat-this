@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   refundsCreate: vi.fn(),
   assembleAndWriteEntitlement: vi.fn(),
   markGuestMagicLinkSent: vi.fn(),
-  findOrCreateUserByEmail: vi.fn(),
+  verifiedGuestUid: vi.fn(),
   sendMagicLinkEmail: vi.fn(),
   captureMessage: vi.fn(),
   captureException: vi.fn(),
@@ -30,8 +30,10 @@ vi.mock('../../../lib/stripe-session', async (importOriginal) => {
 
 vi.mock('../../../lib/stripe-fulfill', () => ({
   assembleAndWriteEntitlement: mocks.assembleAndWriteEntitlement,
-  findOrCreateUserByEmail: mocks.findOrCreateUserByEmail,
   markGuestMagicLinkSent: mocks.markGuestMagicLinkSent,
+}))
+vi.mock('../../../lib/guest-packs', () => ({
+  verifiedGuestUid: mocks.verifiedGuestUid,
 }))
 
 vi.mock('../../../lib/stripe-revoke', () => ({
@@ -98,7 +100,7 @@ beforeEach(() => {
   mocks.captureException.mockReset()
   mocks.revokeEntitlement.mockReset()
   mocks.revokeEntitlement.mockResolvedValue('revoked')
-  mocks.findOrCreateUserByEmail.mockReset()
+  mocks.verifiedGuestUid.mockReset()
   mocks.sendMagicLinkEmail.mockReset()
   mocks.sendMagicLinkEmail.mockResolvedValue({ ok: true })
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_xxx'
@@ -209,7 +211,7 @@ describe('/api/stripe/webhook', () => {
     mocks.retrieveVerified.mockResolvedValueOnce(verifiedSession({
       id: 'cs_guest_retry', mode: 'guest', uid: null, email: 'guest@example.com',
     }))
-    mocks.findOrCreateUserByEmail.mockResolvedValueOnce('guest-uid')
+    mocks.verifiedGuestUid.mockResolvedValueOnce('guest-uid')
     mocks.assembleAndWriteEntitlement.mockResolvedValueOnce({
       status: 'exists',
       existingPackId: 'category-pizza',
@@ -227,7 +229,7 @@ describe('/api/stripe/webhook', () => {
     mocks.retrieveVerified.mockResolvedValueOnce(verifiedSession({
       id: 'cs_guest_retry', mode: 'guest', uid: null, email: 'guest@example.com',
     }))
-    mocks.findOrCreateUserByEmail.mockResolvedValueOnce('guest-uid')
+    mocks.verifiedGuestUid.mockResolvedValueOnce('guest-uid')
     mocks.assembleAndWriteEntitlement.mockResolvedValueOnce({
       status: 'exists',
       existingPackId: 'category-pizza',
@@ -309,7 +311,7 @@ describe('/api/stripe/webhook', () => {
       id: 'cs_guest', mode: 'guest', uid: null,
       email: 'guest@example.com', locale: 'en',
     }))
-    mocks.findOrCreateUserByEmail.mockResolvedValueOnce('guest-uid')
+    mocks.verifiedGuestUid.mockResolvedValueOnce('guest-uid')
     let finishSend: (() => void) | undefined
     mocks.sendMagicLinkEmail.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -332,6 +334,7 @@ describe('/api/stripe/webhook', () => {
       email: 'guest@example.com',
       continueUrl: 'https://trusted.example/en/profile',
       appUrl: 'https://trusted.example',
+      purchase: true,
       locale: 'en',
       idempotencyKey: 'stripe-guest-magic-link/cs_guest',
     })
@@ -342,12 +345,25 @@ describe('/api/stripe/webhook', () => {
     })
   })
 
+  it('reserves an unverified guest purchase by mailbox, without granting the registered uid', async () => {
+    mocks.constructEvent.mockReturnValueOnce(event('cs_pending'))
+    mocks.retrieveVerified.mockResolvedValueOnce(verifiedSession({
+      id: 'cs_pending', mode: 'guest', uid: null, email: 'guest@example.com',
+    }))
+    mocks.verifiedGuestUid.mockResolvedValueOnce(null)
+    expect((await POST(makeReq('raw', 'sig'))).status).toBe(200)
+    const order = { uid: null, pendingEmail: 'guest@example.com', packId: 'category-pizza', stripeSessionId: 'cs_pending' }
+    expect(mocks.assembleAndWriteEntitlement).toHaveBeenCalledWith(order)
+    expect(mocks.markGuestMagicLinkSent).toHaveBeenCalledWith(order)
+    expect(mocks.sendMagicLinkEmail).toHaveBeenCalledOnce()
+  })
+
   it('returns 500 and leaves the guest outbox pending when email delivery fails', async () => {
     mocks.constructEvent.mockReturnValueOnce(event('cs_guest_fail'))
     mocks.retrieveVerified.mockResolvedValueOnce(verifiedSession({
       id: 'cs_guest_fail', mode: 'guest', uid: null, email: 'guest@example.com',
     }))
-    mocks.findOrCreateUserByEmail.mockResolvedValueOnce('guest-uid')
+    mocks.verifiedGuestUid.mockResolvedValueOnce('guest-uid')
     mocks.sendMagicLinkEmail.mockResolvedValueOnce({ ok: false, error: 'send-failed' })
 
     const res = await POST(makeReq('raw', 'sig'))

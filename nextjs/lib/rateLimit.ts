@@ -58,8 +58,7 @@ async function consumeRateLimit(
   });
 }
 
-// Stand-in while Firestore cannot count: the same window, kept per instance.
-// Bounded, so an outage cannot grow it without limit.
+// Bounded per-instance counters for burst protection and Firestore outages.
 const MEMORY_KEYS_MAX = 5_000;
 const memoryWindows = new Map<string, WindowDoc & { windowMs: number }>();
 
@@ -88,6 +87,12 @@ function consumeMemoryRateLimit(
     }
   }
   return true;
+}
+
+// An inexpensive first pass for repeated requests from the same source.
+// Separate keys keep an outage from counting locally admitted requests twice.
+export function allowBurst(key: string, maxPerMinute: number): boolean {
+  return consumeMemoryRateLimit('burst:' + key, maxPerMinute, 60_000, Date.now());
 }
 
 /**
@@ -216,6 +221,8 @@ export async function checkWindowedRateLimitBatch(
           ? (data as RateLimitState)
           : null;
       const decision = evaluateRateLimit(now, prev, limits, count);
+      // Rejected attempts cost no write and do not drain the daily budget.
+      if (!decision.allowed) return decision;
       // Expires one full day after the day bucket opened.
       tx.set(ref, {
         ...decision.state,

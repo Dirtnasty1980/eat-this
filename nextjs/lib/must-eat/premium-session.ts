@@ -34,7 +34,7 @@ export async function readPremiumSessionUid(
   if (!sessionCookie) return null;
   try {
     const decoded = await getAdminAuth().verifySessionCookie(sessionCookie, true);
-    return decoded.uid;
+    return decoded.email_verified === true || decoded.admin === true ? decoded.uid : null;
   } catch {
     return null;
   }

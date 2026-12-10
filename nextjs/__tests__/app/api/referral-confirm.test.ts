@@ -93,11 +93,11 @@ function primeHappyPath() {
   });
   vi.mocked(resolveEntitlements).mockResolvedValue(EMPTY_ENT);
   vi.mocked(composeAccountSurface).mockResolvedValue(surfaceWith(['me-public']) as any);
-  mockVerifyIdToken.mockResolvedValue({ uid: FRIEND });
+  mockVerifyIdToken.mockResolvedValue({ uid: FRIEND, email_verified: true });
   mockGetUser.mockImplementation(async (uid: string) =>
     uid === FRIEND
-      ? { email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } }
-      : { email: 'inviter@x.com', metadata: { creationTime: new Date().toISOString() } }
+      ? { emailVerified: true, email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } }
+      : { emailVerified: true, email: 'inviter@x.com', metadata: { creationTime: new Date().toISOString() } }
   );
   mockTransactionGet.mockResolvedValue({ exists: false, data: () => undefined, docs: [] });
   mockRunTransaction.mockImplementation(async (fn) =>
@@ -135,6 +135,22 @@ describe('/api/referral/confirm', () => {
     expect(res.cookies.get('pending_referrer')?.value).toBe('');
   });
 
+  it('denies a fresh unverified account before awarding either side', async () => {
+    primeHappyPath();
+    mockVerifyIdToken.mockResolvedValueOnce({ uid: FRIEND, email_verified: false });
+    await POST(mkReq(INVITER));
+    expect(mockGetUser).not.toHaveBeenCalled();
+    expect(mockRunTransaction).not.toHaveBeenCalled();
+  });
+
+  it('denies an unverified inviter', async () => {
+    primeHappyPath();
+    mockGetUser.mockResolvedValueOnce({ emailVerified: true, email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } })
+      .mockResolvedValueOnce({ emailVerified: false, email: 'other@x.com' });
+    await POST(mkReq(INVITER));
+    expect(mockRunTransaction).not.toHaveBeenCalled();
+  });
+
   it('first award starts the inviter counter at 1', async () => {
     primeHappyPath();
     await POST(mkReq(INVITER));
@@ -160,10 +176,10 @@ describe('/api/referral/confirm', () => {
     mockGetUser.mockImplementation(async (uid: string) =>
       uid === FRIEND
         ? {
-            email: 'friend@x.com',
+            emailVerified: true, email: 'friend@x.com',
             metadata: { creationTime: new Date(Date.now() - ms).toISOString() },
           }
-        : { email: 'inviter@x.com', metadata: { creationTime: new Date().toISOString() } }
+        : { emailVerified: true, email: 'inviter@x.com', metadata: { creationTime: new Date().toISOString() } }
     );
   }
 
@@ -248,7 +264,7 @@ describe('/api/referral/confirm', () => {
   it('self-referral by email (different uid, same email) → no write, clears cookie', async () => {
     primeHappyPath();
     mockGetUser.mockImplementation(async () => ({
-      email: 'same@x.com',
+      emailVerified: true, email: 'same@x.com',
       metadata: { creationTime: new Date().toISOString() },
     }));
     const res = await POST(mkReq(INVITER));
@@ -261,7 +277,7 @@ describe('/api/referral/confirm', () => {
     mockGetUser.mockImplementation(async (uid: string) => {
       if (uid === INVITER)
         throw Object.assign(new Error('user not found'), { code: 'auth/user-not-found' });
-      return { email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } };
+      return { emailVerified: true, email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } };
     });
     const res = await POST(mkReq(INVITER));
     expect(mockTransactionSet).not.toHaveBeenCalled();
@@ -318,7 +334,7 @@ it('keeps the invitation retryable when inviter lookup fails temporarily', async
   primeHappyPath();
   mockGetUser.mockImplementation(async (uid) => {
     if (uid === INVITER) throw new Error('service unavailable');
-    return { email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } };
+    return { emailVerified: true, email: 'friend@x.com', metadata: { creationTime: new Date().toISOString() } };
   });
   const res = await POST(mkReq(INVITER));
   expect(res.status).toBe(503);

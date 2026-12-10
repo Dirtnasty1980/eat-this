@@ -4,9 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   retrieveVerified: vi.fn(),
+  allowed: vi.fn(),
   analytics: vi.fn(() => null),
 }))
 
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+vi.mock('@/lib/rateLimit', () => ({ checkRateLimit: mocks.allowed }))
 vi.mock('next-intl/server', () => ({ setRequestLocale: vi.fn() }))
 vi.mock('../../i18n/navigation', () => ({
   Link: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -31,6 +34,7 @@ async function render(searchParams: Record<string, string> = {}, locale = 'de') 
 }
 
 beforeEach(() => {
+  mocks.allowed.mockReset().mockResolvedValue(true)
   mocks.retrieveVerified.mockReset()
   mocks.analytics.mockClear()
 })
@@ -39,7 +43,7 @@ describe('checkout success page', () => {
   it('renders and tracks only catalog-verified paid session values', async () => {
     mocks.retrieveVerified.mockResolvedValueOnce({
       session: {
-        id: 'cs_verified', payment_status: 'paid', amount_total: 299,
+        id: 'cs_test_verified1234567890123456', payment_status: 'paid', amount_total: 299,
         customer_details: { email: 'buyer@example.com' },
       },
       pack: { packId: 'category-pizza', displayName: 'Pizza' },
@@ -48,7 +52,7 @@ describe('checkout success page', () => {
       uid: null,
     })
 
-    const html = await render({ session_id: 'cs_verified', pack: 'all-berlin' })
+    const html = await render({ session_id: 'cs_test_verified1234567890123456', pack: 'all-berlin' })
 
     expect(html).toContain('Zahlung bestätigt')
     expect(html).toContain('Pizza Pack')
@@ -56,7 +60,7 @@ describe('checkout success page', () => {
     expect(html).toContain('bu•••@example.com')
     expect(html).not.toContain('All Berlin')
     expect(mocks.analytics).toHaveBeenCalledWith({
-      transactionId: 'cs_verified',
+      transactionId: 'cs_test_verified1234567890123456',
       packId: 'category-pizza',
       packName: 'Pizza',
       amountCents: 299,
@@ -68,14 +72,14 @@ describe('checkout success page', () => {
     ['en', 'in your collection once your purchase has been processed'],
   ])('explains when a paid pack reaches the collection (%s)', async (locale, expected) => {
     mocks.retrieveVerified.mockResolvedValueOnce({
-      session: { id: 'cs_paid', payment_status: 'paid', amount_total: 299 },
+      session: { id: 'cs_test_paid1234567890123456', payment_status: 'paid', amount_total: 299 },
       pack: { packId: 'category-pizza', displayName: 'Pizza' },
       mode: 'auth',
       locale,
       uid: 'u1',
     })
 
-    const html = await render({ session_id: 'cs_paid' }, locale)
+    const html = await render({ session_id: 'cs_test_paid1234567890123456' }, locale)
 
     expect(html).toContain(expected)
   })
@@ -95,14 +99,14 @@ describe('checkout success page', () => {
     },
   ])('shows a pending state and emits no purchase event while unpaid ($locale)', async ({ locale, pending, paid, copy }) => {
     mocks.retrieveVerified.mockResolvedValueOnce({
-      session: { id: 'cs_pending', payment_status: 'unpaid', amount_total: 299 },
+      session: { id: 'cs_test_pending1234567890123456', payment_status: 'unpaid', amount_total: 299 },
       pack: { packId: 'category-pizza', displayName: 'Pizza' },
       mode: 'auth',
       locale,
       uid: 'u1',
     })
 
-    const html = await render({ session_id: 'cs_pending' }, locale)
+    const html = await render({ session_id: 'cs_test_pending1234567890123456' }, locale)
 
     expect(html).toContain(pending)
     expect(html).toContain(copy)
@@ -110,11 +114,18 @@ describe('checkout success page', () => {
     expect(mocks.analytics).not.toHaveBeenCalled()
   })
 
+  it('does not query Stripe if the lookup limit is exhausted', async () => {
+    mocks.allowed.mockResolvedValueOnce(false)
+    await render({ session_id: 'cs_live_1234567890123456' })
+    expect(mocks.retrieveVerified).not.toHaveBeenCalled()
+  })
+
   it('shows an invalid state and ignores an attacker-controlled pack query', async () => {
     mocks.retrieveVerified.mockRejectedValueOnce(new Error('not found'))
 
     const html = await render({ session_id: 'fake', pack: 'all-berlin' }, 'en')
 
+    expect(mocks.retrieveVerified).not.toHaveBeenCalled()
     expect(html).toContain('Purchase not found')
     expect(html).not.toContain('All Berlin')
     expect(mocks.analytics).not.toHaveBeenCalled()

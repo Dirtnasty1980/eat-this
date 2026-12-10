@@ -1,6 +1,8 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { getAdminFirestore } from '@/lib/firebase/admin';
+import { claimGuestPacks } from '@/lib/guest-packs';
 import { verifyBearer } from '@/lib/firebase/bearerAuth';
 import { getStripe } from '@/lib/stripe';
 import { resolvePriceId } from '@/lib/stripe-price';
@@ -27,8 +29,7 @@ interface Body {
 //   - authed:  Bearer token → uid + email known, already-owned check, success
 //              page lands on /checkout/success (same as guests).
 //   - guest:   no Bearer → Stripe collects email on the Hosted Checkout
-//              page itself, the webhook later resolves email → uid via
-//              findOrCreateUserByEmail and mails a magic-link.
+//              page. Unclaimed purchases wait for mailbox verification.
 export async function POST(req: Request) {
   const auth = await verifyBearer(req);
   if (auth.status === 'invalid') {
@@ -37,16 +38,22 @@ export async function POST(req: Request) {
   const uid = auth.status === 'ok' ? auth.uid : null;
   const email = auth.status === 'ok' ? auth.email : null;
 
-  const body = (await req.json().catch(() => ({}))) as Body;
-  if (!body.packId) return NextResponse.json({ error: 'missing_packId' }, { status: 400 });
+  const raw = await readBody(req, 2048);
+  if (raw === null) return new Response(null, { status: 413 });
+  let body: Body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
+  if (typeof body?.packId !== 'string' || !body.packId) return NextResponse.json({ error: 'missing_packId' }, { status: 400 });
   const pack = getPack(body.packId);
   if (!pack) return NextResponse.json({ error: 'unknown_packId' }, { status: 400 });
   const requestedLocale = body.locale === 'en' ? 'en' : 'de';
 
   // Guests have no account to hang a limit on, so every request would open a
   // new Stripe session. An account needs none: its parallel requests collapse
-  // onto one checkout attempt below. Fails open, because a purchase must not
-  // depend on the limiter being reachable.
+  // onto one checkout attempt below. A Firestore outage falls back to local limits.
   if (
     !uid &&
     !(await checkRateLimit(
@@ -72,8 +79,14 @@ export async function POST(req: Request) {
   // Already-owned check only applies to logged-in users. Stripe collects a
   // guest's email after this request, so the webhook performs the authoritative
   // coverage check and automatically refunds a duplicate paid session.
-  if (uid) {
-    const userEnts = getAdminFirestore().collection('users').doc(uid).collection('entitlements');
+  if (auth.status === 'ok') {
+    // Checkout can race the browser's session setup after a guest purchase.
+    try {
+      await claimGuestPacks(auth.uid, auth.identity);
+    } catch {
+      return NextResponse.json({ error: 'checkout_unavailable' }, { status: 503 });
+    }
+    const userEnts = getAdminFirestore().collection('users').doc(auth.uid).collection('entitlements');
     const [literalSnap, allBerlinSnap] = await Promise.all([
       userEnts.doc(pack.packId).get(),
       pack.type === 'category'

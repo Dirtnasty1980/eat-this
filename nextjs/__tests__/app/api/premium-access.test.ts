@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   setSession: vi.fn(),
 }))
 
+vi.mock('@/lib/guest-packs', () => ({ claimGuestPacks: vi.fn() }))
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminAuth: () => ({ verifyIdToken: mocks.verifyIdToken }),
 }))
@@ -26,7 +27,7 @@ import { DELETE, POST } from '@/app/api/auth/premium-access/route'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.verifyIdToken.mockResolvedValue({ uid: 'user-1' })
+  mocks.verifyIdToken.mockResolvedValue({ email_verified: true, uid: 'user-1' })
   mocks.setSession.mockResolvedValue(undefined)
 })
 

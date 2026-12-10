@@ -7,6 +7,7 @@ vi.mock('@sentry/nextjs', () => ({
 
 const mocks = vi.hoisted(() => ({
   verifyIdToken:    vi.fn(),
+  claimGuestPacks:  vi.fn(),
   sessionsCreate:   vi.fn(),
   entitlementDocs:  new Map<string, { exists: boolean }>(),
   reserveAttempt:   vi.fn(),
@@ -14,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   packContents:     vi.fn(),
   checkRateLimit:   vi.fn(),
 }))
+
+vi.mock('@/lib/guest-packs', () => ({ claimGuestPacks: mocks.claimGuestPacks }))
 
 vi.mock('../../../lib/firebase/admin', () => ({
   getAdminAuth: () => ({ verifyIdToken: mocks.verifyIdToken }),
@@ -61,6 +64,7 @@ function makeReq(body: any, token: string | null) {
 
 beforeEach(() => {
   mocks.verifyIdToken.mockReset()
+  mocks.claimGuestPacks.mockReset()
   mocks.sessionsCreate.mockReset()
   mocks.sessionsCreate.mockResolvedValue({ id: 'cs_test', url: 'https://checkout.stripe.com/test' })
   mocks.reserveAttempt.mockReset()
@@ -110,10 +114,19 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('does not count signed-in checkouts against the guest limit', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))
     expect(res.status).toBe(200)
     expect(mocks.checkRateLimit).not.toHaveBeenCalled()
+  })
+
+  it('checks pending guest orders before charging the same user again', async () => {
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
+    mocks.claimGuestPacks.mockImplementationOnce(() => mocks.entitlementDocs.set('all-berlin', { exists: true }))
+    const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))
+    expect(res.status).toBe(409)
+    expect(mocks.claimGuestPacks).toHaveBeenCalledWith('u1', expect.objectContaining({ email: 'u@x.com', emailVerified: true }))
+    expect(mocks.sessionsCreate).not.toHaveBeenCalled()
   })
 
   it('returns 401 when token is invalid', async () => {
@@ -122,8 +135,13 @@ describe('/api/stripe/checkout', () => {
     expect(res.status).toBe(401)
   })
 
+  it.each([{ packId: '__proto__' }, { packId: 'constructor' }, { packId: ['all-berlin'] }])('rejects malformed pack keys before contacting Stripe (%j)', async ({ packId }) => {
+    expect((await POST(makeReq({ packId }, null))).status).toBe(400)
+    expect(mocks.sessionsCreate).not.toHaveBeenCalled()
+  })
+
   it('returns 400 for unknown packId', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     const res = await POST(makeReq({ packId: 'not-real' }, 'good'))
     expect(res.status).toBe(400)
   })
@@ -152,7 +170,7 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('returns 409 when entitlement already exists', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     mocks.entitlementDocs.set('category-pizza', { exists: true })
     const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))
     expect(res.status).toBe(409)
@@ -160,7 +178,7 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('returns 409 for a category pack when all-berlin already owned', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     mocks.entitlementDocs.set('all-berlin', { exists: true })
     const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))
     expect(res.status).toBe(409)
@@ -168,14 +186,14 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('does NOT check all-berlin when the requested pack IS all-berlin (no implicit-self-ownership cross-check)', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     // No entitlement docs set → all-berlin purchase proceeds normally
     const res = await POST(makeReq({ packId: 'all-berlin' }, 'good'))
     expect(res.status).toBe(200)
   })
 
   it('returns 200 + url on success', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))
     expect(res.status).toBe(200)
     const json = await res.json()
@@ -213,7 +231,7 @@ describe('/api/stripe/checkout', () => {
       ['all-berlin', 'de', '/packs'],
       ['all-berlin', 'en', '/en/packs'],
     ])('returns %s in %s to %s', async (packId, locale, expectedPath) => {
-      mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+      mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
       const res = await POST(makeReq({ packId, locale, cancelUrl: 'https://elsewhere.example' }, token))
 
       expect(res.status).toBe(200)
@@ -222,7 +240,7 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('retries with identical Stripe parameters after a language change', async () => {
-    mocks.verifyIdToken.mockResolvedValue({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValue({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     mocks.reserveAttempt.mockResolvedValue({
       kind: 'create', attemptId: 'attempt-1', expiresAtSeconds: 2_000_000_000, locale: 'en',
     })
@@ -243,7 +261,7 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('does not start another checkout while a pending attempt has no stored locale', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     mocks.reserveAttempt.mockResolvedValueOnce({ kind: 'pending' })
 
     const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))
@@ -254,7 +272,7 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('reuses the active Checkout URL for parallel signed-in requests', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     mocks.reserveAttempt.mockResolvedValueOnce({
       kind: 'reuse', url: 'https://checkout.stripe.com/existing',
     })
@@ -268,7 +286,7 @@ describe('/api/stripe/checkout', () => {
   })
 
   it('returns a generic error when Stripe session creation fails', async () => {
-    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email: 'u@x.com' })
+    mocks.verifyIdToken.mockResolvedValueOnce({ email_verified: true, uid: 'u1', email: 'u@x.com' })
     mocks.sessionsCreate.mockRejectedValueOnce(new Error('secret Stripe detail'))
 
     const res = await POST(makeReq({ packId: 'category-pizza' }, 'good'))

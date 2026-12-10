@@ -87,7 +87,7 @@ function req(token: string | null = 'tok', body?: Record<string, unknown>): Requ
 
 beforeEach(() => {
   mocks.verifyIdToken.mockReset();
-  mocks.verifyIdToken.mockResolvedValue({ uid: 'u1', email: 'u@x.com' });
+  mocks.verifyIdToken.mockResolvedValue({ email_verified: true, uid: 'u1', email: 'u@x.com' });
   mocks.docExists = false;
   mocks.created = [];
   mocks.createThrows = null;
@@ -99,6 +99,12 @@ describe('/api/starter-pack', () => {
   it('rejects anonymous callers', async () => {
     const res = await POST(req(null));
     expect(res.status).toBe(401);
+    expect(mocks.created).toHaveLength(0);
+  });
+
+  it('does not issue a starter pack for a password signup without email verification', async () => {
+    mocks.verifyIdToken.mockResolvedValueOnce({ uid: 'u1', email_verified: false });
+    expect((await POST(req())).status).toBe(401);
     expect(mocks.created).toHaveLength(0);
   });
 

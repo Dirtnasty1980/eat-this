@@ -2,6 +2,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function verifiedOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && (request.auth.token.get('email_verified', false) == true
+            || request.auth.token.get('admin', false) == true);
+    }
+
     match /_rateLimits/{doc} {
       allow read, write: if false;
     }
@@ -22,9 +28,8 @@ service cloud.firestore {
     // User profile doc — owner-readable; writes restricted to the avatar
     // field so the client can't bloat the doc with arbitrary fields.
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if request.auth != null
-        && request.auth.uid == uid
+      allow read: if verifiedOwner(uid);
+      allow write: if verifiedOwner(uid)
         && request.resource.data.keys().hasOnly(['avatar', 'onboardedAt'])
         && (!('avatar' in request.resource.data)
             || request.resource.data.avatar == null
@@ -44,10 +49,9 @@ service cloud.firestore {
     // on a note that isn't there, and vice versa. `hasOnly` already keeps
     // everything else out.
     match /users/{uid}/favorites/{restaurantId} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if verifiedOwner(uid);
       allow create, delete: if false;
-      allow update: if request.auth != null
-        && request.auth.uid == uid
+      allow update: if verifiedOwner(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note', 'visited'])
         && (!('note' in request.resource.data)
             || (request.resource.data.note is string
@@ -62,7 +66,7 @@ service cloud.firestore {
     // rate-limit; client-side writes would route around that limit, so they
     // are denied here (the client only ever reads this collection).
     match /users/{uid}/unlockedMustEats/{document=**} {
-      allow read:  if request.auth != null && request.auth.uid == uid;
+      allow read:  if verifiedOwner(uid);
       allow write: if false;
     }
 
@@ -70,7 +74,7 @@ service cloud.firestore {
     // with onSnapshot (ReferralToastListener + MapSection). Writes are
     // server-only via the Admin SDK (/api/referral/confirm).
     match /users/{uid}/referralBonuses/{document=**} {
-      allow read:  if request.auth != null && request.auth.uid == uid;
+      allow read:  if verifiedOwner(uid);
       allow write: if false;
     }
 
@@ -85,7 +89,7 @@ service cloud.firestore {
     // lands a new entitlement doc. Writes are server-only via Admin SDK
     // (/api/stripe/webhook).
     match /users/{uid}/entitlements/{packId} {
-      allow read:  if request.auth != null && request.auth.uid == uid;
+      allow read:  if verifiedOwner(uid);
       allow write: if false;
     }
 

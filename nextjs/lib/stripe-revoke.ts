@@ -2,6 +2,7 @@
 // dispute. The counterpart of lib/stripe-fulfill.ts.
 
 import { getAdminAuth, getAdminFirestore } from './firebase/admin';
+import { pendingPacks } from './guest-packs';
 import { getStripe } from './stripe';
 import { getPack } from './stripe-catalog';
 
@@ -36,16 +37,24 @@ export async function revokeEntitlementForPayment(
   const pack = session ? getPack(session.metadata?.packId ?? '') : null;
   if (!session || !pack) return 'nothing_to_revoke';
 
-  const uid =
-    session.metadata?.uid?.trim() || (await uidForGuestEmail(session.customer_details?.email));
-  if (!uid) return 'nothing_to_revoke';
-
+  const email = session.customer_details?.email;
+  const accountUid = session.metadata?.uid?.trim() || (await uidForGuestEmail(email));
   const db = getAdminFirestore();
-  const ref = db.collection('users').doc(uid).collection('entitlements').doc(pack.packId);
+  const receipt = db.collection('_guestPayments').doc(session.id);
   return db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists || snap.data()?.stripeSessionId !== session.id) return 'nothing_to_revoke';
-    tx.delete(ref);
-    return 'revoked';
+    const payment = await tx.get(receipt);
+    const uid = payment.get('uid') ?? accountUid;
+    const refs = [];
+    if (uid) refs.push(db.collection('users').doc(uid).collection('entitlements').doc(pack.packId));
+    if (!session.metadata?.uid && email) refs.push(pendingPacks(email).doc(pack.packId));
+    const matches = [];
+    for (const ref of refs) {
+      const snap = await tx.get(ref);
+      if (snap.data()?.stripeSessionId === session.id) matches.push(ref);
+    }
+    // A late checkout.session.completed must never recreate a refunded sale.
+    tx.set(receipt, { refunded: true });
+    for (const ref of matches) tx.delete(ref);
+    return matches.length ? 'revoked' : 'nothing_to_revoke';
   });
 }
