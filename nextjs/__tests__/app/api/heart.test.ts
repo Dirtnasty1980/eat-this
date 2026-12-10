@@ -217,3 +217,12 @@ describe('/api/heart', () => {
     expect(mocks.runTransaction).not.toHaveBeenCalled();
   });
 });
+
+it.each([false, true])('rejects oversized JSON before processing (declared length %s)', async (declared) => {
+  const request = new Request('https://example.org/api/heart', {
+    method: 'POST',
+    headers: { authorization: 'Bearer tok', ...(declared ? { 'content-length': '3000' } : {}) },
+    body: JSON.stringify({ padding: 'ä'.repeat(1100) }),
+  });
+  expect((await POST(request)).status).toBe(413);
+});

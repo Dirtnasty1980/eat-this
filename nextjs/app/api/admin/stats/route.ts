@@ -229,6 +229,16 @@ export async function GET(request: Request) {
 
   const db = getAdminFirestore();
   const params = new URL(request.url).searchParams;
+  if (params.get('only') === 'orders') {
+    const [guest, withdrawals, unsent] = await Promise.all([
+      db.collectionGroup('packs').count().get(),
+      db.collection('_withdrawals').where('state', '==', 'open').count().get(),
+      db.collection('_withdrawals').where('mailed', '==', false).count().get(),
+    ]);
+    return NextResponse.json({
+      pendingGuest: guest.data().count, open: withdrawals.data().count, unsent: unsent.data().count,
+    }, { headers: NO_STORE });
+  }
   // Nur die Live-Zahl — das Brett fragt sie jede Minute nach, ohne das ganze
   // Fenster neu zu rechnen.
   if (params.get('only') === 'live') {

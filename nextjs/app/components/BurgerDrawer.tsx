@@ -182,6 +182,7 @@ export default function BurgerDrawer() {
             <div className={styles.legal}>
               <DrawerLink href="/impressum" className={styles.footLink} id="openImpressum">{t('burger.impressum')}</DrawerLink>
               <DrawerLink href="/datenschutz" className={styles.footLink} id="openDatenschutzFromBurger">{t('modals.datenschutz.title')}</DrawerLink>
+              <DrawerLink href="/widerruf" className={styles.footLink} id="openWithdrawal">{lang === 'de' ? 'Vertrag widerrufen' : 'Withdraw from a contract'}</DrawerLink>
               <DrawerLink href="/agb" className={styles.footLink} id="openAgbFromBurger">{t('modals.agb.title')}</DrawerLink>
               <DrawerLink href="/contact" className={styles.footLink} id="openContact">{t('burger.contact')}</DrawerLink>
             </div>

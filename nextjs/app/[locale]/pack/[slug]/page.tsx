@@ -4,7 +4,7 @@ import { PackOwnershipProvider } from '@/app/components/PackOwnership';
 import type { Metadata } from 'next';
 import Image from '@/app/components/SiteImage';
 import { setRequestLocale } from 'next-intl/server';
-import { getPackContents } from '@/lib/sanity.server';
+import { packCoverage } from '@/lib/pack/coverage.server';
 import { categoryArt } from '@/lib/categoryArt';
 import { hreflangAlternates } from '@/lib/seo/metadata';
 import { buildBrandedTitle } from '@/lib/seo/metadata-text';
@@ -62,18 +62,14 @@ export default async function PackDetailPage({ params }: PageProps) {
   const pack = resolvePackByUrlSlug(slug);
   if (!pack || pack.type !== 'category' || !pack.slug) notFound();
   const categorySlug = pack.slug;
-  const packContents = await getPackContents();
+  const coverage = await packCoverage(null);
 
-  /* Ein Pack ohne Karte ist eine leere Schachtel. Die Seite bleibt (die
-     Kategorie kommt ja), der Kaufknopf nicht. Die Zahl selbst steht nirgends:
-     Das Produkt nennt seine Zahlen nicht, sie beantwortet hier nur diese eine
-     Ja/Nein-Frage. */
-  const empty = (packContents.byCategory[categorySlug]?.mustEats ?? 0) === 0;
+  const empty = coverage[pack.packId].total === 0;
   const art = categoryArt(categorySlug);
   const heroName = pack.displayName;
 
   return (
-    <PackOwnershipProvider>
+    <PackOwnershipProvider initial={coverage}>
       <main className={styles.page}>
         <div className={styles.inner}>
           <section className={styles.hero}>

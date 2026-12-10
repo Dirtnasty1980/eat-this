@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextResponse } from 'next/server';
 import { envNumber } from '@/lib/env';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -29,6 +30,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'invalid token' }, { status: 401 });
   }
   const { uid } = auth;
+  const raw = await readBody(req, 2048);
+  if (raw === null) return new Response(null, { status: 413 });
+  let body: HeartBody | null;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
 
   // Per-uid rate limit: a normal user hearts a handful of spots; only a script
   // loops. Generous so it never bites real use.
@@ -46,7 +55,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'rate_limited', reason: limit.reason }, { status: 429 });
   }
 
-  const body = (await req.json().catch(() => null)) as HeartBody | null;
   const restaurantId =
     typeof body?.restaurantId === 'string' &&
     /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(body.restaurantId)

@@ -7,6 +7,7 @@ import styles from './MapMarkers.module.css';
 interface RestaurantMarkerProps {
   restaurant: MapRestaurant;
   isSelected: boolean;
+  tabStop?: boolean;
   onClick: (restaurant: MapRestaurant) => void;
   /** Milliseconds to hold this pin back during the first-load drop-in, or
    *  `null` outside that window — a pin that mounts later (filter change)
@@ -17,6 +18,7 @@ interface RestaurantMarkerProps {
 function RestaurantMarker({
   restaurant,
   isSelected,
+  tabStop,
   onClick,
   enterDelayMs = null,
 }: RestaurantMarkerProps) {
@@ -42,6 +44,7 @@ function RestaurantMarker({
         .join(' ')}
       label={restaurant.name}
       pressed={isSelected}
+      tabStop={tabStop}
       onActivate={() => onClick(restaurant)}
       style={
         enterDelayMs !== null

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useEffect } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { MapRestaurant } from '@/lib/types';
 
@@ -228,4 +228,17 @@ describe('MapCanvasLayer raises the focused spot', () => {
     expect(screen.getAllByLabelText('spot-2')).toHaveLength(1);
     expect(screen.getByLabelText('spot-2').className).toMatch(/pinLogoActive/);
   });
+});
+
+it('keeps one tab stop and walks the pins with arrow keys', async () => {
+  render(<div data-map-canvas="">{layer(spread('nearby', 'faraway'))}</div>);
+  const first = await screen.findByLabelText('nearby');
+  const last = screen.getByLabelText('faraway');
+  expect(first.tabIndex).toBe(0);
+  expect(last.tabIndex).toBe(-1);
+  first.focus();
+  fireEvent.keyDown(first, { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(last);
+  fireEvent.keyDown(last, { key: 'ArrowLeft' });
+  expect(document.activeElement).toBe(first);
 });
