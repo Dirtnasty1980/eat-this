@@ -63,17 +63,20 @@ describe('toOgLocale', () => {
 describe('restaurantRobots', () => {
   it('laesst einen offenen Spot indexieren, mit Bild- und Snippet-Erlaubnis', () => {
     expect(restaurantRobots({})).toBe(INDEXABLE_ROBOTS);
-    expect(restaurantRobots({ isClosed: false })).toBe(INDEXABLE_ROBOTS);
+    expect(restaurantRobots({ isOpen: true })).toBe(INDEXABLE_ROBOTS);
+  });
+
+  it('lässt einen Spot in Winterpause indexieren', () => {
+    const paused = { isOpen: true, isClosed: true };
+    expect(restaurantRobots(paused)).toBe(INDEXABLE_ROBOTS);
   });
 
   it('nimmt einen dauerhaft geschlossenen Spot aus dem Index, folgt aber weiter', () => {
-    // Kein `nofollow`: die Seite verlinkt Nachbarn und Bezirk, und die Sitemap
-    // laesst den Spot ohnehin weg; beide Signale sagen dasselbe.
-    expect(restaurantRobots({ isClosed: true })).toBe('noindex,follow');
+    expect(restaurantRobots({ isOpen: false })).toBe('noindex,follow');
   });
 
   it('laesst `seo.noIndex` vorgehen — die bewusste Entscheidung schlaegt den Zustand', () => {
-    expect(restaurantRobots({ seo: { noIndex: true }, isClosed: true })).toBe('noindex,nofollow');
+    expect(restaurantRobots({ seo: { noIndex: true }, isOpen: false })).toBe('noindex,nofollow');
     expect(restaurantRobots({ seo: { noIndex: true } })).toBe('noindex,nofollow');
   });
 });

@@ -134,7 +134,7 @@ export default {
       group: 'spot',
       fieldset: 'status',
       initialValue: false,
-      description: 'An = Hinweis „vorübergehend geschlossen“ auf der Spot-Seite. Der Spot verschwindet von Map, Listen und Remy und wird bei Google ausgeblendet.',
+      description: 'An = Hinweis „vorübergehend geschlossen“ auf der Spot-Seite. Der Spot verschwindet von Map, Listen und Remy. Seine Detailseite bleibt für Google indexierbar.',
     },
     {
       name: 'bezirkRef',

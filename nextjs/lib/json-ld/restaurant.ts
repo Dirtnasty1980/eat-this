@@ -75,7 +75,10 @@ export function buildRestaurantJsonLd({
   description,
   districtsLabel,
 }: BuildRestaurantJsonLdArgs): string {
-  const openingHours = r.openingHours ? buildOpeningHoursSpec(r.openingHours) : [];
+  // Google liest 00:00 bis 00:00 als ganztägig geschlossen.
+  const openingHours = buildOpeningHoursSpec(
+    r.isClosed ? [{ days: 'daily', hours: '00:00-00:00' }] : (r.openingHours ?? [])
+  );
 
   // The Restaurant entity's canonical URL/@id must be OUR detail page, not the
   // venue's own website — that belongs in `sameAs`. This gives the entity a

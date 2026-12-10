@@ -44,9 +44,9 @@ export interface Restaurant {
   _id: string;
   name: string;
   slug: string;
-  /** Dauerhaft geschlossen. Die Detailseite rendert weiter, geht aber auf
-   *  `noindex,follow`, und `liveRestaurant()` haelt den Spot aus jeder Liste
-   *  und aus der Sitemap heraus. */
+  /** false bedeutet dauerhaft geschlossen. */
+  isOpen?: boolean;
+  /** Vorübergehend geschlossen, zum Beispiel in der Winterpause. */
   isClosed?: boolean;
   district?: string;
   cuisineType?: string;

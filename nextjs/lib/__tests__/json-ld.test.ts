@@ -68,6 +68,25 @@ describe('buildRestaurantJsonLd', () => {
     expect(restaurant).not.toHaveProperty('hasMenu');
   });
 
+  it('marks each day closed in structured data during a temporary closure', () => {
+    const graph = build({
+      ...baseRestaurant,
+      isClosed: true,
+      openingHours: [{ days: 'daily', hours: '12:00-19:00' }],
+    });
+    const restaurant = graph['@graph'].find(
+      (n: { '@type': string }) => n['@type'] === 'Restaurant'
+    );
+    expect(restaurant.openingHoursSpecification).toEqual([
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        opens: '00:00',
+        closes: '00:00',
+      },
+    ]);
+  });
+
   it('uses the explicit cuisine instead of discovery categories', () => {
     const graph = build({
       ...baseRestaurant,
