@@ -28,7 +28,9 @@ const docFn   = vi.fn(() => docRef)
 const collFn  = vi.fn(() => ({ doc: docFn }))
 const userDocFn = vi.fn(() => ({ collection: collFn }))
 const adminFirestore = {
-  collection: vi.fn(() => ({ doc: userDocFn })),
+  collection: vi.fn((name) => name === '_guestPayments'
+    ? { doc: () => ({ get: async () => ({ get: () => undefined }), set: vi.fn() }) }
+    : { doc: userDocFn }),
   // assembleAndWriteEntitlement does the exists-check + write inside a
   // transaction (first writer wins). The fake tx forwards to the same
   // docRef.get/.set the assertions track.

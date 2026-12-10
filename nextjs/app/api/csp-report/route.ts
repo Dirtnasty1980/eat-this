@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import * as Sentry from '@sentry/nextjs';
 import { NextResponse } from 'next/server';
 import { createCspReportGate, parseCspReport } from '@/lib/http/cspReport';
@@ -14,8 +15,8 @@ const allowReport = createCspReportGate(10);
 export async function POST(request: Request) {
   const done = new NextResponse(null, { status: 204 });
 
-  const raw = await request.text().catch(() => '');
-  if (!raw || raw.length > MAX_BODY) return done;
+  const raw = await readBody(request, MAX_BODY);
+  if (!raw) return done;
 
   const violation = parseCspReport(raw);
   if (!violation || !allowReport(violation)) return done;

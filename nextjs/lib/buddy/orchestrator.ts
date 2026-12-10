@@ -157,8 +157,22 @@ export async function* runBuddyTurn(
 
     const toolResults: Anthropic.ToolResultBlockParam[] = [];
     let spotSearches = 0;
+    let articleSearches = 0;
+    let savedLookups = 0;
     for (const tu of final.toolUses) {
       throwIfAborted(options.signal);
+      if (
+        (tu.name === 'search_articles' && ++articleSearches > 3) ||
+        (tu.name === 'list_saved_spots' && ++savedLookups > 1)
+      ) {
+        toolResults.push({
+          type: 'tool_result',
+          tool_use_id: tu.id,
+          content: 'Suchlimit erreicht. Nutze die vorliegenden Ergebnisse.',
+          is_error: true,
+        });
+        continue;
+      }
       if (tu.name === 'search_spots' && spotSearches >= MAX_SPOT_SEARCHES_PER_ROUND) {
         toolResults.push({
           type: 'tool_result',

@@ -27,7 +27,7 @@ vi.mock('@/lib/firebase/entitlements', async () => {
 
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminAuth: () => ({
-    verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-uid', email: 'test@example.com' }),
+    verifyIdToken: vi.fn().mockResolvedValue({ email_verified: true, uid: 'test-uid', email: 'test@example.com' }),
   }),
 }))
 

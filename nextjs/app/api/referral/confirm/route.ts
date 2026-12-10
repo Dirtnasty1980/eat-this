@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminFirestore } from '@/lib/firebase/admin';
@@ -31,7 +32,9 @@ export async function POST(req: NextRequest) {
 
   let idToken: string | null = null;
   try {
-    const body = await req.json();
+    const raw = await readBody(req, 16 * 1024);
+    if (raw === null) return new NextResponse(null, { status: 413 });
+    const body = JSON.parse(raw);
     idToken = typeof body?.idToken === 'string' ? body.idToken : null;
   } catch {
     idToken = null;
@@ -43,9 +46,11 @@ export async function POST(req: NextRequest) {
   let friendCreatedAtMs: number;
   try {
     const decoded = await getAdminAuth().verifyIdToken(idToken, true);
+    if (decoded.email_verified !== true) return respond(true);
     friendUid = decoded.uid;
     const friend = await getAdminAuth().getUser(friendUid);
-    friendEmail = friend.email?.toLowerCase() ?? null;
+    if (!friend.emailVerified || !friend.email || friend.disabled) return respond(true);
+    friendEmail = friend.email.toLowerCase();
     friendCreatedAtMs = new Date(friend.metadata.creationTime).getTime();
   } catch {
     return respond(false);
@@ -59,7 +64,8 @@ export async function POST(req: NextRequest) {
   let inviterIdentity: Parameters<typeof resolveEntitlements>[1] = {};
   try {
     const inviter = await getAdminAuth().getUser(inviterUid);
-    inviterEmail = inviter.email?.toLowerCase() ?? null;
+    if (!inviter.emailVerified || !inviter.email || inviter.disabled) return respond(true);
+    inviterEmail = inviter.email.toLowerCase();
     inviterIdentity = {
       email: inviterEmail,
       emailVerified: inviter.emailVerified === true,

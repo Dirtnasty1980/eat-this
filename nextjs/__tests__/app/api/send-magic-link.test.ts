@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/rateLimit', () => ({
+  allowBurst: () => true,
   checkRateLimit: mocks.checkRateLimit,
   clientIp: () => 'test-ip',
 }))
@@ -42,6 +43,22 @@ describe('/api/auth/send-magic-link referrer carrier', () => {
       body: JSON.stringify(body),
     }))
   }
+
+  it('checks the source first and never sends after a limit is reached', async () => {
+    mocks.checkRateLimit.mockResolvedValueOnce(false)
+    expect((await post({}, { email: 'user@example.com' })).status).toBe(429)
+    expect(mocks.checkRateLimit).toHaveBeenCalledOnce()
+    expect(mocks.checkRateLimit.mock.calls[0][0]).toMatch(/^magic-link:ip:/)
+    mocks.checkRateLimit.mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    expect((await post({}, { email: 'user@example.com' })).status).toBe(429)
+    expect(mocks.checkRateLimit).toHaveBeenLastCalledWith('magic-link:global', 60, 60000)
+    expect(mocks.sendMagicLinkEmail).not.toHaveBeenCalled()
+  })
+
+  it('rejects oversized requests before touching Firestore', async () => {
+    expect((await post({}, { email: 'user@example.com', padding: 'x'.repeat(9000) })).status).toBe(413)
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled()
+  })
 
   it('carries the pending referrer into the continue URL', async () => {
     await post(

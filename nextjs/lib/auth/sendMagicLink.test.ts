@@ -68,6 +68,16 @@ describe('sendMagicLinkEmail idempotency', () => {
     );
   });
 
+  it('uses the transactional template for a guest purchase without creating a Firebase account', async () => {
+    mocks.getUserByEmail.mockRejectedValueOnce({ code: 'auth/user-not-found' });
+    await sendMagicLinkEmail({
+      email: 'guest@example.com', continueUrl: 'https://eatthis.test/profile',
+      appUrl: 'https://eatthis.test', locale: 'de', purchase: true,
+    });
+    expect(mocks.getUserByEmail).not.toHaveBeenCalled();
+    expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ subject: 'login' }), undefined);
+  });
+
   it('forwards a stable provider idempotency key', async () => {
     await expect(
       sendMagicLinkEmail({

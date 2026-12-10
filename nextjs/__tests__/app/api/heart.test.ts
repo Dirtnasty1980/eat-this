@@ -59,7 +59,7 @@ function mkReq(body: unknown, token: string | null = 'valid-token'): Request {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.verifyIdToken.mockResolvedValue({ uid: 'test-uid' });
+  mocks.verifyIdToken.mockResolvedValue({ email_verified: true, uid: 'test-uid' });
   mocks.checkRateLimit.mockResolvedValue({
     allowed: true,
     state: { minuteStart: 0, minuteCount: 1, dayStart: 0, dayCount: 1 },

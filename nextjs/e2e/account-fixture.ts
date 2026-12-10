@@ -27,21 +27,31 @@ export async function emulatorRoutes(context: BrowserContext) {
   await context.route(/^https:\/\/(identitytoolkit|securetoken|firestore)\.googleapis\.com\//, route => route.abort());
 }
 
-export async function createAccount(request: APIRequestContext) {
+export async function createAccount(request: APIRequestContext, verified = true) {
   const email = `browser-${crypto.randomUUID()}@example.invalid`;
   const response = await request.post(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${clientApiKey()}`, {
     data: { email, password: 'local-emulator-test-only', returnSecureToken: true },
   });
   expect(response.ok()).toBe(true);
   const account = await response.json() as { localId: string; idToken: string; refreshToken: string; email: string };
-  return { ...account, email };
+  if (!verified) return { ...account, email };
+  const confirmed = await request.post(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:update?key=${clientApiKey()}`, {
+    headers: { Authorization: 'Bearer owner' },
+    data: { localId: account.localId, emailVerified: true },
+  });
+  expect(confirmed.ok()).toBe(true);
+  const login = await request.post(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${clientApiKey()}`, {
+    data: { email, password: 'local-emulator-test-only', returnSecureToken: true },
+  });
+  expect(login.ok()).toBe(true);
+  return { ...account, ...(await login.json() as typeof account), email };
 }
 
 export async function restoreAccount(context: BrowserContext, account: Awaited<ReturnType<typeof createAccount>>) {
   await emulatorRoutes(context);
   await context.addInitScript(({ account, apiKey }) => {
     localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
-      uid: account.localId, email: account.email, emailVerified: false, displayName: 'Browser Test',
+      uid: account.localId, email: account.email, emailVerified: true, displayName: 'Browser Test',
       isAnonymous: false, providerData: [], createdAt: String(Date.now()), lastLoginAt: String(Date.now()),
       stsTokenManager: { refreshToken: account.refreshToken, accessToken: account.idToken, expirationTime: Date.now() + 3600000 },
       apiKey, appName: '[DEFAULT]',

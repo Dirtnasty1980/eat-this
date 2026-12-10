@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { claimGuestPacks } from '@/lib/guest-packs';
 import { verifyBearer } from '@/lib/firebase/bearerAuth';
 import { isAdminToken } from '@/lib/firebase/entitlements';
 import {
@@ -26,6 +27,12 @@ export async function POST(request: NextRequest) {
   }
   if (auth.status === 'invalid') {
     return NextResponse.json({ error: 'invalid token' }, { status: 401 });
+  }
+
+  try {
+    await claimGuestPacks(auth.uid, auth.identity);
+  } catch {
+    return NextResponse.json({ error: 'purchase_sync_unavailable' }, { status: 503 });
   }
 
   try {

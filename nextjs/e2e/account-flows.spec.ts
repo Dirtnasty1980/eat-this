@@ -1,8 +1,67 @@
-import { expect, test } from './test';
+import { createHash } from 'node:crypto';
+import { expect, test, type APIRequestContext } from './test';
 import { createAccount, emulatorRoutes, readDocument, requireEmulators, restoreAccount, clientApiKey } from './account-fixture';
 import type { MapMustEat } from '../lib/types';
 
 test.beforeEach(({ baseURL }) => requireEmulators(baseURL));
+
+async function emailSignInCode(request: APIRequestContext, email: string, baseURL: string | undefined) {
+  // Auth emulator generates a real, single-use mail code without sending mail.
+  const sent = await request.post(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${clientApiKey()}`, {
+    data: { requestType: 'EMAIL_SIGNIN', email, continueUrl: `${baseURL}/`, canHandleCodeInApp: true },
+  });
+  expect(sent.ok()).toBe(true);
+  const codes = await (await request.get('http://127.0.0.1:9099/emulator/v1/projects/demo-eat-this-quality/oobCodes')).json();
+  const code = codes.oobCodes.find((c: { email: string }) => c.email === email);
+  expect(code).toBeTruthy();
+  return code.oobCode as string;
+}
+
+test('unverified password signup cannot collect cards or mint a premium session', async ({ request }) => {
+  const account = await createAccount(request, false);
+  for (const path of ['starter-pack', 'must-eat-reveal', 'auth/premium-access', 'heart', 'stripe/checkout']) {
+    const response = await request.post('/api/' + path, {
+      headers: { Authorization: 'Bearer ' + account.idToken },
+      data: { mustEatId: 'test', packId: 'all-berlin' },
+    });
+    expect(response.status(), path).toBe(401);
+  }
+  expect(await readDocument(request, 'users/' + account.localId + '/entitlements/starter')).toBeNull();
+});
+
+test('only a verified mailbox can claim a pending guest purchase and read the full map', async ({ request, baseURL }) => {
+  const account = await createAccount(request, false);
+  const key = createHash('sha256').update(account.email).digest('hex');
+  const pending = '_pendingGuestPacks/' + key + '/packs/all-berlin';
+  const session = 'cs_test_' + crypto.randomUUID();
+  const seeded = await request.patch('http://127.0.0.1:8089/v1/projects/demo-eat-this-quality/databases/(default)/documents/' + pending, {
+    headers: { Authorization: 'Bearer owner' },
+    data: { fields: {
+      stripeSessionId: { stringValue: session }, type: { stringValue: 'all-berlin' },
+      source: { stringValue: 'stripe' }, mustEatIds: { arrayValue: { values: [] } },
+    } },
+  });
+  expect(seeded.ok()).toBe(true);
+  const headers = (token: string) => ({ Authorization: 'Bearer ' + token });
+  const sync = (token: string) => request.post('/api/auth/premium-access', { headers: headers(token) });
+  const fullMap = async (token: string) => (await (await request.get('/api/map-data', { headers: headers(token) })).json()).fullCatalog;
+  expect((await sync(account.idToken)).status()).toBe(401);
+  expect(await fullMap(account.idToken)).toBe(false);
+  expect(await readDocument(request, pending)).not.toBeNull();
+
+  const oobCode = await emailSignInCode(request, account.email, baseURL);
+  const signedIn = await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithEmailLink?key=' + clientApiKey(), {
+    data: { email: account.email, oobCode },
+  });
+  expect(signedIn.ok()).toBe(true);
+  const { idToken, localId } = await signedIn.json();
+  expect((await sync(idToken)).status()).toBe(200);
+  expect(await readDocument(request, pending)).toBeNull();
+  const owned = await readDocument(request, 'users/' + localId + '/entitlements/all-berlin');
+  expect(owned?.stripeSessionId.stringValue).toBe(session);
+  expect(await fullMap(idToken)).toBe(true);
+  expect(await fullMap(account.idToken)).toBe(false);
+});
 
 for (const motion of ['no-preference', 'reduce'] as const) {
   test(`signed-in heart uses the server transaction and survives reload (${motion})`, async ({ page, context, request }) => {
@@ -77,17 +136,10 @@ test('email-link sign-in grants the promised starter card once', async ({ page, 
   const data = await (await request.get('/api/map-data')).json();
   const wanted = (data.mustEats as MapMustEat[]).find(c => !data.revealedMustEatIds.includes(c._id))!;
   const email = `starter-${crypto.randomUUID()}@example.invalid`;
-  // Auth emulator generates a real, single-use mail code without sending mail.
-  const sent = await request.post(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${clientApiKey()}`, {
-    data: { requestType: 'EMAIL_SIGNIN', email, continueUrl: `${baseURL}/`, canHandleCodeInApp: true },
-  });
-  expect(sent.ok()).toBe(true);
-  const codes = await (await request.get('http://127.0.0.1:9099/emulator/v1/projects/demo-eat-this-quality/oobCodes')).json();
-  const code = codes.oobCodes.find((c: { email: string }) => c.email === email);
-  expect(code).toBeTruthy();
+  const oobCode = await emailSignInCode(request, email, baseURL);
   await context.addInitScript(email => localStorage.setItem('emailForSignIn', email), email);
   const granted = page.waitForResponse(r => r.url().endsWith('/api/starter-pack') && r.request().method() === 'POST');
-  await page.goto(`/?mode=signIn&oobCode=${encodeURIComponent(code.oobCode)}&apiKey=${clientApiKey()}&starter=${encodeURIComponent(wanted._id)}&e=untrusted@example.invalid`);
+  await page.goto(`/?mode=signIn&oobCode=${encodeURIComponent(oobCode)}&apiKey=${clientApiKey()}&starter=${encodeURIComponent(wanted._id)}&e=untrusted@example.invalid`);
   await expect(page.getByRole('dialog').getByText(email, { exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).not.toContainText('untrusted@example.invalid');
   await expect(page).not.toHaveURL(/oobCode=/);

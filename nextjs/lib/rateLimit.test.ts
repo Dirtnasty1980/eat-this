@@ -38,6 +38,7 @@ vi.mock('firebase-admin/firestore', () => ({
 }));
 
 import {
+  allowBurst,
   checkRateLimit,
   checkRateLimitFailClosed,
   checkWindowedRateLimit,
@@ -47,6 +48,20 @@ import {
 describe('rate limit failure policies', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('blocks bursts per source without accessing Firestore and expires after a minute', () => {
+    vi.useFakeTimers();
+    try {
+      expect(allowBurst('ip-a', 1)).toBe(true);
+      expect(allowBurst('ip-a', 1)).toBe(false);
+      expect(allowBurst('ip-b', 1)).toBe(true);
+      expect(mocks.getAdminFirestore).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(60_000);
+      expect(allowBurst('ip-a', 1)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets a request through while Firestore is down', async () => {
@@ -177,6 +192,13 @@ describe('one collection, two shapes', () => {
     mocks.getAdminFirestore.mockImplementation(() => full.db);
     expect(await checkRateLimit('magic-link:ip:abc', 3, 60_000)).toBe(false);
     expect(full.written).toEqual([]);
+  });
+
+  it('never writes on a denied request or consumes daily capacity for it', async () => {
+    const { db, written } = firestoreWith({ minuteStart: 0, dayStart: 0, minuteCount: 10, dayCount: 10 });
+    mocks.getAdminFirestore.mockImplementation(() => db);
+    expect((await checkWindowedRateLimit('blocked', LIMITS, 'deny', 5000)).allowed).toBe(false);
+    expect(written).toEqual([]);
   });
 
   it('counts minute and day in the same collection', async () => {

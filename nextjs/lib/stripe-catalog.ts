@@ -167,7 +167,7 @@ export const CATALOG: Record<string, PackDef> = {
 };
 
 export function getPack(packId: string): PackDef | null {
-  return CATALOG[packId] ?? null;
+  return Object.hasOwn(CATALOG, packId) ? CATALOG[packId] : null;
 }
 
 export function allPackIds(): string[] {

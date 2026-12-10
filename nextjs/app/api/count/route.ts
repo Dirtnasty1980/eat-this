@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import { channelOf } from '@/lib/analytics/channels';
 import { NextResponse } from 'next/server';
 import { parseInsight } from '@/lib/analytics/engagement';
@@ -247,8 +248,8 @@ export async function POST(request: Request) {
   if (isExcludedAnalyticsIp(ip) || isKnownCrawlerIp(ip))
     return new NextResponse(null, { status: 204 });
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return new NextResponse(null, { status: 413 });
+  const raw = await readBody(request, MAX_BODY);
+  if (raw === null) return new NextResponse(null, { status: 413 });
   let body: Body;
   try {
     body = JSON.parse(raw) as Body;

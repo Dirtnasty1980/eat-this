@@ -2,40 +2,30 @@
 // deliveries converge on one transaction and expose whether a different
 // paid session needs to be refunded.
 
-import { getAdminAuth, getAdminFirestore } from './firebase/admin';
+import { getAdminFirestore } from './firebase/admin';
 import { client as sanity } from './sanity';
 import { getPack } from './stripe-catalog';
 import type { Entitlement } from './firebase/entitlements';
 import { FieldValue, type WithFieldValue } from 'firebase-admin/firestore';
 import { liveRestaurant } from './sanity-filters';
+import { pendingPacks } from './guest-packs';
 
-// For guest Stripe purchases: resolve the buyer's email (collected by
-// Stripe Hosted Checkout) to a Firebase Auth uid. If the user doesn't
-// exist yet, create a passwordless shell — they'll claim it via a
-// magic-link emailed right after the webhook fulfils the entitlement.
-export async function findOrCreateUserByEmail(email: string): Promise<string> {
-  const auth = getAdminAuth();
-  try {
-    const existing = await auth.getUserByEmail(email);
-    return existing.uid;
-  } catch (err: unknown) {
-    const code = (err as { code?: string }).code;
-    if (code === 'auth/user-not-found') {
-      const user = await auth.createUser({ email });
-      return user.uid;
-    }
-    throw err;
-  }
+type Recipient = { uid: string; pendingEmail?: never } | { uid: null; pendingEmail: string };
+
+function destination(recipient: Recipient) {
+  return recipient.uid === null
+    ? pendingPacks(recipient.pendingEmail)
+    : getAdminFirestore().collection('users').doc(recipient.uid).collection('entitlements');
 }
 
-interface Args {
-  uid: string;
+type Args = Recipient & {
   packId: string;
   stripeSessionId: string;
-}
+};
 
 export type FulfillmentResult =
   | { status: 'created' }
+  | { status: 'refunded' }
   | {
       status: 'exists';
       existingPackId: string;
@@ -57,16 +47,14 @@ async function categoryMustEatIds(slug: string): Promise<string[]> {
 }
 
 export async function assembleAndWriteEntitlement({
-  uid,
   packId,
   stripeSessionId,
+  ...recipient
 }: Args): Promise<FulfillmentResult> {
   const pack = getPack(packId);
   if (!pack) throw new Error(`unknown pack: ${packId}`);
 
   const db = getAdminFirestore();
-  const ref = db.collection('users').doc(uid).collection('entitlements').doc(packId);
-
   // Resolve the category payload BEFORE the transaction — it's a read-only,
   // idempotent Sanity round-trip and must not run inside Firestore's
   // transaction (which only permits Firestore reads). Doing it here also
@@ -90,6 +78,12 @@ export async function assembleAndWriteEntitlement({
   // both read "not exists" and both write. The transaction makes the
   // coverage check and write atomic — exactly one session creates the doc.
   return db.runTransaction(async (tx) => {
+    const receipt = db.collection('_guestPayments').doc(stripeSessionId);
+    const payment = await tx.get(receipt);
+    if (payment.get('refunded') === true) return { status: 'refunded' as const };
+    const claimedUid = payment.get('uid');
+    const packs = destination(claimedUid ? { uid: claimedUid } : recipient);
+    const ref = packs.doc(packId);
     const snap = await tx.get(ref);
     if (snap.exists) {
       const existing = snap.data();
@@ -106,9 +100,7 @@ export async function assembleAndWriteEntitlement({
     // during fulfillment because guest Checkout cannot know the buyer's uid
     // until Stripe has collected their email.
     if (pack.type === 'category') {
-      const allBerlinSnap = await tx.get(
-        db.collection('users').doc(uid).collection('entitlements').doc('all-berlin')
-      );
+      const allBerlinSnap = await tx.get(packs.doc('all-berlin'));
       if (allBerlinSnap.exists) {
         const existing = allBerlinSnap.data();
         return {
@@ -122,25 +114,33 @@ export async function assembleAndWriteEntitlement({
     }
 
     tx.set(ref, doc);
+    const owner = claimedUid ?? recipient.uid;
+    tx.set(receipt, owner ? { uid: owner } : { pending: true });
     return { status: 'created' as const };
   });
 }
 
 export async function markGuestMagicLinkSent({
-  uid,
   packId,
   stripeSessionId,
+  ...recipient
 }: Args): Promise<void> {
   const db = getAdminFirestore();
-  const ref = db.collection('users').doc(uid).collection('entitlements').doc(packId);
+  const packs = destination(recipient);
+  const ref = packs.doc(packId);
 
   await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
+    // A sign-in can move the order while its email is in flight.
+    const payment = await tx.get(db.collection('_guestPayments').doc(stripeSessionId));
+    if (payment.get('refunded') === true) return;
+    const claimedUid = payment.get('uid');
+    const actual = claimedUid ? destination({ uid: claimedUid }).doc(packId) : ref;
+    const snap = await tx.get(actual);
     const data = snap.exists ? snap.data() : null;
     if (!data || data.stripeSessionId !== stripeSessionId) {
       throw new Error(`cannot mark guest email for unmatched entitlement: ${stripeSessionId}`);
     }
     if (data.guestMagicLinkSentAt) return;
-    tx.update(ref, { guestMagicLinkSentAt: FieldValue.serverTimestamp() });
+    tx.update(actual, { guestMagicLinkSentAt: FieldValue.serverTimestamp() });
   });
 }

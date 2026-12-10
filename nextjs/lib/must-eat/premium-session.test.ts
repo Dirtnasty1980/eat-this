@@ -19,7 +19,7 @@ import {
 beforeEach(() => {
   vi.clearAllMocks();
   createSessionCookie.mockResolvedValue('firebase-session');
-  verifySessionCookie.mockResolvedValue({ uid: 'user-1' });
+  verifySessionCookie.mockResolvedValue({ uid: 'user-1', email_verified: true });
 });
 
 describe('Premium Firebase session binding', () => {
@@ -31,6 +31,11 @@ describe('Premium Firebase session binding', () => {
       expiresIn: 60 * 60 * 1000,
     });
     expect(response.cookies.get(premiumSessionCookieName())?.value).toBe('firebase-session');
+  });
+
+  it('rejects a still-valid session from an unverified password signup', async () => {
+    verifySessionCookie.mockResolvedValueOnce({ uid: 'user-1', email_verified: false });
+    await expect(readPremiumSessionUid('old-session')).resolves.toBeNull();
   });
 
   it('returns only a verified session uid and clears the cookie', async () => {
