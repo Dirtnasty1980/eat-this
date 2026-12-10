@@ -17,7 +17,7 @@
  *   SANITY_API_WRITE_TOKEN, GOOGLE_API_KEY
  *
  * katalog-ausnahme: Bestandspflege, nicht Empfehlung. Die Galerie hängt an der
- * Detailseite, die ein geschlossener Spot behält (noindex,follow), und ein Lauf
+ * Detailseite eines geschlossenen Spots, und ein Lauf
  * wird ohnehin über --slug/--limit gesteuert, nicht über den Katalogschnitt.
  */
 import { config as loadEnv } from 'dotenv';

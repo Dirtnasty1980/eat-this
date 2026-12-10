@@ -63,8 +63,8 @@ const RESTAURANT_DETAIL_FIELDS = `
     }
 `;
 
-// katalog-ausnahme: generateStaticParams. Ein geschlossener Laden behält seine
-// Seite (noindex,follow), die sagt, dass er zu hat, statt eines 404.
+// katalog-ausnahme: generateStaticParams erfasst auch Detailseiten
+// geschlossener Spots, die über ihre direkte URL erreichbar bleiben.
 export const allRestaurantSlugsQuery = `
   *[_type == "restaurant" && defined(slug.current)] {
     "slug": slug.current

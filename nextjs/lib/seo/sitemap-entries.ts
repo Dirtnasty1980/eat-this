@@ -5,7 +5,7 @@ import { hasEnContent } from '@/lib/i18n/pickLocale';
 import { isStaging } from '@/lib/env';
 import { GONE_SLUGS } from '@/lib/seo/legacyRedirects';
 import { SANITY_REVALIDATE_SECONDS, TEMPLATE_REVISED } from '@/lib/constants';
-import { liveRestaurant } from '@/lib/sanity-filters';
+import { liveRestaurant, notPermanentlyClosed } from '@/lib/sanity-filters';
 
 type ChangeFrequency = 'daily' | 'weekly' | 'monthly';
 
@@ -80,10 +80,8 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
 
   const [restaurants, articles, bezirke, categorySlugs] = await Promise.all([
     readSanity<{ slug: string; descriptionEn?: string; createdAt?: string; revised?: string }[]>(
-      // `seo.noIndex` ist der Schalter, mit dem die Redaktion eine Seite aus
-      // dem Index nimmt (restaurantRobots setzt daraufhin `noindex,nofollow`).
-      // Stünde sie trotzdem in der Sitemap, widersprächen sich zwei Signale.
-      `*[_type == "restaurant" && defined(slug.current) && !(_id in path("drafts.**")) && ${liveRestaurant()} && seo.noIndex != true] { "slug": slug.current, descriptionEn, "createdAt": _createdAt, revised }`,
+      // katalog-ausnahme: Detailseiten bleiben auch in einer Winterpause indexierbar.
+      `*[_type == "restaurant" && defined(slug.current) && !(_id in path("drafts.**")) && ${notPermanentlyClosed()} && seo.noIndex != true] { "slug": slug.current, descriptionEn, "createdAt": _createdAt, revised }`,
       {},
       { next: { revalidate: SANITY_REVALIDATE_SECONDS, tags: ['sitemap-restaurants'] } }
     ),

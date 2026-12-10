@@ -24,11 +24,12 @@ describe('sitemap entries', () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
-  it('production: excludes closed, untranslated duplicate and retired URLs', async () => {
+  it('production: includes temporary closures and excludes permanent closures, untranslated duplicates and retired URLs', async () => {
     process.env.NEXT_PUBLIC_ENV = 'production';
     mocks.fetch
       .mockResolvedValueOnce([
         { slug: 'live-spot', descriptionEn: 'English copy' },
+        { slug: 'winterpause', descriptionEn: 'Closed for winter' },
         { slug: 'german-only', descriptionEn: '   ' },
         { slug: 'phantom-bar', descriptionEn: 'English copy' },
       ])
@@ -84,6 +85,8 @@ describe('sitemap entries', () => {
     expect(translated?.alternates?.en).toMatch(/\/en\/news\/translated$/);
     expect(urls).toContain('https://www.eatthisdot.com/en/news/translated');
     expect(urls).toContain('https://www.eatthisdot.com/en/restaurant/live-spot');
+    expect(urls).toContain('https://www.eatthisdot.com/restaurant/winterpause');
+    expect(urls).toContain('https://www.eatthisdot.com/en/restaurant/winterpause');
     expect(urls).toContain('https://www.eatthisdot.com/en/bezirk/mitte');
     expect(urls).toContain('https://www.eatthisdot.com/en/kategorie/pizza');
     expect(urls).toContain('https://www.eatthisdot.com/en');
@@ -102,13 +105,14 @@ describe('sitemap entries', () => {
     }
 
     expect(mocks.fetch.mock.calls[0]?.[0]).toContain('isOpen != false');
-    expect(mocks.fetch.mock.calls[0]?.[0]).toContain('isClosed != true');
+    expect(mocks.fetch.mock.calls[0]?.[0]).not.toContain('isClosed');
+    expect(mocks.fetch.mock.calls[2]?.[0]).toContain('isClosed != true');
   });
 
   it('laesst redaktionell auf noindex gesetzte Dokumente aus der Sitemap', async () => {
     // `seo.noIndex` setzt die Seite auf `noindex,nofollow`. Stuende sie
     // trotzdem in der Sitemap, widersprächen sich zwei Signale — dieselbe
-    // Falle wie bei den geschlossenen Spots. Kategorien haben kein
+    // Falle wie bei den dauerhaft geschlossenen Spots. Kategorien haben kein
     // seo-Objekt im Schema, deshalb dort kein Filter.
     process.env.NEXT_PUBLIC_ENV = 'production';
     mocks.fetch.mockResolvedValue([]);
