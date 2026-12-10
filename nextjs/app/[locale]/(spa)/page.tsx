@@ -11,7 +11,7 @@ import { getHomeData } from '@/lib/home/getHomeData';
 import { getHomeInitialMapData } from '@/lib/map/server-initial-map-data';
 import { buildHomeJsonLd } from '@/lib/json-ld';
 import { getLandingFaqs } from '@/lib/landing/faqs';
-import { HOME_PREVIEW_IMAGE, OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
+import { HOME_PREVIEW_IMAGE } from '@/lib/constants';
 
 // Public Must-Eat previews are hydrated from the private store only after the
 // request-time reveal policy is known. Do not pre-render them in CI/builds,
@@ -35,13 +35,13 @@ const PREVIEW_IMAGE_ALT = {
   de: 'Frau mit Gabel und Rotweinglas über einem leeren Teller',
   en: 'Woman with a fork and a glass of red wine over an empty plate',
 };
-const TWITTER_IMAGE = `${SITE_URL}/pics/og-card.png?v=${OG_CARD_VERSION}`;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   const description = DESCRIPTION[locale];
   const title = TITLE[locale];
+  const images = [{ ...HOME_PREVIEW_IMAGE, alt: PREVIEW_IMAGE_ALT[locale] }];
   return {
     title: { absolute: title },
     description,
@@ -52,14 +52,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description,
       url: localeUrl(locale, '/'),
       locale: locale === 'en' ? 'en_US' : 'de_DE',
-      images: [{ ...HOME_PREVIEW_IMAGE, alt: PREVIEW_IMAGE_ALT[locale] }],
+      images,
     },
     twitter: {
       card: 'summary_large_image',
       site: '@eatthisdotcom',
       title,
       description,
-      images: [TWITTER_IMAGE],
+      images,
     },
     alternates: buildHreflangAlternates('/', locale),
   };
