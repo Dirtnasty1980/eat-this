@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { localeUrl } from '@/lib/locale-url';
+import type { Restaurant } from '@/lib/types';
 
 type AppLocale = 'de' | 'en';
 
@@ -22,21 +23,13 @@ export const INDEXABLE_ROBOTS =
   'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
 /**
- * Die robots-Zeile einer Spot-Seite. Drei Zustände, und die Reihenfolge ist
- * keine Geschmacksfrage:
- *
- * 1. `seo.noIndex` aus Sanity: Jemand hat die Seite bewusst versteckt, das
- *    schlägt alles andere und nimmt auch die Links mit (`nofollow`).
- * 2. `isClosed`: Der Laden macht nicht mehr auf. Raus aus dem Index, aber
- *    `follow`: Die Seite verlinkt Nachbarn und den Bezirk, und eingehende
- *    Links sollen nicht ins Leere laufen. Die Sitemap sortiert den Spot
- *    ebenfalls aus; ohne diesen Zweig indexierte Google ihn trotzdem und
- *    zeigte ihn wie eine Empfehlung.
- * 3. Sonst die Site-Direktive samt Bild- und Snippet-Erlaubnis.
+ * Redaktionelles noindex hat Vorrang. Dauerhaft geschlossene Spots bleiben
+ * als Linkziele erreichbar. Vorübergehend geschlossene Spots sind mit ihrem
+ * Schließhinweis indexierbar.
  */
-export function restaurantRobots(r: { seo?: { noIndex?: boolean }; isClosed?: boolean }): string {
+export function restaurantRobots(r: Pick<Restaurant, 'isOpen' | 'seo'>): string {
   if (r.seo?.noIndex) return 'noindex,nofollow';
-  if (r.isClosed) return 'noindex,follow';
+  if (r.isOpen === false) return 'noindex,follow';
   return INDEXABLE_ROBOTS;
 }
 
