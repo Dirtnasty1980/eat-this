@@ -1,3 +1,7 @@
+import { headers } from 'next/headers';
+import { clientIpFromXff } from '@/lib/clientIp';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { rateLimitKey } from '@/lib/rateLimitKey';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
@@ -140,27 +144,32 @@ export default async function CheckoutSuccessPage({
   // opaque session identifier. Pack, amount and mode are accepted only after
   // the server has bound the Stripe session to the catalog and exact Price.
   let checkout: CheckoutState = { kind: 'invalid' };
-  if (session_id) {
-    try {
-      const { session, pack, mode } = await retrieveVerifiedCheckoutSession(session_id);
-      if (session.payment_status === 'paid') {
-        checkout = {
-          kind: 'paid',
-          transactionId: session.id,
-          packId: pack.packId,
-          packLabel: pack.displayName,
-          amountCents: session.amount_total!,
-          mode,
-          email:
-            mode === 'guest' && session.customer_details?.email
-              ? maskEmail(session.customer_details.email)
-              : null,
-        };
-      } else {
-        checkout = { kind: 'pending', packLabel: pack.displayName };
+  if (typeof session_id === 'string' && /^cs_(live|test)_[A-Za-z0-9]{16,200}$/.test(session_id)) {
+    const h = await headers();
+    const ip = clientIpFromXff(h.get('x-forwarded-for'), h.get('x-real-ip')) ?? 'unknown';
+    const allowed = await checkRateLimit(rateLimitKey('checkout-result:ip', ip), 30, 60_000);
+    if (allowed) {
+      try {
+        const { session, pack, mode } = await retrieveVerifiedCheckoutSession(session_id);
+        if (session.payment_status === 'paid') {
+          checkout = {
+            kind: 'paid',
+            transactionId: session.id,
+            packId: pack.packId,
+            packLabel: pack.displayName,
+            amountCents: session.amount_total!,
+            mode,
+            email:
+              mode === 'guest' && session.customer_details?.email
+                ? maskEmail(session.customer_details.email)
+                : null,
+          };
+        } else {
+          checkout = { kind: 'pending', packLabel: pack.displayName };
+        }
+      } catch {
+        checkout = { kind: 'invalid' };
       }
-    } catch {
-      checkout = { kind: 'invalid' };
     }
   }
 

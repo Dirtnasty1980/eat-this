@@ -103,6 +103,13 @@ describe('/api/must-eat-reveal', () => {
     expect(unlockMustEat).not.toHaveBeenCalled();
   });
 
+  it('refuses an unverified account before reading the catalog or spending quota', async () => {
+    verifyIdToken.mockResolvedValueOnce({ uid: 'test-uid', email_verified: false });
+    expect((await POST(mkReq({ mustEatId: 'm1' }))).status).toBe(401);
+    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(unlockMustEat).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid tokens', async () => {
     verifyIdToken.mockRejectedValue(new Error('expired'));
     const res = await POST(mkReq({ mustEatId: 'm1' }));

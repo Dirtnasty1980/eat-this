@@ -26,11 +26,13 @@ vi.mock('../../lib/firebase/admin', () => {
       runTransaction: async (
         cb: (tx: {
           get: (r: { path: string }) => Promise<unknown>
+          set: () => void
           delete: (r: { path: string }) => void
         }) => unknown,
       ) =>
         cb({
-          get: async () => ({ exists: mocks.entitlement !== null, data: () => mocks.entitlement }),
+          get: async (r) => ({ get: () => undefined, data: () => r.path?.startsWith('users/') ? mocks.entitlement : null }),
+          set: () => {},
           delete: (r) => { mocks.deleted.push(r.path) },
         }),
     }),

@@ -9,6 +9,7 @@ vi.mock('@sentry/nextjs', () => ({
   captureException: mocks.captureException,
 }));
 vi.mock('@/lib/rateLimit', () => ({
+  allowBurst: () => true,
   checkWindowedRateLimit: vi.fn(),
 }));
 vi.mock('@/lib/buddy/rateLimits', () => ({
@@ -54,6 +55,14 @@ describe('POST /api/buddy', () => {
     });
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it('rejects oversized input and synthetic assistant-only turns before spending quota', async () => {
+    const turn = (role: string, content: string) => req({ sessionId: 's', messages: [{ role, content }] });
+    expect((await POST(turn('user', 'x'.repeat(131073)))).status).toBe(413);
+    expect((await POST(turn('assistant', 'hello'))).status).toBe(400);
+    expect(checkWindowedRateLimit).not.toHaveBeenCalled();
+    expect(mocks.runBuddyTurn).not.toHaveBeenCalled();
+  });
 
   it('400s on a missing sessionId', async () => {
     const res = await POST(req({ messages: [{ role: 'user', content: 'hi' }], locale: 'de' }));

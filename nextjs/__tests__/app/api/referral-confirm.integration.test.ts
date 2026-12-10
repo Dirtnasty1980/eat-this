@@ -8,8 +8,8 @@ const state = vi.hoisted(() => ({ db: null as Firestore | null }));
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminFirestore: () => state.db,
   getAdminAuth: () => ({
-    verifyIdToken: async (uid: string) => ({ uid }),
-    getUser: async (uid: string) => ({ email: `${uid}@example.test`, metadata: { creationTime: new Date().toISOString() } }),
+    verifyIdToken: async (uid: string) => ({ uid, email_verified: true }),
+    getUser: async (uid: string) => ({ emailVerified: true, email: `${uid}@example.test`, metadata: { creationTime: new Date().toISOString() } }),
   }),
 }));
 vi.mock('@/lib/map/cached-sanity', () => ({ getCachedMapData: async () => ({ restaurants: [], mustEats: [{ _id: 'last-card' }] }) }));

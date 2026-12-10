@@ -108,6 +108,7 @@ export const getPublicDeck = cache(async (uid: string): Promise<PublicDeck | nul
   /* Dieselbe Identitaet, die /api/map-data aus dem ID-Token liest — hier aus
      dem Konto selbst, weil der Aufrufer ein Fremder ist. Sie entscheidet ueber
      den Admin-Weg, und der gehoert dem Deck, nicht dem Betrachter. */
+  if (!account.emailVerified && account.customClaims?.admin !== true) return null;
   const identity = {
     email: account.email ?? null,
     emailVerified: account.emailVerified,

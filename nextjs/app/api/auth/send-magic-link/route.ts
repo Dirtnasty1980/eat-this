@@ -1,5 +1,6 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextResponse } from 'next/server';
-import { checkRateLimit, clientIp } from '@/lib/rateLimit';
+import { allowBurst, checkRateLimit, clientIp } from '@/lib/rateLimit';
 import { rateLimitKey } from '@/lib/rateLimitKey';
 import { sendMagicLinkEmail } from '@/lib/auth/sendMagicLink';
 import { isStaging } from '@/lib/env';
@@ -89,9 +90,16 @@ function withReferrer(continueUrl: string, cookieHeader: string | null): string 
 }
 
 export async function POST(request: Request) {
+  const ip = clientIp(request);
+  const ipKey = rateLimitKey('magic-link:ip', ip);
+  if (!allowBurst(ipKey, 15)) {
+    return NextResponse.json({ error: 'rate-limited' }, { status: 429 });
+  }
   let payload: unknown;
   try {
-    payload = await request.json();
+    const body = await readBody(request, 8 * 1024);
+    if (body === null) return new Response(null, { status: 413 });
+    payload = JSON.parse(body);
   } catch {
     return NextResponse.json({ error: 'invalid-json' }, { status: 400 });
   }
@@ -101,24 +109,24 @@ export async function POST(request: Request) {
   }
   const body = payload as Record<string, unknown>;
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-  if (!email || !EMAIL_RE.test(email)) {
+  if (email.length > 254 || !EMAIL_RE.test(email)) {
     return NextResponse.json({ error: 'invalid-email' }, { status: 400 });
   }
 
   // The public endpoint sends real email. Limit both address and IP;
   // store only hashed identifiers in the rate-limit collection.
-  const ip = clientIp(request);
-  const [emailOk, ipOk] = await Promise.all([
-    checkRateLimit(rateLimitKey('magic-link:email', email), 3, 60 * 60 * 1000),
-    checkRateLimit(rateLimitKey('magic-link:ip', ip), 10, 60 * 60 * 1000),
-  ]);
-  if (!emailOk || !ipOk) {
+  // Reject a throttled source before touching any new address bucket.
+  if (
+    !(await checkRateLimit(ipKey, 10, 60 * 60 * 1000)) ||
+    !(await checkRateLimit(rateLimitKey('magic-link:email', email), 3, 60 * 60 * 1000)) ||
+    !(await checkRateLimit('magic-link:global', 60, 60_000))
+  ) {
     return NextResponse.json({ error: 'rate-limited' }, { status: 429 });
   }
 
   const origin =
     process.env.NEXT_PUBLIC_APP_URL ||
-    request.headers.get('origin') ||
+    (process.env.NODE_ENV !== 'production' && request.headers.get('origin')) ||
     'https://www.eatthisdot.com';
 
   const locale = mailLocale(body.locale);

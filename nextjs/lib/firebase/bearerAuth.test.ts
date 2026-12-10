@@ -34,11 +34,12 @@ describe('verifyBearer', () => {
   it('only takes the admin claim and a verified address at their word when literally true', async () => {
     verifyIdToken.mockResolvedValue({ uid: 'u1', email_verified: 'true', admin: 1 });
     const auth = await verifyBearer(request('Bearer tok'));
-    expect(auth).toMatchObject({
-      status: 'ok',
-      email: null,
-      identity: { email: null, emailVerified: false, admin: false },
-    });
+    expect(auth.status).toBe('invalid');
+  });
+
+  it.each([false, undefined])('rejects password accounts without a verified address (%s)', async (verified) => {
+    verifyIdToken.mockResolvedValue({ uid: 'u1', email: 'a@example.com', email_verified: verified });
+    expect((await verifyBearer(request('Bearer tok'))).status).toBe('invalid');
   });
 
   it('hands back the error of a rejected token', async () => {

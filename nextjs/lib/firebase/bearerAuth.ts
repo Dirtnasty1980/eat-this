@@ -19,6 +19,11 @@ export async function verifyBearer(request: Request): Promise<BearerAuth> {
   if (!token) return { status: 'missing' };
   try {
     const decoded = await getAdminAuth().verifyIdToken(token, true);
+    // Firebase also accepts password signups outside the email-link UI.
+    // A signed token alone does not prove possession of the mailbox.
+    if (decoded.email_verified !== true && decoded.admin !== true) {
+      return { status: 'invalid', error: new Error('Unverified account') };
+    }
     const email = decoded.email ?? null;
     return {
       status: 'ok',

@@ -68,7 +68,7 @@ describe('POST /api/must-eat-reveal', () => {
     m.catalog = { restaurants: cards.map((c) => c.restaurant), mustEats: cards };
     m.rateLimit.mockResolvedValue({ allowed: true });
     // Ein frisches Gratis-Konto: kein Kauf, kein Starter Pack, keine Aufdeckung.
-    m.verifyIdToken.mockResolvedValue({ uid: 'free-user', email: 'a@b.c' });
+    m.verifyIdToken.mockResolvedValue({ uid: 'free-user', email_verified: true, email: 'a@b.c' });
     m.resolveEntitlements.mockResolvedValue({
       isAdmin: false,
       hasAllBerlin: false,

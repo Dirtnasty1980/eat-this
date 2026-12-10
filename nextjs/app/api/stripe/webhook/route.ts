@@ -1,10 +1,11 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import type Stripe from 'stripe';
+import { verifiedGuestUid } from '@/lib/guest-packs';
 import { getStripe } from '@/lib/stripe';
 import {
   assembleAndWriteEntitlement,
-  findOrCreateUserByEmail,
   markGuestMagicLinkSent,
   type FulfillmentResult,
 } from '@/lib/stripe-fulfill';
@@ -20,9 +21,8 @@ import { getAppUrl } from '@/lib/constants';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// After fulfilling a guest purchase we email the buyer a magic link so they
-// can sign in and access their freshly-attached entitlement. We call the
-// shared sender DIRECTLY (not the public /api/auth/send-magic-link route) so
+// Guest buyers receive a link to verify their address and claim the pack.
+// We call the shared sender directly so
 // this trusted, Stripe-signature-verified path isn't subject to the route's
 // shared-IP rate limit. Delivery failures throw so Stripe retries until the
 // session-scoped email outbox marker has been persisted.
@@ -34,6 +34,7 @@ async function triggerGuestMagicLink(email: string, locale: 'de' | 'en', stripeS
     email,
     continueUrl,
     appUrl: origin,
+    purchase: true,
     locale,
     idempotencyKey: `stripe-guest-magic-link/${stripeSessionId}`,
   });
@@ -88,7 +89,8 @@ export async function POST(req: Request) {
   if (!sig) return NextResponse.json({ error: 'no_signature' }, { status: 400 });
 
   // RAW body — must not be parsed before signature verification.
-  const body = await req.text();
+  const body = await readBody(req, 1024 * 1024);
+  if (body === null) return new Response(null, { status: 413 });
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) {
     Sentry.captureMessage('STRIPE_WEBHOOK_SECRET missing', 'error');
@@ -151,9 +153,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ received: true, pending: session.payment_status }, { status: 200 });
   }
 
-  // Resolve uid. Authed flow: metadata.uid is set at session creation.
-  // Guest flow: pull the email Stripe collected and find-or-create the
-  // Firebase Auth shell account.
+  // Only verified accounts can receive an immediate grant.
   let uid = verified.uid;
   const guestEmail = session.customer_details?.email ?? null;
   if (!uid) {
@@ -162,19 +162,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'missing_email' }, { status: 400 });
     }
     try {
-      uid = await findOrCreateUserByEmail(guestEmail);
+      uid = await verifiedGuestUid(guestEmail);
     } catch (err) {
-      Sentry.captureException(err, { extra: { event: event.id, email: guestEmail } });
+      Sentry.captureException(err, { extra: { event: event.id } });
       return NextResponse.json({ error: 'user_provision_failed' }, { status: 500 });
     }
   }
 
   try {
+    const recipient = uid ? { uid } : { uid: null, pendingEmail: guestEmail! };
     const result = await assembleAndWriteEntitlement({
-      uid,
+      ...recipient,
       packId: pack.packId,
       stripeSessionId: session.id,
     });
+
+    if (result.status === 'refunded') return NextResponse.json({ received: true, result: result.status });
 
     // Same-session retries are a normal Stripe delivery pattern. A different
     // paid session for an already-covered entitlement is a real duplicate
@@ -194,7 +197,7 @@ export async function POST(req: Request) {
     if (guestMailPending && mode === 'guest' && guestEmail) {
       await triggerGuestMagicLink(guestEmail, locale, session.id);
       await markGuestMagicLinkSent({
-        uid,
+        ...recipient,
         packId: pack.packId,
         stripeSessionId: session.id,
       });
@@ -206,7 +209,7 @@ export async function POST(req: Request) {
       extra: { event: event.id, packId: pack.packId, sessionId: session.id, mode },
     });
     return NextResponse.json(
-      { error: 'fulfill_failed', message: (err as Error).message },
+      { error: 'fulfill_failed' },
       { status: 500 }
     );
   }
