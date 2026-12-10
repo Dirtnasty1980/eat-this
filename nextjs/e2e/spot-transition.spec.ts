@@ -115,9 +115,13 @@ test('category recommendations navigate without JavaScript', async ({ browser, b
     const page = await context.newPage();
     // Link navigation must remain usable while unrelated images are loading.
     await page.goto(`${baseURL}/kategorie/sweets`, { waitUntil: 'domcontentloaded' });
-    await page.locator('[data-spot-card] h3 a').nth(1).click({ noWaitAfter: true });
-    await page.waitForURL(/\/restaurant\/atelier-dough$/, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: 'Atelier Dough', exact: true })).toBeVisible();
+    const link = page.locator('[data-spot-card] h3 a').nth(1);
+    await expect(link).toHaveAttribute('href', /^\/restaurant\/[^/]+$/);
+    const href = (await link.getAttribute('href'))!;
+    const name = (await link.textContent())!.trim();
+    await link.click({ noWaitAfter: true });
+    await page.waitForURL(new URL(href, baseURL).href, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   } finally { await context.close(); }
 });
 
