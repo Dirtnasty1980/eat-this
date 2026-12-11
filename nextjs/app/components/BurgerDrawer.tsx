@@ -6,7 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 import { useAuth, useLoginModal } from '@/lib/auth';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
-import { closeBurgerDrawer } from './burgerDrawerState';
+import { closeBurgerDrawer, openBurgerDrawer } from './burgerDrawerState';
 import { dispatchBuddyAsk } from '@/lib/buddy/homeStage';
 import { ThemeSwitch } from './ThemeSwitch';
 import styles from './BurgerDrawer.module.css';
@@ -71,6 +71,21 @@ export default function BurgerDrawer() {
     if (previousPath.current !== pathname) closeBurger(false);
     previousPath.current = pathname;
   }, [pathname, closeBurger]);
+
+  // One listener covers both the site header and the map toolbar, including
+  // a toolbar whose own React tree is still downloading.
+  useEffect(() => {
+    const onOpen = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('button[aria-controls="burgerDrawer"]')) {
+        openBurgerDrawer();
+      }
+    };
+    document.addEventListener('click', onOpen);
+    const early = (window as Window & { takeEarlyMenuButton?: () => HTMLButtonElement | null })
+      .takeEarlyMenuButton?.();
+    if (early) openBurgerDrawer();
+    return () => document.removeEventListener('click', onOpen);
+  }, []);
 
   // Escape is global; visible controls below use React handlers.
   useEffect(() => {

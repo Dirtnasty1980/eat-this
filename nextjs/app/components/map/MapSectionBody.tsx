@@ -11,7 +11,6 @@ import type { DetailOrigin } from '@/lib/map/phoneSheetSnaps';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
 import { useMapLocationFeedback } from '@/lib/map/useMapLocationFeedback';
-import { openBurgerDrawer } from '../burgerDrawerState';
 
 import MapCanvasLayer from './LazyMapCanvasLayer';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
@@ -264,9 +263,6 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     (r: MapRestaurant) => onRestaurantClick(r, 'map'),
     [onRestaurantClick]
   );
-  const openBurgerMenu = useCallback(() => {
-    openBurgerDrawer();
-  }, []);
   /* Esc schließt das Spot-Detail wie sein Zurück-Knopf. Offene Ebenen darüber
      (Galerie, Zoom, Menü, Login) haben eigene Esc-Handler und gehen vor. */
   const restaurantDetailOpen = sheetView === 'detail' && !selectedMustEat && !!selectedRestaurant;
@@ -547,7 +543,8 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
             type="button"
             className={`et-btn et-btn-paper et-btn-map-control ${controlStyles.mapBurger}`}
             data-map-burger=""
-            onClick={openBurgerMenu}
+            aria-controls="burgerDrawer"
+            aria-expanded="false"
             aria-label={locale === 'en' ? 'Menu' : 'Menü'}
           >
             <span className={controlStyles.mapBurgerLines} aria-hidden="true">
