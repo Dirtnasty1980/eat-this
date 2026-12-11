@@ -282,12 +282,6 @@ const en = {
     errRateLimited: 'Too many attempts. Check your inbox — or try again in an hour.',
   },
   modals: {
-    agb: {
-      title: 'Terms & Conditions',
-    },
-    datenschutz: {
-      title: 'Privacy Policy',
-    },
     login: {
       emailPlaceholder: 'your@email.com',
       googleBtn: 'Sign in with Google',
@@ -636,12 +630,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
       'Zu viele Versuche. Schau ins Postfach \u2013 oder probier es in einer Stunde nochmal.',
   },
   modals: {
-    datenschutz: {
-      title: 'Datenschutz',
-    },
-    agb: {
-      title: 'AGB',
-    },
     login: {
       emailPlaceholder: 'deine@email.com',
       googleBtn: 'Mit Google anmelden',

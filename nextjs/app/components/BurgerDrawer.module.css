@@ -48,9 +48,12 @@
   .navItem { font-size: clamp(18px, min(11.6vw, calc((var(--row) - 10px) / 1.02)), 46px); min-height: min(44px, var(--row)); }
   .legal { gap: 4px 10px; }
 }
-/* Englisch brechen die vier Rechtslinks auf schmalen Telefonen in zwei Zeilen. */
-@media (max-width: 369.98px) {
-  :global(html[lang='en']) .panel { --foot: 144px; }
+/* Auf schmalen Telefonen brauchen die fünf Links zwei Zeilen. */
+@media (max-width: 459.98px) {
+  .panel { --foot: 144px; }
+}
+@media (max-width: 459.98px) and (max-height: 600px) {
+  .navItem { padding-block: 2px 4px; font-size: clamp(18px, calc((var(--row) - 6px) / 1.02), 46px); }
 }
 @media (prefers-reduced-motion:reduce) { .panel { transition: none; } }
 
@@ -91,11 +94,13 @@
   .cta { grid-column: 2; grid-row: 1; margin-top: 0; justify-self: start; align-self: end; }
   .foot { display: grid; grid-column: 2; grid-row: 2; margin: 0; padding: 0; gap: 4px; align-self: start; }
   .prefs { justify-content: flex-start; margin-left: -10px; gap: 0 12px; }
-  .legal { display: grid; grid-template-columns: repeat(2, max-content); justify-content: start; gap: 0 16px; margin: 0; }
+  .legal a[href$='/widerruf'] { grid-column: 1 / -1; }
+  .legal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: start; gap: 0 16px; margin: 0; }
 }
 
 @container navigation-drawer (min-width: 560px) and (max-width: 759px) and (max-height: 600px) {
   .scroller { grid-template-columns: minmax(0, 1fr) 180px; column-gap: 20px; }
+  .prefs { column-gap: 4px; }
   .nav { gap: 4px 8px; }
   .panel .navItem { font-size: 20px; }
 }

@@ -31,7 +31,7 @@ for (const locale of ['', '/en']) {
   });
 }
 
-for (const [width, height] of [[360, 640], [375, 553], [390, 664], [430, 739], [1280, 720], [1440, 800]]) {
+for (const [width, height] of [[320, 568], [360, 640], [375, 553], [390, 664], [430, 739], [1280, 720], [1440, 800]]) {
   for (const locale of ['', '/en']) {
     test(`menu fits without scrolling at ${width}x${height} (${locale || 'de'})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -108,6 +108,7 @@ for (const motion of ['reduce', 'no-preference'] as const) {
       '/kategorie',
       '/bezirk',
       '/about',
+      '/widerruf',
       '/contact',
     ]) {
       const link = menu.locator(`a[href="${href}"]`);
