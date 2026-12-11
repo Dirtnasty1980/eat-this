@@ -2,14 +2,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PackBuyButton from './PackBuyButton';
 
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: null }) }));
-const ownership = vi.hoisted(() => ({ owned: new Set<string>() as Set<string> | null }));
-vi.mock('@/app/components/PackOwnership', () => ({ usePackOwnership: () => ownership.owned }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: null }), useLoginModal: () => ({ open: vi.fn() }) }));
+const ownership = vi.hoisted(() => ({ additional: 16, owned: new Set<string>() as Set<string> | null }));
+vi.mock('@/app/components/PackOwnership', () => ({ usePackOwnership: () => ({
+  owned: ownership.owned, coverage: { 'category-breakfast': { total: 18, additional: ownership.additional } }, failed: false,
+}) }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 afterEach(() => {
   ownership.owned = new Set();
+  ownership.additional = 16;
 });
 
 vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
@@ -56,4 +59,12 @@ describe('PackBuyButton ownership', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('>Kaufen</button>');
   });
+});
+
+it('offers the map without checkout if all cards are already revealed', () => {
+  ownership.additional = 0;
+  const html = renderToStaticMarkup(<PackBuyButton {...props} />);
+  expect(html).toContain('Alle aktuellen Karten');
+  expect(html).toContain('href="/profile"');
+  expect(html).not.toContain('>Kaufen<');
 });

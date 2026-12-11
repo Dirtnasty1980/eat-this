@@ -13,6 +13,7 @@ interface MarkerButtonProps {
   className: string;
   label: string;
   pressed?: boolean;
+  tabStop?: boolean;
   onActivate: () => void;
   style?: React.CSSProperties;
   children: React.ReactNode;
@@ -39,6 +40,7 @@ export default function MarkerButton({
   className,
   label,
   pressed,
+  tabStop = true,
   onActivate,
   style,
   children,
@@ -48,6 +50,7 @@ export default function MarkerButton({
     if (!el) return;
     el.setAttribute('role', 'presentation');
     el.removeAttribute('aria-label');
+    el.removeAttribute('tabindex');
   }, []);
 
   return (
@@ -64,12 +67,25 @@ export default function MarkerButton({
     >
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={tabStop ? 0 : -1}
+        data-spot-pin=""
         aria-label={label}
         aria-pressed={pressed}
         className={className}
         style={style}
         onKeyDown={(event) => {
+          const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1
+            : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
+          if (direction) {
+            const group = event.currentTarget.closest('[data-map-canvas]');
+            if (!group) return;
+            const pins = Array.from(group.querySelectorAll<HTMLElement>('[data-spot-pin]'));
+            const index = pins.indexOf(event.currentTarget);
+            event.preventDefault();
+            event.stopPropagation();
+            pins[(index + direction + pins.length) % pins.length]?.focus({ preventScroll: true });
+            return;
+          }
           if (event.key !== 'Enter' && event.key !== ' ') return;
           event.preventDefault();
           event.stopPropagation();

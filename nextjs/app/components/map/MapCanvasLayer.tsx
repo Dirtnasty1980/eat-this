@@ -187,6 +187,14 @@ export default function MapCanvasLayer({
     [displayedRestaurants, focusedId, inView]
   );
 
+  // Let the browser paint the first group before adding the rest of a dense map.
+  const [pinLimit, setPinLimit] = useState(48);
+  useEffect(() => {
+    if (!painted || pinLimit >= pins.length) return;
+    const frame = requestAnimationFrame(() => setPinLimit((limit) => limit + 48));
+    return () => cancelAnimationFrame(frame);
+  }, [painted, pinLimit, pins.length]);
+
   return (
     <MapCanvas
       ref={mapRef}
@@ -201,11 +209,12 @@ export default function MapCanvasLayer({
           jedem Auswählen neu gelesen werden. */}
       <TransitLayer />
       {painted &&
-        pins.map((restaurant, i) => (
+        pins.slice(0, pinLimit).map((restaurant, i) => (
           <RestaurantMarker
             key={restaurant._id}
             restaurant={restaurant}
             isSelected={false}
+            tabStop={!focusedRestaurant && i === 0}
             onClick={onRestaurantClick}
             enterDelayMs={entering ? Math.min(i, ENTER_STAGGER_CAP) * ENTER_STAGGER_MS : null}
           />
@@ -219,6 +228,7 @@ export default function MapCanvasLayer({
           key={focusedRestaurant._id}
           restaurant={focusedRestaurant}
           isSelected
+          tabStop
           onClick={onRestaurantClick}
           enterDelayMs={entering ? 0 : null}
         />

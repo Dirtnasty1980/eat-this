@@ -1,0 +1,27 @@
+.form {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 32px;
+  justify-items: start;
+}
+.form label {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.form :is(input, select) {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  background: var(--et-ground);
+  color: var(--et-fg);
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+.form :focus-visible {
+  outline: 3px solid var(--et-fg);
+  outline-offset: 3px;
+}
+.form [hidden] { display: none; }

@@ -16,6 +16,13 @@ vi.mock('@/lib/firebase/admin', () => ({
   getAdminAuth: () => ({ verifyIdToken: mocks.verifyIdToken, listUsers: mocks.listUsers }),
   getAdminFirestore: () => ({
     collection: (name: string) => {
+      if (name === '_withdrawals') {
+        return {
+          where: (field: string) => ({
+            count: () => ({ get: async () => ({ data: () => ({ count: field === 'state' ? 3 : 1 }) }) }),
+          }),
+        };
+      }
       if (name === 'analytics_heat') {
         const query = {
           where: (_field: unknown, op: string, value: string) => {
@@ -50,6 +57,7 @@ vi.mock('@/lib/firebase/admin', () => ({
       return query;
     },
     collectionGroup: (name: string) => ({
+      count: () => ({ get: async () => ({ data: () => ({ count: name === 'packs' ? 2 : 0 }) }) }),
       get: () => mocks.collectionGroup(name),
       select: () => ({ get: () => mocks.collectionGroup(name) }),
     }),
@@ -543,6 +551,19 @@ describe('GET /api/admin/stats — gerade aktiv', () => {
     const since = mocks.activeSince.mock.calls[0][0] as number;
     expect(since).toBeGreaterThanOrEqual(before - 30 * 60_000);
     expect(since).toBeLessThanOrEqual(after - 30 * 60_000);
+  });
+
+  it('reports outstanding orders using only administrative counts', async () => {
+    const res = await GET(request({ authorization: 'Bearer abc' }, '?only=orders'));
+    expect(await res.json()).toEqual({ pendingGuest: 2, open: 3, unsent: 1 });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(mocks.listUsers).not.toHaveBeenCalled();
+  });
+
+  it('hides order counts from verified customers', async () => {
+    mocks.verifyIdToken.mockResolvedValue({ uid: 'u1', email_verified: true });
+    const res = await GET(request({ authorization: 'Bearer abc' }, '?only=orders'));
+    expect(res.status).toBe(404);
   });
 
   it('liefert mit ?only=live nur die Live-Zahl, ohne das Fenster zu rechnen', async () => {

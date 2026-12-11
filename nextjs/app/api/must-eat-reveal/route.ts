@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextResponse } from 'next/server';
 import { envNumber } from '@/lib/env';
 import { verifyBearer } from '@/lib/firebase/bearerAuth';
@@ -23,6 +24,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'invalid token' }, { status: 401 });
   }
   const { uid, identity } = auth;
+  const raw = await readBody(req, 2048);
+  if (raw === null) return new Response(null, { status: 413 });
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
 
   // Fail closed when the account quota cannot be checked: 10/minute, 15/day.
   const limit = await checkWindowedRateLimit(
@@ -37,7 +46,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'rate_limited', reason: limit.reason }, { status: 429 });
   }
 
-  const body = await req.json().catch(() => null);
   const mustEatId = typeof body?.mustEatId === 'string' ? body.mustEatId : null;
   if (!mustEatId) {
     return NextResponse.json({ error: 'mustEatId required' }, { status: 400 });

@@ -67,6 +67,9 @@ jobs:
 
           check_page "https://www.eatthisdot.com/"    || true
           check_page "https://www.eatthisdot.com/map" || true
+          check_page "https://www.eatthisdot.com/packs" || true
+          check_page "https://www.eatthisdot.com/widerruf" || true
+          check_page "https://www.eatthisdot.com/en/widerruf" || true
 
           # Läuft die Laufzeit gerade am CDN vorbei? Dann ist ein 402 auf dem
           # CDN der erwartete Zustand und kein Vorfall. Der Job folgt damit der

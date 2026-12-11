@@ -282,12 +282,6 @@ const en = {
     errRateLimited: 'Too many attempts. Check your inbox — or try again in an hour.',
   },
   modals: {
-    agb: {
-      title: 'Terms & Conditions',
-    },
-    datenschutz: {
-      title: 'Privacy Policy',
-    },
     login: {
       emailPlaceholder: 'your@email.com',
       googleBtn: 'Sign in with Google',
@@ -302,10 +296,10 @@ const en = {
       homePackTitle: 'Make Berlin your collection.',
       homePackLead: `Discover new favourite dishes and build your own Must Eats collection. To start, ${STARTER_PACK_CARDS} more Must Eats are waiting for you.`,
       packLead:
-        `Sign in and get ${STARTER_PACK_CARDS}\u00a0Must Eats.`,
+        `Sign in for free and get ${STARTER_PACK_CARDS}\u00a0Must Eats.`,
       cardTitle: 'Reveal this card.',
       cardLead:
-        `Sign in. Your Starter Pack reveals it, plus ${STARTER_PACK_CARDS - 1}\u00a0more.`,
+        `Sign in for free. Your Starter Pack reveals it, plus ${STARTER_PACK_CARDS - 1}\u00a0more.`,
       heartTitle: 'Save it for later.',
       heartLead: 'Sign in to save this spot.',
       accountNote:
@@ -636,12 +630,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
       'Zu viele Versuche. Schau ins Postfach \u2013 oder probier es in einer Stunde nochmal.',
   },
   modals: {
-    datenschutz: {
-      title: 'Datenschutz',
-    },
-    agb: {
-      title: 'AGB',
-    },
     login: {
       emailPlaceholder: 'deine@email.com',
       googleBtn: 'Mit Google anmelden',
@@ -656,10 +644,10 @@ const deOverrides: DeepPartial<TranslationsShape> = {
       homePackTitle: 'Mach Berlin zu deiner Sammlung.',
       homePackLead: `Entdecke neue Lieblingsgerichte und baue deine persönliche Must Eats Sammlung auf. Zum Start erwarten dich ${STARTER_PACK_CARDS} weitere Must Eats.`,
       packLead:
-        `Melde dich an und hol dir ${STARTER_PACK_CARDS}\u00a0Must Eats.`,
+        `Melde dich kostenlos an und hol dir ${STARTER_PACK_CARDS}\u00a0Must Eats.`,
       cardTitle: 'Deck diese Karte auf.',
       cardLead:
-        `Melde dich an. Dein Starter Pack deckt sie auf, dazu ${STARTER_PACK_CARDS - 1}\u00a0weitere.`,
+        `Melde dich kostenlos an. Dein Starter Pack deckt sie auf, dazu ${STARTER_PACK_CARDS - 1}\u00a0weitere.`,
       heartTitle: 'Für später merken.',
       heartLead: 'Melde dich an und speicher diesen Spot.',
       accountNote:

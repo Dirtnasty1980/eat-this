@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { usePackOwnership } from '@/app/components/PackOwnership';
-import { useAuth } from '@/lib/auth';
+import { useAuth, useLoginModal } from '@/lib/auth';
 import { trackEvent } from '@/lib/analytics';
 import styles from './PackDetail.module.css';
 
@@ -36,7 +36,20 @@ export default function PackBuyButton({
   className,
 }: Props) {
   const { user } = useAuth();
-  const owned = usePackOwnership();
+  const { open: openLogin } = useLoginModal();
+  const { owned, coverage, failed } = usePackOwnership();
+  const counts = coverage?.[packId];
+  const de = locale === 'de';
+  const waiting = owned === null || !counts;
+  const summary = counts && (
+    <p aria-live="polite">
+      {counts.total} {de ? counts.total === 1 ? 'Karte' : 'Karten' : counts.total === 1 ? 'card' : 'cards'}
+      {' · '}
+      {user
+        ? counts.additional + (de ? ' neu für dich' : ' new for you')
+        : (counts.total - counts.additional) + (de ? ' frei sichtbar' : ' free to view')}
+    </p>
+  );
   const alreadyOwned = owned?.has(packId) || owned?.has('all-berlin');
   const [conflictUid, setConflictUid] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'pending' | 'owned' | 'error'>('idle');
@@ -67,10 +80,15 @@ export default function PackBuyButton({
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ packId, locale }),
+        body: JSON.stringify({ packId, locale, expectedAdditional: counts?.additional }),
       });
 
       if (res.status === 409) {
+        const conflict = await res.json();
+        if (!['already_owned', 'nothing_new'].includes(conflict.error)) {
+          setState('error');
+          return;
+        }
         trackEvent('checkout_already_owned', { item_id: packId });
         setConflictUid(user?.uid ?? null);
         setState('owned');
@@ -91,28 +109,44 @@ export default function PackBuyButton({
       trackEvent('checkout_error', { item_id: packId, status: 'network' });
       setState('error');
     }
-  }, [user, packId, packName, amountCents, locale, state]);
+  }, [user, packId, packName, amountCents, locale, state, counts]);
 
-  if (alreadyOwned || (state === 'owned' && conflictUid === (user?.uid ?? null))) {
+  if (counts?.additional === 0 || alreadyOwned || (state === 'owned' && conflictUid === (user?.uid ?? null))) {
     return (
-      <Link className={className ? `et-btn et-btn-lg ${className}` : 'et-btn et-btn-lg'} href={ownedHref}>
-        {ownedLabel}
-      </Link>
+      <>
+        <p>{de ? 'Alle aktuellen Karten sind für dich offen.' : 'You have every current card in this pack.'}</p>
+        <Link className={className ? `et-btn et-btn-lg ${className}` : 'et-btn et-btn-lg'} href={ownedHref}>
+          {ownedLabel}
+        </Link>
+      </>
     );
   }
 
   return (
     <>
+      {summary}
+      {!user && counts && (
+        <button type="button" className="et-btn et-btn-sm et-btn-paper" onClick={() => openLogin()}>
+          {de ? 'Anmelden und Karten vergleichen' : 'Sign in to check overlap'}
+        </button>
+      )}
       <button
         type="button"
         className={className ? `et-btn et-btn-lg ${className}` : 'et-btn et-btn-lg'}
         onClick={onBuy}
-        disabled={state === 'pending' || owned === null}
-        aria-busy={state === 'pending' || owned === null}
+        disabled={state === 'pending' || waiting}
+        aria-busy={state === 'pending' || waiting}
       >
         {state === 'pending' ? pendingLabel : label}
       </button>
-      {state === 'error' && <p className={styles.ctaError}>{errorLabel}</p>}
+      {(failed || state === 'error') && (
+        <p role="alert" className={styles.ctaError}>
+          {errorLabel}{' '}
+          <button type="button" className="et-btn et-btn-sm" onClick={() => window.location.reload()}>
+            {de ? 'Neu laden' : 'Reload'}
+          </button>
+        </p>
+      )}
     </>
   );
 }

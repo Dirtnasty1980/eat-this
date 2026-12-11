@@ -55,6 +55,7 @@ const RESTAURANT_DETAIL_FIELDS = `
       creditUrl
     },
     seo {
+      preferSearchTitleDe,
       metaTitle,
       metaTitleEn,
       metaDescription,

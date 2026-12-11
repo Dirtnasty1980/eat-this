@@ -120,7 +120,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         locale: loc,
       })
     : null;
-  const title = menuTitle ?? editorialTitle;
+  const preferEditorial = loc === 'de' && r.seo?.preferSearchTitleDe && r.seo.metaTitle?.trim();
+  const title = preferEditorial ? editorialTitle : menuTitle ?? editorialTitle;
 
   // Branded share card: the dynamic OG route overlays name + cuisine + district
   // on the restaurant photo, with a brand card when there is none.

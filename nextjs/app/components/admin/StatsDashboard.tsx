@@ -17,6 +17,38 @@ import { Visitors, AccountsReport, MeasurementReport } from './stats/reports/Rep
 import styles from './StatsDashboard.module.css';
 import { ThemeSwitch } from '../ThemeSwitch';
 
+function OrderStatus() {
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    if (!auth.currentUser || busy) return;
+    setBusy(true);
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch('/api/admin/stats?only=orders', {
+        headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
+      });
+      if (!response.ok) throw new Error();
+      const { pendingGuest, open, unsent } = await response.json();
+      setMessage(pendingGuest + ' nicht zugeordnete Gastkäufe · ' + open + ' offene Widerrufe · ' + unsent + ' ausstehende Bestätigungen');
+    } catch {
+      setMessage('Bestellstatus derzeit nicht verfügbar.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.notice}>
+      <button type="button" className="et-btn et-btn-sm" disabled={busy} onClick={refresh}>
+        Offene Bestellungen prüfen
+      </button>
+      <p role="status">{message}</p>
+    </div>
+  );
+}
+
 /** Besucher, Herkunft und Nutzung mit getrennten Quellen und Messgrenzen.
  * Detailberichte für Keywords und Heatmaps werden erst bei Bedarf geladen. */
 
@@ -317,6 +349,7 @@ export default function StatsDashboard() {
             </p>
           )}
         </header>
+        {data && report === 'overview' && <OrderStatus key={user?.uid} />}
 
         <div className={loading && data ? styles.stale : undefined} aria-busy={loading}>
           {loading && data && (

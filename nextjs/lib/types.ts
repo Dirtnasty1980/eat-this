@@ -5,6 +5,7 @@ export interface OpeningHourSlot {
 }
 
 interface RestaurantSeo {
+  preferSearchTitleDe?: boolean;
   metaTitle?: string;
   metaTitleEn?: string;
   metaDescription?: string;

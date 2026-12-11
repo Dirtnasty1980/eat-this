@@ -51,7 +51,7 @@ describe('LoginPanel — Starter Pack mit Texten zum Anlass', () => {
   it('zeigt ohne Anlass das Starter Pack', () => {
     const { container } = panel();
     expect(title(container)).toBe('Dein Starter Pack.');
-    expect(container.textContent).toContain('Melde dich an und hol dir 20\u00a0Must Eats.');
+    expect(container.textContent).toContain('Melde dich kostenlos an und hol dir 20\u00a0Must Eats.');
     expect(container.textContent).toContain('Neu hier? Deine Anmeldung legt dein Konto an.');
   });
 
@@ -120,7 +120,7 @@ it('offers the automatic pack invitation with a working close button', () => {
   const { container, getByRole } = panel();
   expect(modal.prepare).not.toHaveBeenCalled();
   expect(title(container)).toBe('Dein Starter Pack.');
-  expect(container.textContent).toContain('Melde dich an und hol dir 20\u00a0Must Eats.');
+  expect(container.textContent).toContain('Melde dich kostenlos an und hol dir 20\u00a0Must Eats.');
   fireEvent.click(getByRole('button', { name: 'Zurück' }));
   expect(onBack).toHaveBeenCalledOnce();
 });
