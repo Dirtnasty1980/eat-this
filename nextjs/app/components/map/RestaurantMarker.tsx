@@ -4,6 +4,8 @@ import type { MapRestaurant } from '@/lib/types';
 import MarkerButton from './MarkerButton';
 import styles from './MapMarkers.module.css';
 
+export const SPOT_MARKER = '/pics/map/spot-marker.webp?v=20261029b';
+
 interface RestaurantMarkerProps {
   restaurant: MapRestaurant;
   isSelected: boolean;
@@ -53,7 +55,7 @@ function RestaurantMarker({
       }
     >
       <span className={styles.pinLogoShape} aria-hidden="true">
-        <img className={styles.pinLogoArt} src="/pics/map/spot-marker.webp?v=20261029b" alt="" width={228} height={254} draggable={false} />
+        <img className={styles.pinLogoArt} src={SPOT_MARKER} alt="" width={228} height={254} draggable={false} />
       </span>
     </MarkerButton>
   );

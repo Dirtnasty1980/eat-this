@@ -166,10 +166,14 @@ describe('RestaurantList card photos', () => {
 
   it('reserves bandwidth for the phone map until the list scrolls', () => {
     phone = true;
-    render(list({ restaurants: photoSpots() }));
+    const { container } = render(list({ restaurants: photoSpots() }));
+    const [first, second] = photos(container);
+    expect(first.getAttribute('src')).toContain('photo-0');
+    expect(second.getAttribute('src')).toMatch(/^data:image/);
+    expect(second.closest('picture')?.querySelector('source')?.media).toBe('(min-width: 1024px)');
     const longLead = () => ioOptions.filter(o => o?.rootMargin === '3200px 0px');
     expect(longLead()).toHaveLength(0);
-    expect(ioOptions.some(o => o?.rootMargin === '900px 0px')).toBe(true);
+    expect(ioOptions.some(o => o?.rootMargin === '320px 0px')).toBe(true);
     fireEvent.scroll(window);
     expect(longLead()).toHaveLength(3);
   });
@@ -177,7 +181,7 @@ describe('RestaurantList card photos', () => {
   it('keeps the full lead when returning to a row deep in the list', () => {
     phone = true;
     render(list({ selectedId: 'r-30' }));
-    expect(ioOptions.some(o => o?.rootMargin === '900px 0px')).toBe(false);
+    expect(ioOptions.some(o => o?.rootMargin === '320px 0px')).toBe(false);
     expect(ioOptions.some(o => o?.rootMargin === '3200px 0px')).toBe(true);
   });
 

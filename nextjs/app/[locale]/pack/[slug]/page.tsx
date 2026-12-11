@@ -102,6 +102,7 @@ export default async function PackDetailPage({ params }: PageProps) {
                   height={656}
                   sizes="(max-width: 767.98px) 210px, (min-width: 1600px) 520px, 400px"
                   priority
+                  quality={75}
                   className={styles.packArt}
                 />
               </div>

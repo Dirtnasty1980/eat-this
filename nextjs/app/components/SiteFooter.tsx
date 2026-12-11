@@ -101,7 +101,7 @@ export default function SiteFooter() {
         <Link href="/datenschutz" className={styles.legalLink}>
           {t('footer.datenschutz')}
         </Link>
-        <Link href="/widerruf" className="et-btn et-btn-sm et-btn-paper">
+        <Link href="/widerruf" className={styles.legalLink}>
           {de ? 'Vertrag widerrufen' : 'Withdraw from a contract'}
         </Link>
         <Link href="/agb" className={styles.legalLink}>

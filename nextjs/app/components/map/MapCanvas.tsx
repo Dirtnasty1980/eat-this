@@ -8,6 +8,7 @@ import Map, {
   type ViewStateChangeEvent,
 } from 'react-map-gl/maplibre';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
+import { basemapStyle } from './basemapStyle';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 
@@ -100,7 +101,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         ref={ref}
         initialViewState={initialViewState}
         style={{ width: '100%', height: '100%' }}
-        mapStyle={theme === 'dark' ? '/basemap/style-dark.json' : '/basemap/style.json'}
+        mapStyle={basemapStyle(theme)}
         attributionControl={false}
         onClick={() => onMapClick?.()}
         onMoveEnd={onMoveEnd}

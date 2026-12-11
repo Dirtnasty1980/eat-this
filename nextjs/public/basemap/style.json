@@ -50,7 +50,8 @@
       ],
       "paint": {
         "fill-color": "rgba(21, 18, 14, 0.045)",
-        "fill-opacity": 1
+        "fill-opacity": 1,
+        "fill-antialias": false
       }
     },
     {
@@ -73,7 +74,8 @@
       "paint": {
         "fill-color": "rgba(21, 18, 14, 0.045)",
         "fill-opacity": 1,
-        "fill-translate-anchor": "map"
+        "fill-translate-anchor": "map",
+        "fill-antialias": false
       }
     },
     {
@@ -95,7 +97,7 @@
       },
       "paint": {
         "fill-color": "rgba(21, 18, 14, 0.045)",
-        "fill-antialias": true,
+        "fill-antialias": false,
         "fill-opacity": {
           "stops": [
             [
@@ -129,7 +131,8 @@
         ]
       ],
       "paint": {
-        "fill-color": "rgba(21, 18, 14, 0.03)"
+        "fill-color": "rgba(21, 18, 14, 0.03)",
+        "fill-antialias": false
       }
     },
     {
@@ -1824,7 +1827,7 @@
       "minzoom": 14,
       "paint": {
         "fill-color": "rgba(21, 18, 14, 0.07)",
-        "fill-antialias": true
+        "fill-antialias": false
       }
     },
     {

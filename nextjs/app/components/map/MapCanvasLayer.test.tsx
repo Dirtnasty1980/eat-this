@@ -4,6 +4,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import type { MapRestaurant } from '@/lib/types';
 
+const preloadDetail = vi.hoisted(() => vi.fn());
+vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: preloadDetail }));
+
 const startup = vi.hoisted(() => ({ autoPaint: true, firstPaint: () => {}, mounted: [] as string[] }));
 
 // Stand-in for the maplibre surface: each Marker becomes a plain element so
@@ -120,15 +123,18 @@ describe('MapCanvasLayer viewport culling', () => {
   const faraway = () => spot('faraway', { lat: 52.9, lng: 14.9 });
 
   it('never mounts offscreen markers while the lazy map reports its first frame', () => {
+    preloadDetail.mockClear();
     startup.autoPaint = false;
     startup.mounted = [];
     const ref = { current: null } as { current: unknown };
     try {
       render(layerWithRef([nearby(), faraway()], ref as never));
+      expect(preloadDetail).not.toHaveBeenCalled();
       act(() => {
         ref.current = (mapRefWithBounds(13.3, 52.45, 13.5, 52.58) as { current: unknown }).current;
         startup.firstPaint();
       });
+      expect(preloadDetail).toHaveBeenCalledOnce();
       expect(startup.mounted).toContain('nearby');
       expect(startup.mounted).not.toContain('faraway');
     } finally {

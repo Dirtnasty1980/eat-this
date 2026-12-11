@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 86400,
     qualities: [75, 80, 90],
     // The 137px phone cards need 274px at 2x and 411px at 3x.
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 288, 384, 432, 480],
+    imageSizes: [16, 32, 48, 64, 96, 128, 192, 256, 288, 384, 432, 480],
     // Sanity-Bilder gehen direkt an die Sanity-CDN (SiteImage setzt
     // `sanityImageLoader`); über den Optimierer kosteten sie auf Cloud Run
     // Speicher bis zur 1-GiB-Grenze. Kein globaler `loaderFile`, der schaltet
