@@ -65,16 +65,21 @@ function unlockBody(restoreScroll: boolean) {
   restoreMobileCanvasTint();
 }
 
+function setTriggersExpanded(expanded: boolean) {
+  document.querySelectorAll('button[aria-controls="burgerDrawer"]').forEach((button) => {
+    button.setAttribute('aria-expanded', String(expanded));
+  });
+}
+
 export function openBurgerDrawer() {
   const drawer = document.getElementById('burgerDrawer');
-  const openBtn = document.getElementById('burgerBtn');
   if (!drawer || drawer.classList.contains('active')) return;
 
   focusBeforeDrawer = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   drawer.hidden = false;
   drawer.removeAttribute('inert');
   drawer.removeAttribute('aria-hidden');
-  openBtn?.setAttribute('aria-expanded', 'true');
+  setTriggersExpanded(true);
   // Record the off-canvas panel state after leaving display:none so adding
   // .active below still animates the opening transform.
   void drawer.offsetWidth;
@@ -97,11 +102,10 @@ export function closeBurgerDrawer(restoreScroll = true) {
   const drawer = document.getElementById('burgerDrawer');
   if (!drawer?.classList.contains('active')) return;
 
-  const openBtn = document.getElementById('burgerBtn');
   drawer.classList.remove('active');
   drawer.setAttribute('aria-hidden', 'true');
   drawer.setAttribute('inert', '');
-  openBtn?.setAttribute('aria-expanded', 'false');
+  setTriggersExpanded(false);
   // iOS Safari can keep sampling an opacity-hidden fixed layer behind its URL
   // and status bars. Remove the full-screen sheet from rendering before
   // restoring the page canvas and scroll position.

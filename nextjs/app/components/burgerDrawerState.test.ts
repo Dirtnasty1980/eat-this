@@ -9,7 +9,7 @@ describe('burger drawer mobile canvas state', () => {
     document.body.removeAttribute('style');
     document.body.replaceChildren();
     document.body.innerHTML = `
-      <button id="burgerBtn" aria-expanded="false">Menu</button>
+      <button id="burgerBtn" aria-controls="burgerDrawer" aria-expanded="false">Menu</button>
       <div id="burgerDrawer" aria-hidden="true" inert hidden>
         <button id="burgerClose">Close</button>
       </div>

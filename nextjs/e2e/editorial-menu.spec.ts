@@ -173,3 +173,48 @@ test('English menu has readable contrast and routes to the magazine', async ({ p
   await expect(menu).toBeHidden();
   await expect(page).toHaveURL(/\/en\/news$/);
 });
+
+for (const path of ['/agb', '/en/map']) {
+  test(`one early menu activation survives the script download on ${path}`, async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/_next/static/chunks/**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goto(path, { waitUntil: 'commit' });
+      const trigger = page.locator(path.endsWith('/map') ? '[data-map-burger]' : '#burgerBtn');
+      await trigger.click();
+    } finally {
+      release();
+    }
+    const menu = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('a[href$="/widerruf"]')).toBeVisible();
+    await page.locator('#burgerClose').click();
+    await expect(menu).toBeHidden();
+  });
+}
+
+test('Escape cancels an early menu request', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const trigger = page.locator('#burgerBtn');
+  try {
+    await page.goto('/agb', { waitUntil: 'commit' });
+    await trigger.click();
+    await page.keyboard.press('Escape');
+  } finally {
+    release();
+  }
+  await page.waitForFunction(() => !('takeEarlyMenuButton' in window));
+  const menu = page.getByRole('dialog', { name: 'Navigation' });
+  await expect(menu).toBeHidden();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+});
