@@ -12,7 +12,7 @@ const SHEET_QUERY = '(max-width: 1023.98px)';
 const TABLET_QUERY = '(min-width: 768px) and (max-width: 1023.98px)';
 
 const matches = (query: string) =>
-  typeof window !== 'undefined' && window.matchMedia(query).matches;
+  typeof window !== 'undefined' && window.matchMedia?.(query).matches === true;
 
 export const isPhoneViewport = (): boolean => matches(PHONE_QUERY);
 export const isSheetViewport = (): boolean => matches(SHEET_QUERY);

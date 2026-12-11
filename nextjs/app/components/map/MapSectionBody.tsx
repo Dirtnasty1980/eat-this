@@ -14,6 +14,7 @@ import { useMapLocationFeedback } from '@/lib/map/useMapLocationFeedback';
 import { openBurgerDrawer } from '../burgerDrawerState';
 
 import MapCanvasLayer from './LazyMapCanvasLayer';
+import { loadMapSheetDetail } from './loadMapSheetDetail';
 import RestaurantList from './RestaurantList';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from '@/lib/map/listWindow';
 import MapListHeader from './MapListHeader';
@@ -453,7 +454,10 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   name="map-search"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  onFocus={onSearchOpen}
+                  onFocus={() => {
+                    loadMapSheetDetail();
+                    onSearchOpen();
+                  }}
                   onBlur={() => {
                     if (!search && !draft) setSearchOpen(false);
                   }}
