@@ -76,15 +76,15 @@ export default function BurgerDrawer() {
   // a toolbar whose own React tree is still downloading.
   useEffect(() => {
     const onOpen = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('button[aria-controls="burgerDrawer"]')) {
+      if (!event.defaultPrevented && event.target instanceof Element && event.target.closest('button[aria-controls="burgerDrawer"]')) {
         openBurgerDrawer();
       }
     };
-    document.addEventListener('click', onOpen, true);
+    document.addEventListener('click', onOpen);
     const early = (window as Window & { takeEarlyMenuButton?: () => HTMLButtonElement | null })
       .takeEarlyMenuButton?.();
     if (early) openBurgerDrawer();
-    return () => document.removeEventListener('click', onOpen, true);
+    return () => document.removeEventListener('click', onOpen);
   }, []);
 
   // Escape is global; visible controls below use React handlers.

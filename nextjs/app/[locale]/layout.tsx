@@ -43,11 +43,11 @@ export function generateStaticParams() {
 const CRITICAL_BOOTSTRAP = `(function(){
   // Capture before React can stop a native click on a hydrating boundary.
   var pendingMenu;
-  function rememberMenu(e){pendingMenu=e.target.closest&&e.target.closest('button[aria-controls="burgerDrawer"]');}
+  function rememberMenu(e){var button=e.target.closest&&e.target.closest('button[aria-controls="burgerDrawer"]');pendingMenu=button?{button:button,event:e}:null;}
   function cancelMenu(e){if(e.key==='Escape')pendingMenu=null;}
   document.addEventListener('click',rememberMenu,true);
   document.addEventListener('keydown',cancelMenu,true);
-  window.takeEarlyMenuButton=function(){document.removeEventListener('click',rememberMenu,true);document.removeEventListener('keydown',cancelMenu,true);delete window.takeEarlyMenuButton;return pendingMenu&&pendingMenu.isConnected?pendingMenu:null;};
+  window.takeEarlyMenuButton=function(){document.removeEventListener('click',rememberMenu,true);document.removeEventListener('keydown',cancelMenu,true);delete window.takeEarlyMenuButton;return pendingMenu&&!pendingMenu.event.defaultPrevented&&pendingMenu.button.isConnected?pendingMenu.button:null;};
   var extensionAttrs=['bis_skin_checked'];
   function cleanExtensionAttrs(root){try{if(!root||root.nodeType!==1)return;for(var i=0;i<extensionAttrs.length;i++)root.removeAttribute(extensionAttrs[i]);var nodes=root.querySelectorAll?root.querySelectorAll('[bis_skin_checked]'):[];for(var j=0;j<nodes.length;j++){for(var k=0;k<extensionAttrs.length;k++)nodes[j].removeAttribute(extensionAttrs[k]);}}catch(_){}}
   cleanExtensionAttrs(document.documentElement);
