@@ -33,7 +33,12 @@ export function byMustEatsThenName(a: MapRestaurant, b: MapRestaurant): number {
  * Finger um, wenn um zwölf ein Laden aufmacht.
  */
 export function openFirst(list: MapRestaurant[], now: Date): MapRestaurant[] {
-  const isOpen = (r: MapRestaurant) =>
-    Boolean(r.openingHours?.length && getOpenStatus(r.openingHours, now).isOpen);
-  return [...list.filter(isOpen), ...list.filter((r) => !isOpen(r))];
+  const open: MapRestaurant[] = [];
+  const closed: MapRestaurant[] = [];
+  for (const spot of list) {
+    const hours = spot.openingHours;
+    const group = hours?.length && getOpenStatus(hours, now).isOpen ? open : closed;
+    group.push(spot);
+  }
+  return open.concat(closed);
 }

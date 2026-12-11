@@ -128,7 +128,7 @@ export function useMapFilters({
   listCenter = null,
   orderedAt,
 }: Args) {
-  const [fallbackOrderedAt] = useState(() => berlinNow());
+  const [fallbackOrderedAt] = useState(() => orderedAt ?? berlinNow());
   const orderTime = orderedAt ?? fallbackOrderedAt;
   const [category, setCategory] = useState<MapCategory>('All');
   const [search, setSearch] = useState('');

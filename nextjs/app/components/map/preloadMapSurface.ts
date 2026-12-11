@@ -2,10 +2,6 @@
 
 let mapSurfacePromise: Promise<void> | null = null;
 
-export function hasMapSurfaceIntent(): boolean {
-  return mapSurfacePromise !== null;
-}
-
 /**
  * Warm the MapLibre canvas chunk when the user shows intent: hover, focus or
  * touch on a map link (see MapIntentLink).

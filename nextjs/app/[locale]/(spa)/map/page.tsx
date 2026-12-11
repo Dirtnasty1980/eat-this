@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { preconnect } from 'react-dom';
+import { preconnect, preload } from 'react-dom';
 import { setRequestLocale } from 'next-intl/server';
 import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 import { INDEXABLE_ROBOTS, buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
@@ -7,6 +7,8 @@ import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
 import { byMustEatsThenName, openFirst } from '@/lib/map/listOrder';
 import { berlinNow } from '@/lib/map/openingHours';
 import { buildMapJsonLd } from '@/lib/json-ld';
+import { LIST_PHOTO_SIZES, spotPhotoSrcSet } from '@/lib/map/spotPhoto';
+import sanityImageLoader from '@/lib/sanityImageLoader';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
 export const dynamic = 'force-dynamic';
@@ -121,6 +123,17 @@ export default async function MapPage({ params, searchParams }: PageProps) {
     [...initialMapData.restaurants].sort(byMustEatsThenName),
     berlinNow(new Date(renderedAt))
   ).slice(0, INITIAL_LIST_ROWS);
+  // React skips automatic image preloads inside <picture>. Match the list's
+  // responsive request exactly and leave direct detail links to their own hero.
+  const photo = listedRestaurants[0]?.photo;
+  if (photo && !initialRestaurantSlug && !query.me) {
+    preload(sanityImageLoader({ src: photo, width: 600 }), {
+      as: 'image',
+      imageSrcSet: spotPhotoSrcSet(photo),
+      imageSizes: LIST_PHOTO_SIZES,
+      fetchPriority: 'high',
+    });
+  }
   const jsonLd = buildMapJsonLd({
     locale: loc,
     listName:

@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type MapCanvasLayer from './MapCanvasLayer';
 
+const preloadDetail = vi.hoisted(() => vi.fn());
+vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: preloadDetail }));
+
 const download = vi.hoisted(() => {
   let finish!: () => void;
   const ready = new Promise<void>((resolve) => { finish = resolve; });
@@ -28,7 +31,7 @@ describe('Map canvas download', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the placeholder and honours changed filters when a slow download completes', async () => {
+  it('starts on mount and honours filter changes while the phone downloads the map', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     vi.useFakeTimers();
     const props: ComponentProps<typeof MapCanvasLayer> = {
@@ -44,14 +47,15 @@ describe('Map canvas download', () => {
     };
     const { container, rerender } = render(<LazyMapCanvasLayer {...props} />);
     expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy();
-    await act(async () => { await vi.advanceTimersByTimeAsync(349); });
-    expect(download.started).not.toHaveBeenCalled();
-    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(download.started).toHaveBeenCalledOnce();
+    expect(preloadDetail).not.toHaveBeenCalled();
     vi.useRealTimers();
     const restaurant = { _id: 'filtered', name: 'Filtered spot' } as ComponentProps<typeof MapCanvasLayer>['displayedRestaurants'][number];
     rerender(<LazyMapCanvasLayer {...props} displayedRestaurants={[restaurant]} />);
     await act(async () => { download.finish(); await download.ready; });
     expect((await screen.findByLabelText('map-canvas')).textContent).toBe('Filtered spot');
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(preloadDetail).toHaveBeenCalledOnce();
   });
 });

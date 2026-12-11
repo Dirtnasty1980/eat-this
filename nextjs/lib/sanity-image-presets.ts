@@ -139,8 +139,23 @@ export function schemaImageUrl(url: string | null | undefined): string | undefin
 /** Responsive candidates retain all editorial transforms. */
 export function sanitySrcSet(url: string | null | undefined, widths: number[], q = 80): string | undefined {
   if (!url?.startsWith('https://cdn.sanity.io/')) return undefined;
-  const urls = [...new Set(widths.map(width => resizeSanityImage(url, width, q)))];
-  return urls.map(src => `${src} ${new URL(src).searchParams.get('w')}w`).join(', ');
+  return responsiveSources(url, widths, q).srcSet;
+}
+
+// Parse the crop, dimensions and focal point once per photo, even when the
+// browser gets seven candidates. Preserve order and deduplicate capped widths.
+function responsiveSources(src: string, widths: number[], quality: number) {
+  const resize = imageResizer(src, quality);
+  const candidates = new Map<string, number>();
+  for (const width of widths) {
+    const candidate = resize(width);
+    candidates.set(candidate.url, candidate.width);
+  }
+  const urls = [...candidates.keys()];
+  return {
+    src: urls[1] ?? urls[0],
+    srcSet: urls.map(url => `${url} ${candidates.get(url)}w`).join(', '),
+  };
 }
 
 /** Crop a fixed-ratio slot around the editorial focal point, inside its crop. */
@@ -170,28 +185,37 @@ export function sanityCroppedSources(url: string, widths: number[], ratio: numbe
   params.set('fit', 'crop');
   params.set('crop', 'center');
   const source = `${base}?${params.toString()}`;
-  const candidates = [...new Set(widths.map(w => resizeSanityImage(source, Math.max(1, Math.round(w)), 80)))];
-  return { src: candidates[1] ?? candidates[0], srcSet: candidates.map(src => `${src} ${new URL(src).searchParams.get('w')}w`).join(', ') };
+  return responsiveSources(source, widths.map(w => Math.max(1, Math.round(w))), 80);
 }
 
 /** Resize without dropping rect, focal point, quality-independent transforms or aspect ratio. */
 export function resizeSanityImage(src: string, width: number, quality = 80): string {
+  return imageResizer(src, quality)(width).url;
+}
+
+function imageResizer(src: string, quality: number) {
   const [base, query] = src.split('?');
   const preset = new URLSearchParams(query);
   const h = Number(preset.get('h')), w = Number(preset.get('w'));
-  const ratio = h && preset.get('fit') ? (w || width) / h : null;
+  const hasFixedRatio = Boolean(h && preset.get('fit'));
   const native = sanityImageSize(src);
-  const outputWidth = Math.max(1, Math.round(native ? Math.min(width, native.width, ratio ? Math.floor(native.height * ratio) : Infinity) : width));
-  const params = new URLSearchParams({ w: String(outputWidth) });
-  if (ratio) params.set('h', String(Math.max(1, Math.round(outputWidth / ratio))));
+  const params = new URLSearchParams({ w: '' });
+  if (hasFixedRatio) params.set('h', '');
   if (preset.has('fit')) params.set('fit', preset.get('fit')!);
   if (preset.has('crop')) params.set('crop', preset.get('crop')!);
-  else if (ratio && preset.has('fp-x')) params.set('crop', 'focalpoint');
+  else if (hasFixedRatio && preset.has('fp-x')) params.set('crop', 'focalpoint');
   params.set('auto', 'format'); params.set('q', String(quality));
   for (const [key, value] of preset) {
     if (!['w', 'h', 'fit', 'crop', 'auto', 'q'].includes(key)) params.set(key, value);
   }
-  return `${base}?${params.toString()}`;
+
+  return (width: number) => {
+    const ratio = hasFixedRatio ? (w || width) / h : null;
+    const outputWidth = Math.max(1, Math.round(native ? Math.min(width, native.width, ratio ? Math.floor(native.height * ratio) : Infinity) : width));
+    params.set('w', String(outputWidth));
+    if (ratio) params.set('h', String(Math.max(1, Math.round(outputWidth / ratio))));
+    return { url: `${base}?${params.toString()}`, width: outputWidth };
+  };
 }
 
 /** CSS cover surfaces use the same focal point, relative to the editor's crop. */
