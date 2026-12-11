@@ -7,7 +7,6 @@ import Image from '@/app/components/SiteImage';
 import { useTranslation } from '@/lib/i18n';
 import { Link, usePathname } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
-import { openBurgerDrawer } from './burgerDrawerState';
 import styles from './SiteNav.module.css';
 
 function pageSlugFromPath(path: string): string {
@@ -207,7 +206,6 @@ export default function SiteNav() {
             aria-label={lang === 'de' ? 'Menü' : 'Menu'}
             aria-controls="burgerDrawer"
             aria-expanded="false"
-            onClick={openBurgerDrawer}
           >
             <span className={styles.word}>{lang === 'de' ? 'menü' : 'menu'}</span>
           </button>
