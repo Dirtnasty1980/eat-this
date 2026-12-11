@@ -42,8 +42,8 @@ vi.mock('../../../lib/stripe-checkout-attempts', () => ({
   saveCheckoutAttempt: mocks.saveAttempt,
 }))
 
-vi.mock('../../../lib/sanity.server', () => ({
-  getPackContents: mocks.packContents,
+vi.mock('@/lib/pack/coverage.server', () => ({
+  packCoverage: mocks.packContents,
 }))
 
 vi.mock('../../../lib/rateLimit', () => ({
@@ -77,8 +77,8 @@ beforeEach(() => {
   mocks.packContents.mockReset()
   // Standard: jedes Kategorie-Pack traegt Karten.
   mocks.packContents.mockResolvedValue({
-    byCategory: { pizza: { spots: 33, mustEats: 3 } },
-    allBerlin: { spots: 465, mustEats: 26 },
+    'category-pizza': { total: 3, additional: 2 },
+    'all-berlin': { total: 26, additional: 23 },
   })
   mocks.checkRateLimit.mockReset()
   mocks.checkRateLimit.mockResolvedValue(true)
@@ -151,8 +151,8 @@ describe('/api/stripe/checkout', () => {
      veraltete Seite und den direkten POST ab, und sie ist die verbindliche. */
   it('returns 409 for a category pack that holds no card yet', async () => {
     mocks.packContents.mockResolvedValue({
-      byCategory: { pizza: { spots: 33, mustEats: 0 } },
-      allBerlin: { spots: 465, mustEats: 26 },
+      'category-pizza': { total: 0, additional: 0 },
+      'all-berlin': { total: 26, additional: 23 },
     })
     const res = await POST(makeReq({ packId: 'category-pizza' }, null))
     expect(res.status).toBe(409)
@@ -162,8 +162,8 @@ describe('/api/stripe/checkout', () => {
 
   it('never blocks all-berlin on a single empty category', async () => {
     mocks.packContents.mockResolvedValue({
-      byCategory: {},
-      allBerlin: { spots: 465, mustEats: 26 },
+      'category-pizza': { total: 0, additional: 0 },
+      'all-berlin': { total: 26, additional: 23 },
     })
     const res = await POST(makeReq({ packId: 'all-berlin' }, null))
     expect(res.status).toBe(200)
@@ -297,4 +297,13 @@ describe('/api/stripe/checkout', () => {
       expect.objectContaining({ extra: expect.objectContaining({ uid: 'u1', packId: 'category-pizza', mode: 'auth' }) }),
     )
   })
+})
+
+it.each([0, 1])('stops checkout when the number of new cards drops to %i', async (additional) => {
+  mocks.verifyIdToken.mockResolvedValue({ uid: 'u1', email_verified: true })
+  mocks.packContents.mockResolvedValue({ 'category-pizza': { total: 10, additional } })
+  const res = await POST(makeReq({ packId: 'category-pizza', expectedAdditional: 9 }, 'good'))
+  expect(res.status).toBe(409)
+  expect(await res.json()).toEqual({ error: additional ? 'coverage_changed' : 'nothing_new' })
+  expect(mocks.sessionsCreate).not.toHaveBeenCalled()
 })

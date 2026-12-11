@@ -1,5 +1,6 @@
 import { PortableTextRenderer } from '@/lib/PortableTextRenderer';
 import type { StaticPageDoc } from '@/lib/types';
+import { Link } from '@/i18n/navigation';
 import InfoPage from './InfoPage';
 
 const TITLES: Record<string, { de: string; en: string }> = {
@@ -12,6 +13,11 @@ export default function LegalPage({ doc, locale }: { doc: StaticPageDoc; locale:
   const title = TITLES[doc.slug]?.[locale] ?? doc.title;
   return (
     <InfoPage slug={doc.slug} title={title}>
+      {doc.slug === 'agb' && (
+        <Link href="/widerruf" className="et-btn et-btn-sm">
+          {locale === 'de' ? 'Vertrag widerrufen' : 'Withdraw from a contract'}
+        </Link>
+      )}
       <PortableTextRenderer blocks={doc.body ?? []} />
     </InfoPage>
   );

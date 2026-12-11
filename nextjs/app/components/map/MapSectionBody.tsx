@@ -416,47 +416,6 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
           data-search-open={searchOpen || search ? '' : undefined}
 
         >
-          {/* The map's frame. On the phone it lies OVER the sheet and ends
-              where the sheet begins — at its top edge, and never above the
-              strip line — so the real map covers the strip above the stuck
-              bar and no row shows there, however fast the page flies
-              (MapLayout.module.css, "The map frame"). Elsewhere it has no
-              box. */}
-          <div className={styles.mapFrame} data-map-frame="">
-            <div className={styles.mapWrap} data-map-canvas="">
-              {/* Die H1 der Seite: im HTML, aber visuell ausgeblendet (siehe
-                  MapIntro). Steht in der Kartenhülle, damit sie im
-                  Must-Eat-Takeover mit der Karte verschwindet. */}
-              <MapIntro locale={locale} />
-              <div className={styles.liveMapLayer} data-live-map-layer="">
-                <MapCanvasLayer
-                  mapRef={mapRef}
-                  getInitialCamera={getInitialCamera}
-                  onMapClick={onMapClick}
-                  onMoveEnd={onMapMoveEnd}
-                  displayedRestaurants={displayedRestaurants}
-                  selectedRestaurant={selectedRestaurant}
-                  onRestaurantClick={handleMapRestaurantClick}
-                  /* Der Spot, um den es gerade geht. Beim Must-Eat-Detail ist
-                   `selectedRestaurant` null (siehe handleMustEatClick), das
-                   Gericht gehört aber zu einem Spot — auf der Karte ist das
-                   derselbe Punkt, also tritt auch dort der Rest zurück. */
-                  focusedRestaurantId={
-                    selectedRestaurant?._id ?? selectedMustEat?.restaurant._id ?? null
-                  }
-                  location={location}
-                />
-              </div>
-
-              {/* No floating modals on desktop: both mobile and desktop render
-                  the detail in the side panel / bottom sheet so the selected
-                  marker stays visible on the map. */}
-            </div>
-
-            {/* Geometry anchor for the map credit during phone sheet gestures. */}
-            <div className={controlStyles.locateDock} data-locate-dock="" aria-hidden="true" />
-          </div>
-
           {/* Search stays visible above the map and the phone sheet. */}
           {/* Ein Formular, damit Enter bzw. „Suchen" auf der Handy-Tastatur
               etwas tut: Erst das Abschicken filtert Liste und Karte, und die
@@ -525,6 +484,47 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 />
               )}
             </>
+
+          {/* The map's frame. On the phone it lies OVER the sheet and ends
+              where the sheet begins — at its top edge, and never above the
+              strip line — so the real map covers the strip above the stuck
+              bar and no row shows there, however fast the page flies
+              (MapLayout.module.css, "The map frame"). Elsewhere it has no
+              box. */}
+          <div className={styles.mapFrame} data-map-frame="">
+            <div className={styles.mapWrap} data-map-canvas="">
+              {/* Die H1 der Seite: im HTML, aber visuell ausgeblendet (siehe
+                  MapIntro). Steht in der Kartenhülle, damit sie im
+                  Must-Eat-Takeover mit der Karte verschwindet. */}
+              <MapIntro locale={locale} />
+              <div className={styles.liveMapLayer} data-live-map-layer="">
+                <MapCanvasLayer
+                  mapRef={mapRef}
+                  getInitialCamera={getInitialCamera}
+                  onMapClick={onMapClick}
+                  onMoveEnd={onMapMoveEnd}
+                  displayedRestaurants={displayedRestaurants}
+                  selectedRestaurant={selectedRestaurant}
+                  onRestaurantClick={handleMapRestaurantClick}
+                  /* Der Spot, um den es gerade geht. Beim Must-Eat-Detail ist
+                   `selectedRestaurant` null (siehe handleMustEatClick), das
+                   Gericht gehört aber zu einem Spot — auf der Karte ist das
+                   derselbe Punkt, also tritt auch dort der Rest zurück. */
+                  focusedRestaurantId={
+                    selectedRestaurant?._id ?? selectedMustEat?.restaurant._id ?? null
+                  }
+                  location={location}
+                />
+              </div>
+
+              {/* No floating modals on desktop: both mobile and desktop render
+                  the detail in the side panel / bottom sheet so the selected
+                  marker stays visible on the map. */}
+            </div>
+
+            {/* Geometry anchor for the map credit during phone sheet gestures. */}
+            <div className={controlStyles.locateDock} data-locate-dock="" aria-hidden="true" />
+          </div>
 
           <button
             type="button"

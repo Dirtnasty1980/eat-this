@@ -28,6 +28,7 @@ const STATIC_ROUTES = new Set([
   '/impressum',
   '/datenschutz',
   '/agb',
+  '/widerruf',
   '/checkout/success',
   // Das geteilte Sammelalbum. Es liegt unter `/deck/<uid>` — der Schluessel
   // ist die gekuerzte Form, siehe DECK_PATH.

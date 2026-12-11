@@ -7,7 +7,7 @@ import { Link } from '@/i18n/navigation';
 import { CATALOG } from '@/lib/stripe-catalog';
 import { categoryArt } from '@/lib/categoryArt';
 import { packUrlSlug } from '@/lib/pack/packDetail';
-import { getPackContents } from '@/lib/sanity.server';
+import { packCoverage } from '@/lib/pack/coverage.server';
 import { hreflangAlternates } from '@/lib/seo/metadata';
 import AllBerlinBoard from '@/app/components/AllBerlinBoard';
 import styles from './PacksOverview.module.css';
@@ -58,10 +58,10 @@ export default async function PacksOverviewPage({ params }: PageProps) {
   setRequestLocale(locale);
   const loc: 'de' | 'en' = locale === 'en' ? 'en' : 'de';
   const t = copy[loc];
-  const packContents = await getPackContents();
+  const coverage = await packCoverage(null);
 
   return (
-    <PackOwnershipProvider>
+    <PackOwnershipProvider initial={coverage}>
       <main className={styles.page}>
         <div className={styles.wrap}>
           <h1 className={styles.pageTitle}>Booster Packs</h1>
@@ -90,8 +90,7 @@ export default async function PacksOverviewPage({ params }: PageProps) {
                    es ist nicht käuflich. Wie viele Karten drin sind, steht
                    nirgends: Das Produkt nennt seine Zahlen nicht. Umso mehr
                    hängt der Fehlkauf an diesem Riegel. */
-                const empty =
-                  (pack.slug ? (packContents.byCategory[pack.slug]?.mustEats ?? 0) : 1) === 0;
+                const empty = coverage[pack.packId].total === 0;
 
                 return (
                   <li key={pack.packId}>

@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/http/readBody';
 import { NextResponse } from 'next/server';
 import { FieldValue, type WithFieldValue } from 'firebase-admin/firestore';
 import * as Sentry from '@sentry/nextjs';
@@ -51,6 +52,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'invalid_token' }, { status: 401 });
   }
   const { uid, identity } = auth;
+  const raw = await readBody(req, 2048);
+  if (raw === null) return new Response(null, { status: 413 });
+  let body;
+  try {
+    body = raw ? JSON.parse(raw) : null;
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
 
   const ref = getAdminFirestore()
     .collection('users')
@@ -66,7 +75,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ granted: false, reason: 'already_claimed' });
   }
 
-  const body = await req.json().catch(() => null);
   const wanted =
     typeof body?.mustEatId === 'string' && body.mustEatId.length <= 120 ? body.mustEatId : null;
 

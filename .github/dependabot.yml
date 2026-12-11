@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /nextjs
+      - /studio
+    schedule:
+      interval: weekly
+    target-branch: staging
+    open-pull-requests-limit: 3
+    groups:
+      patches:
+        update-types: [patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: staging
+    open-pull-requests-limit: 1

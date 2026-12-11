@@ -7,7 +7,7 @@ import { verifyBearer } from '@/lib/firebase/bearerAuth';
 import { getStripe } from '@/lib/stripe';
 import { resolvePriceId } from '@/lib/stripe-price';
 import { getPack } from '@/lib/stripe-catalog';
-import { getPackContents } from '@/lib/sanity.server';
+import { packCoverage } from '@/lib/pack/coverage.server';
 import { getAppUrl } from '@/lib/constants';
 import { reserveCheckoutAttempt, saveCheckoutAttempt } from '@/lib/stripe-checkout-attempts';
 import { checkRateLimit, clientIp } from '@/lib/rateLimit';
@@ -22,6 +22,7 @@ const GUEST_CHECKOUTS_PER_HOUR = 20;
 
 interface Body {
   packId?: string;
+  expectedAdditional?: number;
   locale?: 'de' | 'en';
 }
 
@@ -65,17 +66,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
 
-  /* Ein Pack ohne Karte ist eine leere Schachtel: Die Packs verkaufen Karten,
-     nicht Spots, also kann eine Kategorie leer sein. /packs blendet den Knopf
-     dort aus; diese Prüfung ist die verbindliche, weil sie auch eine veraltete
-     Seite und einen direkten POST abfängt. */
-  if (pack.type === 'category' && pack.slug) {
-    const contents = await getPackContents();
-    if ((contents.byCategory[pack.slug]?.mustEats ?? 0) === 0) {
-      return NextResponse.json({ error: 'empty_pack' }, { status: 409 });
-    }
-  }
-
   // Already-owned check only applies to logged-in users. Stripe collects a
   // guest's email after this request, so the webhook performs the authoritative
   // coverage check and automatically refunds a duplicate paid session.
@@ -96,6 +86,18 @@ export async function POST(req: Request) {
     if (literalSnap.exists || (allBerlinSnap as { exists: boolean }).exists) {
       return NextResponse.json({ error: 'already_owned' }, { status: 409 });
     }
+  }
+
+  try {
+    const counts = (await packCoverage(auth.status === 'ok' ? auth : null, true))[pack.packId];
+    if (!counts.total) return NextResponse.json({ error: 'empty_pack' }, { status: 409 });
+    if (!counts.additional) return NextResponse.json({ error: 'nothing_new' }, { status: 409 });
+    if (body.expectedAdditional !== undefined && body.expectedAdditional !== counts.additional) {
+      return NextResponse.json({ error: 'coverage_changed' }, { status: 409 });
+    }
+  } catch (err) {
+    Sentry.captureException(err, { tags: { source: 'checkout-coverage' } });
+    return NextResponse.json({ error: 'checkout_unavailable' }, { status: 503 });
   }
 
   const mode = uid ? 'auth' : 'guest';

@@ -20,18 +20,7 @@ export function formatPackPrice(amountCents: number): string {
   return `${euros},${String(cents).padStart(2, '0')} €`;
 }
 
-/**
- * Spot- und Kartenzahl einer Kategorie.
- *
- * Sie steht nirgends in der Oberfläche: Das Produkt nennt seine Zahlen nicht,
- * auch der Einladungsbonus verschweigt seine Größe.
- *
- * Gebraucht wird sie trotzdem, und zwar an genau einer Stelle: um zu wissen, ob
- * ein Pack überhaupt eine Karte trägt. Ein Pack mit null Karten ist eine leere
- * Schachtel und darf nicht verkauft werden, siehe /packs und
- * /api/stripe/checkout. Ohne sichtbare Zahl ist dieser Riegel das Einzige, was
- * einen Fehlkauf verhindert.
- */
+/** Public catalogue totals. Personal gains are calculated by packCoverage. */
 export interface PackContents {
   spots: number;
   mustEats: number;

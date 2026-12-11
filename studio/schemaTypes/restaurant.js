@@ -449,6 +449,11 @@ export default {
       options: {columns: 2},
       fields: [
         {
+          name: 'preferSearchTitleDe',
+          title: 'Deutschen Titel auch bei vorhandener Speisekarte für Google nutzen',
+          type: 'boolean',
+        },
+        {
           name: 'metaTitle',
           title: 'Titel Deutsch',
           type: 'string',
