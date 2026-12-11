@@ -44,8 +44,9 @@ export default function PageInsightTracker() {
       frame = 0;
       if (!isContentVisible()) return;
       const page = root();
-      if (!page || !page.getClientRects().length) return;
+      if (!page) return;
       if (surface === 'map') {
+        if (sent.has('spot')) return;
         const detail = page.querySelector<HTMLElement>(
           '[data-detail-mount][data-detail-kind="restaurant"]'
         );
@@ -65,6 +66,7 @@ export default function PageInsightTracker() {
         }
         return;
       }
+      if (!page.getClientRects().length) return;
       const content =
         surface === 'article'
           ? (page.querySelector<HTMLElement>('[data-article-content]') ?? page)

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/maplibre';
 import type { MapRestaurant } from '@/lib/types';
@@ -19,6 +19,9 @@ import TransitLayer from './TransitLayer';
    permanently empty map. This is the ceiling after which the pins show
    regardless. */
 const FIRST_PAINT_FALLBACK_MS = 2500;
+
+// Keep a dense first view responsive while the remaining pins mount.
+const PIN_BATCH_SIZE = 16;
 
 /* Entry stagger. Capped so a large unlocked set (premium is ~700 spots) does
    not turn a reveal into a slow cascade — past the cap everything lands
@@ -188,10 +191,12 @@ export default function MapCanvasLayer({
   );
 
   // Let the browser paint the first group before adding the rest of a dense map.
-  const [pinLimit, setPinLimit] = useState(48);
+  const [pinLimit, setPinLimit] = useState(PIN_BATCH_SIZE);
   useEffect(() => {
     if (!painted || pinLimit >= pins.length) return;
-    const frame = requestAnimationFrame(() => setPinLimit((limit) => limit + 48));
+    const frame = requestAnimationFrame(() => {
+      startTransition(() => setPinLimit((limit) => limit + PIN_BATCH_SIZE));
+    });
     return () => cancelAnimationFrame(frame);
   }, [painted, pinLimit, pins.length]);
 

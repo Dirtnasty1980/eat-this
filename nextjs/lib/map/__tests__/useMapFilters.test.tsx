@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MapRestaurant } from '@/lib/types';
 import { useMapFilters } from '../useMapFilters';
 import { MUST_EATS_CATEGORY } from '../mapFilterParams';
@@ -26,6 +26,24 @@ function spot(partial: Partial<MapRestaurant>): MapRestaurant {
     ...partial,
   } as MapRestaurant;
 }
+
+it('reads search-only fields on demand and reuses the index until the catalogue changes', () => {
+  const readText = vi.fn(() => 'tortellini');
+  const first = Object.defineProperty(spot({}), 'searchText', { get: readText });
+  const { result, rerender } = renderHook(
+    (restaurants: MapRestaurant[]) => useMapFilters({ restaurants, location: null }),
+    { initialProps: [first] }
+  );
+  expect(readText).not.toHaveBeenCalled();
+  expect(result.current.suggest('tortellini')).toEqual([first]);
+  const reads = readText.mock.calls.length;
+  expect(reads).toBeGreaterThan(0);
+  act(() => result.current.setSearch('tortellini'));
+  expect(readText).toHaveBeenCalledTimes(reads);
+  expect(result.current.displayedRestaurants).toEqual([first]);
+  rerender([spot({ name: 'Coffee' })]);
+  expect(result.current.displayedRestaurants).toEqual([]);
+});
 
 const ROWS: MapRestaurant[] = [
   spot({

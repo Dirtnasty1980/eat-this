@@ -166,6 +166,7 @@
      zurueck. Schwarz auf Ink dunkelt sichtbar ab (#15120e → #080705 bei
      62 %). Die Deckkraft bleibt je Ebene, wie sie war — sie ist ausgemessen. */
   --et-scrim: rgba(0, 0, 0, 0.62);
+  --et-control-paper: url('/_next/image?url=%2Fpics%2Fpaper%2Ffolded-white.webp%3Fv%3D20261028-hq&w=480&q=80');
   /* Gemeinsame Fensterfläche für Tour, Hinweise und Auth-Status. */
   --et-window-paper: url('/pics/paper/folded-white.webp?v=20261028-hq');
   --et-window-shadow: 0 16px 48px rgb(0 0 0 / 0.2);
@@ -1239,7 +1240,7 @@ ol {
   --et-btn-hover-fg: var(--et-fg);
   border-radius: 0;
   mask: none;
-  background-image: url('/pics/paper/folded-white.webp?v=20261028-hq');
+  background-image: var(--et-control-paper);
   background-size: 100% 100%;
   background-blend-mode: multiply;
 }

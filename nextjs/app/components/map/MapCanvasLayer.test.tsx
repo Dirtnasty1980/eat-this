@@ -162,6 +162,16 @@ describe('MapCanvasLayer viewport culling', () => {
 });
 
 describe('MapCanvasLayer draws every spot on its own', () => {
+  it('mounts a small first batch in a dense viewport and then all remaining pins', async () => {
+    const spots = Array.from({ length: 65 }, (_, i) => spot('dense-' + i));
+    const { container } = render(layer(spots));
+    const count = () => container.querySelectorAll('[data-spot-pin]').length;
+    expect(count()).toBeGreaterThan(0);
+    expect(count()).toBeLessThanOrEqual(20);
+    await waitFor(() => expect(count()).toBe(spots.length));
+    expect(container.querySelectorAll('[data-spot-pin][tabindex="0"]')).toHaveLength(1);
+  });
+
   /* Markers are not grouped by pixel radius: a grouped pin hides which spot is
      underneath, and "hungry, standing here" wants to see and tap the actual
      spots. The assertions below guard against grouping coming back by accident. */
