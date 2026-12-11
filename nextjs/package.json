@@ -9,6 +9,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack && cp -r public/. .next/standalone/public/",
     "build:isolated": "NEXT_DIST_DIR=.next-verify next build --webpack && cp -r public/. .next-verify/standalone/public/",
+    "build:basemap-overview": "tsx scripts/basemap/build-city-overview.mts",
     "build:basemap": "tsx scripts/build-basemap-style.mts && tsx scripts/build-basemap-style.mts --dark",
     "build:transit-stations": "tsx scripts/build-transit-stations.mts",
     "build:email-art": "tsx scripts/build-email-art.mts",

@@ -8,7 +8,7 @@ import Map, {
   type ViewStateChangeEvent,
 } from 'react-map-gl/maplibre';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
-import { basemapStyle } from './basemapStyle';
+import { useCityBasemap } from './useCityBasemap';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 
@@ -48,6 +48,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
       ...BERLIN_VIEW,
       ...getInitialCamera?.(),
     }));
+    const basemap = useCityBasemap(theme, initialViewState);
     // Keep automatic MapLibre updates collapsed for the whole mount, not just
     // the first three seconds. The user can still open the sources explicitly.
     useEffect(() => {
@@ -101,12 +102,21 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         ref={ref}
         initialViewState={initialViewState}
         style={{ width: '100%', height: '100%' }}
-        mapStyle={basemapStyle(theme)}
+        mapStyle={basemap.style}
         attributionControl={false}
         onClick={() => onMapClick?.()}
         onMoveEnd={onMoveEnd}
-        onLoad={() => onFirstPaint?.()}
-        onError={() => onFirstPaint?.()}
+        onMove={event => basemap.checkCamera(event.target)}
+        onResize={event => basemap.checkCamera(event.target)}
+        onIdle={event => basemap.removeBacking(event.target)}
+        onLoad={event => {
+          basemap.checkCamera(event.target);
+          onFirstPaint?.();
+        }}
+        onError={event => {
+          basemap.handleError('sourceId' in event && typeof event.sourceId === 'string' ? event.sourceId : undefined);
+          onFirstPaint?.();
+        }}
         /* Zooming fast in and out must not leave patches of the map black. By
            default MapLibre drops every tile request still in flight when a zoom
            starts, so on a quick pinch the tiles never arrive; let them finish.
