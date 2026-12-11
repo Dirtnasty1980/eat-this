@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import dynamic from 'next/dynamic';
 import type { Ref, RefObject } from 'react';
@@ -322,6 +322,17 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
      Focus with preventScroll, and for as long as the keyboard takes to come and
      go, put back any scroll that happened without a finger on the screen. */
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchId = useId();
+  // The native label can focus the field before React has attached its handlers.
+  // Adopt that first edit before a controlled render can overwrite it.
+  const adoptedSearch = useRef(false);
+  useLayoutEffect(() => {
+    const input = searchInputRef.current;
+    if (!input || adoptedSearch.current) return;
+    adoptedSearch.current = true;
+    if (input.value !== search) setDraft(input.value);
+    if (document.activeElement === input) onSearchOpen();
+  }, [onSearchOpen, search]);
   const searchVisible = searchOpen || Boolean(search);
   /* Only an actual open or close holds the page — not the first render (nor
      its strict-mode re-run). */
@@ -429,25 +440,27 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 data-collapsed={searchVisible || draft ? undefined : ''}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onSearchChange(draft.trim() ? draft : '');
+                // React replays a native submit made while the app is still loading.
+                // Read the submitted value, which can precede the first React change event.
+                action={(fields) => {
+                  const query = String(fields.get('map-search') ?? '');
+                  onSearchChange(query.trim() ? query : '');
+                  setSearchOpen(false);
                   searchInputRef.current?.blur();
                 }}
               >
-                {/* Focus inside the tap itself: iOS opens the keyboard only
-                    for a focus the finger caused. The field stays reachable
-                    by keyboard on its own, so the glass is not a tab stop. */}
-                <button
-                  type="button"
-                  tabIndex={-1}
+                <label
+                  htmlFor={searchId}
                   className={controlStyles.mapSearchGlass}
-                  onClick={() => searchInputRef.current?.focus({ preventScroll: true })}
-                  aria-label={searchLabel}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    searchInputRef.current?.focus({ preventScroll: true });
+                  }}
                 >
                   <SearchGlassIcon className={controlStyles.mapSearchIcon} />
-                </button>
+                </label>
                 <input
+                  id={searchId}
                   ref={searchInputRef}
                   type="search"
                   enterKeyHint="search"

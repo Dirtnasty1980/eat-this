@@ -14,7 +14,7 @@ export const LIST_PHOTO_SIZES = '(max-width: 1023.98px) 94vw, 400px';
  * Small slots keep their small variants; 3x phones and larger detail views can
  * request 1200/1600/2400. Never upscale past the source dimensions.
  */
-const SPOT_PHOTO_WIDTHS = [400, 600, 700, 900, 1200, 1600, 2400] as const;
+const SPOT_PHOTO_WIDTHS = [400, 600, 700, 800, 900, 1200, 1600, 2400] as const;
 
 /** The largest width, for a plain `src` or a CSS background. */
 const SPOT_PHOTO_MAX_WIDTH = SPOT_PHOTO_WIDTHS[SPOT_PHOTO_WIDTHS.length - 1];

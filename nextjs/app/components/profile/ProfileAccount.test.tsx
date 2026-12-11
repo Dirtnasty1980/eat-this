@@ -141,3 +141,9 @@ it('zeigt den Charakter frei mit dem Namen als Überschrift und wechselt ihn per
   fireEvent.click(imgs[0].closest('button')!);
   expect(onPickAvatar).toHaveBeenCalledTimes(1);
 });
+
+it('offers a general support address for account requests', () => {
+  renderAccount(vi.fn());
+  const contact = screen.getByRole('link', { name: /hello@eatthisdot.com/ });
+  expect(contact.getAttribute('href')).toBe('mailto:hello@eatthisdot.com');
+});

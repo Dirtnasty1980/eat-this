@@ -188,16 +188,16 @@
    button. The field stays in the box, out of sight, so a tap on the glass
    can focus it in the same gesture (MapSectionBody). */
 @media (max-width: 767.98px) {
-  .mapSearchToolbar[data-collapsed] {
+  .mapSearchToolbar[data-collapsed]:not(:has(input:focus, input:not(:placeholder-shown))) {
     width: 88px;
     padding-right: 4px;
     gap: 0;
   }
-  .mapSearchToolbar[data-collapsed] .mapSearchGlass {
+  .mapSearchToolbar[data-collapsed]:not(:has(input:focus, input:not(:placeholder-shown))) .mapSearchGlass {
     margin-right: 0;
     cursor: pointer;
   }
-  .mapSearchToolbar[data-collapsed] .mapSearchInput {
+  .mapSearchToolbar[data-collapsed]:not(:has(input:focus, input:not(:placeholder-shown))) .mapSearchInput {
     flex: 0 0 0;
     width: 0;
     opacity: 0;

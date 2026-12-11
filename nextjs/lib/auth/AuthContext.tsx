@@ -11,7 +11,6 @@ import {
   GoogleAuthProvider,
   signOut as firebaseSignOut,
   updateProfile,
-  deleteUser,
   type User,
 } from 'firebase/auth';
 import * as Sentry from '@/lib/sentry/client-reporting';
@@ -55,7 +54,6 @@ interface AuthContextValue {
   signInWithGoogle: (options?: { returnTo?: string }) => Promise<void>;
   signOut: () => Promise<void>;
   updateDisplayName: (name: string) => Promise<void>;
-  deleteAccount: () => Promise<void>;
 }
 
 // ─── Context ───────────────────────────────────────────────────────────────
@@ -309,21 +307,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (auth.currentUser === currentUser) setIdentity({ user: currentUser });
   }, []);
 
-  const deleteAccount = useCallback(async (): Promise<void> => {
-    if (!auth.currentUser) throw new Error('Not authenticated');
-    clearMapDataCaches();
-    const currentUser = auth.currentUser;
-    endingSessions += 1;
-    try {
-      await enqueueSessionMutation(async () => {
-        await clearPremiumAccess();
-        await deleteUser(currentUser);
-      });
-    } finally {
-      endingSessions -= 1;
-    }
-  }, []);
-
   const value = useMemo<AuthContextValue>(
     () => ({
       user: identity.user,
@@ -334,7 +317,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signOut,
       updateDisplayName,
-      deleteAccount,
     }),
     [
       identity,
@@ -345,7 +327,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signOut,
       updateDisplayName,
-      deleteAccount,
     ]
   );
 

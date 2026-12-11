@@ -65,11 +65,11 @@ function RestaurantMarker({
 export default memo(
   RestaurantMarker,
   (prev, next) =>
-    prev.restaurant._id === next.restaurant._id &&
-    prev.restaurant.mustEatCount === next.restaurant.mustEatCount &&
-    prev.restaurant.lat === next.restaurant.lat &&
-    prev.restaurant.lng === next.restaurant.lng &&
+    prev.restaurant === next.restaurant &&
+    prev.tabStop === next.tabStop &&
     prev.isSelected === next.isSelected &&
     prev.onClick === next.onClick &&
-    prev.enterDelayMs === next.enterDelayMs
+    // A completed CSS animation has no fill. Dropping the entry flag should
+    // not force every mounted marker to commit again in the same frame.
+    (next.enterDelayMs === null || prev.enterDelayMs === next.enterDelayMs)
 );
