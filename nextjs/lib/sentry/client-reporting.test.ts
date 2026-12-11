@@ -2,8 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({ loaded: vi.fn(), captureException: vi.fn(), captureMessage: vi.fn() }));
-let frames: FrameRequestCallback[];
-let surface: EventTarget & { requestAnimationFrame: ReturnType<typeof vi.fn> };
+let surface: EventTarget;
 
 beforeEach(() => {
   vi.resetModules();
@@ -12,42 +11,24 @@ beforeEach(() => {
     sdk.loaded();
     return { captureException: sdk.captureException, captureMessage: sdk.captureMessage };
   });
-  frames = [];
-  surface = Object.assign(new EventTarget(), {
-    requestAnimationFrame: vi.fn((callback: FrameRequestCallback) => frames.push(callback)),
-  });
+  surface = new EventTarget();
   vi.stubGlobal('window', surface);
-  vi.spyOn(document, 'readyState', 'get').mockReturnValue('complete');
 });
 afterEach(async () => {
   await vi.dynamicImportSettled();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-const frame = () => frames.shift()!(0);
 
-it('starts the SDK only after a completed paint opportunity', async () => {
+it('keeps an error-free page free of the reporting SDK', async () => {
   const reporter = await import('./client-reporting');
+  const requestFrame = vi.fn();
+  Object.assign(surface, { requestAnimationFrame: requestFrame });
   reporter.startClientErrorReporting();
-  await vi.dynamicImportSettled();
-  expect(sdk.loaded).not.toHaveBeenCalled();
-  frame();
-  await vi.dynamicImportSettled();
-  expect(sdk.loaded).not.toHaveBeenCalled();
-  frame();
-  await vi.dynamicImportSettled();
-  expect(sdk.loaded).toHaveBeenCalledOnce();
-});
-
-it('waits for the server HTML before scheduling the paint', async () => {
-  vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
-  const reporter = await import('./client-reporting');
-  reporter.startClientErrorReporting();
-  expect(frames).toHaveLength(0);
   document.dispatchEvent(new Event('DOMContentLoaded'));
-  frame(); frame();
   await vi.dynamicImportSettled();
-  expect(sdk.loaded).toHaveBeenCalledOnce();
+  expect(requestFrame).not.toHaveBeenCalled();
+  expect(sdk.loaded).not.toHaveBeenCalled();
 });
 
 it('forwards a startup error immediately and removes the temporary listener after handover', async () => {
@@ -60,7 +41,6 @@ it('forwards a startup error immediately and removes the temporary listener afte
   expect(sdk.loaded).toHaveBeenCalledOnce();
   expect(sdk.captureException).toHaveBeenCalledWith(error, { mechanism: { handled: false, type: 'onerror' } });
   surface.dispatchEvent(new ErrorEvent('error', { error, message: error.message }));
-  frame(); frame();
   await vi.dynamicImportSettled();
   expect(sdk.captureException).toHaveBeenCalledOnce();
   expect(sdk.loaded).toHaveBeenCalledOnce();

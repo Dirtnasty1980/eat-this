@@ -174,9 +174,8 @@ export default function ProfileAccount({
             </button>
           </div>
           <p>
-            <a className="et-btn et-btn-sm et-btn-paper" href="mailto:hello@eatthisdot.com?subject=Eat%20This%20%7C%20Account%20deletion">
-              {locale === 'de' ? 'Kontolöschung anfragen' : 'Request account deletion'}
-            </a>
+            {locale === 'de' ? 'Fragen zum Konto? ' : 'Account questions? '}
+            <a href="mailto:hello@eatthisdot.com">hello@eatthisdot.com</a>
           </p>
           {signOutFailed && (
             <p className={styles.formError} role="alert">

@@ -95,6 +95,8 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         // Load MapLibre alongside this lazy surface. Without mapLib,
         // react-map-gl starts a second import only after this component mounts.
         mapLib={maplibre}
+        // Bound WebGL fill work on dense screens. Pins and controls are native-resolution DOM.
+        pixelRatio={Math.min(window.devicePixelRatio || 1, 1.5)}
         ref={ref}
         initialViewState={initialViewState}
         style={{ width: '100%', height: '100%' }}

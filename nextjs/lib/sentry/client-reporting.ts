@@ -24,7 +24,7 @@ export function captureMessage(...args: Parameters<Client['captureMessage']>): v
   void loadClient().then(sdk => sdk.captureMessage(...args)).catch(() => {});
 }
 
-/** Keep native startup errors covered while the visible page gets the first network/CPU turn. */
+/** Native listeners cover uncaught errors until the first report loads the SDK. */
 export function startClientErrorReporting(): void {
   if (started || ready || typeof window === 'undefined') return;
   started = true;
@@ -48,12 +48,4 @@ export function startClientErrorReporting(): void {
     window.removeEventListener('error', onError);
     window.removeEventListener('unhandledrejection', onRejection);
   };
-  const afterPaint = () => window.requestAnimationFrame(() => {
-    window.requestAnimationFrame(() => { void loadClient().catch(() => {}); });
-  });
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', afterPaint, { once: true });
-  } else {
-    afterPaint();
-  }
 }

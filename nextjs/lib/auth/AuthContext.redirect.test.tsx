@@ -28,7 +28,6 @@ vi.mock('firebase/auth', () => ({
   },
   signOut: vi.fn(),
   updateProfile: vi.fn(),
-  deleteUser: vi.fn(),
 }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: mocks.trackEvent }));
 vi.mock('@/lib/firebase/config', () => ({
