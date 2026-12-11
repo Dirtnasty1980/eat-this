@@ -16,8 +16,8 @@
   ],
   "dependencies": {
     "@sanity/icons": "^3.7.4",
-    "@sanity/locale-de-de": "^1.1.37",
-    "@sanity/ui": "^4.4.10",
+    "@sanity/locale-de-de": "^1.1.38",
+    "@sanity/ui": "^4.4.16",
     "@sanity/vision": "^6.20.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@sanity/eslint-config-studio": "^6.0.0",
-    "@testing-library/react": "16.3.2",
+    "@testing-library/react": "16.3.3",
     "@types/react": "^19.2.14",
     "@vitest/browser-playwright": "4.1.12",
     "eslint": "^9.28",
