@@ -1,19 +1,9 @@
 import sanityImageLoader from '@/lib/sanityImageLoader';
-import { sanitySrcSet } from '@/lib/sanity-image-presets';
+import { sanityCroppedSources, sanitySrcSet } from '@/lib/sanity-image-presets';
 
 export const LIST_PHOTO_SIZES = '(max-width: 1023.98px) 94vw, 400px';
 
-/**
- * The widths a spot photo is offered in — by the list card AND the restaurant
- * detail's photos, on purpose the same.
- *
- * Sharing the width ladder lets the detail reuse a cached list photo when its
- * display size and crop need the same resolution. With sizes of its own the
- * detail would open on an empty frame and the photo would pop in.
- *
- * Small slots keep their small variants; 3x phones and larger detail views can
- * request 1200/1600/2400. Never upscale past the source dimensions.
- */
+/** Widths for a full gallery photo or the list's fixed 4:3 window. */
 const SPOT_PHOTO_WIDTHS = [400, 600, 700, 800, 900, 1200, 1600, 2400] as const;
 
 /** The largest width, for a plain `src` or a CSS background. */
@@ -25,4 +15,11 @@ export function spotPhotoSrc(src: string): string {
 
 export function spotPhotoSrcSet(src: string): string {
   return sanitySrcSet(src, [...SPOT_PHOTO_WIDTHS]) ?? '';
+}
+
+export function listPhotoSources(src: string) {
+  return sanityCroppedSources(src, [...SPOT_PHOTO_WIDTHS], 4 / 3) ?? {
+    src: sanityImageLoader({ src, width: 600 }),
+    srcSet: spotPhotoSrcSet(src),
+  };
 }

@@ -135,7 +135,6 @@ describe('Map CSS architecture', () => {
       'pinLogoArt',
       'pinLogoEnter',
       'pinLogoHasMust',
-      'pinLogoShape',
       'userLoc',
       'userLocAvatar',
     ]);

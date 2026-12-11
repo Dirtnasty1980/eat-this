@@ -11,7 +11,7 @@ import { useTranslation } from '@/lib/i18n';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { normalizeName } from '@/lib/normalizeName';
 import sanityImageLoader from '@/lib/sanityImageLoader';
-import { LIST_PHOTO_SIZES, spotPhotoSrcSet } from '@/lib/map/spotPhoto';
+import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { prefetchRestaurantDetail, useCachedRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto, spotGallery } from '@/lib/map/spotGallery';
 import { DAY_LABELS } from '@/lib/map/openingHours';
@@ -145,6 +145,7 @@ const Item = memo(
         ),
       [restaurant.photo, detail?.gallery]
     );
+    const thumbnails = useMemo(() => photos.map(photo => listPhotoSources(photo.full)), [photos]);
     const { railRef, page, handlers } = usePhotoRail(photos.length, {
       touchDrag: true,
       // Zurück aus dem Detail steht die Karte auf dem Foto, das dort zuletzt
@@ -190,16 +191,13 @@ const Item = memo(
                       {photoNear === null && (
                         <source
                           media="(min-width: 1024px)"
-                          srcSet={spotPhotoSrcSet(img.full)}
+                          srcSet={thumbnails[index].srcSet}
                           sizes="400px"
                         />
                       )}
                       <img
-                        src={photoNear === null ? EMPTY_PHOTO : sanityImageLoader({ src: img.full, width: 600 })}
-                        /* Dieselben Stufen wie die Fotos im Restaurant-Detail
-                         (lib/map/spotPhoto.ts) — so kommt dort das erste Foto aus
-                         dem Cache. */
-                        srcSet={photoNear === null ? undefined : spotPhotoSrcSet(img.full)}
+                        src={photoNear === null ? EMPTY_PHOTO : thumbnails[index].src}
+                        srcSet={photoNear === null ? undefined : thumbnails[index].srcSet}
                         sizes={LIST_PHOTO_SIZES}
                         alt=""
                         /* Das Nachbarfoto muss schon da sein, wenn der Finger es
@@ -222,8 +220,8 @@ const Item = memo(
                   {!priority && (
                     <noscript>
                       <img
-                        src={sanityImageLoader({ src: img.full, width: 600 })}
-                        srcSet={spotPhotoSrcSet(img.full)}
+                        src={thumbnails[index].src}
+                        srcSet={thumbnails[index].srcSet}
                         sizes={LIST_PHOTO_SIZES}
                         alt=""
                         loading="lazy"

@@ -56,9 +56,7 @@ function RestaurantMarker({
           : undefined
       }
     >
-      <span className={styles.pinLogoShape} aria-hidden="true">
-        <img className={styles.pinLogoArt} src={SPOT_MARKER} alt="" width={228} height={254} draggable={false} />
-      </span>
+      <img className={styles.pinLogoArt} src={SPOT_MARKER} alt="" width={228} height={254} draggable={false} />
     </MarkerButton>
   );
 }

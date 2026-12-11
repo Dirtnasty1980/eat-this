@@ -180,6 +180,8 @@ describe('MapCanvasLayer draws every spot on its own', () => {
     expect(count()).toBeGreaterThan(0);
     expect(count()).toBeLessThanOrEqual(20);
     await waitFor(() => expect(count()).toBe(spots.length));
+    expect(container.querySelectorAll('[data-spot-pin][style*="--pin-enter-delay"]').length)
+      .toBeLessThanOrEqual(14);
     expect(container.querySelectorAll('[data-spot-pin][tabindex="0"]')).toHaveLength(1);
   });
 
