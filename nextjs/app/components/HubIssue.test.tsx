@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RestaurantCard } from '@/lib/types';
 
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+  Link: ({ href, children, prefetch: _prefetch, ...rest }: { href: string; children: ReactNode; prefetch?: boolean }) => (
     <a href={href} {...rest}>
       {children}
     </a>
@@ -84,6 +84,19 @@ describe('IssueRegister', () => {
 });
 
 describe('IssueSpots on a category page', () => {
+  it('prioritizes only the lead photo and sizes it for the landscape frame', () => {
+    const html = renderToStaticMarkup(
+      <IssueSpots restaurants={[spot('first-1024x684'), spot('next-1200x800')]}
+        locale="en" facetsOf={facets} layout="editorial" />
+    );
+    const photos = html.match(/<img [^>]+>/g)!;
+    expect(photos[0]).toContain('fetchPriority="high"');
+    expect(photos[0]).toContain('640w');
+    expect(photos[0]).toContain('sizes="(max-width: 767px) calc(92vw * 1), calc(660px * 1)"');
+    expect(photos[1]).toContain('loading="lazy"');
+    expect(photos[1]).toContain('fetchPriority="low"');
+  });
+
   it('renders a localized ordering tip as public text in editorial cards', () => {
     const html = renderToStaticMarkup(
       <IssueSpots

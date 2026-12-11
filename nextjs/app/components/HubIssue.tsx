@@ -67,7 +67,6 @@ function Photo({
   name,
   sizes,
   widths,
-  position,
   eager = false,
   aspectRatio = 4 / 5,
 }: {
@@ -76,7 +75,6 @@ function Photo({
   name: string;
   sizes: string;
   widths: number[];
-  position?: string;
   eager?: boolean;
   aspectRatio?: number;
 }) {
@@ -96,10 +94,10 @@ function Photo({
       src={src}
       srcSet={sanitySrcSet(src, widths.map(w => Math.round(w * scale)))}
       sizes={scaleSizes(sizes, scale)}
-      style={{ objectPosition: position ?? sanityImagePosition(src) }}
+      style={{ objectPosition: sanityImagePosition(src) }}
       alt=""
       loading={eager ? 'eager' : 'lazy'}
-      fetchPriority={eager ? 'auto' : 'low'}
+      fetchPriority={eager ? 'high' : 'low'}
       decoding="async"
     />
   );
@@ -152,7 +150,9 @@ export function IssueSpots({
                       ? '(max-width: 767px) 92vw, 660px'
                       : layout !== 'grid' ? '(max-width: 767px) 96px, 144px'
                         : '(max-width: 767px) 92vw, (max-width: 1023px) 44vw, 370px'}
-                    widths={layout !== 'grid' && layout !== 'district' && !(layout === 'editorial' && index === 0) ? [240, 400] : [400, 640, 960, 1320]}
+                    widths={layout !== 'grid' && layout !== 'district' && !(layout === 'editorial' && index === 0) ? [240, 400] : [400, 640, 750, 828, 960, 1320]}
+                    aspectRatio={layout === 'district' ? 4 / 3
+                      : layout === 'grid' || (layout === 'editorial' && index === 0) ? 16 / 10 : 1}
                     eager={(layout === 'editorial' || layout === 'district') && index === 0}
                   />
                 </span>

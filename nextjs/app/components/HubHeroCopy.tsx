@@ -79,7 +79,7 @@ export default function HubHeroCopy({ locale }: Props) {
             [styles.heroCardLeft, 'sausage.webp?v=20261028', 'Spicy Thai Sausage · Bar Basta'],
             [styles.heroCardRight, 'sabich.webp?v=20261028', 'Sabich · Kitten Deli'],
             [styles.heroCardFront, 'fish.webp?v=20261028', 'Kinmedai Sashimi · November Brasserie'],
-          ].map(([position, file, alt], index) => (
+          ].map(([position, file, alt]) => (
             <span key={file} className={`${styles.heroCard} ${position}`} data-hero-card="">
               <SiteImage
                 src={`${ART}/${file}`}
@@ -88,7 +88,7 @@ export default function HubHeroCopy({ locale }: Props) {
                 sizes="(max-width: 767px) 137px, 17vw"
                 alt={alt}
                 priority
-                fetchPriority={index === 0 ? 'high' : undefined}
+                fetchPriority="high"
               />
             </span>
           ))}
