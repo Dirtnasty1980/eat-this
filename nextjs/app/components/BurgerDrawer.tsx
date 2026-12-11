@@ -76,7 +76,7 @@ export default function BurgerDrawer() {
   // a toolbar whose own React tree is still downloading.
   useEffect(() => {
     const onOpen = (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest('button[aria-controls="burgerDrawer"]')) {
+      if (!event.defaultPrevented && event.target instanceof Element && event.target.closest('button[aria-controls="burgerDrawer"]')) {
         openBurgerDrawer();
       }
     };

@@ -134,7 +134,12 @@ describe('MapCanvasLayer viewport culling', () => {
         ref.current = (mapRefWithBounds(13.3, 52.45, 13.5, 52.58) as { current: unknown }).current;
         startup.firstPaint();
       });
-      expect(preloadDetail).toHaveBeenCalledOnce();
+      expect(preloadDetail).not.toHaveBeenCalled();
+      const pin = screen.getByRole('button', { name: 'nearby' });
+      fireEvent.pointerEnter(pin);
+      fireEvent.focus(pin);
+      fireEvent.pointerDown(pin);
+      expect(preloadDetail).toHaveBeenCalledTimes(3);
       expect(startup.mounted).toContain('nearby');
       expect(startup.mounted).not.toContain('faraway');
     } finally {

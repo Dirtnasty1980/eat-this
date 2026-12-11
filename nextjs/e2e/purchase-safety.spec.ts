@@ -64,5 +64,6 @@ test('search precedes pins and the map stays visible on first load', async ({ pa
   await page.keyboard.press('Tab');
   await expect(page.locator('input[name=map-search]')).toBeFocused();
   await page.keyboard.type('Gazzo');
+  await expect(page.locator('input[name=map-search]')).toHaveValue('Gazzo');
   await expect(page.getByText('Gazzo', { exact: true }).first()).toBeVisible();
 });

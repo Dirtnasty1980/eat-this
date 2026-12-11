@@ -10,7 +10,6 @@ import MapCanvas from './MapCanvas';
 import RestaurantMarker, { SPOT_MARKER } from './RestaurantMarker';
 import UserLocationMarker from './UserLocationMarker';
 import TransitLayer from './TransitLayer';
-import { loadMapSheetDetail } from './loadMapSheetDetail';
 
 /* The pins are DOM, the basemap is WebGL, and the DOM wins the first frame: on
    a cold load the markers would hang on blank paper until the vector tiles
@@ -128,11 +127,6 @@ export default function MapCanvasLayer({
     setPainted(true);
     setEntering(true);
   }, [readBounds]);
-
-  // Start the detail stylesheets after the first group of pins is mounted.
-  useEffect(() => {
-    if (painted) loadMapSheetDetail();
-  }, [painted]);
 
   useEffect(() => {
     const id = window.setTimeout(reveal, FIRST_PAINT_FALLBACK_MS);
