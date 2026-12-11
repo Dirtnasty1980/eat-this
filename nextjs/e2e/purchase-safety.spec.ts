@@ -22,6 +22,13 @@ for (const en of [false, true]) {
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-login-panel]')).toBeHidden();
       await page.goto(prefix + '/agb');
+      const links = page.locator('main a[href$="/widerruf"]');
+      await expect(links).toHaveCount(2);
+      for (const link of await links.all()) {
+        await expect(link).not.toHaveClass(/\bet-btn\b/);
+        await expect(link).toHaveCSS('font-weight', '700');
+        await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      }
       const entry = page.getByRole('link', { name: en ? 'Withdraw from a contract' : 'Vertrag widerrufen' }).first();
       await entry.click();
       await expect(page).toHaveURL(new RegExp(prefix + '/widerruf$'));

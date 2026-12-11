@@ -24,11 +24,11 @@ import styles from './RestaurantList.module.css';
 
 // A stationary phone only needs the first few photos. Once the list moves,
 // a quick flick can outrun the CDN, so keep four screens ready ahead.
-const PHONE_START_LEAD_PX = 900;
+const PHONE_START_LEAD_PX = 320;
 const PHOTO_LEAD_PX = 3200;
 // Native lazy-loading still fetches several phone screens ahead. Desktop's
 // visible rows get their real source in the server HTML; smaller screens start with
-// the first three photos, then the observer supplies the rest.
+// the visible row, then the observer supplies the rest.
 const EMPTY_PHOTO = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 interface ItemProps {
@@ -41,7 +41,6 @@ interface ItemProps {
   /** First row only: it is visible at the sheet's resting stop, so its photo
    *  is the LCP candidate and must not be lazy. */
   priority?: boolean;
-  initialPhoto: boolean;
   fullPhotoLead: boolean;
   onClick: (r: MapRestaurant) => void;
 }
@@ -54,7 +53,7 @@ function peekEqual(a: Peek, b: Peek): boolean {
 }
 
 const Item = memo(
-  function Item({ restaurant, peek, now, priority, initialPhoto, fullPhotoLead, onClick }: ItemProps) {
+  function Item({ restaurant, peek, now, priority, fullPhotoLead, onClick }: ItemProps) {
     const { t, lang } = useTranslation();
     const loc = lang === 'de' ? 'de' : 'en';
     const statusLabels = {
@@ -90,7 +89,7 @@ const Item = memo(
     // detail opens complete (no skeleton).
     const cardRef = useRef<HTMLDivElement>(null);
     /* Preload photos ahead of the viewport.
-       The first three rows have real sources in the server HTML. Other rows start
+       The first row has real sources in the server HTML. Other rows start
        with desktop-only sources, keeping offscreen sheet photos out of the
        initial download. On phones, distant rows release their decoded photos
        to bound memory; their fixed aspect ratio preserves the list layout.
@@ -188,7 +187,7 @@ const Item = memo(
                 <span key={img._key} className={styles.rcardPhoto}>
                   {photoNear !== false && (
                     <picture>
-                      {photoNear === null && !initialPhoto && (
+                      {photoNear === null && (
                         <source
                           media="(min-width: 1024px)"
                           srcSet={spotPhotoSrcSet(img.full)}
@@ -196,11 +195,11 @@ const Item = memo(
                         />
                       )}
                       <img
-                        src={photoNear === null && !initialPhoto ? EMPTY_PHOTO : sanityImageLoader({ src: img.full, width: 600 })}
+                        src={photoNear === null ? EMPTY_PHOTO : sanityImageLoader({ src: img.full, width: 600 })}
                         /* Dieselben Stufen wie die Fotos im Restaurant-Detail
                          (lib/map/spotPhoto.ts) — so kommt dort das erste Foto aus
                          dem Cache. */
-                        srcSet={photoNear === null && !initialPhoto ? undefined : spotPhotoSrcSet(img.full)}
+                        srcSet={photoNear === null ? undefined : spotPhotoSrcSet(img.full)}
                         sizes={LIST_PHOTO_SIZES}
                         alt=""
                         /* Das Nachbarfoto muss schon da sein, wenn der Finger es
@@ -220,7 +219,7 @@ const Item = memo(
                       />
                     </picture>
                   )}
-                  {!initialPhoto && (
+                  {!priority && (
                     <noscript>
                       <img
                         src={sanityImageLoader({ src: img.full, width: 600 })}
@@ -296,7 +295,6 @@ const Item = memo(
     prev.restaurant === next.restaurant &&
     prev.now === next.now &&
     prev.priority === next.priority &&
-    prev.initialPhoto === next.initialPhoto &&
     prev.fullPhotoLead === next.fullPhotoLead &&
     prev.onClick === next.onClick &&
     peekEqual(prev.peek, next.peek)
@@ -406,7 +404,6 @@ export default function RestaurantList({
             /* The first row peeks above the fold at the sheet's resting stop,
                so it is the map page's LCP candidate and must not be lazy. */
             priority={index === 0}
-            initialPhoto={index < 3}
             fullPhotoLead={fullPhotoLead}
             now={now}
             // Beide Sets werden gebraucht: bei Anon-Nutzern enthält `unlockedIds` die

@@ -56,6 +56,6 @@ describe('Map canvas download', () => {
     await act(async () => { download.finish(); await download.ready; });
     expect((await screen.findByLabelText('map-canvas')).textContent).toBe('Filtered spot');
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
-    expect(preloadDetail).toHaveBeenCalledOnce();
+    expect(preloadDetail).not.toHaveBeenCalled();
   });
 });

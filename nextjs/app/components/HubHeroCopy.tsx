@@ -88,6 +88,7 @@ export default function HubHeroCopy({ locale }: Props) {
                 sizes="(max-width: 767px) 137px, 17vw"
                 alt={alt}
                 priority
+                quality={75}
                 fetchPriority="high"
               />
             </span>

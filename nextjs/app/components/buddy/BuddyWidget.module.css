@@ -47,7 +47,7 @@
   background-color: var(--et-ground);
   background-image:
     linear-gradient(color-mix(in srgb, var(--et-ground) 38%, transparent), color-mix(in srgb, var(--et-ground) 38%, transparent)),
-    url('/pics/vintage/paper-grain.webp?v=4'),
+    var(--et-grain),
     url('/pics/vintage/section-wear.webp?v=7');
   background-size: auto, 192px, 100% 100%;
   background-repeat: no-repeat, repeat, no-repeat;

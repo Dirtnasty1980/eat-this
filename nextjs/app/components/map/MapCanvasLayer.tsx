@@ -1,14 +1,16 @@
 'use client';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import type { RefObject } from 'react';
 import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/maplibre';
 import type { MapRestaurant } from '@/lib/types';
 import type { UserLocation } from '@/lib/map';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 import MapCanvas from './MapCanvas';
-import RestaurantMarker from './RestaurantMarker';
+import RestaurantMarker, { SPOT_MARKER } from './RestaurantMarker';
 import UserLocationMarker from './UserLocationMarker';
 import TransitLayer from './TransitLayer';
+import { loadMapSheetDetail } from './loadMapSheetDetail';
 
 /* The pins are DOM, the basemap is WebGL, and the DOM wins the first frame: on
    a cold load the markers would hang on blank paper until the vector tiles
@@ -89,6 +91,9 @@ export default function MapCanvasLayer({
   focusedRestaurantId,
   location,
 }: MapCanvasLayerProps) {
+  // Download the shared pin artwork while the worker prepares the tiles.
+  if (displayedRestaurants.length) preload(SPOT_MARKER, { as: 'image' });
+
   /* `painted` gates the markers, `entering` only decides whether they arrive
      with motion — they are separate because the fallback path should still
      reveal the pins even when the basemap never reported in. */
@@ -123,6 +128,11 @@ export default function MapCanvasLayer({
     setPainted(true);
     setEntering(true);
   }, [readBounds]);
+
+  // Start the detail stylesheets after the first group of pins is mounted.
+  useEffect(() => {
+    if (painted) loadMapSheetDetail();
+  }, [painted]);
 
   useEffect(() => {
     const id = window.setTimeout(reveal, FIRST_PAINT_FALLBACK_MS);

@@ -258,13 +258,13 @@ html[data-vintage] {
   --et-wear: url('/pics/vintage/button-wear.webp?v=3');
   /* Ein Blatt: Korn und Fasern gekachelt, darüber die Gebrauchsspuren der
      Karte einmal über die ganze Fläche. */
-  --et-sheet: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear.webp?v=7');
+  --et-sheet: var(--et-grain), url('/pics/vintage/section-wear.webp?v=7');
   --et-sheet-size: 192px, 100% 100%;
   --et-sheet-repeat: repeat, no-repeat;
 }
 
 html[data-vintage][data-theme='dark'] {
-  --et-sheet: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear-dark.webp?v=5');
+  --et-sheet: var(--et-grain), url('/pics/vintage/section-wear-dark.webp?v=5');
 }
 html[data-vintage] :is(.homeV2 > section, [data-site-footer]) {
   background-image: var(--et-sheet);
@@ -279,13 +279,13 @@ html[data-vintage] :is(.homeV2 > section, [data-site-footer]) {
    wird. Gestreckt sieht sie aus wie eine große Fassung, ist aber vor dem Text
    da. */
 html[data-vintage]:not(:has(main:is([data-page='not-found'], [data-page='error']))) :is(.app-page:has(> main), body > main):not(:has(.homeV2)):not([data-page='news'], [data-page='news-article'], [data-page='restaurant']) {
-  background-image: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear-light.webp?v=4');
+  background-image: var(--et-grain), url('/pics/vintage/section-wear-light.webp?v=4');
   background-size: 192px, 100% auto;
   background-repeat: repeat, no-repeat;
   background-position: 0 0, top center;
 }
 html[data-vintage][data-theme='dark']:not(:has(main:is([data-page='not-found'], [data-page='error']))) :is(.app-page:has(> main), body > main):not(:has(.homeV2)):not([data-page='news'], [data-page='news-article'], [data-page='restaurant']) {
-  background-image: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear-dark-light.webp?v=4');
+  background-image: var(--et-grain), url('/pics/vintage/section-wear-dark-light.webp?v=4');
 }
 /* Getrennt wird über die Farbe der Blätter, ohne weisse Fuge (Ansage
    21.10.2026: „mit verschiedenen Farben für die Sections, damit man diese
@@ -305,7 +305,7 @@ html[data-vintage] .homeV2 > [data-hub-musteats] {
   --et-link: #f29194;
   --et-solid: #fff;
   --et-on-solid: #15120e;
-  --et-sheet: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear-dark.webp?v=5');
+  --et-sheet: var(--et-grain), url('/pics/vintage/section-wear-dark.webp?v=5');
 }
 html[data-vintage] .homeV2 > [data-hub-districts] {
   --et-ground: var(--et-quiet);
@@ -321,7 +321,7 @@ html[data-vintage] .homeV2 > [data-hub-map-intro] {
   --et-on-solid: #15120e;
   --et-focus: #fff;
   --et-link: #fff;
-  --et-sheet: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear-dark.webp?v=5');
+  --et-sheet: var(--et-grain), url('/pics/vintage/section-wear-dark.webp?v=5');
 }
 /* Starter Pack im Rot des Packs selbst (Ansage 21.10.2026: „soll rot sein,
    ähnlich wie das Starter Pack"): Schrift weiss, Feld und Google-Knopf weiss
@@ -343,7 +343,7 @@ html[data-vintage] :is(.homeV2 > [data-hub-starter], [data-red-sheet]) {
   --et-field-muted: rgba(21, 18, 14, .6);
   --et-focus: #fff;
   --et-btn-hover: #2b2722;
-  --et-sheet: url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear.webp?v=7');
+  --et-sheet: var(--et-grain), url('/pics/vintage/section-wear.webp?v=7');
 }
 /* Nachbarblätter mit versetztem Korn, damit sich das Muster nicht wiederholt. */
 html[data-vintage] .homeV2 > :nth-child(even) {
