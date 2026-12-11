@@ -11,7 +11,7 @@ import { useTranslation } from '@/lib/i18n';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { normalizeName } from '@/lib/normalizeName';
 import sanityImageLoader from '@/lib/sanityImageLoader';
-import { spotPhotoSrcSet } from '@/lib/map/spotPhoto';
+import { LIST_PHOTO_SIZES, spotPhotoSrcSet } from '@/lib/map/spotPhoto';
 import { prefetchRestaurantDetail, useCachedRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto, spotGallery } from '@/lib/map/spotGallery';
 import { DAY_LABELS } from '@/lib/map/openingHours';
@@ -22,9 +22,9 @@ import { loadMapSheetDetail } from './loadMapSheetDetail';
 import { usePhotoRail } from './usePhotoRail';
 import styles from './RestaurantList.module.css';
 
-/* How far ahead of the screen a card starts fetching its photo, and the list
-   appends its next rows: about four phone screens, because a quick flick
-   outruns the Sanity CDN's cold responses. */
+// A stationary phone only needs the first few photos. Once the list moves,
+// a quick flick can outrun the CDN, so keep four screens ready ahead.
+const PHONE_START_LEAD_PX = 900;
 const PHOTO_LEAD_PX = 3200;
 // Native lazy-loading still fetches several phone screens ahead. Desktop's
 // visible rows get their real source in the server HTML; smaller screens start with
@@ -42,6 +42,7 @@ interface ItemProps {
    *  is the LCP candidate and must not be lazy. */
   priority?: boolean;
   initialPhoto: boolean;
+  fullPhotoLead: boolean;
   onClick: (r: MapRestaurant) => void;
 }
 
@@ -53,7 +54,7 @@ function peekEqual(a: Peek, b: Peek): boolean {
 }
 
 const Item = memo(
-  function Item({ restaurant, peek, now, priority, initialPhoto, onClick }: ItemProps) {
+  function Item({ restaurant, peek, now, priority, initialPhoto, fullPhotoLead, onClick }: ItemProps) {
     const { t, lang } = useTranslation();
     const loc = lang === 'de' ? 'de' : 'en';
     const statusLabels = {
@@ -88,7 +89,7 @@ const Item = memo(
     // by the time the user taps it, the story text is already cached and the
     // detail opens complete (no skeleton).
     const cardRef = useRef<HTMLDivElement>(null);
-    /* Preload photos within PHOTO_LEAD_PX of the viewport.
+    /* Preload photos ahead of the viewport.
        The first three rows have real sources in the server HTML. Other rows start
        with desktop-only sources, keeping offscreen sheet photos out of the
        initial download. On phones, distant rows release their decoded photos
@@ -99,16 +100,17 @@ const Item = memo(
     useEffect(() => {
       const el = cardRef.current;
       if (!el || typeof IntersectionObserver === 'undefined') return;
+      const lead = !fullPhotoLead && isPhoneViewport() ? PHONE_START_LEAD_PX : PHOTO_LEAD_PX;
       const io = new IntersectionObserver(
         (entries) => {
           const near = entries[entries.length - 1].isIntersecting;
           if (near || isPhoneViewport()) setPhotoNear(near);
         },
-        { rootMargin: `${PHOTO_LEAD_PX}px 0px` }
+        { rootMargin: `${lead}px 0px` }
       );
       io.observe(el);
       return () => io.disconnect();
-    }, []);
+    }, [fullPhotoLead]);
     const [detailNear, setDetailNear] = useState(false);
     useEffect(() => {
       const el = cardRef.current;
@@ -116,7 +118,6 @@ const Item = memo(
       const io = new IntersectionObserver(
         (entries) => {
           if (entries.some((e) => e.isIntersecting)) {
-            void loadMapSheetDetail().catch(() => {});
             prefetchRestaurantDetail(restaurant.slug);
             setDetailNear(true);
             io.disconnect();
@@ -162,6 +163,9 @@ const Item = memo(
         role="button"
         tabIndex={0}
         className={styles.rcard}
+        onPointerEnter={loadMapSheetDetail}
+        onPointerDown={loadMapSheetDetail}
+        onFocus={loadMapSheetDetail}
         onClick={() => onClick(restaurant)}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -197,7 +201,7 @@ const Item = memo(
                          (lib/map/spotPhoto.ts) — so kommt dort das erste Foto aus
                          dem Cache. */
                         srcSet={photoNear === null && !initialPhoto ? undefined : spotPhotoSrcSet(img.full)}
-                        sizes="(max-width: 1023.98px) 94vw, 400px"
+                        sizes={LIST_PHOTO_SIZES}
                         alt=""
                         /* Das Nachbarfoto muss schon da sein, wenn der Finger es
                          hereinzieht — `lazy` lädt im Querstreifen erst, wenn es
@@ -221,7 +225,7 @@ const Item = memo(
                       <img
                         src={sanityImageLoader({ src: img.full, width: 600 })}
                         srcSet={spotPhotoSrcSet(img.full)}
-                        sizes="(max-width: 1023.98px) 94vw, 400px"
+                        sizes={LIST_PHOTO_SIZES}
                         alt=""
                         loading="lazy"
                         decoding="async"
@@ -293,6 +297,7 @@ const Item = memo(
     prev.now === next.now &&
     prev.priority === next.priority &&
     prev.initialPhoto === next.initialPhoto &&
+    prev.fullPhotoLead === next.fullPhotoLead &&
     prev.onClick === next.onClick &&
     peekEqual(prev.peek, next.peek)
 );
@@ -335,6 +340,14 @@ export default function RestaurantList({
   visibleRows,
   onNeedMoreRows,
 }: RestaurantListProps) {
+  const [fullPhotoLead, setFullPhotoLead] = useState(selectedId !== null);
+  useEffect(() => {
+    if (fullPhotoLead || !isPhoneViewport()) return;
+    const expand = () => setFullPhotoLead(true);
+    window.addEventListener('scroll', expand, { once: true, passive: true });
+    return () => window.removeEventListener('scroll', expand);
+  }, [fullPhotoLead]);
+
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -361,9 +374,8 @@ export default function RestaurantList({
         if (entries.some((e) => e.isIntersecting)) onNeedMoreRows();
       },
       /* Vorlauf, damit die nächsten Karten stehen, bevor die letzte sichtbare
-         Zeile den unteren Rand erreicht — sonst sieht man das Nachladen. So
-         weit wie der Foto-Vorlauf: eine Zeile, die erst hier entsteht, soll
-         ihr Foto trotzdem rechtzeitig holen. */
+         Zeile den unteren Rand erreicht — sonst sieht man das Nachladen. Der
+         volle Vorlauf hält auch bei einem schnellen Wisch genug Zeilen bereit. */
       { rootMargin: `${PHOTO_LEAD_PX}px 0px` }
     );
     io.observe(el);
@@ -395,6 +407,7 @@ export default function RestaurantList({
                so it is the map page's LCP candidate and must not be lazy. */
             priority={index === 0}
             initialPhoto={index < 3}
+            fullPhotoLead={fullPhotoLead}
             now={now}
             // Beide Sets werden gebraucht: bei Anon-Nutzern enthält `unlockedIds` die
             // pre-revealed Must-Eat-IDs NICHT, daher prüft `resolvePeek` `revealedMustEatIds`

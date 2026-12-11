@@ -1,6 +1,8 @@
 import sanityImageLoader from '@/lib/sanityImageLoader';
 import { sanitySrcSet } from '@/lib/sanity-image-presets';
 
+export const LIST_PHOTO_SIZES = '(max-width: 1023.98px) 94vw, 400px';
+
 /**
  * The widths a spot photo is offered in — by the list card AND the restaurant
  * detail's photos, on purpose the same.

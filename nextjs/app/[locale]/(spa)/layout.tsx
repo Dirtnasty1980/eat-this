@@ -56,9 +56,6 @@ export default async function SPALayout({
 
   return (
     <>
-      {/* Sanity image CDN only — map/search data flows through same-origin
-          /api/map-data, so the browser (almost) never talks to apicdn. */}
-      <link rel="preconnect" href="https://cdn.sanity.io" crossOrigin="anonymous" />
       <link rel="manifest" href="/manifest.json" />
 
       {/* Den Fuß bringen die Seiten selbst mit, im Scroll-Container. */}

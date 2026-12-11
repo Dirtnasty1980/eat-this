@@ -143,7 +143,7 @@ describe('RestaurantList card photos', () => {
   const photos = (container: HTMLElement) =>
     [...container.querySelectorAll('[class*=rcardImg] img')] as HTMLImageElement[];
 
-  it('preloads list photos and details once their cards come near', async () => {
+  it('warms nearby gallery data but waits for intent before downloading the detail UI', async () => {
     const { container } = render(list({ restaurants: photoSpots() }));
     expect(loadMapSheetDetail).not.toHaveBeenCalled();
     expect(photos(container)[0].getAttribute('loading')).toBe('eager');
@@ -152,7 +152,9 @@ describe('RestaurantList card photos', () => {
     expect(observed).toHaveLength(6);
     act(() => observed.forEach((cb) => cb([{ isIntersecting: true }])));
     expect(prefetchRestaurantDetail).toHaveBeenCalledWith('r-0');
-    expect(loadMapSheetDetail).toHaveBeenCalled();
+    expect(loadMapSheetDetail).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getAllByRole('button')[0]);
+    expect(loadMapSheetDetail).toHaveBeenCalledOnce();
     expect(photos(container).every((img) => img.getAttribute('loading') === 'eager')).toBe(true);
   });
 
@@ -160,6 +162,23 @@ describe('RestaurantList card photos', () => {
     const { container } = render(list({ restaurants: photoSpots() }));
 
     expect(photos(container).map((img) => img.getAttribute('loading'))).toEqual(['eager', 'lazy', 'lazy']);
+  });
+
+  it('reserves bandwidth for the phone map until the list scrolls', () => {
+    phone = true;
+    render(list({ restaurants: photoSpots() }));
+    const longLead = () => ioOptions.filter(o => o?.rootMargin === '3200px 0px');
+    expect(longLead()).toHaveLength(0);
+    expect(ioOptions.some(o => o?.rootMargin === '900px 0px')).toBe(true);
+    fireEvent.scroll(window);
+    expect(longLead()).toHaveLength(3);
+  });
+
+  it('keeps the full lead when returning to a row deep in the list', () => {
+    phone = true;
+    render(list({ selectedId: 'r-30' }));
+    expect(ioOptions.some(o => o?.rootMargin === '900px 0px')).toBe(false);
+    expect(ioOptions.some(o => o?.rootMargin === '3200px 0px')).toBe(true);
   });
 
   it('starts fetching a photo well before its card reaches the screen', async () => {
