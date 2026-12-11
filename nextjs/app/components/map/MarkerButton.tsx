@@ -15,6 +15,7 @@ interface MarkerButtonProps {
   pressed?: boolean;
   tabStop?: boolean;
   onActivate: () => void;
+  onIntent: () => void;
   style?: React.CSSProperties;
   children: React.ReactNode;
 }
@@ -42,6 +43,7 @@ export default function MarkerButton({
   pressed,
   tabStop = true,
   onActivate,
+  onIntent,
   style,
   children,
 }: MarkerButtonProps) {
@@ -69,6 +71,9 @@ export default function MarkerButton({
         role="button"
         tabIndex={tabStop ? 0 : -1}
         data-spot-pin=""
+        onPointerEnter={onIntent}
+        onPointerDown={onIntent}
+        onFocus={onIntent}
         aria-label={label}
         aria-pressed={pressed}
         className={className}

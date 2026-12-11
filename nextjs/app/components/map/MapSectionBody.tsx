@@ -13,7 +13,6 @@ import type { UserLocationError } from '@/lib/map/useUserLocation';
 import { useMapLocationFeedback } from '@/lib/map/useMapLocationFeedback';
 
 import MapCanvasLayer from './LazyMapCanvasLayer';
-import { loadMapSheetDetail } from './loadMapSheetDetail';
 import RestaurantList from './RestaurantList';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from '@/lib/map/listWindow';
 import MapListHeader from './MapListHeader';
@@ -292,11 +291,12 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
      and what you look for is usually one spot. Follows `search` when that
      changes elsewhere (a picked suggestion, a cleared filter). */
   const [draft, setDraft] = useState(search);
-  const [draftFor, setDraftFor] = useState(search);
-  if (draftFor !== search) {
-    setDraftFor(search);
-    setDraft(search);
-  }
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const appliedSearch = useRef(search);
+  const clearDraft = useCallback(() => {
+    if (searchInputRef.current) searchInputRef.current.value = '';
+    setDraft('');
+  }, []);
   const suggesting = Boolean(draft.trim()) && draft !== search;
   const suggestions = useMemo(
     () => (suggesting ? suggestSpots(draft) : []),
@@ -304,11 +304,11 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   );
   const pickSuggestion = useCallback(
     (r: MapRestaurant) => {
-      setDraft('');
+      clearDraft();
       searchInputRef.current?.blur();
       onRestaurantClick(r, 'list');
     },
-    [onRestaurantClick]
+    [onRestaurantClick, clearDraft]
   );
 
   /* The search field takes focus without moving the page. With `autoFocus` iOS
@@ -317,17 +317,22 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
      again, so every tap on the magnifier would walk the list further down.
      Focus with preventScroll, and for as long as the keyboard takes to come and
      go, put back any scroll that happened without a finger on the screen. */
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchId = useId();
-  // The native label can focus the field before React has attached its handlers.
-  // Adopt that first edit before a controlled render can overwrite it.
+  // Keep the native field authoritative while typing. A render for the pins
+  // or suggestions must never replace characters the browser already accepted.
   const adoptedSearch = useRef(false);
   useLayoutEffect(() => {
     const input = searchInputRef.current;
-    if (!input || adoptedSearch.current) return;
-    adoptedSearch.current = true;
-    if (input.value !== search) setDraft(input.value);
-    if (document.activeElement === input) onSearchOpen();
+    if (!input) return;
+    if (!adoptedSearch.current) {
+      adoptedSearch.current = true;
+      setDraft(input.value);
+      if (document.activeElement === input) onSearchOpen();
+    } else if (appliedSearch.current !== search) {
+      input.value = search;
+      setDraft(search);
+    }
+    appliedSearch.current = search;
   }, [onSearchOpen, search]);
   const searchVisible = searchOpen || Boolean(search);
   /* Only an actual open or close holds the page — not the first render (nor
@@ -461,12 +466,9 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   type="search"
                   enterKeyHint="search"
                   name="map-search"
-                  value={draft}
+                  defaultValue={search}
                   onChange={(e) => setDraft(e.target.value)}
-                  onFocus={() => {
-                    loadMapSheetDetail();
-                    onSearchOpen();
-                  }}
+                  onFocus={onSearchOpen}
                   onBlur={() => {
                     if (!search && !draft) setSearchOpen(false);
                   }}
@@ -480,7 +482,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   type="button"
                   className={controlStyles.mapSearchClear}
                   onClick={() => {
-                    setDraft('');
+                    clearDraft();
                     onSearchChange('');
                     setSearchOpen(false);
                   }}

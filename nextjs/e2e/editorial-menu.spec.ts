@@ -185,6 +185,8 @@ for (const path of ['/agb', '/en/map']) {
     try {
       await page.goto(path, { waitUntil: 'commit' });
       const trigger = page.locator(path.endsWith('/map') ? '[data-map-burger]' : '#burgerBtn');
+      // React may stop native propagation at a still-hydrating boundary.
+      await trigger.evaluate(button => button.addEventListener('click', event => event.stopPropagation(), { once: true }));
       await trigger.click();
     } finally {
       release();
@@ -217,4 +219,25 @@ test('Escape cancels an early menu request', async ({ page }) => {
   await expect(menu).toBeHidden();
   await trigger.click();
   await expect(menu).toBeVisible();
+});
+
+test('a cancelled click before hydration leaves the menu closed', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const button = page.locator('#burgerBtn');
+  try {
+    await page.goto('/agb', { waitUntil: 'commit' });
+    await button.evaluate(el => el.addEventListener('click', event => event.preventDefault(), { once: true }));
+    await button.click();
+  } finally {
+    release();
+  }
+  await page.waitForFunction(() => !('takeEarlyMenuButton' in window));
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
+  await button.click();
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();
 });
