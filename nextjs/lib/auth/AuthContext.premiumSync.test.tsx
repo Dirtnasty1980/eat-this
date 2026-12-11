@@ -27,7 +27,6 @@ vi.mock('firebase/auth', () => ({
   },
   signOut: vi.fn(),
   updateProfile: vi.fn(),
-  deleteUser: vi.fn(),
 }));
 vi.mock('@/lib/firebase/config', () => ({ auth: {} }));
 vi.mock('@/lib/sentry/client-reporting', () => ({

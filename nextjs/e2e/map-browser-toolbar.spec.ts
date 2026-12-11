@@ -60,7 +60,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.setViewportSize({ width: 390, height: 760 });
     await page.waitForTimeout(250);
     expect((await geometry(page)).canvas).toEqual(rotated.canvas);
-    const search = page.locator('[data-map-body]').getByRole('button', { name: /such/i }).first();
+    const search = page.locator('[data-map-body]').getByRole('search').locator('label');
     await expect(search).toBeVisible();
     await search.click();
     const input = page.getByRole('searchbox');
@@ -98,4 +98,59 @@ test('desktop map follows height changes', async ({ page }, info) => {
         .toBe(height + (width < 768 ? 1 : 0));
     }
   }
+});
+
+async function holdScripts(page: Page) {
+  let release!: () => void;
+  const scripts = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/_next/static/chunks/**', async route => {
+    await scripts;
+    await route.continue();
+  });
+  return release;
+}
+
+for (const locale of ['de', 'en']) {
+  test(`first tap and typed search survive delayed map hydration (${locale})`, async ({ page }, info) => {
+    test.skip(info.project.name === 'desktop', 'The phone folds the field into the search icon.');
+    const release = await holdScripts(page);
+    const field = page.locator('input[name="map-search"]');
+    try {
+      await page.goto(locale === 'de' ? '/map' : '/en/map', { waitUntil: 'commit' });
+      await page.getByRole('search').locator('svg').first().tap();
+      await expect(field).toBeFocused({ timeout: 2000 });
+      await expect(field).toBeVisible();
+      await page.keyboard.type('Gazzo');
+      await expect(field).toHaveValue('Gazzo');
+    } finally {
+      release();
+    }
+    const result = page.locator('[data-map-search-suggestions]').getByText('Gazzo', { exact: true });
+    await expect(result).toBeVisible();
+    await expect(field).toHaveValue('Gazzo');
+    await expect(field).toBeFocused();
+    await result.tap();
+    await expect(page.locator('[data-detail-root="restaurant"]')).toContainText('Gazzo');
+  });
+}
+
+test('early Enter applies the map filter without navigation', async ({ page }) => {
+  const release = await holdScripts(page);
+  const documents: string[] = [];
+  page.on('request', request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
+  });
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await page.getByRole('search').locator('svg').first().click();
+    await page.keyboard.type('Gazzo');
+    await page.keyboard.press('Enter');
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-list-row]')).toHaveCount(1, { timeout: 8000 });
+  await expect(page.locator('[data-list-row]')).toContainText('Gazzo');
+  await expect(page).toHaveURL(/\/map\?q=Gazzo$/);
+  expect(documents).toHaveLength(1);
+  await expect(page.locator('input[name="map-search"]')).not.toBeFocused();
 });
