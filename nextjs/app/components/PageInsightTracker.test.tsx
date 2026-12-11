@@ -60,6 +60,13 @@ it('zählt Aufruf, sichtbare Zeit und Weiterklick je Aufruf einmal und speichert
   expect(signals.filter((s) => s === 'onward')).toHaveLength(1);
   expect(JSON.stringify(state.count.mock.calls)).not.toContain('private');
 });
+it('skips layout reads while the map renders pins without an open detail', () => {
+  state.pathname = '/map';
+  document.body.innerHTML = '<main data-page="map" class="active"><canvas></canvas></main>';
+  render(<Tracker />);
+  expect(HTMLElement.prototype.getClientRects).not.toHaveBeenCalled();
+});
+
 it('misst auf der Map Suchnutzung ohne Suchtext, Spot-Öffnung je Aufruf und keine geografischen Klickpunkte', () => {
   state.pathname = '/map';
   document.body.innerHTML =

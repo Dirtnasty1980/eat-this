@@ -11,11 +11,22 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 vi.mock('./map/preloadMapSurface', () => ({ preloadMapSurface: mocks.surface }));
 import MapIntentLink from './MapIntentLink';
+import SpotLink from './SpotLink';
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('MapIntentLink resource intent', () => {
+  it('waits for spot intent before fetching the detail page and its image', () => {
+    render(<SpotLink href="/restaurant/gazzo">Gazzo</SpotLink>);
+    const link = screen.getByRole('link');
+    expect(link.getAttribute('data-prefetch')).toBe('false');
+    expect(mocks.prefetch).not.toHaveBeenCalled();
+    fireEvent.focus(link);
+    expect(mocks.prefetch).toHaveBeenCalledWith('/restaurant/gazzo');
+    expect(mocks.surface).not.toHaveBeenCalled();
+  });
+
   it('does not prefetch routes just because the link enters the viewport', () => {
     render(<MapIntentLink href="/map">Map</MapIntentLink>);
     expect(screen.getByRole('link').getAttribute('data-prefetch')).toBe('false');

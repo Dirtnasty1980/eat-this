@@ -119,9 +119,11 @@ function matchesChips(r: MapRestaurant, s: MapChipState): boolean {
   return true;
 }
 
+const NO_MUST_EATS: MapMustEat[] = [];
+
 export function useMapFilters({
   restaurants,
-  mustEats = [],
+  mustEats = NO_MUST_EATS,
   location,
   listCenter = null,
   orderedAt,
@@ -170,24 +172,31 @@ export function useMapFilters({
     return PRICE_BUCKETS.map((b) => b.id).filter((id) => present.has(id));
   }, [catalogue]);
 
-  const searchIndex = useMemo(
-    () => buildSearchIndex(restaurants, mustEats),
-    [restaurants, mustEats]
-  );
+  // Vorschläge und abgeschickte Suche teilen sich den Index des aktuellen Katalogs.
+  const getSearchIndex = useMemo(() => {
+    let index: ReturnType<typeof buildSearchIndex> | undefined;
+    return () => (index ??= buildSearchIndex(restaurants, mustEats));
+  }, [restaurants, mustEats]);
 
-  const tokens = useMemo(() => parseQuery(search, searchIndex), [search, searchIndex]);
+  const tokens = useMemo(
+    () => search.trim() ? parseQuery(search, getSearchIndex()) : [],
+    [search, getSearchIndex]
+  );
 
   /* Findet die exakte Suche im ganzen Katalog nichts, darf jedes Wort einen
      Buchstaben danebenliegen (needsFuzzy, dieselbe Regel wie die Vorschläge). */
-  const fuzzy = useMemo(() => needsFuzzy(searchIndex, tokens), [tokens, searchIndex]);
+  const fuzzy = useMemo(
+    () => tokens.length > 0 && needsFuzzy(getSearchIndex(), tokens),
+    [tokens, getSearchIndex]
+  );
 
   const matchesQuery = useCallback(
     (r: MapRestaurant): boolean => {
       if (!tokens.length) return true;
-      const entry = searchIndex.get(r._id);
+      const entry = getSearchIndex().get(r._id);
       return Boolean(entry && matchesSearch(entry, tokens, fuzzy));
     },
-    [tokens, searchIndex, fuzzy]
+    [tokens, getSearchIndex, fuzzy]
   );
 
   /* Suche und Chips zusammen: Wer einen Bezirk gewählt hat und dann tippt,
@@ -249,22 +258,22 @@ export function useMapFilters({
        Ordnung darueber bleibt innerhalb einer Stufe stehen. */
     const rank = new Map(
       ordered.map((r) => {
-        const entry = searchIndex.get(r._id);
+        const entry = getSearchIndex().get(r._id);
         return [r._id, entry ? searchRank(entry, tokens) : 4] as const;
       })
     );
     return ordered.sort((a, b) => rank.get(a._id)! - rank.get(b._id)!);
-  }, [displayedRestaurants, listCenter, location, nearestTo, orderTime, tokens, searchIndex]);
+  }, [displayedRestaurants, listCenter, location, nearestTo, orderTime, tokens, getSearchIndex]);
 
   /* Vorschläge fürs Suchfeld: was die Anfrage beim Abschicken in die Liste
      holen würde, also mit den Chips — wer einen Bezirk gewählt hat, sucht
      in diesem Bezirk (s. filterRestaurant). */
   const suggest = useCallback(
     (query: string) =>
-      suggestSpots(catalogue, searchIndex, query, {
+      suggestSpots(catalogue, getSearchIndex(), query, {
         keep: (r) => matchesChips(r, { category, bezirk, price, openOnly }),
       }),
-    [catalogue, searchIndex, category, bezirk, price, openOnly]
+    [catalogue, getSearchIndex, category, bezirk, price, openOnly]
   );
 
   return {

@@ -684,7 +684,7 @@ html[data-theme='dark'] .filterReturn {
   margin: 20px auto 0;
   padding: 32px;
   box-sizing: border-box;
-  background: var(--et-ground) url('/pics/paper/folded-white.webp?v=20261028-hq') center / cover;
+  background: var(--et-ground) url('/_next/image?url=%2Fpics%2Fpaper%2Ffolded-white.webp%3Fv%3D20261028-hq&w=1080&q=80') center / cover;
   background-blend-mode: multiply;
   border-radius: 0;
 }
