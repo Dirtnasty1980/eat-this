@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import { optimizedImageSrc } from '@/lib/optimizedImage';
 import { notFound } from 'next/navigation';
 import { hasLocale } from 'next-intl';
 import { setRequestLocale, getMessages } from 'next-intl/server';
@@ -15,8 +14,7 @@ import AnalyticsPageViews from '@/app/components/AnalyticsPageViews';
 import WebVitalsReporter from '@/app/components/WebVitalsReporter';
 import { buildSiteJsonLd } from '@/lib/json-ld';
 
-// One shared request for the 192px repeating grain and its preload.
-const PAPER_GRAIN = optimizedImageSrc('/pics/vintage/paper-grain.webp?v=4', 192);
+const PAPER_GRAIN = '/pics/vintage/paper-grain-tile.webp';
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -67,7 +65,12 @@ const CRITICAL_BOOTSTRAP = `(function(){
   // Use the restored theme so the other palette is never preloaded as well.
   if(slug!=='start'&&slug!=='map'&&slug!=='news'&&slug!=='news-article'&&slug!=='restaurant'){
     var paper=['${PAPER_GRAIN}',document.documentElement.getAttribute('data-theme')==='dark'?'/pics/vintage/section-wear-dark-light.webp?v=4':'/pics/vintage/section-wear-light.webp?v=4'];
-    paper.forEach(function(src){var link=document.createElement('link');link.rel='preload';link.as='image';link.fetchPriority='high';link.href=src;document.head.appendChild(link);});
+    paper.forEach(function(src){
+      var link=document.createElement('link');
+      link.rel='preload';link.as='image';link.href=src;
+      link.fetchPriority=src===paper[0]&&(p==='/kategorie'||p==='/kategorie/')?'high':'low';
+      document.head.appendChild(link);
+    });
   }
   // Startseite und Kategorien: Die Papier-Texturen unterhalb des ersten
   // Bildschirms teilen sich am Telefon die Leitung mit dem grössten Bild. Sie

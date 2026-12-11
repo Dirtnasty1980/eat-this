@@ -7,7 +7,9 @@
   display: block;
   visibility: visible;
   opacity: 1;
-  will-change: transform;
+  /* The browser promotes moving pins as needed. A permanent layer for each
+     restaurant makes the first dense viewport expensive to composite. */
+  will-change: auto;
 }
 
 /* Zwei Stapelbänder, weil MapLibre keinen Inline-z-index setzt und die Marker
@@ -53,11 +55,9 @@
      dem Zoom Frame für Frame, statt hinterherzuziehen. Außerhalb der großen
      Map (Startseite) fehlt die Variable, dort bleibt es bei 1. */
   scale: var(--map-pin-zoom, 1);
-  /* transform/filter only: animating width/height would run a layout animation
+  /* Transform only: animating width/height would run a layout animation
      on every mounted marker at once. */
-  transition:
-    transform 0.16s ease,
-    filter 0.24s ease;
+  transition: transform 0.16s ease;
 }
 
 .pinLogo:focus-visible {
@@ -109,17 +109,12 @@
   pointer-events: none;
 }
 
-.pinLogoShape {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
 /* The white paper needs a shadow on the white basemap. It is baked into the
    WebP (CSS drop-shadow on alpha WebP turns into a rectangle on iOS): the
    192×216 bubble sits in a 228×254 canvas, 18/14/18/24 px of shadow around
    it, so the bubble keeps the box size and the shadow spills past it. */
 .pinLogoArt {
+  pointer-events: none;
   position: absolute;
   left: -9.375%;
   top: -6.4815%;
@@ -143,9 +138,6 @@
   transform: none;
   scale: none;
   z-index: 4;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pinLogoShape { transition: none; }
 }
 @media (hover: hover) {
   .pinLogoActive:hover { transform: translateY(-4px) scale(1.06); }
@@ -185,8 +177,7 @@
    transformed map scrolls. Keep the cut-outs flat on coarse WebKit input. */
 @supports (-webkit-touch-callout: none) {
   @media (pointer: coarse) {
-    .pinLogoHasMust::after,
-    .pinLogoShape {
+    .pinLogoHasMust::after {
       filter: none;
     }
   }

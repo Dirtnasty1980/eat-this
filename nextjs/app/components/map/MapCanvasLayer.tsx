@@ -24,9 +24,8 @@ const FIRST_PAINT_FALLBACK_MS = 2500;
 // Keep a dense first view responsive while the remaining pins mount.
 const PIN_BATCH_SIZE = 16;
 
-/* Entry stagger. Capped so a large unlocked set (premium is ~700 spots) does
-   not turn a reveal into a slow cascade — past the cap everything lands
-   together. */
+/* Only the first group animates. The rest can be painted directly at their
+   final coordinates without hundreds of simultaneous compositor animations. */
 const ENTER_STAGGER_MS = 22;
 const ENTER_STAGGER_CAP = 14;
 
@@ -225,7 +224,7 @@ export default function MapCanvasLayer({
             isSelected={false}
             tabStop={!focusedRestaurant && i === 0}
             onClick={onRestaurantClick}
-            enterDelayMs={entering ? Math.min(i, ENTER_STAGGER_CAP) * ENTER_STAGGER_MS : null}
+            enterDelayMs={entering && i < ENTER_STAGGER_CAP ? i * ENTER_STAGGER_MS : null}
           />
         ))}
       {/* The focused spot, always its own pin and always last so it paints

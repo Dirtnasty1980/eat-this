@@ -7,8 +7,7 @@ import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
 import { byMustEatsThenName, openFirst } from '@/lib/map/listOrder';
 import { berlinNow } from '@/lib/map/openingHours';
 import { buildMapJsonLd } from '@/lib/json-ld';
-import { LIST_PHOTO_SIZES, spotPhotoSrcSet } from '@/lib/map/spotPhoto';
-import sanityImageLoader from '@/lib/sanityImageLoader';
+import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
 export const dynamic = 'force-dynamic';
@@ -127,9 +126,10 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   // responsive request exactly and leave direct detail links to their own hero.
   const photo = listedRestaurants[0]?.photo;
   if (photo && !initialRestaurantSlug && !query.me) {
-    preload(sanityImageLoader({ src: photo, width: 600 }), {
+    const thumbnail = listPhotoSources(photo);
+    preload(thumbnail.src, {
       as: 'image',
-      imageSrcSet: spotPhotoSrcSet(photo),
+      imageSrcSet: thumbnail.srcSet,
       imageSizes: LIST_PHOTO_SIZES,
       fetchPriority: 'high',
     });
