@@ -20,7 +20,7 @@
   overflow: hidden;
   color: var(--tile-fg);
   text-decoration: none;
-  background: var(--tile, var(--et-ink)) url('/pics/vintage/paper-grain.webp?v=4') 0 0 / 192px repeat;
+  background: var(--tile, var(--et-ink)) var(--et-grain) 0 0 / 192px repeat;
 }
 /* Die Bühne endet über dem Namen; das Pack füllt ihre Höhe und bleibt
    darin (absolut verankert: in einem Grid ohne feste Zeile griffe

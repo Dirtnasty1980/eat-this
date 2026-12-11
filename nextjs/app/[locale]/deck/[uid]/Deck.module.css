@@ -23,7 +23,7 @@
   container-type: size;
   background-color: var(--et-ink);
   background-image:
-    url('/pics/vintage/paper-grain.webp?v=4'), url('/pics/vintage/section-wear-dark.webp?v=5');
+    var(--et-grain), url('/pics/vintage/section-wear-dark.webp?v=5');
   background-size: var(--et-sheet-size);
   background-repeat: var(--et-sheet-repeat);
 }

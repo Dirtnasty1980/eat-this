@@ -2,7 +2,9 @@
 
 import { startTransition, useEffect, useState, type ComponentProps } from 'react';
 import type MapCanvasLayer from './MapCanvasLayer';
-import { loadMapSheetDetail } from './loadMapSheetDetail';
+import { preload } from 'react-dom';
+import { currentTheme } from '@/lib/theme';
+import { basemapStyle } from './basemapStyle';
 import styles from './MapLayout.module.css';
 
 type Canvas = typeof MapCanvasLayer;
@@ -17,12 +19,14 @@ export default function LazyMapCanvasLayer(props: ComponentProps<Canvas>) {
   useEffect(() => {
     // Start the download with the list. Filter input takes priority over mounting WebGL.
     let active = true;
-    void import('./MapCanvasLayer').then(
+    // Both palettes use the same tile index. Fetch it and the active style
+    // alongside WebGL so the first tiles need no serial metadata round trips.
+    preload(basemapStyle(currentTheme()), { as: 'fetch', crossOrigin: 'anonymous' });
+    preload('https://tiles.openfreemap.org/planet', { as: 'fetch', crossOrigin: 'anonymous' });
+    void import(/* webpackFetchPriority: "high" */ './MapCanvasLayer').then(
       (module) => {
         if (!active) return;
         startTransition(() => setCanvas({ Component: module.default }));
-        // Prepare the first pin tap while the basemap tiles arrive.
-        loadMapSheetDetail();
       },
       (reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason : new Error(String(reason)));

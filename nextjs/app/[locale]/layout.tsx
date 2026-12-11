@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { optimizedImageSrc } from '@/lib/optimizedImage';
 import { notFound } from 'next/navigation';
 import { hasLocale } from 'next-intl';
 import { setRequestLocale, getMessages } from 'next-intl/server';
@@ -12,6 +14,9 @@ import PageInsightTracker from '@/app/components/PageInsightTracker';
 import AnalyticsPageViews from '@/app/components/AnalyticsPageViews';
 import WebVitalsReporter from '@/app/components/WebVitalsReporter';
 import { buildSiteJsonLd } from '@/lib/json-ld';
+
+// One shared request for the 192px repeating grain and its preload.
+const PAPER_GRAIN = optimizedImageSrc('/pics/vintage/paper-grain.webp?v=4', 192);
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -54,7 +59,7 @@ const CRITICAL_BOOTSTRAP = `(function(){
   // CSS discovers the paper background too late on textured pages.
   // Use the restored theme so the other palette is never preloaded as well.
   if(slug!=='start'&&slug!=='map'&&slug!=='news'&&slug!=='news-article'&&slug!=='restaurant'){
-    var paper=['/pics/vintage/paper-grain.webp?v=4',document.documentElement.getAttribute('data-theme')==='dark'?'/pics/vintage/section-wear-dark-light.webp?v=4':'/pics/vintage/section-wear-light.webp?v=4'];
+    var paper=['${PAPER_GRAIN}',document.documentElement.getAttribute('data-theme')==='dark'?'/pics/vintage/section-wear-dark-light.webp?v=4':'/pics/vintage/section-wear-light.webp?v=4'];
     paper.forEach(function(src){var link=document.createElement('link');link.rel='preload';link.as='image';link.fetchPriority='high';link.href=src;document.head.appendChild(link);});
   }
   // Startseite und Kategorien: Die Papier-Texturen unterhalb des ersten
@@ -91,6 +96,7 @@ export default async function LocaleLayout({
       lang={locale}
       data-scroll-behavior="smooth"
       data-vintage=""
+      style={{ '--et-grain': `url("${PAPER_GRAIN}")` } as CSSProperties}
       suppressHydrationWarning
     >
       <head suppressHydrationWarning>

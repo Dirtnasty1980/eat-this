@@ -92,7 +92,7 @@ function Photo({
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
       src={src}
-      srcSet={sanitySrcSet(src, widths.map(w => Math.round(w * scale)))}
+      srcSet={sanitySrcSet(src, widths.map(w => Math.round(w * scale)), 75)}
       sizes={scaleSizes(sizes, scale)}
       style={{ objectPosition: sanityImagePosition(src) }}
       alt=""

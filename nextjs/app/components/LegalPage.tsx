@@ -14,9 +14,11 @@ export default function LegalPage({ doc, locale }: { doc: StaticPageDoc; locale:
   return (
     <InfoPage slug={doc.slug} title={title}>
       {doc.slug === 'agb' && (
-        <Link href="/widerruf" className="et-btn et-btn-sm">
-          {locale === 'de' ? 'Vertrag widerrufen' : 'Withdraw from a contract'}
-        </Link>
+        <p>
+          <Link href="/widerruf">
+            {locale === 'de' ? 'Vertrag widerrufen' : 'Withdraw from a contract'}
+          </Link>
+        </p>
       )}
       <PortableTextRenderer blocks={doc.body ?? []} />
     </InfoPage>

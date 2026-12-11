@@ -83,6 +83,13 @@
   }
 }
 
+.body a[href$="/widerruf"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
 .inner a:focus-visible {
   outline: 2px solid var(--et-fg);
   outline-offset: 4px;

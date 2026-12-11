@@ -267,6 +267,9 @@ style.layers = style.layers.filter((layer: { id: string }) => !BUILDING_LAYERS.i
   for (const layer of style.layers) {
     const id: string = layer.id;
     const p = layer.paint ?? {};
+    // The faint land and building tints need no second outline pass.
+    // Keep the antialiased shoreline for the higher contrast water layer.
+    if (layer.type === 'fill' && id !== 'water') p['fill-antialias'] = false;
     if (layer.type === 'background') p['background-color'] = paper;
     else if (id === 'water') p['fill-color'] = water;
     else if (id === 'waterway') p['line-color'] = water;
