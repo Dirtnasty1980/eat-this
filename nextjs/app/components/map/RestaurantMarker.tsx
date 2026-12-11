@@ -2,6 +2,7 @@
 import { memo } from 'react';
 import type { MapRestaurant } from '@/lib/types';
 import MarkerButton from './MarkerButton';
+import { loadMapSheetDetail } from './loadMapSheetDetail';
 import styles from './MapMarkers.module.css';
 
 export const SPOT_MARKER = '/pics/map/spot-marker.webp?v=20261029b';
@@ -47,6 +48,7 @@ function RestaurantMarker({
       label={restaurant.name}
       pressed={isSelected}
       tabStop={tabStop}
+      onIntent={loadMapSheetDetail}
       onActivate={() => onClick(restaurant)}
       style={
         enterDelayMs !== null

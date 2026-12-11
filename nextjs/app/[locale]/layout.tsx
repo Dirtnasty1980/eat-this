@@ -41,13 +41,13 @@ export function generateStaticParams() {
 // never mutates React-owned text: a stale hint must not create a hydration
 // mismatch before Firebase resolves the real identity.
 const CRITICAL_BOOTSTRAP = `(function(){
-  // Keep the most recent menu button until the shared navigation is interactive.
+  // Capture before React can stop a native click on a hydrating boundary.
   var pendingMenu;
   function rememberMenu(e){pendingMenu=e.target.closest&&e.target.closest('button[aria-controls="burgerDrawer"]');}
   function cancelMenu(e){if(e.key==='Escape')pendingMenu=null;}
-  document.addEventListener('click',rememberMenu);
-  document.addEventListener('keydown',cancelMenu);
-  window.takeEarlyMenuButton=function(){document.removeEventListener('click',rememberMenu);document.removeEventListener('keydown',cancelMenu);delete window.takeEarlyMenuButton;return pendingMenu&&pendingMenu.isConnected?pendingMenu:null;};
+  document.addEventListener('click',rememberMenu,true);
+  document.addEventListener('keydown',cancelMenu,true);
+  window.takeEarlyMenuButton=function(){document.removeEventListener('click',rememberMenu,true);document.removeEventListener('keydown',cancelMenu,true);delete window.takeEarlyMenuButton;return pendingMenu&&pendingMenu.isConnected?pendingMenu:null;};
   var extensionAttrs=['bis_skin_checked'];
   function cleanExtensionAttrs(root){try{if(!root||root.nodeType!==1)return;for(var i=0;i<extensionAttrs.length;i++)root.removeAttribute(extensionAttrs[i]);var nodes=root.querySelectorAll?root.querySelectorAll('[bis_skin_checked]'):[];for(var j=0;j<nodes.length;j++){for(var k=0;k<extensionAttrs.length;k++)nodes[j].removeAttribute(extensionAttrs[k]);}}catch(_){}}
   cleanExtensionAttrs(document.documentElement);

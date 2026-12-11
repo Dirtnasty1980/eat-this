@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { MapRestaurant } from '@/lib/types';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
+import { loadMapSheetDetail } from './loadMapSheetDetail';
 import styles from './MapControls.module.css';
 
 /**
@@ -107,6 +108,9 @@ export default function MapSearchSuggestions({
                   /* Keeps the field's focus until the tap has landed: a blur
                      first let iOS drop the keyboard and move the list under
                      the finger. */
+                  onPointerEnter={loadMapSheetDetail}
+                  onPointerDown={loadMapSheetDetail}
+                  onFocus={loadMapSheetDetail}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onPick(r)}
                 >

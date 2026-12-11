@@ -80,11 +80,11 @@ export default function BurgerDrawer() {
         openBurgerDrawer();
       }
     };
-    document.addEventListener('click', onOpen);
+    document.addEventListener('click', onOpen, true);
     const early = (window as Window & { takeEarlyMenuButton?: () => HTMLButtonElement | null })
       .takeEarlyMenuButton?.();
     if (early) openBurgerDrawer();
-    return () => document.removeEventListener('click', onOpen);
+    return () => document.removeEventListener('click', onOpen, true);
   }, []);
 
   // Escape is global; visible controls below use React handlers.

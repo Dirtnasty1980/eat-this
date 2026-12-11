@@ -185,6 +185,8 @@ for (const path of ['/agb', '/en/map']) {
     try {
       await page.goto(path, { waitUntil: 'commit' });
       const trigger = page.locator(path.endsWith('/map') ? '[data-map-burger]' : '#burgerBtn');
+      // React may stop native propagation at a still-hydrating boundary.
+      await trigger.evaluate(button => button.addEventListener('click', event => event.stopPropagation(), { once: true }));
       await trigger.click();
     } finally {
       release();
