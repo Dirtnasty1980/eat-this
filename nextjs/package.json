@@ -52,7 +52,7 @@
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "framer-motion": "^14.14.0",
-    "google-auth-library": "^11.3.4",
+    "google-auth-library": "^11.4.0",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
     "maplibre-gl": "~6.16.0",
