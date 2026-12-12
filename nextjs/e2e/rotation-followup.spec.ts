@@ -6,9 +6,12 @@ test('phone rotation keeps main views within the viewport', async ({ page }, inf
   for (const path of ['/', '/must-eats', '/map']) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
-    await expect(path === '/map' ? page.getByRole('region', { name: 'Map', exact: true }) : page.locator('#burgerBtn')).toBeVisible();
+    const landmark = path === '/map'
+      ? page.getByRole('region', { name: /^(Interaktive Berlin-Karte|Map)$/ })
+      : page.locator('#burgerBtn');
+    await expect(landmark).toBeVisible();
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(path === '/map' ? page.getByRole('region', { name: 'Map', exact: true }) : page.locator('#burgerBtn')).toBeVisible();
+    await expect(landmark).toBeVisible();
     const overflow = await page.evaluate(() => ({width: innerWidth, content: document.documentElement.scrollWidth}));
     expect(overflow.content, path).toBeLessThanOrEqual(overflow.width + 1);
     if (path === '/map') {
