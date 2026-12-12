@@ -7,8 +7,8 @@ async function geometry(page: Page) {
       return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     };
     return {
-      canvas: box('.maplibregl-canvas'),
-      marker: box('.maplibregl-marker'),
+      canvas: box('[data-live-map-layer]'),
+      marker: box(document.querySelector('[data-spot-pin][aria-pressed=true]') ? '[data-spot-pin][aria-pressed=true]' : '[data-spot-pin]'),
       menu: box('[data-map-burger]'),
       scrollY: window.scrollY,
     };
@@ -33,7 +33,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       await page.getByRole('button', { name: 'Später', exact: true }).click();
     });
     await page.goto('/map');
-    await expect(page.locator('.maplibregl-marker').first()).toBeVisible();
+    await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
     await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'instant' }));
     await page.waitForTimeout(500);
     const initial = await geometry(page);
@@ -59,7 +59,12 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const rotated = await geometry(page);
     await page.setViewportSize({ width: 390, height: 760 });
     await page.waitForTimeout(250);
-    expect((await geometry(page)).canvas).toEqual(rotated.canvas);
+    const afterRotation = (await geometry(page)).canvas;
+    expect(afterRotation.x).toBe(rotated.canvas.x);
+    expect(afterRotation.y).toBe(rotated.canvas.y);
+    expect(afterRotation.width).toBe(rotated.canvas.width);
+    // WebKit can round the full-height area plus its 1px top overlap on either frame.
+    expect(Math.abs(afterRotation.height - rotated.canvas.height)).toBeLessThanOrEqual(1);
     const search = page.locator('[data-map-body]').getByRole('search').locator('label');
     await expect(search).toBeVisible();
     await search.click();
@@ -75,7 +80,10 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const row = page.locator('[data-list-row]').first();
     await row.getByRole('button').first().click();
     await expect(page.locator('[data-detail-root="restaurant"]')).toBeVisible();
-    await page.waitForTimeout(600);
+    await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+    await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toBeVisible();
+    // Allow the detail flight and its selected-pin animation to settle.
+    await page.waitForTimeout(800);
     const detail = await geometry(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(250);
@@ -90,11 +98,11 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 test('desktop map follows height changes', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Desktop browser resize.');
   await page.goto('/map');
-  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+  await expect(page.locator('[data-live-map-layer]')).toBeVisible();
   for (const width of [1440, 390]) {
     for (const height of [760, 900]) {
       await page.setViewportSize({ width, height });
-      await expect.poll(() => page.locator('.maplibregl-canvas').evaluate(canvas => canvas.getBoundingClientRect().height))
+      await expect.poll(() => page.locator('[data-live-map-layer]').evaluate(canvas => canvas.getBoundingClientRect().height))
         .toBe(height + (width < 768 ? 1 : 0));
     }
   }
@@ -112,7 +120,7 @@ async function holdScripts(page: Page) {
 
 for (const locale of ['de', 'en']) {
   test(`first tap and typed search survive delayed map hydration (${locale})`, async ({ page }, info) => {
-    test.skip(info.project.name === 'desktop', 'The phone folds the field into the search icon.');
+    test.skip(info.project.name === 'desktop', 'Touch input before hydration.');
     const release = await holdScripts(page);
     const field = page.locator('input[name="map-search"]');
     try {

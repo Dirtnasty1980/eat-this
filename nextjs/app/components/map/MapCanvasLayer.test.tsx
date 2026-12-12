@@ -180,6 +180,8 @@ describe('MapCanvasLayer draws every spot on its own', () => {
     expect(count()).toBeGreaterThan(0);
     expect(count()).toBeLessThanOrEqual(20);
     await waitFor(() => expect(count()).toBe(spots.length));
+    expect(container.querySelectorAll('[data-spot-pin][style*="--pin-enter-delay"]').length)
+      .toBeLessThanOrEqual(14);
     expect(container.querySelectorAll('[data-spot-pin][tabindex="0"]')).toHaveLength(1);
   });
 
@@ -257,9 +259,12 @@ it('keeps one tab stop and walks the pins with arrow keys', async () => {
   const last = screen.getByLabelText('faraway');
   expect(first.tabIndex).toBe(0);
   expect(last.tabIndex).toBe(-1);
+  // jsdom has no layout or hit testing. Both fixture pins are in the visible map.
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => document.activeElement === first ? last : first });
   first.focus();
   fireEvent.keyDown(first, { key: 'ArrowRight' });
   expect(document.activeElement).toBe(last);
   fireEvent.keyDown(last, { key: 'ArrowLeft' });
   expect(document.activeElement).toBe(first);
+  Reflect.deleteProperty(document, 'elementFromPoint');
 });

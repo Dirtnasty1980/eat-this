@@ -24,9 +24,10 @@ for (const en of [false, true]) {
       await page.goto(prefix + '/agb');
       const links = page.locator('main a[href$="/widerruf"]');
       await expect(links).toHaveCount(2);
+      await expect(page.locator('#staticPageAgb-body a[href$="/widerruf"]')).toHaveCSS('font-weight', '700');
+      await expect(page.locator('footer a[href$="/widerruf"]')).toHaveCSS('font-weight', '400');
       for (const link of await links.all()) {
         await expect(link).not.toHaveClass(/\bet-btn\b/);
-        await expect(link).toHaveCSS('font-weight', '700');
         await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       }
       const entry = page.getByRole('link', { name: en ? 'Withdraw from a contract' : 'Vertrag widerrufen' }).first();
@@ -54,7 +55,7 @@ test('search precedes pins and the map stays visible on first load', async ({ pa
   await page.goto('/map');
   await expect(page.locator('[data-spot-pin]').first()).toBeAttached();
   await expect(page.locator('[data-spot-pin][tabindex="0"]')).toHaveCount(1);
-  const canvas = page.locator('.maplibregl-canvas');
+  const canvas = page.locator('[data-overview-map]');
   await expect(canvas).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const r = document.querySelector('[data-map-sheet]')!.getBoundingClientRect();

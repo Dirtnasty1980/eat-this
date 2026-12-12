@@ -132,13 +132,20 @@ export default function MapListHeader({
     <div ref={headerRef} className={styles.listHeader} data-sheet-grab-zone="">
       {grabber}
       {/* Chip rail — Kategorie · Bezirk · Preis · Jetzt offen. */}
-      <div className={styles.filterChipRow} data-filter-chip-row="">
+      <form className={styles.filterChipRow} data-filter-chip-row="" action={fields => {
+        // React replays a native submit made during the controller download.
+        const chip = fields.get('chip');
+        if (chip === 'open') onOpenOnly(!openOnly);
+        else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
+          setOpenChip(previous => previous === chip ? null : chip);
+        }
+      }}>
         <FilterChip
           ref={categoryBtnRef}
           label={activeCategoryLabel ?? t('map.filterChipCategory')}
           active={!!activeCategoryLabel}
           expanded={openChip === 'category'}
-          onClick={() => setOpenChip((prev) => (prev === 'category' ? null : 'category'))}
+          chip="category"
           clearLabel={`${t('map.filterChipClear')}: ${t('map.filterChipCategory')}`}
           onClear={() => onCategoryChange('All' as MapCategory)}
         />
@@ -147,7 +154,7 @@ export default function MapListHeader({
           label={bezirk ?? t('map.filterChipBezirk')}
           active={!!bezirk}
           expanded={openChip === 'bezirk'}
-          onClick={() => setOpenChip((prev) => (prev === 'bezirk' ? null : 'bezirk'))}
+          chip="bezirk"
           clearLabel={`${t('map.filterChipClear')}: ${t('map.filterChipBezirk')}`}
           onClear={() => onBezirk(null)}
         />
@@ -158,20 +165,19 @@ export default function MapListHeader({
             ariaLabel={price ? t(priceBucketLabelKey(price)) : undefined}
             active={!!price}
             expanded={openChip === 'price'}
-            onClick={() => setOpenChip((prev) => (prev === 'price' ? null : 'price'))}
+            chip="price"
             clearLabel={`${t('map.filterChipClear')}: ${t('map.filterChipPrice')}`}
             onClear={() => onPrice(null)}
           />
         )}
         <button
-          type="button"
+          type="submit" name="chip" value="open"
           className={`${styles.filterChip} ${openOnly ? styles.filterChipOpenActive : ''}`}
-          onClick={() => onOpenOnly(!openOnly)}
           aria-pressed={openOnly}
         >
           <span className={styles.filterChipLabel}>{t('map.filterChipOpen')}</span>
         </button>
-      </div>
+      </form>
 
       {openChip === 'category' && (
         <MapFilterPickerSheet
@@ -204,6 +210,7 @@ export default function MapListHeader({
       {openChip === 'price' && (
         <MapFilterPickerSheet
           title={t('map.pickerPriceTitle')}
+          description={t('map.pickerPriceHint')}
           items={priceItems}
           selectedValue={price}
           allLabel={t('map.filterAll')}
@@ -224,7 +231,7 @@ interface FilterChipProps {
   ariaLabel?: string;
   active: boolean;
   expanded: boolean;
-  onClick: () => void;
+  chip: ChipKind;
   /** Accessible name for the reset affordance, e.g. "Filter Bezirk zurücksetzen". */
   clearLabel: string;
   /** Drops this filter. Rendered only while the chip is active. */
@@ -232,16 +239,15 @@ interface FilterChipProps {
 }
 
 const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(function FilterChip(
-  { label, ariaLabel, active, expanded, onClick, clearLabel, onClear },
+  { label, ariaLabel, active, expanded, chip, clearLabel, onClear },
   ref
 ) {
   return (
     <span className={styles.filterChipWrap}>
       <button
         ref={ref}
-        type="button"
+        type="submit" name="chip" value={chip}
         className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
-        onClick={onClick}
         aria-label={ariaLabel}
         title={ariaLabel ?? label}
         aria-expanded={expanded}

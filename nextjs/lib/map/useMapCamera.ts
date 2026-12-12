@@ -12,7 +12,7 @@ import { safeAreaInsetTop } from './safeArea';
 import { SHEET_SETTLED_EVENT } from './sheetSlide';
 import { isPhoneViewport, isSheetViewport, isTabletViewport, isLandscapePanelViewport } from './viewport';
 import { SPOT_SET_MAX_ZOOM } from './cameraFit';
-import { BERLIN_VIEW, MAP_BEARING, MAP_PITCH } from './defaultView';
+import { BERLIN_VIEW, MAP_BEARING, MAP_PITCH, SPOT_ZOOM } from './defaultView';
 import { medianPoint, pitchedCameraForPoints } from './pitchedFit';
 
 export interface InitialCamera {
@@ -30,7 +30,6 @@ const PIN_SAFE_TOP = 115;
 const PIN_HEIGHT_PX = 47;
 const landscapePanelPadding = () => ({ top: PIN_HEIGHT_PX, bottom: 0, left: 20, right: 20 });
 export const getUserLocationZoom = () => typeof window === 'undefined' || isSheetViewport() ? 16 : 16.5;
-const SPOT_ZOOM = 14;
 const desktopSpotZoom = () => typeof window === 'undefined' || isSheetViewport()
   ? SPOT_ZOOM
   : window.innerWidth >= 1920 ? 15.5 : 15;
@@ -61,7 +60,10 @@ type FlyOptions = {
   eventData?: object;
 };
 
+import type { DetailMap } from './useDetailMap';
+
 interface Options {
+  detailMap: DetailMap;
   isActive: boolean;
   mapRef: RefObject<MapRef | null>;
   snap: SheetSnap;
@@ -79,6 +81,7 @@ interface Options {
  * sheet after the window has moved.
  */
 export function useMapCamera({
+  detailMap: { overviewCamera, navigationRef, run },
   isActive,
   mapRef,
   snap,
@@ -99,10 +102,12 @@ export function useMapCamera({
 
   const flyToSpot = useCallback(
     (spot: LngLat, { duration, padding, zoom = desktopSpotZoom(), eventData }: FlyOptions) => {
-      if (isLandscapePanelViewport()) mapRef.current?.resize();
-      mapRef.current?.flyTo({ center: [spot.lng, spot.lat], zoom, duration, padding }, eventData);
+      run(map => {
+        if (isLandscapePanelViewport()) map.resize();
+        map.flyTo({ center: [spot.lng, spot.lat], zoom, duration, padding }, eventData);
+      });
     },
-    [mapRef]
+    [run]
   );
 
   /* Phone detail padding: centre the target in the part of the map the sheet
@@ -111,7 +116,7 @@ export function useMapCamera({
   const phoneDetailFlyPadding = useCallback(() => {
     if (isLandscapePanelViewport()) return landscapePanelPadding();
     const peek = (DETAIL_PEEK_DVH / 100) * window.innerHeight;
-    const canvasH = mapRef.current?.getContainer().clientHeight || peek;
+    const canvasH = navigationRef.current?.getContainer().clientHeight || window.innerHeight;
     const sheetTop = document
       .querySelector<HTMLElement>('[data-map-sheet]')
       ?.getBoundingClientRect().top;
@@ -125,7 +130,7 @@ export function useMapCamera({
       left: 20,
       right: 20,
     };
-  }, [mapRef]);
+  }, [navigationRef]);
 
   /* Consumed by the effect below once the phone canvas is back to full height. */
   const pendingCameraRestoreRef = useRef<Camera | null>(null);
@@ -135,7 +140,7 @@ export function useMapCamera({
     if (!camera) return;
     pendingCameraRestoreRef.current = null;
     return pollUntilMapReady({
-      mapRef,
+      mapRef: navigationRef,
       onReady: (map) => {
         /* Measure the restored canvas first, or the flight is planned against
            the detail strip's transform. */
@@ -147,7 +152,7 @@ export function useMapCamera({
         });
       },
     });
-  }, [isActive, sheetView, mapRef, flyToSpot]);
+  }, [isActive, sheetView, navigationRef, flyToSpot]);
 
   useLayoutEffect(() => {
     if (!isActive || sheetView !== 'detail' || !selectedRestaurantId) return;
@@ -155,7 +160,7 @@ export function useMapCamera({
     if (!isPhoneViewport() && !isLandscapePanelViewport()) return;
 
     const centerDetail = () => {
-      const map = mapRef.current;
+      const map = navigationRef.current;
       if (!map) return;
       map.resize();
       flyToSpot(
@@ -163,7 +168,7 @@ export function useMapCamera({
         { duration: 400, padding: phoneDetailFlyPadding() }
       );
     };
-    const cancelReady = pollUntilMapReady({ mapRef, onReady: centerDetail });
+    const cancelReady = pollUntilMapReady({ mapRef: navigationRef, onReady: centerDetail });
     const landscape = window.matchMedia(
       '(orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px)'
     );
@@ -185,7 +190,7 @@ export function useMapCamera({
     selectedRestaurantLng,
     selectedRestaurantLat,
     phoneDetailFlyPadding,
-    mapRef,
+    navigationRef,
     flyToSpot,
   ]);
 
@@ -359,7 +364,7 @@ export function useMapCamera({
        Phones are centred by the layout effect above; tablets and desktop wait
        for the lazy MapLibre ref here. */
     return pollUntilMapReady({
-      mapRef,
+      mapRef: navigationRef,
       onReady: (map) => {
         initialCameraConsumedRef.current = true;
         map.resize();
@@ -372,7 +377,7 @@ export function useMapCamera({
   }, [
     getFlyPadding,
     flyToSpot,
-    mapRef,
+    navigationRef,
     initialCameraRestaurantId,
     isActive,
     selectedRestaurantId,
@@ -401,11 +406,12 @@ export function useMapCamera({
   const rememberCamera = useCallback(
     (fromMarker: boolean) => {
       const map = fromMarker ? mapRef.current : null;
+      const overview = fromMarker ? overviewCamera.current : null;
       cameraBeforeDetailRef.current = map
         ? { center: map.getCenter(), zoom: map.getZoom(), padding: map.getPadding() }
-        : null;
+        : overview && { center: { lng: overview.longitude, lat: overview.latitude }, zoom: overview.zoom, padding: overview.padding };
     },
-    [mapRef]
+    [mapRef, overviewCamera]
   );
 
   const handBackCamera = useCallback(
@@ -419,14 +425,13 @@ export function useMapCamera({
         pendingCameraRestoreRef.current = camera ?? (spot ? { center: spot, zoom: desktopSpotZoom() } : null);
         return;
       }
-      if (!mapRef.current) return;
       if (camera) {
         flyToSpot(camera.center, { zoom: camera.zoom, padding: camera.padding, duration: 350 });
       } else if (spot) {
         flyToSpot(spot, { duration: 350, padding: getFlyPadding(nextSnap) });
       }
     },
-    [mapRef, flyToSpot, getFlyPadding]
+    [flyToSpot, getFlyPadding]
   );
 
   return {

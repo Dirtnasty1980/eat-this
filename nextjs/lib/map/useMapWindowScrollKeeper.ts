@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { isPhoneViewport, isSheetViewport } from './viewport';
 
 /* Scroll keeper — TABLET only (768–1023.98px). There the map page is a
@@ -6,14 +6,16 @@ import { isPhoneViewport, isSheetViewport } from './viewport';
    every gesture, so the window's ~bar-height scroll range must stay pinned
    at 0 or the toolbar clips. PHONES are the opposite: the list is a
    window-scrolled in-flow document (rows frost through iOS Safari's bottom
-   URL bar) — the window MUST scroll freely there; just reset once on entry
-   so the map doesn't open half-scrolled from a previous visit. */
+   URL bar). The server-rendered list can already be scrolled at hydration.
+   Reset a phone only when returning to a previously inactive map. */
 export function useMapWindowScrollKeeper(isActive: boolean): void {
+  const wasActive = useRef(isActive);
   useEffect(() => {
-    if (!isActive) return;
-    if (!isSheetViewport()) return;
+    const reactivated = isActive && !wasActive.current;
+    wasActive.current = isActive;
+    if (!isActive || !isSheetViewport()) return;
     if (isPhoneViewport()) {
-      window.scrollTo(0, 0);
+      if (reactivated) window.scrollTo(0, 0);
       return;
     }
     const onScroll = () => {

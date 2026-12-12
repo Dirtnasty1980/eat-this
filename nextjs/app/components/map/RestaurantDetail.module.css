@@ -16,6 +16,7 @@
    ========================================================== */
 .detail {
   --poster-top: 160px;
+  color: var(--et-fg);
   font-family: var(--et-font-body);
   display: flex;
   flex-direction: column;
@@ -24,6 +25,8 @@
 }
 .scroll {
   position: relative;
+  background: var(--et-list-paper);
+  background-blend-mode: multiply;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -141,7 +144,6 @@
   background: transparent;
 }
 
-.rdHero,
 .medish {
   border-radius: var(--et-radius-photo);
   box-shadow: none;
@@ -149,30 +151,6 @@
 /* ============ Restaurant Detail (Chewy Screen 04) ============ */
 /* Detail polish pass: lighter, calmer, fewer boxes. */
 /* Final detail redesign: photo-led restaurant sheet. */
-.rdHero {
-  position: relative;
-  overflow: hidden;
-  transform: none;
-  background: var(--et-red);
-  margin: 0 0 12px;
-  width: 100%;
-  /* svh, not dvh: dvh grows while Safari folds its bar away during a scroll,
-     so pushing the detail up resized the photo mid-gesture — it zoomed, the
-     gallery lagged a frame behind and a strip showed under it (user,
-     23.09.2026). The small viewport never changes. Rounded to whole pixels:
-     a fractional height left a one-device-pixel seam under the composited
-     gallery while it scrolled. */
-  min-height: clamp(300px, 48svh, 430px);
-  min-height: round(down, clamp(300px, 48svh, 430px), 1px);
-  aspect-ratio: auto;
-  background-color: var(--et-ink);
-  background-image: var(--rd-hero-image);
-  background-size: cover;
-  background-position: center;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
 
 .rdMustSection {
   margin-left: 14px;
@@ -202,17 +180,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-@media (min-width: 1024px) {
-  /* Am Fenster gemessen, nicht fix: 360px waren hier hart gesetzt und haben die
-     dvh-Regel der Basis überstimmt. Auf einem 1512×780-Fenster (MacBook mit
-     Browser-Chrome) schob das den Anmelde-Knopf der Pack-Tafel 11px unter die
-     Kante — das Angebot war genau auf dem Gerät nur nach Scrollen zu sehen, auf
-     dem die meisten sitzen. Der Deckel hält den großen Anschnitt auf hohen
-     Fenstern, der Boden verhindert ein Briefmarken-Foto auf flachen. */
-  .rdHero {
-    min-height: clamp(220px, 41dvh, 430px);
-  }
 }
 
 /* Name truncates; the arrow never shrinks away. */
@@ -354,38 +321,6 @@
   }
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
-   Ink-Grund fuer das Restaurant-Detail (04.09.2026)
-
-   Die Map steht seit diesem Tag auf demselben Ink wie der Rest der Seite. Das
-   Detail war die letzte grosse helle Flaeche darin. Sein Grund kommt aus
-   `--map-collage-paper` (MapLayout), das bereits auf Ink zeigt — hier stehen
-   nur die Stellen, die ihre Farbe als Literal tragen und deshalb nicht
-   mitgekippt sind.
-
-   Warum so weit hinten: bei gleicher Spezifitaet gewinnt die spaetere
-   Quellposition — innerhalb EINER Datei ist das verlaesslich, anders als
-   zwischen zwei Stylesheets.
-
-   Das Must-Eat-Sheet ist seit dem 02.09.2026 eigenstaendig ink und hat
-   seine eigenen --me-*-Tokens (MustEatDetail.module.css).
-   ══════════════════════════════════════════════════════════════════════════ */
-
-/* Der Grund des Sheets selbst, in beiden Fassungen: die schlanke für Desktop,
-   die attributgeführte für das Telefon
-   (`[data-map-sheet][data-view='detail']`). Gleiches Gewicht, spätere Zeile. */
-
-.detail,
-.detail .scroll {
-  background: var(--et-ground);
-  color: var(--et-fg);
-}
-
-[data-map-sheet][data-view='detail'] .detail,
-[data-map-sheet][data-view='detail'] .scroll {
-  background: var(--et-ground);
-}
-
 /* Full-size photo rail; title and restaurant controls stay in place.
    `pan-x pan-y`, nicht `pan-y`: der Streifen ist selbst der Scroll-Container
    für die x-Achse, der Browser sperrt die Achse beim ersten Zug (senkrecht
@@ -403,10 +338,6 @@
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  /* Blickdicht, Streifen wie Fotos: `.rdHero` trägt das erste Foto als
-     Hintergrund, damit es schon vor der Galerie steht. Durch durchsichtige
-     Flächen schien es beim Wischen durch — solange das nächste Foto lud und
-     im Gummiband am ersten und letzten Foto. */
   background: var(--et-ink);
 }
 
@@ -526,78 +457,12 @@
 }
 
 /* ── Kopf: Name und Angaben im hellen Foto ─────────────────────────────── */
-.rdOverlay {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 20px;
-  z-index: 2;
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  pointer-events: none;
-}
-.rdNameOv {
-  max-width: 100%;
-  margin: 0;
-  /* Der Wert pro Name (--rd-name-max) gewinnt, damit ein langes Wort nie
-     über den Rand läuft. */
-  font-size: min(var(--rd-name-max, 22px), 22px);
-  font-weight: 700;
-  line-height: max(1.22em, var(--ink-lead, 0px));
-  overflow-wrap: anywhere;
-}
-.rdTagsOv {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-width: 100%;
-}
-.rdTagsOv > span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 /* Pfeil zurück links, Herz rechts, wie bei Airbnb, aber ohne Fläche: weiße
    Symbole mit einem schmalen dunklen Schatten für helle Fotos. Das Foto bleibt hell. */
-.rdHeartToggle,
-.rdBack {
-  position: absolute;
-  top: 12px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--et-white);
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.65));
-  font: 700 13px / 1 var(--et-font-body);
-  cursor: pointer;
-  transition: opacity var(--et-motion-fast);
-}
-.rdBack { left: 12px; width: 44px; padding: 0; }
-.rdHeartToggle { right: 12px; }
-.rdHeartToggle svg,
-.rdBack svg { width: 22px; height: 22px; flex-shrink: 0; }
-.rdBack svg { stroke-width: 2; }
-.rdHeartToggle span { flex-shrink: 0; white-space: nowrap; }
 /* Geherzt füllt sich das Herz in der Herz-Farbe, wie auf der Spot-Seite
    (HeartDraw); die Fläche trägt die Bedeutung, das Rot kommt dazu. Die
    Zahl daneben bleibt weiß. */
-.rdHeartToggle[aria-pressed='true'] svg { color: var(--et-heart); }
-@media (hover: hover) {
-  .rdHeartToggle:hover,
-  .rdBack:hover { opacity: 0.72; }
-}
-.rdHeartToggle:focus-visible,
-.rdBack:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
 /* Feste Leiste für das gescrollte Detail (RestaurantDetail.tsx). Sie nimmt
    keinen Platz ein und ist sichtbar, sobald der Pfeil im Foto verdeckt ist. Am
@@ -618,7 +483,8 @@
   gap: 8px;
   height: 48px;
   padding: 0 8px;
-  background: var(--et-ground);
+  background: var(--et-list-paper);
+  background-blend-mode: multiply;
   color: var(--et-fg);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--et-fg) 10%, transparent);
   opacity: 0;
@@ -728,14 +594,30 @@
   line-height: 1.35;
 }
 
-/* Steckbrief auf demselben Knitterpapier wie die Map-Filter. */
+/* Dasselbe Papier und derselbe Dunkeldruck wie auf dem Startseiten-Hero. */
 .rdFacts {
+  position: relative;
+  isolation: isolate;
   margin: 36px var(--rd-gut) 0;
   padding: 20px;
-  border: 0;
-  background: var(--et-ground) url('/pics/paper/folded-white.webp?v=20261028-hq') center / 100% 100% no-repeat;
-  background-blend-mode: multiply;
+  background-color: var(--et-ground);
   color: var(--et-fg);
+}
+.rdFacts::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover no-repeat;
+  pointer-events: none;
+}
+@media (max-width: 767.98px) and (orientation: portrait) {
+  .rdFacts::before {
+    background-image: url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104');
+  }
+}
+:global(html[data-theme='dark']) .rdFacts::before {
+  filter: invert(1) brightness(0.65);
 }
 .rdBlock + .rdBlock {
   margin-top: 24px;
@@ -854,14 +736,6 @@
 }
 
 /* Etiketten auf dem Foto bleiben auch im Dunkelmodus Ink (globals.css). */
-.rdHero {
-  --et-label-bg: var(--et-ink);
-}
-
-:global(html[data-theme='dark']) .rdFacts {
-  background-color: #fff;
-  background-blend-mode: difference;
-}
 
 /* Die Adresse ist selbst das Maps-Ziel, mit unverändertem Lesesatz. */
 .rdAddress:focus-visible { color: var(--et-link); text-decoration: none; }
@@ -887,9 +761,10 @@
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
   [data-map-sheet][data-view='detail'] .detail { display: flex; flex: 1; height: 100%; min-height: 0; overflow: hidden; }
   [data-map-sheet][data-view='detail'] .scroll { display: block; flex: 1; height: 100%; min-height: 0; max-height: 100%; overflow-x: hidden; overflow-y: auto; }
-  .rdHero { min-height: 0; height: auto; aspect-ratio: 4 / 3; background-size: cover; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
   .rdBar { top: 0; }
 }
+.rdRetry { margin: 12px var(--rd-gut); }
+.rdRetry p { margin-bottom: 8px; }

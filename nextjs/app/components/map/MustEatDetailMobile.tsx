@@ -548,13 +548,11 @@ export default function MustEatDetailMobile({
             </>
           );
           const rowClass = `${styles.fdRest} ${styles.fdRestInline}`;
-          const rowLabel = `${t('map.toSpot')}: ${normalizeName(restaurantName)}`;
           return onViewRestaurant ? (
             <button
               type="button"
               className={rowClass}
               onClick={onViewRestaurant}
-              aria-label={rowLabel}
             >
               {rowContent}
             </button>
@@ -562,7 +560,6 @@ export default function MustEatDetailMobile({
             <Link
               href={`/restaurant/${mustEat.restaurant.slug}`}
               className={rowClass}
-              aria-label={rowLabel}
             >
               {rowContent}
             </Link>

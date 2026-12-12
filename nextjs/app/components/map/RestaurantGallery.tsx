@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
-import RestaurantGalleryLightbox from './RestaurantGalleryLightbox';
+import dynamic from 'next/dynamic';
 import { usePhotoRail } from './usePhotoRail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto } from '@/lib/map/spotGallery';
 import type { RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';
 import { useTranslation } from '@/lib/i18n';
-import { spotPhotoSrc, spotPhotoSrcSet } from '@/lib/map/spotPhoto';
-import { coverImageScale } from '@/lib/sanity-image-presets';
-import { scaleSizes } from '@/lib/magazineCover';
+import { detailPhotoSources } from '@/lib/map/spotPhoto';
 import styles from './RestaurantDetail.module.css';
+
+const RestaurantGalleryLightbox = dynamic(() => import('./RestaurantGalleryLightbox'), { ssr: false });
 
 const SWIPE_HINT_KEY = 'et:photo-swipe-hint';
 const SWIPE_HINT_DONE = 'done';
@@ -25,7 +25,8 @@ interface Props {
    Restaurant, damit jeder Spot bei Foto 1 beginnt. */
 export default function RestaurantGallery({ images, restaurantName, slug }: Props) {
   const { t } = useTranslation();
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  // Mount on the first click and keep the portal through its exit animation.
+  const [openIndex, setOpenIndex] = useState<number | null>();
   const usable = images.filter((img) => img.thumb && img.full);
   const multiple = usable.length > 1;
   const { railRef, page, scrollToPage, handlers } = usePhotoRail(usable.length, {
@@ -123,13 +124,8 @@ export default function RestaurantGallery({ images, restaurantName, slug }: Prop
             aria-label={`${restaurantName}: ${t('map.photos')} ${index + 1}/${usable.length}`}
           >
             <img
-              /* Dieselben Stufen wie die Listenkarte (lib/map/spotPhoto.ts):
-                 das erste Foto ist das der Karte und kommt aus dem Cache,
-                 statt als neue 1200/1600er-Datei nachgezogen zu werden. Die
-                 große Fassung (`full`) bekommt erst der Zoom. */
-              src={spotPhotoSrc(img.full)}
-              srcSet={spotPhotoSrcSet(img.full)}
-              sizes={scaleSizes('(max-width: 1023.98px) 100vw, 430px', coverImageScale(img.full, 2 / 3))}
+              {...detailPhotoSources(img.full)}
+              fetchPriority={index === page ? 'high' : 'low'}
               alt={img.alt ?? restaurantName}
               draggable={false}
               /* Die Nachbarbilder müssen schon da sein, wenn der Finger sie
@@ -162,12 +158,14 @@ export default function RestaurantGallery({ images, restaurantName, slug }: Prop
           </span>
         </>
       )}
-      <RestaurantGalleryLightbox
-        images={usable}
-        startIndex={openIndex}
-        onClose={() => setOpenIndex(null)}
-        restaurantName={restaurantName}
-      />
+      {openIndex !== undefined && (
+        <RestaurantGalleryLightbox
+          images={usable}
+          startIndex={openIndex}
+          onClose={() => setOpenIndex(null)}
+          restaurantName={restaurantName}
+        />
+      )}
     </>
   );
 }

@@ -8,7 +8,7 @@ import type { RestaurantCard } from '@/lib/types';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { normalizeName } from '@/lib/normalizeName';
 import { pickLocale } from '@/lib/i18n/pickLocale';
-import { sanityImagePosition, sanitySrcSet, coverImageScale } from '@/lib/sanity-image-presets';
+import { sanityCroppedSources, sanityImagePosition, sanitySrcSet, coverImageScale } from '@/lib/sanity-image-presets';
 import { scaleSizes } from '@/lib/magazineCover';
 import { formatArticleDate } from '@/lib/articleDate';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
@@ -69,6 +69,7 @@ function Photo({
   widths,
   eager = false,
   aspectRatio = 4 / 5,
+  cropToFrame = false,
 }: {
   src?: string | null;
   /** Gibt ohne Foto die Initiale her. */
@@ -77,6 +78,7 @@ function Photo({
   widths: number[];
   eager?: boolean;
   aspectRatio?: number;
+  cropToFrame?: boolean;
 }) {
   if (!src) {
     return (
@@ -85,14 +87,15 @@ function Photo({
       </span>
     );
   }
-  const scale = coverImageScale(src, aspectRatio);
+  const crop = cropToFrame ? sanityCroppedSources(src, widths, aspectRatio) : undefined;
+  const scale = crop ? 1 : coverImageScale(src, aspectRatio);
   return (
     /* Sanity liefert die Grössen selbst; der App-Hosting-Proxy rechnete sie
        nur noch einmal. */
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
-      src={src}
-      srcSet={sanitySrcSet(src, widths.map(w => Math.round(w * scale)), 75)}
+      src={crop?.src ?? src}
+      srcSet={crop?.srcSet ?? sanitySrcSet(src, widths.map(w => Math.round(w * scale)), 75)}
       sizes={scaleSizes(sizes, scale)}
       style={{ objectPosition: sanityImagePosition(src) }}
       alt=""
@@ -151,6 +154,7 @@ export function IssueSpots({
                       : layout !== 'grid' ? '(max-width: 767px) 96px, 144px'
                         : '(max-width: 767px) 92vw, (max-width: 1023px) 44vw, 370px'}
                     widths={layout !== 'grid' && layout !== 'district' && !(layout === 'editorial' && index === 0) ? [240, 400] : [400, 640, 750, 828, 960, 1320]}
+                    cropToFrame={layout === 'district'}
                     aspectRatio={layout === 'district' ? 4 / 3
                       : layout === 'grid' || (layout === 'editorial' && index === 0) ? 16 / 10 : 1}
                     eager={(layout === 'editorial' || layout === 'district') && index === 0}

@@ -22,6 +22,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 .cover { display: block; min-width: 0; }
+/* The shadow follows the masked paper edge of white covers and footers. */
+:global(html[data-vintage]) .cover:has(> :is([data-cover-look='purple'], [data-cover-look='perfect'], [data-cover-look='system'])) {
+  filter: drop-shadow(0 3px 5px rgb(21 18 14 / .18));
+}
 .copy { display: grid; min-width: 0; gap: 10px; }
 .title {
   font-family: var(--et-font-display);

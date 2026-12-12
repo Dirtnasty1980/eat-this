@@ -1,14 +1,19 @@
 import type { Metadata, Viewport } from 'next';
 import { preconnect, preload } from 'react-dom';
+import { cookies } from 'next/headers';
+import MapDocument from '@/app/components/map/MapDocument';
+import { THEME_KEY } from '@/lib/theme';
+import { medianPoint } from '@/lib/map/pitchedFit';
+import { overviewAsset, openingPosition, centralOpening, COMPACT_OPENING_MEDIA } from '@/lib/map/cityOverview';
 import { setRequestLocale } from 'next-intl/server';
 import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 import { INDEXABLE_ROBOTS, buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
+import { packMapDocument } from '@/lib/map/mapDocument';
 import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
 import { byMustEatsThenName, openFirst } from '@/lib/map/listOrder';
 import { berlinNow } from '@/lib/map/openingHours';
 import { buildMapJsonLd } from '@/lib/json-ld';
-import { LIST_PHOTO_SIZES, spotPhotoSrcSet } from '@/lib/map/spotPhoto';
-import sanityImageLoader from '@/lib/sanityImageLoader';
+import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
 export const dynamic = 'force-dynamic';
@@ -97,20 +102,31 @@ export async function generateViewport({ params }: PageProps): Promise<Viewport>
 export default async function MapPage({ params, searchParams }: PageProps) {
   const [{ locale }, query] = await Promise.all([params, searchParams]);
   setRequestLocale(locale);
+  // The preload scanner can fetch the exact artwork while CSS and JS download.
+  // One small native pin is a real navigation target before hydration.
+  const palette = (await cookies()).get(THEME_KEY)?.value === 'dark' ? 'dark' : 'light';
+  preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
      MapLibre has loaded and asks for its first tile. */
   preconnect('https://tiles.openfreemap.org', { crossOrigin: 'anonymous' });
 
-  const [{ default: MapSection }, initialMapData] = await Promise.all([
-    import('@/app/components/MapSection'),
-    getInitialAnonMapData(),
-  ]);
+  const initialMapData = await getInitialAnonMapData();
   const requestedRestaurantSlug = Array.isArray(query.r) ? query.r[0] : query.r;
   const initialRestaurantSlug = requestedRestaurantSlug
     ? (initialMapData.restaurants.find((restaurant) => restaurant.slug === requestedRestaurantSlug)
         ?.slug ?? null)
     : null;
+
+  const center = medianPoint(initialMapData.restaurants);
+  const compact = !initialRestaurantSlug && center && centralOpening(openingPosition(center));
+  if (compact) {
+    preload(overviewAsset(palette, 'opening-compact.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high' });
+  }
+  preload(overviewAsset(palette, 'opening-phone.webp'), {
+    as: 'image', fetchPriority: 'high',
+    media: compact ? '(430px < width <= 599px), (max-width: 599px) and (height > 900px)' : '(max-width: 599px)',
+  });
 
   const loc = locale === 'en' ? 'en' : 'de';
   // Genau die Zeilen, die im ausgelieferten HTML stehen: dieselbe Menge und
@@ -123,14 +139,16 @@ export default async function MapPage({ params, searchParams }: PageProps) {
     [...initialMapData.restaurants].sort(byMustEatsThenName),
     berlinNow(new Date(renderedAt))
   ).slice(0, INITIAL_LIST_ROWS);
-  // React skips automatic image preloads inside <picture>. Match the list's
-  // responsive request exactly and leave direct detail links to their own hero.
+  // The desktop panel shows its first photo immediately. On phones the map
+  // occupies the opening viewport and the visible list photo loads from its img.
   const photo = listedRestaurants[0]?.photo;
   if (photo && !initialRestaurantSlug && !query.me) {
-    preload(sanityImageLoader({ src: photo, width: 600 }), {
+    const thumbnail = listPhotoSources(photo);
+    preload(thumbnail.src, {
       as: 'image',
-      imageSrcSet: spotPhotoSrcSet(photo),
+      imageSrcSet: thumbnail.srcSet,
       imageSizes: LIST_PHOTO_SIZES,
+      media: '(min-width: 1024px)',
       fetchPriority: 'high',
     });
   }
@@ -148,9 +166,10 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
-      <MapSection
+      <MapDocument
         isActive
-        initialMapData={initialMapData}
+        initialTheme={palette}
+        initialMapData={packMapDocument(initialMapData)}
         renderedAt={renderedAt}
         initialRestaurantSlug={initialRestaurantSlug}
       />

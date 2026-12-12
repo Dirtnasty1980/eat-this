@@ -13,8 +13,7 @@ describe('HubFaq', () => {
     expect(html).toContain('<details');
     expect(html).not.toMatch(/<details[^>]*\sopen/);
     expect(html).toContain('<summary');
-    // first DE FAQ question
-    expect(html).toContain('Was kostet der Spaß?');
+    expect(html).toContain('Was kostet Eat This?');
     expect(html).toContain('Was ist ein Must Eat?');
     expect(html).toContain('Von aktuell 137 Must Eats');
     expect(html.match(/bekommst du 20 weitere/g)).toHaveLength(1);

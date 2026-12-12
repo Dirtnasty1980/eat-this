@@ -15,6 +15,12 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+test('prioritizes the visible paper grain on the category index', async ({ page }) => {
+  await page.goto('/en/kategorie');
+  const grain = page.locator('link[rel="preload"][href*="paper-grain-tile"]');
+  await expect(grain).toHaveAttribute('fetchpriority', 'high');
+});
+
 for (const path of ['/', '/map', '/news', '/news/essen-torstrasse', '/restaurant/gazzo', '/en/restaurant/gazzo']) {
   test(`does not preload editorial paper on ${path}`, async ({ page }) => {
     await page.goto(path);

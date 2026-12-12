@@ -21,7 +21,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: english ? 'Skip' : 'Überspringen', exact: true }).click();
     await expect(how).toBeFocused();
 
-    const restaurant = detail.getByRole('button', { name: new RegExp(`^${english ? 'To the spot' : 'Zum Spot'}:`) });
+    const restaurant = detail.getByRole('button', { name: new RegExp(`^${english ? 'In the restaurant' : 'Im Restaurant'} `, 'i') });
     if (!isMobile) await restaurant.hover();
     await expect(restaurant).toHaveCSS('box-shadow', 'none');
     await page.keyboard.press('Tab');
@@ -36,7 +36,7 @@ for (const theme of ['light', 'dark']) {
     await page.screenshot({ path: `/tmp/eat-this-map-hover/detail-${info.project.name}-${theme}.png` });
 
     await page.goto(`${prefix}/map`, { waitUntil: 'domcontentloaded' });
-    await page.locator('.maplibregl-marker').first().waitFor({ state: 'visible' });
+    await page.locator('[data-spot-pin]').first().waitFor({ state: 'visible' });
     const search = page.getByRole('searchbox', { name: english ? 'Search' : 'Suche', exact: true });
     // On the phone the field is folded away until the glass is tapped.
     if (isMobile) await page.getByRole('search').locator('label').click();

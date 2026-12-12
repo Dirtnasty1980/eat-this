@@ -7,7 +7,9 @@
   display: block;
   visibility: visible;
   opacity: 1;
-  will-change: transform;
+  /* The browser promotes moving pins as needed. A permanent layer for each
+     restaurant makes the first dense viewport expensive to composite. */
+  will-change: auto;
 }
 
 /* Zwei Stapelbänder, weil MapLibre keinen Inline-z-index setzt und die Marker
@@ -53,11 +55,9 @@
      dem Zoom Frame für Frame, statt hinterherzuziehen. Außerhalb der großen
      Map (Startseite) fehlt die Variable, dort bleibt es bei 1. */
   scale: var(--map-pin-zoom, 1);
-  /* transform/filter only: animating width/height would run a layout animation
+  /* Transform only: animating width/height would run a layout animation
      on every mounted marker at once. */
-  transition:
-    transform 0.16s ease,
-    filter 0.24s ease;
+  transition: transform 0.16s ease;
 }
 
 .pinLogo:focus-visible {
@@ -98,35 +98,34 @@
 .pinLogoHasMust::after {
   content: '';
   position: absolute;
-  top: -19%;
-  right: -21%;
-  width: 44%;
+  top: calc(100% - 119% * var(--map-art-scale, 1));
+  right: calc(50% - 71% * var(--map-art-scale, 1));
+  width: calc(44% * var(--map-art-scale, 1));
   aspect-ratio: 5 / 7;
-  background: transparent url('/pics/card-back-sm.webp?v=20261028') center/contain no-repeat;
+  background: transparent url('/pics/map/card-badge-64.webp') center/contain no-repeat;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
   transform: rotate(7deg);
   z-index: 2;
   pointer-events: none;
 }
 
-.pinLogoShape {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
+@media (min-resolution: 3dppx) {
+  .pinLogoHasMust::after { background-image: url('/pics/card-back-sm.webp?v=20261028'); }
 }
+
 /* The white paper needs a shadow on the white basemap. It is baked into the
    WebP (CSS drop-shadow on alpha WebP turns into a rectangle on iOS): the
    192×216 bubble sits in a 228×254 canvas, 18/14/18/24 px of shadow around
    it, so the bubble keeps the box size and the shadow spills past it. */
 .pinLogoArt {
+  pointer-events: none;
   position: absolute;
-  left: -9.375%;
-  top: -6.4815%;
+  left: calc(50% - 59.375% * var(--map-art-scale, 1));
+  bottom: calc(-11.1111% * var(--map-art-scale, 1));
   display: block;
-  width: 118.75%;
+  width: calc(118.75% * var(--map-art-scale, 1));
   max-width: none;
-  height: 117.5926%;
+  height: calc(117.5926% * var(--map-art-scale, 1));
   object-fit: contain;
 }
 
@@ -138,14 +137,13 @@
 
 /* Der gewählte Spot behält seine Folienfarbe und wird nur größer. */
 .pinLogoActive {
+  --map-art-scale: 1;
+  --map-pin-zoom: 1;
   width: 52px;
   height: 63px;
   transform: none;
   scale: none;
   z-index: 4;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pinLogoShape { transition: none; }
 }
 @media (hover: hover) {
   .pinLogoActive:hover { transform: translateY(-4px) scale(1.06); }
@@ -185,9 +183,53 @@
    transformed map scrolls. Keep the cut-outs flat on coarse WebKit input. */
 @supports (-webkit-touch-callout: none) {
   @media (pointer: coarse) {
-    .pinLogoHasMust::after,
-    .pinLogoShape {
+    .pinLogoHasMust::after {
       filter: none;
     }
   }
+}
+
+.markerRoot:global(.maplibregl-marker):focus-within { z-index: 11; }
+
+.spotName {
+  position: absolute;
+  top: calc(100% + 4px / var(--map-pin-zoom, 1));
+  left: 50%;
+  translate: -50% 0;
+  visibility: hidden;
+  pointer-events: none;
+  width: max-content;
+  max-width: 11em;
+  box-sizing: border-box;
+  padding: calc(2px / var(--map-pin-zoom, 1)) calc(3px / var(--map-pin-zoom, 1));
+  color: var(--et-fg);
+  -webkit-text-stroke: calc(2px / var(--map-pin-zoom, 1)) var(--et-ground);
+  paint-order: stroke fill;
+  font: 700 calc(13px / var(--map-pin-zoom, 1)) / 1.08 var(--et-font-display);
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.pinLogoActive > .spotName,
+.pinLogo:focus-visible > .spotName {
+  visibility: visible;
+  pointer-events: auto;
+}
+/* Bridge the gap under the pin while the pointer moves down to its name. */
+.spotName::before {
+  content: '';
+  position: absolute;
+  inset: calc(-4px / var(--map-pin-zoom, 1)) 0 100%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pinLogo:hover > .spotName { visibility: visible; pointer-events: auto; }
+  .markerRoot:global(.maplibregl-marker):hover { z-index: 12; }
+}
+.pinLogoActive > .spotName {
+  max-width: 9em;
+  -webkit-text-stroke: 0;
+  background: var(--et-accent);
+  padding-inline: 5px;
+  color: var(--et-white);
 }

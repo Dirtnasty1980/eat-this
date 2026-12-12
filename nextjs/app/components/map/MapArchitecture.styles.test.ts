@@ -121,11 +121,10 @@ describe('Map CSS architecture', () => {
       'body',
       'liveMapLayer',
       'mapFrame',
-      'mapLoading',
       'mapWrap',
       'shell',
     ]);
-    expect(localClasses('MapSheet.module.css')).toEqual(['handle', 'list', 'listScroll']);
+    expect(localClasses('MapSheet.module.css')).toEqual(['detailError', 'handle', 'list', 'listScroll']);
     expect(localClasses('MapMarkers.module.css')).toEqual([
       'markerRoot',
       'markerRootActive',
@@ -135,7 +134,7 @@ describe('Map CSS architecture', () => {
       'pinLogoArt',
       'pinLogoEnter',
       'pinLogoHasMust',
-      'pinLogoShape',
+      'spotName',
       'userLoc',
       'userLocAvatar',
     ]);
@@ -238,7 +237,7 @@ describe('Map CSS architecture', () => {
     ]);
   });
 
-  it('keeps the phone detail map live, full height behind the resting peek', () => {
+  it('keeps the phone detail map live in a full-height wrapper', () => {
     const section = readFileSync(
       fileURLToPath(new URL('../MapSection.tsx', import.meta.url)),
       'utf8'
@@ -285,9 +284,8 @@ describe('Map CSS architecture', () => {
         'min-height': 'calc(100dvh + var(--map-bar-overhang, 0px))',
       }),
     ]);
-    /* The restaurant detail keeps the list's full-height map — a map bounded to
-       the peek leaves black below it once the sheet is pulled lower — and does
-       not clip it: the canvas reaches up under the status bar. */
+    /* The wrapper always extends under the status bar and the entire sheet.
+       The WebGL surface inside expands when the grip uncovers more map. */
     expect(layoutRules).toEqual([]);
     /* The viewport-tall minimum comes from the phone `.list` (above). */
     expect(sheetRules).toEqual([expect.objectContaining({ 'margin-top': '0' })]);
@@ -411,8 +409,7 @@ describe('Map CSS architecture', () => {
     const controls = readFileSync(modulePath('MapControls.module.css'), 'utf8');
 
     expect(layout).toContain('maplibregl-canvas');
-    expect(layout).toContain('maplibregl-ctrl-attrib');
-    expect(layout).toContain('maplibregl-ctrl-bottom-left');
+    expect(layout).toContain('[data-map-credit-dock]');
     expect(`${layout}\n${controls}`).not.toMatch(
       /maplibregl-(?:ctrl-group|ctrl-top-left|ctrl-top-right|ctrl-bottom-right)/
     );

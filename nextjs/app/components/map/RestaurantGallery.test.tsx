@@ -4,10 +4,6 @@ import { fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'de', t: (key: string) => key }) }));
-vi.mock('@/lib/map/spotPhoto', () => ({
-  spotPhotoSrc: (src: string) => src,
-  spotPhotoSrcSet: () => undefined,
-}));
 vi.mock('./RestaurantGalleryLightbox', () => ({ default: () => null }));
 
 import type { RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';

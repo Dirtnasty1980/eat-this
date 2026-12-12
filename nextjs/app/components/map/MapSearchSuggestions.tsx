@@ -1,23 +1,26 @@
 import { useEffect, useRef } from 'react';
 import type { MapRestaurant } from '@/lib/types';
+import type { SearchCompletion } from '@/lib/map/searchCompletions';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
 import styles from './MapControls.module.css';
 
-/**
- * Vorschläge unter dem Suchfeld. Tippen filtert die Liste nicht: Hier stehen
- * die passenden Spots, ein Tipp öffnet einen davon, und erst Enter bzw.
- * „Suchen" filtert Liste und Karte.
- *
- * Hier stehen alle Treffer, die Vorschläge scrollen (suggestSpots).
- */
+const kinds = {
+  de: { street: 'Straße', district: 'Bezirk / Kiez', dish: 'Gericht', term: 'Suchbegriff' },
+  en: { street: 'Street', district: 'District / neighbourhood', dish: 'Dish', term: 'Search term' },
+};
+
 export default function MapSearchSuggestions({
   spots,
+  terms,
+  onTerm,
   locale,
   onPick,
 }: {
   spots: MapRestaurant[];
+  terms: SearchCompletion[];
+  onTerm: (label: string) => void;
   locale: 'de' | 'en';
   onPick: (r: MapRestaurant) => void;
 }) {
@@ -84,13 +87,26 @@ export default function MapSearchSuggestions({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
-      {spots.length ? (
+      {spots.length || terms.length ? (
         <ul
           ref={scrollRef}
           className={styles.mapSearchSuggestionList}
-          role="listbox"
+          role="list"
           aria-label={locale === 'en' ? 'Suggestions' : 'Vorschläge'}
         >
+          {terms.map(({ label, kind }) => (
+            <li key={kind + ':' + label}>
+              <button
+                type="button"
+                className={styles.mapSearchSuggestion}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onTerm(label)}
+              >
+                <span className={styles.mapSearchSuggestionName}>{label}</span>
+                <span className={styles.mapSearchSuggestionMeta}>{kinds[locale][kind]}</span>
+              </button>
+            </li>
+          ))}
           {spots.map((r) => {
             const district = r.bezirk?.name ?? r.district ?? null;
             const cuisine = r.cuisineType ? localizedCuisine(r.cuisineType, locale) : null;
@@ -101,7 +117,7 @@ export default function MapSearchSuggestions({
               ? spotNameWithoutDistrict(r.name, r.district ?? r.bezirk?.name)
               : r.name;
             return (
-              <li key={r._id} role="option" aria-selected={false}>
+              <li key={r._id}>
                 <button
                   type="button"
                   className={styles.mapSearchSuggestion}
@@ -122,7 +138,7 @@ export default function MapSearchSuggestions({
           })}
         </ul>
       ) : (
-        <p className={styles.mapSearchSuggestionNone}>
+        <p role="status" className={styles.mapSearchSuggestionNone}>
           {locale === 'en' ? 'No spot found' : 'Kein Spot gefunden'}
         </p>
       )}

@@ -1,9 +1,11 @@
 'use client';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
-import dynamic from 'next/dynamic';
+import MapSheetDetail from './RetryableMapSheetDetail';
 import type { Ref, RefObject } from 'react';
-import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/maplibre';
+import type { Theme } from '@/lib/theme';
+import type { DetailMap, MapMove } from '@/lib/map/useDetailMap';
+import type { MapRef } from 'react-map-gl/maplibre';
 import type { MapRestaurant, MapMustEat, MapCategory } from '@/lib/types';
 import type { CategoryDef } from '@/lib/categories';
 import type { SheetView, SheetSnap, UserLocation, UserTier, MapOptionCounts } from '@/lib/map';
@@ -12,29 +14,22 @@ import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
 import { useMapLocationFeedback } from '@/lib/map/useMapLocationFeedback';
 
+import { useMapStylesheetRetry } from './useMapStylesheetRetry';
 import MapCanvasLayer from './LazyMapCanvasLayer';
 import RestaurantList from './RestaurantList';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from '@/lib/map/listWindow';
 import MapListHeader from './MapListHeader';
 import MapIntro from './MapIntro';
-import { CloseIcon, SearchGlassIcon } from './icons';
 import MapDataNotice from './MapDataNotice';
-import MapSearchSuggestions from './MapSearchSuggestions';
+import MapSearchToolbar, { type MapSearchState } from './MapSearchToolbar';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 import styles from './MapLayout.module.css';
 import controlStyles from './MapControls.module.css';
 import sheetStyles from './MapSheet.module.css';
 
-// Deep links still render on the server; the initial list HTML does not preload detail-only CSS.
-const MapSheetDetail = dynamic(() => import('./MapSheetDetail'));
-
-/* How long iOS takes to bring the keyboard up or put it away — the window in
-   which a scroll without a finger on the screen is the keyboard's, not the
-   user's. */
-const KEYBOARD_SETTLE_MS = 700;
-
 interface MapBodyRefs {
   mapRef: RefObject<MapRef | null>;
+  detailMap: DetailMap;
   handleRef: Ref<HTMLDivElement | null>;
   setHeaderRef: (el: HTMLDivElement | null) => void;
   setContentRef: (el: HTMLDivElement | null) => void;
@@ -44,6 +39,7 @@ interface MapBodyRefs {
 /* What the body renders: pure UI flags (sheet view, snap, drag) plus the
    data lists / selections / user context that drive markers and the sheet. */
 interface MapBodyState {
+  initialTheme?: Theme;
   isActive: boolean;
   sheetView: SheetView;
   snap: SheetSnap;
@@ -80,19 +76,10 @@ interface MapBodyState {
 
 /* Filter values + their setters / change handlers. Bundled together because
    each value travels with its setter in the same render. */
-interface MapBodyFilterState {
+interface MapBodyFilterState extends MapSearchState {
   categories: CategoryDef[];
   category: MapCategory;
   setCategory: (c: MapCategory) => void;
-  /** The query the list is filtered by — set on submit, not per key. */
-  search: string;
-  onSearchChange: (v: string) => void;
-  /** Spots to suggest for what is typed (useMapFilters). */
-  suggestSpots: (query: string) => MapRestaurant[];
-  searchOpen: boolean;
-  setSearchOpen: (open: boolean) => void;
-  /** Opens the search UI and reveals the result list — see MapSection. */
-  onSearchOpen: () => void;
   bezirk: string | null;
   bezirkNames: string[];
   onBezirkChange: (name: string | null) => void;
@@ -107,7 +94,7 @@ interface MapBodyFilterState {
 /* Map / sheet event handlers (everything not filter-related). */
 interface MapBodyHandlers {
   onMapClick: () => void;
-  onMapMoveEnd: (e: ViewStateChangeEvent) => void;
+  onMapMoveEnd: (e: MapMove) => void;
   /* Meldet zurueck, OB der Spot aufgegangen ist. Bei offener Sheet raeumt der
      erste Tipp auf die Karte nur weg und waehlt nichts aus (siehe
      mapTapOnlyDismisses in MapSection) — der gesperrte Pin darf dann auch
@@ -144,7 +131,6 @@ type MapSectionBodyProps = MapBodyRefs &
 
 export default function MapSectionBody(props: MapSectionBodyProps) {
   const locale = useLocale();
-  const searchLabel = locale === 'en' ? 'Search' : 'Suche';
   const {
     isActive,
     mapRef,
@@ -159,6 +145,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     dragging,
     displayedRestaurants,
     getInitialCamera,
+    detailMap,
     listRestaurants,
     restaurantMustEats,
     selectedRestaurant,
@@ -207,6 +194,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     onUnlock,
     onSearchChange,
     suggestSpots,
+    suggestTerms,
     onBezirkChange,
     onToggleFavorite,
     desktopPanelHidden,
@@ -286,87 +274,12 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     mapDataLoading, mapDataError, onLocateMe,
   });
 
-  /* What is typed but not sent yet. The suggestions follow it; the list and the
-     pins wait for Enter — a list that changes with every letter is restless,
-     and what you look for is usually one spot. Follows `search` when that
-     changes elsewhere (a picked suggestion, a cleared filter). */
-  const [draft, setDraft] = useState(search);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const appliedSearch = useRef(search);
-  const clearDraft = useCallback(() => {
-    if (searchInputRef.current) searchInputRef.current.value = '';
-    setDraft('');
-  }, []);
-  const suggesting = Boolean(draft.trim()) && draft !== search;
-  const suggestions = useMemo(
-    () => (suggesting ? suggestSpots(draft) : []),
-    [suggesting, suggestSpots, draft]
-  );
-  const pickSuggestion = useCallback(
-    (r: MapRestaurant) => {
-      clearDraft();
-      searchInputRef.current?.blur();
-      onRestaurantClick(r, 'list');
-    },
-    [onRestaurantClick, clearDraft]
-  );
-
-  /* The search field takes focus without moving the page. With `autoFocus` iOS
-     Safari scrolls the document to "reveal" the field — it is fixed over the
-     map strip and never needs revealing — and the keyboard going away moves it
-     again, so every tap on the magnifier would walk the list further down.
-     Focus with preventScroll, and for as long as the keyboard takes to come and
-     go, put back any scroll that happened without a finger on the screen. */
-  const searchId = useId();
-  // Keep the native field authoritative while typing. A render for the pins
-  // or suggestions must never replace characters the browser already accepted.
-  const adoptedSearch = useRef(false);
-  useLayoutEffect(() => {
-    const input = searchInputRef.current;
-    if (!input) return;
-    if (!adoptedSearch.current) {
-      adoptedSearch.current = true;
-      setDraft(input.value);
-      if (document.activeElement === input) onSearchOpen();
-    } else if (appliedSearch.current !== search) {
-      input.value = search;
-      setDraft(search);
-    }
-    appliedSearch.current = search;
-  }, [onSearchOpen, search]);
-  const searchVisible = searchOpen || Boolean(search);
-  /* Only an actual open or close holds the page — not the first render (nor
-     its strict-mode re-run). */
-  const searchWasVisibleRef = useRef(searchVisible);
-  useEffect(() => {
-    if (searchWasVisibleRef.current === searchVisible) return;
-    searchWasVisibleRef.current = searchVisible;
-    if (!window.matchMedia('(max-width: 767.98px)').matches) {
-      if (searchVisible && searchOpen) searchInputRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    const heldY = window.scrollY;
-    let touching = false;
-    const onTouchStart = () => {
-      touching = true;
-    };
-    const onScroll = () => {
-      if (touching || Math.abs(window.scrollY - heldY) < 1) return;
-      window.scrollTo({ top: heldY, behavior: 'instant' });
-    };
-    if (searchVisible && searchOpen) searchInputRef.current?.focus({ preventScroll: true });
-    window.addEventListener('touchstart', onTouchStart, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
-    const done = window.setTimeout(() => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('touchstart', onTouchStart);
-    }, KEYBOARD_SETTLE_MS);
-    return () => {
-      window.clearTimeout(done);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('touchstart', onTouchStart);
-    };
-  }, [searchVisible, searchOpen]);
+  const [detailRetry, setDetailRetry] = useState(0);
+  const { unavailable: stylesUnavailable, retry: retryStyles } = useMapStylesheetRetry(isActive);
+  const retryDetails = useCallback(() => {
+    retryStyles();
+    setDetailRetry(n => n + 1);
+  }, [retryStyles]);
 
   const renderLocateControl = () => (
     <button
@@ -429,76 +342,10 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
           data-search-open={searchOpen || search ? '' : undefined}
 
         >
-          {/* Search stays visible above the map and the phone sheet. */}
-          {/* Ein Formular, damit Enter bzw. „Suchen" auf der Handy-Tastatur
-              etwas tut: Erst das Abschicken filtert Liste und Karte, und die
-              Tastatur geht und gibt den Blick darauf frei. */}
-            <>
-              <form
-                role="search"
-                className={controlStyles.mapSearchToolbar}
-                /* Am Telefon zu, bis jemand sucht: nur Lupe und Standort. */
-                data-collapsed={searchVisible || draft ? undefined : ''}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                // React replays a native submit made while the app is still loading.
-                // Read the submitted value, which can precede the first React change event.
-                action={(fields) => {
-                  const query = String(fields.get('map-search') ?? '');
-                  onSearchChange(query.trim() ? query : '');
-                  setSearchOpen(false);
-                  searchInputRef.current?.blur();
-                }}
-              >
-                <label
-                  htmlFor={searchId}
-                  className={controlStyles.mapSearchGlass}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    searchInputRef.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  <SearchGlassIcon className={controlStyles.mapSearchIcon} />
-                </label>
-                <input
-                  id={searchId}
-                  ref={searchInputRef}
-                  type="search"
-                  enterKeyHint="search"
-                  name="map-search"
-                  defaultValue={search}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onFocus={onSearchOpen}
-                  onBlur={() => {
-                    if (!search && !draft) setSearchOpen(false);
-                  }}
-                  placeholder={locale === 'en' ? 'Spot, area, dish' : 'Spot, Kiez, Gericht'}
-                  className={controlStyles.mapSearchInput}
-                  aria-label={searchLabel}
-                  autoComplete="off"
-                />
-                {!draft && renderLocateControl()}
-                {(draft || search) && <button
-                  type="button"
-                  className={controlStyles.mapSearchClear}
-                  onClick={() => {
-                    clearDraft();
-                    onSearchChange('');
-                    setSearchOpen(false);
-                  }}
-                  aria-label={locale === 'en' ? 'Clear search' : 'Suche zurücksetzen'}
-                >
-                  <CloseIcon />
-                </button>}
-              </form>
-              {suggesting && (
-                <MapSearchSuggestions
-                  spots={suggestions}
-                  locale={locale === 'en' ? 'en' : 'de'}
-                  onPick={pickSuggestion}
-                />
-              )}
-            </>
+          <MapSearchToolbar search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
+            onSearchOpen={onSearchOpen} onSearchChange={onSearchChange} suggestTerms={suggestTerms}
+            suggestSpots={suggestSpots} onRestaurantClick={onRestaurantClick} locale={locale}
+            locateControl={renderLocateControl()} />
 
           {/* The map's frame. On the phone it lies OVER the sheet and ends
               where the sheet begins — at its top edge, and never above the
@@ -514,7 +361,12 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
               <MapIntro locale={locale} />
               <div className={styles.liveMapLayer} data-live-map-layer="">
                 <MapCanvasLayer
+                  stylesUnavailable={stylesUnavailable}
+                  retryVersion={detailRetry} onRetry={retryDetails}
+                  initialTheme={props.initialTheme}
                   mapRef={mapRef}
+                  detailMap={detailMap}
+                  locale={locale}
                   getInitialCamera={getInitialCamera}
                   onMapClick={onMapClick}
                   onMoveEnd={onMapMoveEnd}
@@ -621,6 +473,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
 
             {sheetView === 'detail' && selectedMustEat ? (
               <MapSheetDetail
+                retryVersion={detailRetry} onRetry={retryDetails} locale={locale}
                 kind="mustEat"
                 viewerKey={cardViewerKey}
                 contentRef={setContentRef}
@@ -644,6 +497,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
               />
             ) : sheetView === 'detail' && selectedRestaurant ? (
               <MapSheetDetail
+                retryVersion={detailRetry} onRetry={retryDetails} locale={locale}
                 kind="restaurant"
                 viewerKey={cardViewerKey}
                 contentRef={setContentRef}

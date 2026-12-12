@@ -1,0 +1,205 @@
+'use client';
+import { useEffect, useRef, type RefObject } from 'react';
+import * as L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { currentTheme, subscribeTheme } from '@/lib/theme';
+import { BERLIN_VIEW } from '@/lib/map/defaultView';
+import { OVERVIEW_GRID, overviewBounds, overviewAsset } from '@/lib/map/cityOverview';
+import { transferPadding, type NavigationMap } from '@/lib/map/useDetailMap';
+import type { InitialCamera } from '@/lib/map/useMapCamera';
+import type { OverviewProps } from './LazyMapCanvasLayer';
+import { installOverviewPins } from './overviewPins';
+import { addOverviewStations } from './overviewStations';
+import styles from './MapOverview.module.css';
+
+const [west, south, east, north] = overviewBounds;
+const bounds = L.latLngBounds([south, west], [north, east]);
+
+export default function MapOverview(props: OverviewProps & {
+  fallback: boolean;
+  onTilesReady: () => void;
+  zoomGroupRef: RefObject<((lng: number, lat: number, zoom: number) => void) | null>;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const latest = useRef(props);
+  latest.current = props;
+  const applyingCamera = useRef(false);
+  const fallback = useRef<NavigationMap | null>(null);
+  const leaflet = useRef<L.Map | null>(null);
+  const refresh = useRef<() => void>(() => {});
+  useEffect(() => {
+    const target = host.current!;
+    const { detailMap } = latest.current;
+    const savedCamera = detailMap.overviewCamera.current;
+    const opening: InitialCamera = savedCamera ?? latest.current.getInitialCamera() ?? {
+      ...BERLIN_VIEW, padding: { left: 0, right: 0, top: 0, bottom: 0 },
+    };
+    const selected = latest.current.selectedRestaurant ?? latest.current.displayedRestaurants.find(s => s._id === latest.current.focusedRestaurantId);
+    if (selected && !savedCamera) { opening.latitude = selected.lat; opening.longitude = selected.lng; }
+    let padding = savedCamera && latest.current.fallback ? transferPadding(savedCamera, target.clientHeight) : opening.padding;
+    const offset = () => L.point(((padding.left ?? 0) - (padding.right ?? 0)) / 2, ((padding.top ?? 0) - (padding.bottom ?? 0)) / 2);
+    // Leaflet measures zoom in 256px tiles, the detail renderer in 512px tiles.
+    const zoom = opening.zoom + 1;
+    const map = L.map(target, {
+      zoomControl: false, zoomSnap: 0, minZoom: 3, maxZoom: 21, attributionControl: false,
+      zoomAnimation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      fadeAnimation: false, trackResize: false,
+    });
+    leaflet.current = map;
+    fallback.current = {
+      getContainer: () => target,
+      getPitch: () => 0,
+      getBearing: () => 0,
+      resize: () => map.invalidateSize({ pan: true, animate: false }),
+      flyTo(options) {
+        const c = options.center;
+        if (!c) return;
+        const point = Array.isArray(c) ? L.latLng(c[1], c[0]) : L.latLng(c.lat, 'lng' in c ? c.lng : c.lon);
+        if (!bounds.contains(point)) return;
+        if (typeof options.padding === 'number') {
+          const n = options.padding;
+          padding = { top: n, left: n, right: n, bottom: n };
+        } else padding = { ...padding, ...options.padding };
+        const targetZoom = Math.min(16, (options.zoom ?? map.getZoom() - 1) + 1);
+        applyingCamera.current = true;
+        map.setView(map.unproject(map.project(point, targetZoom).subtract(offset()), targetZoom), targetZoom, { animate: false });
+        applyingCamera.current = false;
+      },
+    };
+    const center = map.unproject(map.project([opening.latitude, opening.longitude], zoom).subtract(offset()), zoom);
+    map.setView(center, zoom);
+    const zoomGroupRef = latest.current.zoomGroupRef;
+    zoomGroupRef.current = (lng, lat, targetZoom) => {
+      const z = targetZoom + 1;
+      const center = map.unproject(map.project([lat, lng], z).subtract(offset()), z);
+      map.setView(center, z, { animate: false });
+    };
+    const tileUrl = () => overviewAsset(currentTheme(), '{x}-{y}.webp');
+    const cityUrl = () => overviewAsset(currentTheme(), 'city.webp');
+    const backing = L.imageOverlay(cityUrl(), bounds, { pane: 'tilePane', zIndex: 0 });
+    backing.once('load', () => latest.current.onTilesReady());
+    const tiles = L.tileLayer(tileUrl(), {
+      tileSize: OVERVIEW_GRID.tileSize, minNativeZoom: OVERVIEW_GRID.zoom + 1,
+      maxNativeZoom: OVERVIEW_GRID.zoom + 1, bounds, noWrap: true,
+    });
+    let successful = false;
+    tiles.on('tileload', () => { successful = true; });
+    tiles.once('load', () => { if (successful) latest.current.onTilesReady(); });
+    const plane = target.parentElement?.querySelector<HTMLElement>('[data-opening-plane]');
+    function positionOpening() {
+      if (!plane?.isConnected) return;
+      const corner = map.latLngToContainerPoint(bounds.getNorthWest());
+      const size = map.latLngToContainerPoint(bounds.getSouthEast()).subtract(corner);
+      Object.assign(plane.style, {
+        left: corner.x + 'px', top: corner.y + 'px', width: size.x + 'px', height: size.y + 'px',
+      });
+    }
+    function loadTiles() {
+      if (map.hasLayer(tiles)) return;
+      backing.setUrl(cityUrl()).addTo(map);
+      tiles.setUrl(tileUrl()).addTo(map);
+    }
+    positionOpening();
+    map.on('move zoom resize', positionOpening);
+    if (!plane) loadTiles();
+    const unsubscribe = subscribeTheme(() => {
+      if (map.hasLayer(tiles)) { backing.setUrl(cityUrl()); tiles.setUrl(tileUrl()); }
+    });
+    const pins = installOverviewPins(map, () => latest.current);
+    const removeStations = addOverviewStations(map);
+    function saveCamera() {
+      const z = map.getZoom();
+      const p = map.unproject(map.project(map.getCenter(), z).add(offset()), z);
+      const camera = { longitude: p.lng, latitude: p.lat, zoom: z - 1, padding, viewportHeight: target.clientHeight };
+      detailMap.overviewCamera.current = camera;
+      return camera;
+    }
+    saveCamera();
+    const updatePins = () => pins.update();
+    refresh.current = updatePins;
+    let resizing = false;
+    let moving = false;
+    const pointers = new Set<number>();
+    let transfer: (() => void) | null = null;
+    const finish = () => {
+      if (moving || pointers.size || !transfer) return;
+      const callback = transfer;
+      transfer = null;
+      callback();
+    };
+    const down = (event: PointerEvent) => { pointers.add(event.pointerId); };
+    const up = (event: PointerEvent) => { pointers.delete(event.pointerId); finish(); };
+    target.addEventListener('pointerdown', down);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    detailMap.afterGesture.current = callback => { transfer = callback; finish(); };
+    map.on('movestart', () => {
+      moving = true;
+      if (!resizing && !applyingCamera.current) latest.current.onUserMoveStart?.();
+      if (!resizing) loadTiles();
+    });
+    map.on('moveend', () => {
+      const camera = saveCamera();
+      updatePins();
+      moving = false;
+      finish();
+      if (resizing) return;
+      latest.current.onMoveEnd({ viewState: camera, originalEvent: applyingCamera.current ? undefined : true });
+      const extent = map.getBounds();
+      if (Math.abs(map.getZoom() - zoom) > 0.01 ||
+          !bounds.contains(extent)) detailMap.open();
+    });
+    map.on('click', () => latest.current.onMapClick());
+    const observer = new ResizeObserver(() => {
+      resizing = true;
+      map.invalidateSize({ pan: true, animate: false });
+      if (latest.current.fallback) {
+        map.setMinZoom(3);
+        map.setMinZoom(map.getBoundsZoom(bounds, true));
+        map.panInsideBounds(bounds, { animate: false });
+      }
+      resizing = false;
+    });
+    observer.observe(target);
+    return () => {
+      target.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      detailMap.afterGesture.current = callback => callback();
+      zoomGroupRef.current = null;
+      leaflet.current = null;
+      observer.disconnect();
+      unsubscribe();
+      removeStations();
+      pins.remove();
+      refresh.current = () => {};
+      map.remove();
+    };
+  }, []);
+  useEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId]);
+  useEffect(() => {
+    const map = leaflet.current;
+    if (!props.fallback || !map) return;
+    map.setMaxBounds(bounds);
+    map.setMinZoom(map.getBoundsZoom(bounds, true));
+    map.setMaxZoom(16);
+    props.detailMap.ready(fallback.current);
+    return () => {
+      props.detailMap.ready(null);
+      if (leaflet.current) {
+        map.setMaxBounds([]);
+        map.setMinZoom(3);
+        map.setMaxZoom(21);
+      }
+    };
+  }, [props.fallback, props.detailMap]);
+  useEffect(() => {
+    const map = leaflet.current;
+    if (!props.fallback || !map || !props.location) return;
+    const point = L.latLng(props.location.lat, props.location.lng);
+    const marker = L.circleMarker(point, { radius: 7, color: 'white', fillColor: '#2176bb', fillOpacity: 1 }).addTo(map);
+    return () => { marker.remove(); };
+  }, [props.fallback, props.location]);
+  return <div ref={host} className={styles.overview} data-overview-map=""
+    role="region" aria-label={props.locale === 'en' ? 'Interactive Berlin map' : 'Interaktive Berlin-Karte'} />;
+}

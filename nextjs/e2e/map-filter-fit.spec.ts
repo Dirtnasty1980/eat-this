@@ -7,12 +7,14 @@ for (const locale of ['de', 'en']) {
     const district = row.getByRole('button', { name: 'Charlottenburg', exact: true });
     const clearDistrict = row.getByRole('button', { name: /: (Bezirk|District)$/ });
     await expect(district).toBeVisible();
-    const widths = info.project.name === 'desktop' ? [1024, 1280, 1440] : [320, 375, 390];
+    const widths = info.project.name === 'desktop' ? [1024, 1280, 1440] : [320, 360, 375, 390, 410, 421];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => row.evaluate(el => {
         const chips = [...el.children].map(chip => chip.getBoundingClientRect());
-        return chips.every(box => Math.abs(box.top - chips[0].top) < 1) &&
+        const bounds = el.getBoundingClientRect();
+        return el.scrollWidth <= el.clientWidth &&
+          chips.every(box => Math.abs(box.top - chips[0].top) < 1 && box.left >= bounds.left && box.right <= bounds.right) &&
           [...el.querySelectorAll('button')].every(button => button.getBoundingClientRect().width >= 24);
       })).toBe(true);
       await expect.poll(() => row.locator('[class*="filterChipLabel"]').evaluateAll(labels =>
@@ -22,7 +24,6 @@ for (const locale of ['de', 'en']) {
         })
       )).toBe(true);
       if (width < 768) {
-        await expect(clearDistrict).toHaveCSS('width', '44px');
         await expect(clearDistrict).toHaveCSS('height', '44px');
       }
       if (width >= 1024) {
@@ -36,10 +37,12 @@ for (const locale of ['de', 'en']) {
     const open = row.getByRole('button', { name: locale === 'en' ? 'Open now' : 'Geöffnet', exact: true });
     await open.scrollIntoViewIfNeeded();
     await expect(open).toHaveAttribute('aria-pressed', 'true');
-    await expect(open).toHaveCSS('color', 'rgb(0, 0, 0)');
-    await expect(open).toHaveCSS('border-image-source', /tape\/gaffer-\d-white/);
+    await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(open).toHaveCSS('border-image-source', /gaffer-2-black/);
     await open.click();
     await expect(open).toHaveAttribute('aria-pressed', 'false');
+    await expect(open).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(open).toHaveCSS('border-image-source', /gaffer-2-white/);
     await open.click();
     await expect(open).toHaveAttribute('aria-pressed', 'true');
     await district.scrollIntoViewIfNeeded();
@@ -52,3 +55,66 @@ for (const locale of ['de', 'en']) {
     await expect(open).toHaveAttribute('aria-pressed', 'true');
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`search clears the menu and filters follow the palette (${theme})`, async ({ page, isMobile }) => {
+    await page.addInitScript(value => localStorage.setItem('et-theme', value), theme);
+    await page.goto('/map');
+    const toolbar = page.getByRole('search');
+    const open = page.locator('[data-filter-chip-row] [name=chip][value=open]');
+    const light = theme === 'light';
+    await expect(open).toHaveCSS('border-image-source', light ? /gaffer-2-white/ : /gaffer-2-black/);
+    await open.click();
+    await expect(open).toHaveCSS('border-image-source', light ? /gaffer-2-black/ : /gaffer-2-white/);
+    await open.click();
+    await toolbar.locator('label').click();
+    const input = page.getByRole('searchbox');
+    await expect(input).toBeFocused();
+    await input.fill('pizza');
+    const results = page.locator('[data-map-search-suggestions]');
+    await expect(results).toHaveCSS('background-image', /hero-paper/);
+    for (const width of isMobile ? [421, 320] : [1440]) {
+      await page.setViewportSize({ width, height: 804 });
+      await expect.poll(async () => {
+        const bar = await toolbar.boundingBox();
+        const menu = await page.locator('[data-map-burger]').boundingBox();
+        const sheet = await results.boundingBox();
+        return !!bar && !!menu && !!sheet && menu.x - bar.x - bar.width >= 6 &&
+          Math.abs(sheet.width - bar.width) < 1;
+      }).toBe(true);
+    }
+  });
+}
+
+test('Fast Food, Charlottenburg and under €10 leave the entire open filter visible', async ({ page, isMobile }) => {
+  await page.goto('/map?cat=fast-food&bezirk=charlottenburg&price=u10');
+  const row = page.locator('[data-filter-chip-row]');
+  const price = row.locator('[value=price]');
+  const clear = row.getByRole('button', { name: /: Preis$/ });
+  await expect(price).toHaveText('<10 €');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of isMobile ? [320, 375, 410, 421] : [1440]) {
+    await page.setViewportSize({ width, height: 804 });
+    await expect.poll(() => row.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      const last = el.querySelector('[value=open]')!.getBoundingClientRect();
+      const first = el.firstElementChild!.getBoundingClientRect();
+      const resets = [...el.querySelectorAll('button[type=button]')];
+      return last.right <= bounds.right && first.left >= bounds.left && last.top === first.top &&
+        el.scrollWidth <= el.clientWidth && resets.length === 3 && resets.every(reset => {
+          const label = reset.previousElementSibling!.querySelector('span')!.getBoundingClientRect();
+          const icon = reset.querySelector('svg')!.getBoundingClientRect();
+          const target = reset.getBoundingClientRect();
+          const gap = icon.left - label.right;
+          return gap >= 5 && gap <= 10 && target.width >= 24 && target.height >= 40 && target.left >= label.right;
+        });
+    })).toBe(true);
+    if (isMobile) await expect(clear).toHaveCSS('height', '44px');
+  }
+  await row.locator('[value=open]').click();
+  await expect(row.locator('[value=open]')).toHaveAttribute('aria-pressed', 'true');
+  await clear.click();
+  await expect(clear).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Charlottenburg', exact: true })).toBeVisible();
+  await expect(row.locator('[value=category]')).toHaveText(/Fast Food/i);
+});

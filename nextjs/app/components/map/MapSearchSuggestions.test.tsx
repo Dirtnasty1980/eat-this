@@ -6,7 +6,7 @@ import MapSearchSuggestions from './MapSearchSuggestions';
 
 const spot = (partial: Partial<MapRestaurant>) =>
   ({ _id: 'x', name: 'x', lat: 0, lng: 0, ...partial }) as MapRestaurant;
-const base = { locale: 'de' as const, onPick: () => {} };
+const base = { terms: [], onTerm: () => {}, locale: 'de' as const, onPick: () => {} };
 
 describe('MapSearchSuggestions', () => {
   it('zeigt Name, Bezirk und Küche und meldet den getippten Spot', () => {
@@ -51,7 +51,7 @@ describe('MapSearchSuggestions', () => {
   /* Am Telefon ging das Wischen sonst an die Map oder Liste dahinter. */
   it('hält eine Geste fest, die die Vorschläge nicht bewegen kann', () => {
     render(<MapSearchSuggestions {...base} spots={[spot({ name: 'Zola' })]} />);
-    const list = screen.getByRole('listbox');
+    const list = screen.getByRole('list');
     fireEvent.touchStart(list, { touches: [{ clientY: 200 }] });
     const move = new TouchEvent('touchmove', {
       bubbles: true,

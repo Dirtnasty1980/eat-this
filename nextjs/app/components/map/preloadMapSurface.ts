@@ -1,15 +1,25 @@
 'use client';
 
+// Keep one import site per entry so webpack can reuse the same JS and CSS
+// chunks when the component mounts after the speculative download.
+export function loadMapOverview() {
+  return import('./MapOverview');
+}
+
+export function loadMapSection() {
+  return import('../MapSection');
+}
+
 let mapSurfacePromise: Promise<void> | null = null;
 
 /**
- * Warm the MapLibre canvas chunk when the user shows intent: hover, focus or
+ * Warm the 2D overview chunk when the user shows intent: hover, focus or
  * touch on a map link (see MapIntentLink).
  *
  * Resolves when the attempt is over, successfully or not, and never rejects. A
  * preload is a bet: if the chunk request dies (a flaky connection, or a deploy
  * that rotated the chunk hashes while this document stayed open), the
- * navigation imports MapCanvasLayer again and is the right place to fail
+ * navigation imports MapOverview again and is the right place to fail
  * loudly. Two things must not happen here:
  *
  *   - The rejection escaping. The caller fires and forgets with `void`, so a
@@ -25,7 +35,7 @@ let mapSurfacePromise: Promise<void> | null = null;
  * mistake "the attempt finished" for "the module is here".
  */
 export function preloadMapSurface(): Promise<void> {
-  mapSurfacePromise ??= import('./MapCanvasLayer').then(
+  mapSurfacePromise ??= loadMapOverview().then(
     () => undefined,
     () => {
       mapSurfacePromise = null;
