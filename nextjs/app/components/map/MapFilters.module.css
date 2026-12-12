@@ -325,5 +325,3 @@
   .filterChipRow .filterChip,
   .pickerItem { transition: none; }
 }
-
-.pickerDescription { margin: 0; padding: 4px 16px 8px; font-size: 14px; }

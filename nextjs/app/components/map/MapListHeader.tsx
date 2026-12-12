@@ -210,7 +210,6 @@ export default function MapListHeader({
       {openChip === 'price' && (
         <MapFilterPickerSheet
           title={t('map.pickerPriceTitle')}
-          description={t('map.pickerPriceHint')}
           items={priceItems}
           selectedValue={price}
           allLabel={t('map.filterAll')}

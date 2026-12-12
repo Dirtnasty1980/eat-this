@@ -594,30 +594,22 @@
   line-height: 1.35;
 }
 
-/* Dasselbe Papier und derselbe Dunkeldruck wie auf dem Startseiten-Hero. */
 .rdFacts {
-  position: relative;
-  isolation: isolate;
   margin: 36px var(--rd-gut) 0;
   padding: 20px;
-  background-color: var(--et-ground);
   color: var(--et-fg);
+  background: var(--et-quiet) url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover no-repeat;
+  background-blend-mode: multiply;
 }
-.rdFacts::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover no-repeat;
-  pointer-events: none;
-}
-@media (max-width: 767.98px) and (orientation: portrait) {
-  .rdFacts::before {
-    background-image: url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104');
+@supports (background-color: color-mix(in srgb, black, white)) {
+  .rdFacts {
+    background-color: color-mix(in srgb, var(--et-fg) 19%, var(--et-ground));
   }
 }
-:global(html[data-theme='dark']) .rdFacts::before {
-  filter: invert(1) brightness(0.65);
+@media (max-width: 767.98px) and (orientation: portrait) {
+  .rdFacts {
+    background-image: url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104');
+  }
 }
 .rdBlock + .rdBlock {
   margin-top: 24px;
