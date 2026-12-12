@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { hasLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
 import { OG_CARD_VERSION } from '@/lib/constants';
-import SiteChrome from '@/app/components/SiteChrome';
+import SpaChrome from '@/app/components/SpaChrome';
 
 const SITE_URL = 'https://www.eatthisdot.com';
 
@@ -59,9 +59,9 @@ export default async function SPALayout({
       <link rel="manifest" href="/manifest.json" />
 
       {/* Den Fuß bringen die Seiten selbst mit, im Scroll-Container. */}
-      <SiteChrome appPages footer={false}>
+      <SpaChrome>
         {children}
-      </SiteChrome>
+      </SpaChrome>
     </>
   );
 }

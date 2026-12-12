@@ -6,8 +6,8 @@ for (const english of [false, true]) {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${english ? '/en' : ''}/map`, { waitUntil: 'domcontentloaded' });
-    const canvas = page.locator('.maplibregl-canvas');
-    const marker = page.locator('.maplibregl-marker').first();
+    const canvas = page.locator('[data-overview-map]');
+    const marker = page.locator('[data-spot-pin]').first();
     await expect(canvas).toBeVisible();
     await expect(marker).toBeVisible();
     // Public DOM and keyboard interaction catch wrapper regressions without

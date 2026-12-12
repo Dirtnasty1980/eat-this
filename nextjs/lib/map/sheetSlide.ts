@@ -106,7 +106,7 @@ type Shift = { sheet: number; edge: number };
    the edge: the locate button's dock and the map credit (ODbL wants it on the
    map) — its control, since the credit's container carries the scroll ride on
    the same property. */
-const FOLLOWERS = '[data-locate-dock], .maplibregl-ctrl-bottom-left > .maplibregl-ctrl';
+const FOLLOWERS = '[data-locate-dock], [data-map-credit-dock] > details';
 
 /** The controls have already ridden up before a deep-list pull begins.
  * Their resting top is the dock's resolved margin, their current top is

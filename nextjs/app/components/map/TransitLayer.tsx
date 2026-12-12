@@ -155,9 +155,6 @@ const badgeLayer: SymbolLayerProps = {
     'text-optional': true,
   },
   paint: {
-    /* Etwas unter voll, damit die Zeichen auf dem dunklen Grund nicht härter
-       stehen als die Pins darüber. */
-    'icon-opacity': 0.92,
     /* Farbe und Hof setzt die Komponente nach Hell/Dunkel. */
     'text-halo-width': 1.2,
   },
@@ -206,7 +203,8 @@ export default function TransitLayer() {
     ...badgeLayer,
     paint: {
       ...badgeLayer.paint,
-      'text-color': theme === 'dark' ? 'rgba(255, 255, 255, 0.72)' : 'rgba(21, 18, 14, 0.72)',
+      'icon-opacity': theme === 'dark' ? 1 : 0.92,
+      'text-color': theme === 'dark' ? 'rgba(255, 255, 255, 0.88)' : 'rgba(21, 18, 14, 0.72)',
       'text-halo-color': theme === 'dark' ? '#15120e' : '#ffffff',
     },
   };

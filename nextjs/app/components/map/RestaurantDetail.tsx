@@ -1,6 +1,4 @@
 'use client';
-import { sanityImagePosition } from '@/lib/sanity-image-presets';
-import type { CSSProperties } from 'react';
 import {
   Fragment,
   useEffect,
@@ -12,7 +10,6 @@ import {
 } from 'react';
 import { useRestaurantDetail, type RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
-import { localizedCuisine } from '@/lib/cuisineLabels';
 import {
   formatWalkingTime,
   haversineDistance,
@@ -27,6 +24,7 @@ import { routing } from '@/i18n/routing';
 import styles from './RestaurantDetail.module.css';
 import type { DetailOrigin } from '@/lib/map/phoneSheetSnaps';
 import { HeartIcon, BackIcon } from './icons';
+import { pendingStreetLayer } from './loadStreetLayer';
 import { useHeartCount } from '@/lib/map/useHeartCount';
 import { heartCountShort } from '@/lib/map/heartLabel';
 import {
@@ -38,6 +36,8 @@ import {
 import { normalizeName } from '@/lib/normalizeName';
 import { useLoginModal } from '@/lib/auth';
 import ShareButton from '../ShareButton';
+import heroStyles from './RestaurantHero.module.css';
+import RestaurantHero from './RestaurantHero';
 import RestaurantGallery from './RestaurantGallery';
 import { spotGallery } from '@/lib/map/spotGallery';
 import RestaurantDetailArticles from './RestaurantDetailArticles';
@@ -50,8 +50,7 @@ import {
   slotCoversDay,
   withDash,
 } from '@/lib/map/openingHours';
-import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
-import { spotPhotoSrc } from '@/lib/map/spotPhoto';
+import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
 import { UNLOCK_RADIUS_METERS } from './useMustEatDetailState';
 
 function MustEatMiniCard({
@@ -83,7 +82,8 @@ function MustEatMiniCard({
       >
         <div className={styles.medishPh}>
           <img
-            src={unlocked && mustEat.image ? mustEat.image : '/pics/card-back.webp?v=20261028'}
+            src={unlocked && mustEat.image ? mustEatCardSrc(mustEat.image, 360) : '/pics/card-back-360.webp?v=20261104'}
+            fetchPriority="low"
             alt={unlocked ? dish : ''}
             loading="lazy"
           />
@@ -138,12 +138,20 @@ export default function RestaurantDetail({
   const { t } = useTranslation();
   const locale = useLocale();
   const { open: openLoginModal } = useLoginModal();
-  const { count: heartCount } = useHeartCount(restaurant._id);
+  const { count: heartCount } = useHeartCount(restaurant._id, pendingStreetLayer);
+
+  const heartCountText = heartCountShort(heartCount, locale);
+  const heartAction = isFavorite
+    ? (locale === 'en' ? 'Remove heart' : 'Herz entfernen')
+    : (locale === 'en' ? 'Heart this spot' : 'Spot herzen');
+  const heartUnit = locale === 'en'
+    ? (heartCount === 1 ? 'heart' : 'hearts')
+    : (heartCount === 1 ? 'Herz' : 'Herzen');
 
   // The map list payload carries hero/list fields only; editorial and contact
   // fields load on demand when the sheet opens and merge over the list object,
   // cached per slug. `r` is the merged view used for rendering.
-  const { detail, loading: detailLoading } = useRestaurantDetail(restaurant.slug);
+  const { detail, loading: detailLoading, retry } = useRestaurantDetail(restaurant.slug);
   const r = useMemo(
     () => (detail ? { ...restaurant, ...detail } : restaurant),
     [restaurant, detail]
@@ -200,14 +208,7 @@ export default function RestaurantDetail({
       ? berlinNow(new Date(minute * 60_000)).getDay()
       : null;
 
-  // Scale the hero name down for long single words so they fit on one line.
-  // Upper bound ≈ usableWidth / (longestWord · 0.62), with the real hero text
-  // width on desktop (~285px inside the 360px panel).
   const displayName = normalizeName(r.name);
-  const nameRef = useRef<HTMLHeadingElement>(null);
-  useInkSafeLeading(nameRef, displayName);
-  const longestWord = displayName.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0);
-  const nameMaxPx = Math.max(26, Math.min(56, Math.round(311 / (Math.max(longestWord, 1) * 0.62))));
   const galleryImages = useMemo<RestaurantGalleryImage[]>(() => {
     if (!detail) return [];
     return spotGallery(
@@ -225,7 +226,6 @@ export default function RestaurantDetail({
     );
   }, [detail, displayName, r._id, r.photo, r.photoCredit, r.photoCreditUrl, restaurant.photo]);
 
-  const district = r.bezirk?.name ?? r.district ?? null;
   const meters = userLocation
     ? haversineDistance(userLocation.lat, userLocation.lng, r.lat, r.lng)
     : null;
@@ -233,7 +233,6 @@ export default function RestaurantDetail({
 
   const loc = locale === 'en' ? 'en' : 'de';
   const priceLabel = formatPriceLabel(r, loc);
-  const cuisine = r.cuisineType ? localizedCuisine(r.cuisineType, loc) : null;
 
   const websiteInfo = classifyWebsite(r.website);
   let igHandle: string | null = null;
@@ -280,15 +279,6 @@ export default function RestaurantDetail({
     } catch {}
   }
 
-  const backLabel =
-    closeTarget === 'map'
-      ? locale === 'en'
-        ? 'Map'
-        : 'Karte'
-      : locale === 'en'
-        ? 'List'
-        : 'Liste';
-
   const showBooster = showsPackPromos(userTier);
   const isAnon = !uid;
   const boosterHref = locale === routing.defaultLocale ? '/packs' : `/${locale}/packs`;
@@ -296,18 +286,6 @@ export default function RestaurantDetail({
     trackEvent('login_start', { method: 'starter_pack_banner' });
     openLoginModal();
   };
-
-  const heroCredit = r.photo ? r.photoCredit?.trim() : undefined;
-  const heroStyle =
-    r.photo && heroCredit
-      ? ({
-          /* The list card's own file (lib/map/spotPhoto.ts), so it stands
-             there from the cache before the gallery on top of it loads. */
-          '--rd-hero-image': `url(${JSON.stringify(spotPhotoSrc(r.photo))})`,
-          backgroundImage: `url(${JSON.stringify(spotPhotoSrc(r.photo))})`,
-          backgroundPosition: sanityImagePosition(r.photo),
-        } as CSSProperties)
-      : undefined;
 
   return (
     <div className={styles.detail} data-detail-root="restaurant" role="dialog" aria-label={r.name}>
@@ -338,38 +316,15 @@ export default function RestaurantDetail({
             )}
           </div>
         </div>
-        {/* HERO — full-bleed photo, save bookmark, name. */}
-        <header className={styles.rdHero} data-detail-hero style={heroStyle}>
-          <RestaurantGallery
-            key={r._id}
-            images={galleryImages}
-            restaurantName={displayName}
-            slug={r.slug}
-          />
-          <button
-            ref={backRef}
-            type="button"
-            className={styles.rdBack}
-            aria-label={backLabel}
-            onClick={onClose}
-          >
-            <BackIcon />
-          </button>
-
+        <RestaurantHero restaurant={r} locale={locale} closeTarget={closeTarget} onClose={onClose} backRef={backRef}
+          previewPhoto={!detail ? restaurant.photo : null}
+          gallery={galleryImages.length > 0 && <RestaurantGallery key={r._id} images={galleryImages} restaurantName={displayName} slug={r.slug} />}>
           {/* Free heart icon and public count; tapping toggles the favorite. */}
           {onToggleFavorite && (
             <button
               type="button"
-              className={styles.rdHeartToggle}
-              aria-label={
-                isFavorite
-                  ? locale === 'en'
-                    ? 'Remove heart'
-                    : 'Herz entfernen'
-                  : locale === 'en'
-                    ? 'Heart this spot'
-                    : 'Spot herzen'
-              }
+              className={heroStyles.rdHeartToggle}
+              aria-label={heartCountText ? `${heartAction} · ${heartCountText} ${heartUnit}` : heartAction}
               aria-pressed={!!isFavorite}
               onClick={(e) => {
                 e.stopPropagation();
@@ -377,37 +332,16 @@ export default function RestaurantDetail({
               }}
             >
               <HeartIcon filled={!!isFavorite} />
-              {heartCount >= 1 && (
-                <span>
-                  {heartCountShort(heartCount, locale)}
-                </span>
-              )}
+              {heartCountText && <span>{heartCountText}</span>}
             </button>
           )}
-          {/* Name und Angaben als Etiketten im Foto, wie auf den Karten der
-              Liste: das Foto bleibt hell, nichts wird abgedunkelt. Kein
-              „Geöffnet" hier — die Liste zeigt den Zustand, das Detail die
-              Woche mit dem heutigen Tag markiert (Ansage 22.10.2026). */}
-          <div className={styles.rdOverlay}>
-            {/* h2, nicht h1: die H1 der Seite ist „Berlin Food Map" und
-                schwebt über der Karte (MapIntro) — die URL bleibt /map, das
-                Detail ist ein Panel darin. */}
-            <h2
-              ref={nameRef}
-              className={styles.rdNameOv}
-              style={{ ['--rd-name-max' as string]: `${nameMaxPx}px` }}
-            >
-              <span className="et-label-title et-label-tape">{displayName}</span>
-            </h2>
-            <div className={styles.rdTagsOv}>
-              {(district || cuisine) && (
-                <span className="et-label et-label-paper et-label-tape">
-                  {[district, cuisine].filter(Boolean).join(' · ')}
-                </span>
-              )}
-            </div>
-          </div>
-        </header>
+        </RestaurantHero>
+        {!detail && !detailLoading && <div className={styles.rdRetry}>
+          <p role="status">{locale === 'en' ? 'Additional spot details are unavailable.' : 'Weitere Spotdetails sind gerade nicht verfügbar.'}</p>
+          <button type="button" className="et-btn et-btn-sm" onClick={retry}>
+            {locale === 'en' ? 'Retry spot details' : 'Spotdetails erneut laden'}
+          </button>
+        </div>}
 
         {/* BODY — Fließtext wie auf der Spot-Seite. Solange das Detail noch
             lädt, halten Platzhalterzeilen den Raum, damit nichts springt. */}
@@ -640,6 +574,7 @@ export default function RestaurantDetail({
         {/* PACK PROMO — anon + starter only, qualitative (no counts/prices). */}
         {showBooster && (
           <PackPoster
+            compactArtwork
             offer={isAnon ? 'starter' : 'booster'}
             headline={isAnon ? t('map.starterPromoTitle') : t('map.boosterTitle')}
             body={isAnon ? t('map.starterPromoBody') : t('map.boosterDesc')}

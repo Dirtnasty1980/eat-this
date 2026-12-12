@@ -1,12 +1,11 @@
 import type { RefObject } from 'react';
-import type { MapRef } from 'react-map-gl/maplibre';
 
 const POLL_INTERVAL_MS = 120;
 const POLL_TIMEOUT_MS = 15_000;
 
-interface PollUntilMapReadyOptions {
-  mapRef: RefObject<MapRef | null>;
-  onReady: (map: MapRef) => void;
+interface PollUntilMapReadyOptions<T> {
+  mapRef: RefObject<T | null>;
+  onReady: (map: T) => void;
   onTimeout?: () => void;
   shouldStop?: () => boolean;
   onStopped?: () => void;
@@ -14,13 +13,13 @@ interface PollUntilMapReadyOptions {
 
 /** Poll the lazy MapLibre ref for a bounded period. The returned cleanup is
  * safe to call on effect reruns, route deactivation, and unmount. */
-export function pollUntilMapReady({
+export function pollUntilMapReady<T>({
   mapRef,
   onReady,
   onTimeout,
   shouldStop,
   onStopped,
-}: PollUntilMapReadyOptions): () => void {
+}: PollUntilMapReadyOptions<T>): () => void {
   let cancelled = false;
   let timer: number | undefined;
   const deadline = Date.now() + POLL_TIMEOUT_MS;

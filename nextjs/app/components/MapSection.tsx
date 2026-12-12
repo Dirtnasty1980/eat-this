@@ -1,6 +1,8 @@
 'use client';
 import { useRef, useState, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
-import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/maplibre';
+import { preload } from 'react-dom';
+import { detailPhotoSources } from '@/lib/map/spotPhoto';
+import type { MapRef } from 'react-map-gl/maplibre';
 import type { MapRestaurant, MapMustEat, MapCategory } from '@/lib/types';
 import {
   useUserLocation,
@@ -11,11 +13,14 @@ import {
   buildPeekMustEatMap,
 } from '@/lib/map';
 import { useTranslation } from '@/lib/i18n';
+import { useDetailMap, type MapMove } from '@/lib/map/useDetailMap';
 import { useMapLocationFollow } from '@/lib/map/useMapLocationFollow';
 import { useMapListAnchor, useMapListReturn } from '@/lib/map/useMapListReturn';
 import { useMapAccount } from '@/lib/map/useMapAccount';
 import MapSectionBody from './map/MapSectionBody';
+import type { Theme } from '@/lib/theme';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
+import { unpackMapDocument, type MapDocumentData } from '@/lib/map/mapDocument';
 import { prefetchRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { dropLowered, mapStripLine } from '@/lib/map/sheetSlide';
 import { trackEvent } from '@/lib/analytics';
@@ -44,26 +49,30 @@ import { useMapCameraRefit } from '@/lib/map/useMapCameraRefit';
 
 interface Props {
   isActive?: boolean;
-  initialMapData?: InitialMapData;
+  initialMapData?: InitialMapData | MapDocumentData;
   /**
    * Server render time (epoch ms): open spots sort first on server and client
    * alike, so rows do not reshuffle on hydration.
    */
   renderedAt?: number;
   initialRestaurantSlug?: string | null;
+  initialTheme?: Theme;
 }
 
 export default function MapSection({
   isActive = false,
-  initialMapData,
+  initialMapData: initial,
   renderedAt,
   initialRestaurantSlug = null,
+  initialTheme = 'light',
 }: Props) {
+  const initialMapData = useMemo(() => initial && 'terms' in initial ? unpackMapDocument(initial) : initial, [initial]);
   const orderedAt = useMemo(
     () => (renderedAt === undefined ? undefined : berlinNow(new Date(renderedAt))),
     [renderedAt]
   );
   const mapRef = useRef<MapRef>(null);
+  const detailMap = useDetailMap(mapRef);
   const mapTrackedRef = useRef(false);
   const { t } = useTranslation();
 
@@ -156,6 +165,7 @@ export default function MapSection({
     search,
     setSearch,
     suggest,
+    suggestTerms,
     bezirk,
     setBezirk,
     price,
@@ -283,6 +293,7 @@ export default function MapSection({
     rememberCamera,
     handBackCamera,
   } = useMapCamera({
+    detailMap,
     isActive,
     mapRef,
     snap,
@@ -297,7 +308,7 @@ export default function MapSection({
     isActive,
     detailId: selectedRestaurant?._id ?? selectedMustEat?._id ?? null,
     geolocation,
-    mapRef,
+    mapRef: detailMap.navigationRef,
     camera: { flyToSpot, getFlyPadding, getFlyPaddingRef },
   });
 
@@ -336,14 +347,14 @@ export default function MapSection({
         restaurant_slug: r.slug,
         origin,
       });
-      // Fetch the detail fields now, so they are usually cached when the sheet
-      // has opened.
+      // Start the selected cover while the browser loads the detail sheet.
+      if (r.photo) {
+        const { src, srcSet, sizes } = detailPhotoSources(r.photo);
+        preload(src, { as: 'image', imageSrcSet: srcSet, imageSizes: sizes, fetchPriority: 'high' });
+      }
       prefetchRestaurantDetail(r.slug);
       const isMobile = isSheetViewport();
       const isPhone = isPhoneViewport();
-      // Picking a result accepts it; clear the query so the list shows
-      // everything again later.
-      setSearch('');
       setSearchOpen(false);
       setSelectedRestaurant(r);
       setSelectedMustEat(null);
@@ -368,7 +379,7 @@ export default function MapSection({
       }
       return true;
     },
-    [mapTapOnlyDismisses, userInteractedRef, sheetView, setDesktopPanelHidden, setSearch, setSelectedRestaurant, setSelectedMustEat, phoneDetailFlyPadding, setSheetView, setSnap, collapseSheetToPeek, rememberListOrigin, sheetElRef, flyToSpot, pinTapFlyPadding, getFlyPadding]
+    [mapTapOnlyDismisses, userInteractedRef, sheetView, setDesktopPanelHidden, setSelectedRestaurant, setSelectedMustEat, phoneDetailFlyPadding, setSheetView, setSnap, collapseSheetToPeek, rememberListOrigin, sheetElRef, flyToSpot, pinTapFlyPadding, getFlyPadding]
   );
 
   const pageDirRef = useRef<'prev' | 'next'>('next');
@@ -431,7 +442,6 @@ export default function MapSection({
       });
       const isMobile = isSheetViewport();
       if (sheetView === 'list') rememberListOrigin('list', m.restaurant._id);
-      setSearch('');
       setSearchOpen(false);
       if (selectedRestaurant) setSelectedRestaurant(null);
       setSelectedMustEat(m);
@@ -440,7 +450,7 @@ export default function MapSection({
       if (isMobile) setSnap('full');
       flyToSpot(m.restaurant, { duration: 500, padding: detailFlyPadding() });
     },
-    [userInteractedRef, setDesktopPanelHidden, selectedRestaurant, unlockedIds, sheetView, rememberListOrigin, setSearch, setSelectedRestaurant, setSelectedMustEat, setSheetView, setSnap, flyToSpot, detailFlyPadding]
+    [userInteractedRef, setDesktopPanelHidden, selectedRestaurant, unlockedIds, sheetView, rememberListOrigin, setSelectedRestaurant, setSelectedMustEat, setSheetView, setSnap, flyToSpot, detailFlyPadding]
   );
 
   const handleRestaurantClose = useCallback(() => {
@@ -520,7 +530,7 @@ export default function MapSection({
   /* Re-anchor the list where the map now looks: always after a user gesture,
      after a flight only once the list follows. MapLibre ends flights with float
      noise, so the same centre twice is not a change. */
-  const handleMapMoveEnd = useCallback((e: ViewStateChangeEvent) => {
+  const handleMapMoveEnd = useCallback((e: MapMove) => {
     const userGesture = e.originalEvent != null;
     if (userGesture) {
       userInteractedRef.current = true;
@@ -644,7 +654,8 @@ export default function MapSection({
   }, [selectedMustEat, setSelectedMustEat, reveal]);
 
   const { fitCameraToSpots, getInitialCamera } = useMapCameraRefit({
-    mapRef,
+    run: detailMap.run,
+    navigationRef: detailMap.navigationRef,
     getFlyPaddingRef,
     initialCamera,
     displayedRestaurants,
@@ -694,8 +705,10 @@ export default function MapSection({
 
   return (
     <MapSectionBody
+      initialTheme={initialTheme}
       isActive={isActive}
       mapRef={mapRef}
+      detailMap={detailMap}
       handleRef={handleRef}
       setHeaderRef={setHeaderRef}
       setContentRef={setContentRef}
@@ -755,6 +768,7 @@ export default function MapSection({
       onUnlock={handleUnlock}
       onSearchChange={handleSearchChange}
       suggestSpots={suggest}
+      suggestTerms={suggestTerms}
       onBezirkChange={handleBezirkChange}
       onToggleFavorite={() => {
         if (selectedRestaurant) toggleFavorite(selectedRestaurant);

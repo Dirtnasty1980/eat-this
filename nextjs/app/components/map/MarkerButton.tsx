@@ -1,5 +1,6 @@
 'use client';
 import { useCallback } from 'react';
+import { movePinFocus } from './pinFocus';
 import { Marker, type MarkerInstance } from 'react-map-gl/maplibre';
 
 interface MarkerButtonProps {
@@ -11,6 +12,7 @@ interface MarkerButtonProps {
   rootClassName: string;
   /** Classes for the control itself. */
   className: string;
+  spotId: string;
   label: string;
   pressed?: boolean;
   tabStop?: boolean;
@@ -39,6 +41,7 @@ export default function MarkerButton({
   anchor,
   rootClassName,
   className,
+  spotId,
   label,
   pressed,
   tabStop = true,
@@ -70,7 +73,7 @@ export default function MarkerButton({
       <div
         role="button"
         tabIndex={tabStop ? 0 : -1}
-        data-spot-pin=""
+        data-spot-pin={spotId}
         onPointerEnter={onIntent}
         onPointerDown={onIntent}
         onFocus={onIntent}
@@ -79,18 +82,7 @@ export default function MarkerButton({
         className={className}
         style={style}
         onKeyDown={(event) => {
-          const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1
-            : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
-          if (direction) {
-            const group = event.currentTarget.closest('[data-map-canvas]');
-            if (!group) return;
-            const pins = Array.from(group.querySelectorAll<HTMLElement>('[data-spot-pin]'));
-            const index = pins.indexOf(event.currentTarget);
-            event.preventDefault();
-            event.stopPropagation();
-            pins[(index + direction + pins.length) % pins.length]?.focus({ preventScroll: true });
-            return;
-          }
+          movePinFocus(event.currentTarget, event);
           if (event.key !== 'Enter' && event.key !== ' ') return;
           event.preventDefault();
           event.stopPropagation();

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { MapRef } from 'react-map-gl/maplibre';
+import type { NavigationMap } from './useDetailMap';
 import { hasGeolocationPermission, type UserLocation, type useUserLocation } from './useUserLocation';
 import { getUserLocationZoom, type useMapCamera } from './useMapCamera';
 import { pollUntilMapReady } from './pollUntilMapReady';
@@ -9,7 +9,7 @@ interface Options {
   isActive: boolean;
   detailId: string | null;
   geolocation: ReturnType<typeof useUserLocation>;
-  mapRef: RefObject<MapRef | null>;
+  mapRef: RefObject<NavigationMap | null>;
   camera: Pick<ReturnType<typeof useMapCamera>, 'flyToSpot' | 'getFlyPadding' | 'getFlyPaddingRef'>;
 }
 

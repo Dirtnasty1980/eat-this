@@ -11,7 +11,10 @@ import { getDb } from '@/lib/firebase/config';
 //
 // Firestore SDK is code-split behind getDb() + a dynamic import (like the other
 // map hooks) so it stays out of the SEO restaurant page's first-load bundle.
-export function useHeartCount(restaurantId: string | null | undefined): {
+export function useHeartCount(
+  restaurantId: string | null | undefined,
+  waitForResources?: () => Promise<unknown> | undefined,
+): {
   count: number;
   loading: boolean;
 } {
@@ -27,6 +30,10 @@ export function useHeartCount(restaurantId: string | null | undefined): {
     let unsubscribe: (() => void) | null = null;
     setLoading(true);
     void (async () => {
+      // Keep the large live-count SDK out of an active street-renderer download.
+      // An unavailable map still allows the independent public count to subscribe.
+      await waitForResources?.()?.catch(() => {});
+      if (cancelled) return;
       const [{ doc, onSnapshot }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
       if (cancelled) return;
       unsubscribe = onSnapshot(
@@ -40,12 +47,12 @@ export function useHeartCount(restaurantId: string | null | undefined): {
           setLoading(false);
         } // read denied / offline → keep last count, stop loading
       );
-    })();
+    })().catch(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [restaurantId]);
+  }, [restaurantId, waitForResources]);
 
   return { count, loading };
 }

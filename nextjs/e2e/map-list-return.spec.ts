@@ -5,11 +5,27 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.emulateMedia({ reducedMotion });
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('/map');
+    // A row activated while the controller is downloading must keep its own
+    // history entry and scroll position when the visitor goes back.
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    if (reducedMotion === 'no-preference') {
+      await page.route('**/_next/static/chunks/**', async route => {
+        await pending;
+        await route.continue();
+      });
+    }
+    await page.goto('/map', { waitUntil: 'commit' });
     const row = page.locator('[data-list-row]').nth(4);
     await row.scrollIntoViewIfNeeded();
     const id = await row.getAttribute('data-list-row');
-    await row.getByRole('button').first().click();
+    const button = row.getByRole('button').first();
+    try {
+      if (reducedMotion === 'reduce') await button.press('Enter');
+      else await button.click();
+    } finally {
+      release();
+    }
     const detail = page.locator('[data-detail-root="restaurant"]');
     await expect(detail).toBeVisible();
     await expect.poll(() => new URL(page.url()).searchParams.get('r')).toBeTruthy();
@@ -27,3 +43,24 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test('phone keeps a list position reached before hydration', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Only the phone list scrolls the window');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  await page.route('**/_next/static/chunks/**', async route => {
+    await gate;
+    await route.continue();
+  });
+  const row = page.locator('[data-list-row]').nth(4);
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport();
+  } finally {
+    resume();
+  }
+  await expect(page.locator('[data-overview-map] [data-spot-pin]').first()).toBeVisible();
+  await expect(row).toBeInViewport({ timeout: 3000 });
+});

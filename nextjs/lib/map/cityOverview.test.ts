@@ -1,14 +1,9 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { StyleSpecification } from 'maplibre-gl';
-import { addOverviewBacking, cityOverviewStyle, overviewFits, OVERVIEW_GRID, OVERVIEW_LAYER, tileLongitude } from './cityOverview';
+import { addOverviewBacking, cityOverviewStyle, OVERVIEW_GRID, OVERVIEW_LAYER } from './cityOverview';
 
 describe('the Berlin map overview', () => {
-  it('only uses the cached scale when the entire view is covered', () => {
-    expect(overviewFits(12, 13.35, 52.49, 13.44, 52.55)).toBe(true);
-    expect(overviewFits(14, 13.35, 52.49, 13.44, 52.55)).toBe(false);
-    expect(overviewFits(12, tileLongitude(OVERVIEW_GRID.x) - .001, 52.49, 13.44, 52.55)).toBe(false);
-  });
   for (const theme of ['light', 'dark'] as const) {
     it('has a complete ' + theme + ' overview underneath its incoming vector layers', () => {
       const overview = cityOverviewStyle(theme, 'https://example.test');

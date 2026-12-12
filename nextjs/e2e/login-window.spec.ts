@@ -6,8 +6,8 @@ for (const english of [false, true]) {
     await page.addInitScript(dark => localStorage.setItem('et-theme', dark ? 'dark' : 'light'), english);
     await page.emulateMedia({ reducedMotion: english ? 'reduce' : 'no-preference' });
     await page.goto(`${english ? '/en' : ''}/map?r=gazzo`, { waitUntil: 'domcontentloaded' });
-    await page.locator('.maplibregl-marker').first().waitFor({ state: 'visible' });
-    const opener = page.locator('[data-detail-root="restaurant"]').getByRole('button', { name: english ? 'Heart this spot' : 'Spot herzen', exact: true });
+    await page.locator('[data-spot-pin]').first().waitFor({ state: 'visible' });
+    const opener = page.locator('[data-detail-root="restaurant"]').getByRole('button', { name: english ? /^Heart this spot\b/ : /^Spot herzen\b/ });
     // WebKit does not focus buttons on pointer clicks. Enter from an
     // explicitly focused trigger to verify keyboard focus restoration.
     await opener.focus();

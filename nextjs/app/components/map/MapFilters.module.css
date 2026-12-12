@@ -1,5 +1,4 @@
-/* Black tape in both themes; set/open filters invert to white tape.
-   Phone pickers remain modal, desktop inline. */
+/* Filters use the same tape as the menu and invert when selected or open. */
 .listHeader {
   position: relative;
   flex-shrink: 0;
@@ -7,36 +6,28 @@
   container-type: inline-size;
   /* The bar stays put on the list's paper; rows swipe away behind it, not
      through it. */
-  background: var(--et-list-paper-tile);
+  background: var(--et-list-paper);
+  background-blend-mode: multiply;
   color: var(--et-fg);
 }
 .filterChipRow {
-  /* Same tape shape and inherited edge dimensions as the map menu. */
-  --et-tape-img: url('/pics/tape/gaffer-2-black.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-2-white.webp');
-  --et-tape-fg: #fff;
-  --et-tape-active-fg: #000;
-  --map-filter-clear-width: 24px;
+  --map-filter-label-end: 3px;
   --map-filter-chip-padding: 8px;
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  /* Wrap whole controls only when even the compact targets cannot fit. */
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 4px;
   width: 100%;
   min-width: 0;
-  /* Room below the chips: the scrolling row clips its overflow. */
-  padding: 6px 8px 4px;
+  padding: 6px 8px 10px;
   box-sizing: border-box;
   touch-action: pan-x pan-y pinch-zoom;
 }
-.filterChipRow::-webkit-scrollbar { display: none; }
-.filterChipRow > * { flex: 1 0 max-content; }
 .filterChipWrap {
-  position: relative;
   display: flex;
-  min-width: 0;
+  flex: 1 0 min-content;
+  min-width: min-content;
 }
 .filterChipRow .filterChip {
   display: inline-flex;
@@ -55,7 +46,7 @@
   box-shadow: none;
   filter: var(--et-tape-lift);
   color: var(--et-tape-fg);
-  /* The type follows the bar's width. Longer labels scroll with the row. */
+  /* Type follows the panel width, including the landscape rail. */
   font: 700 clamp(8px, 2.25cqi, 11px) / 1.2 var(--et-font-body);
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -73,28 +64,31 @@
   text-overflow: clip;
   white-space: nowrap;
 }
-/* Gesetzte oder geöffnete Filter heben sich als weißes Band ab. */
-.filterChipRow .filterChipActive,
 .filterChipRow .filterChipOpenActive,
 .filterChipRow .filterChip[aria-expanded='true'] {
   border-image-source: var(--et-tape-active-img);
   color: var(--et-tape-active-fg);
 }
-.filterChipRow .filterChip.filterChipActive {
-  padding-inline-end: calc(var(--map-filter-clear-width) + 4px);
+/* One strip behind two separate buttons. Extra space goes to the outer
+   edges, so the gap between the label and the X stays constant. */
+.filterChipWrap:has(.filterChipClear) {
+  border-image: var(--et-tape-active-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
+  filter: var(--et-tape-lift);
 }
-/* Separate sibling button, so clearing a filter never nests buttons. */
+.filterChipRow .filterChip.filterChipActive {
+  border-image: none;
+  filter: none;
+  color: var(--et-tape-active-fg);
+  justify-content: flex-end;
+  padding-inline-end: var(--map-filter-label-end);
+}
 .filterChipClear {
-  position: absolute;
-  top: 50%;
-  /* Clear of the torn end of the strip. */
-  inset-inline-end: 0;
-  z-index: 1;
+  flex: 1 0 24px;
+  min-width: 24px;
   display: grid;
-  place-items: center;
-  width: var(--map-filter-clear-width);
-  height: 40px;
-  padding: 0;
+  align-items: center;
+  justify-items: start;
+  padding: 0 0 0 5px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -102,7 +96,6 @@
   cursor: pointer;
   appearance: none;
   touch-action: manipulation;
-  transform: translateY(-50%);
 }
 .filterChipClear svg { width: 12px; height: 12px; }
 .filterChipRow .filterChip:focus-visible {
@@ -121,9 +114,7 @@
 .filterChipClear:active { translate: none; }
 
 @media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
-  .filterChipRow { --map-filter-clear-width: 44px; }
   .filterChipRow .filterChip { min-height: 44px; }
-  .filterChipClear { height: 44px; }
 }
 
 @media (max-width: 767.98px) {
@@ -164,7 +155,7 @@
   max-height: 70vh;
   padding: 12px;
   /* Paper keeps its scale as the panel grows; tape is reserved for controls. */
-  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / 768px auto repeat;
+  background: var(--et-map-filter-paper);
   background-blend-mode: multiply;
   border: 0;
   box-shadow: none;
@@ -243,7 +234,7 @@
 }
 .pickerItemActive {
   /* Small strip again: the sheet around it carries the large cut. */
-  --et-tape-slice: 9 13 9 17 fill;
+  --et-tape-slice: var(--et-phone-tape-slice, 9 13 9 17 fill);
   --et-tape-width: 2px 3px 2px 4px;
   background: none;
   border-style: solid;
@@ -298,7 +289,7 @@
 }
 @media (min-width: 1024px) {
   /* 40px Klebestreifen und Burger liegen beide mittig auf y=36px. */
-  .filterChipRow { padding: 16px 8px 4px; }
+  .filterChipRow { padding-top: 16px; }
   /* On the rail the panel itself carries the paper. */
   .listHeader { background: transparent; }
 }
@@ -312,10 +303,21 @@
   .pickerSheetInline { margin: 8px; padding: 0; }
   .pickerSheetInline .pickerList { grid-template-columns: minmax(0, 1fr); max-height: calc(100dvh - 144px); }
 }
-/* Keep full labels on one rail; narrow panels scroll instead of truncating. */
-@container (max-width: 374px) {
-  .filterChipRow { --map-filter-chip-padding: 5px; padding-inline: 4px; }
+@container (max-width: 375px) {
+  .filterChipRow {
+    --map-filter-chip-padding: 5px;
+    --map-filter-label-end: 2px;
+    gap: 2px;
+    padding-inline: 4px;
+  }
   .filterChipRow .filterChip { letter-spacing: 0; }
+}
+@container (max-width: 340px) {
+  .filterChipRow {
+    --map-filter-chip-padding: 4px;
+    --map-filter-label-end: 1px;
+    padding-inline: 3px;
+  }
 }
 @media (max-width: 374px) { .pickerItemLabel { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) {
@@ -323,3 +325,5 @@
   .filterChipRow .filterChip,
   .pickerItem { transition: none; }
 }
+
+.pickerDescription { margin: 0; padding: 4px 16px 8px; font-size: 14px; }

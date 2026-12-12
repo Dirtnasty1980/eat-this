@@ -8,6 +8,7 @@
    MapCanvas mit maplibre-gl erst im Lazy-Chunk kommt. */
 export const MAP_PITCH = 0;
 export const MAP_BEARING = 0;
+export const SPOT_ZOOM = 14;
 export const BERLIN_VIEW = {
   longitude: 13.405,
   latitude: 52.52,

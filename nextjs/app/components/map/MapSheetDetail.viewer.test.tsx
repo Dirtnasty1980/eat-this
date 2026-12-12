@@ -31,9 +31,9 @@ afterEach(cleanup);
 
 describe('map detail viewer boundary', () => {
   for (const phase of ['open', 'closing']) {
-    it.each(['owner:pending', 'other:ready', 'guest'])(`discards a ${phase} private zoom when viewer becomes %s`, viewerKey => {
+    it.each(['owner:pending', 'other:ready', 'guest'])(`discards a ${phase} private zoom when viewer becomes %s`, async viewerKey => {
       const page = render(<MapSheetDetail {...initial} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Open private zoom' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Open private zoom' }));
       if (phase === 'closing') fireEvent.click(screen.getByRole('button', { name: 'Start return flight' }));
       expect(screen.getByTestId('retained-private-image').textContent).toBe('/PRIVATE_ACCOUNT_IMAGE');
       page.rerender(<MapSheetDetail {...initial} viewerKey={viewerKey} mustEat={{ ...privateCard, image: undefined }} unlockedIds={new Set()} />);

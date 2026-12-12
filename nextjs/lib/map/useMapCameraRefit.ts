@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import type { MapRef } from 'react-map-gl/maplibre';
+import { useCallback, useEffect, useRef } from 'react';
+import type { DetailMap } from './useDetailMap';
 import type { MapRestaurant } from '@/lib/types';
 import { flyToSpots } from './cameraFit';
 import { isPhoneViewport } from './viewport';
@@ -14,7 +14,8 @@ const SEARCH_REFIT_DELAY_MS = 300;
 type Camera = ReturnType<typeof useMapCamera>;
 
 interface Args {
-  mapRef: RefObject<MapRef | null>;
+  run: DetailMap['run'];
+  navigationRef: DetailMap['navigationRef'];
   getFlyPaddingRef: Camera['getFlyPaddingRef'];
   initialCamera: Camera['initialCamera'];
   /** The spots the map draws under the current filters. */
@@ -28,7 +29,8 @@ interface Args {
 
 /** Moves the camera onto the result set whenever the filters or the search change it. */
 export function useMapCameraRefit({
-  mapRef,
+  run,
+  navigationRef,
   getFlyPaddingRef,
   initialCamera,
   displayedRestaurants,
@@ -39,9 +41,7 @@ export function useMapCameraRefit({
   /* Move the camera onto a match set. Shared by the structured-filter refit
      and the search refit below. */
   const fitCameraToSpots = useCallback(
-    (list: MapRestaurant[]) => {
-      const map = mapRef.current;
-      if (!map) return;
+    (list: MapRestaurant[]) => run(map => {
       /* Closing a phone detail expands the CSS container from the compact peek
          back to 100dvh. Resize synchronously before applying list padding;
          MapLibre's ResizeObserver otherwise updates one tick later and briefly
@@ -52,8 +52,8 @@ export function useMapCameraRefit({
       // middle stop, not those transient/fully covered DOM coordinates.
       const padding = getFlyPaddingRef.current(isPhoneViewport() ? 'mid' : undefined);
       flyToSpots(map, list, padding, { duration: 500 });
-    },
-    [mapRef, getFlyPaddingRef]
+    }),
+    [run, getFlyPaddingRef]
   );
 
   /* Refit the map whenever a structured filter narrows or widens the visible
@@ -83,9 +83,19 @@ export function useMapCameraRefit({
   useEffect(() => {
     if (detailOpen) return;
     if (filterKey === lastFittedFilterKeyRef.current) return;
-    lastFittedFilterKeyRef.current = filterKey;
-    fitCameraToSpots(displayedRestaurantsRef.current);
-  }, [filterKey, detailOpen, fitCameraToSpots]);
+    const fit = () => {
+      lastFittedFilterKeyRef.current = filterKey;
+      fitCameraToSpots(displayedRestaurantsRef.current);
+    };
+    if (navigationRef.current) {
+      fit();
+      return;
+    }
+    // The chips, list and pins already show the filter result. Before
+    // starting the street renderer, let consecutive chip taps settle.
+    const timer = window.setTimeout(fit, SEARCH_REFIT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [filterKey, detailOpen, fitCameraToSpots, navigationRef]);
 
   /* Search refit: pins get a DOM node only near the current camera, so a match
      far from the view would sit invisible next to a filled list.

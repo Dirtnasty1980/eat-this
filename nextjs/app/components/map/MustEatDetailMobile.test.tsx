@@ -303,7 +303,7 @@ describe('MustEatDetailMobile proximity states', () => {
       />
     );
 
-    const row = screen.getByRole('button', { name: 'Zum Spot: Test Spot' });
+    const row = screen.getByRole('button', { name: 'Bei Test Spot' });
     expect(row.textContent).toContain('Test Spot');
     fireEvent.click(row);
     expect(onViewRestaurant).toHaveBeenCalledOnce();

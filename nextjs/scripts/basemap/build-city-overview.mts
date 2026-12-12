@@ -1,13 +1,13 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
-import { OVERVIEW_GRID as grid, tileLatitude, tileLongitude } from '../../lib/map/cityOverview';
+import { OVERVIEW_GRID as grid, OPENING_GRID, tileLatitude, tileLongitude } from '../../lib/map/cityOverview';
 
 const tilePixels = grid.tileSize * 1.5;
 const origin = 'http://127.0.0.1';
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 try {
-  for (const theme of ['light', 'dark']) {
+  for (const theme of process.argv.includes('--dark') ? ['dark'] : ['light', 'dark']) {
     const page = await browser.newPage({
       viewport: { width: grid.columns * grid.tileSize, height: grid.rows * grid.tileSize },
       deviceScaleFactor: 1.5,
@@ -46,12 +46,28 @@ try {
       tileLatitude(grid.y + grid.rows / 2)] as [number, number] });
     if (failed.length || !features) throw Error('Incomplete basemap render: ' + failed.join(', '));
     const pixels = await page.locator('canvas').screenshot();
-    await sharp(pixels).resize({ width: 640 }).webp({ quality: 80 }).toFile(output + '/city.webp');
+    await sharp(pixels).resize({ width: 640 }).webp({ quality: 72, effort: 6 }).toFile(output + '/city.webp');
+    const opening = await sharp(pixels).extract({
+      left: (OPENING_GRID.x - grid.x) * tilePixels, top: (OPENING_GRID.y - grid.y) * tilePixels,
+      width: OPENING_GRID.size * tilePixels, height: OPENING_GRID.size * tilePixels,
+    }).resize(OPENING_GRID.size * grid.tileSize).png().toBuffer();
+    await sharp(opening).resize(1152).webp({ quality: 72, effort: 6 }).toFile(output + '/opening.webp');
+    // Phones only see the middle of the same plane. Keep its map scale and origin.
+    const phone = await sharp(opening).extract({ left: 448, top: 288, width: 640, height: 960 })
+      .resize(480).webp({ quality: 72, effort: 6 }).toBuffer();
+    // Extend the bottom with the same city pixels that sit under the opening.
+    const bottom = await sharp(output + '/city.webp').resize(1920, 1920)
+      .extract({ left: 720, top: 1320, width: 480, height: 144 }).png().toBuffer();
+    await sharp({ create: { width: 480, height: 864, channels: 3, background: '#fff' } })
+      .composite([{ input: phone, left: 0, top: 0 }, { input: bottom, left: 0, top: 720 }])
+      .webp({ quality: 78, effort: 6 }).toFile(output + '/opening-phone.webp');
+    await sharp(output + '/opening-phone.webp').extract({ left: 48, top: 84, width: 384, height: 576 })
+      .webp({ quality: 80, effort: 6 }).toFile(output + '/opening-compact.webp');
     for (let x = 0; x < grid.columns; x++) {
       for (let y = 0; y < grid.rows; y++) {
         const path = output + '/' + (grid.x + x) + '-' + (grid.y + y) + '.webp';
         await sharp(pixels).extract({ left: x * tilePixels, top: y * tilePixels, width: tilePixels, height: tilePixels })
-          .webp({ quality: 80 }).toFile(path);
+          .webp({ quality: 80, effort: 6 }).toFile(path);
       }
     }
     console.log(theme, grid.columns * grid.rows, 'tiles');

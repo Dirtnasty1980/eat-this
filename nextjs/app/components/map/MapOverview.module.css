@@ -1,0 +1,183 @@
+.overview, .opening { --map-art-scale: .84; }
+
+.overview {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  isolation: isolate;
+  --map-pin-zoom: .79;
+}
+
+.overview :global(.leaflet-marker-icon) > button {
+  position: absolute;
+  translate: -50% -100%;
+  padding: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .openingPlane > a:hover { z-index: 2; }
+}
+.openingPlane > a:focus-visible { z-index: 2; }
+
+.overview:global(.leaflet-container) {
+  background: transparent;
+  font-family: var(--et-font-body);
+  touch-action: none;
+}
+
+.station { display: flex; gap: 1px; }
+.station b {
+  display: grid;
+  place-content: center;
+  width: 10px;
+  height: 10px;
+  background: #0a5ca9;
+  color: white;
+  font: bold 8px/1 Arial, sans-serif;
+  border-radius: 2px;
+}
+:global(html[data-theme='dark']) .station b { outline: 1px solid #aeb8af; }
+.station b[data-line='S'] { background: #00713f; border-radius: 50%; }
+
+.detail { position: absolute; inset: 0; isolation: isolate; }
+
+/* Keep the full-height frame and controls stable. Only the WebGL surface
+   ends just behind the sheet's rounded corners. The grip removes this limit
+   before exposing more map. Landscape side panels use the full height. */
+@media (max-width: 599.98px), (min-width: 600px) and (max-width: 767.98px) and (height > 500px) {
+  [data-map-body][data-detail-kind='restaurant'] [data-map-frame]:not([data-following]) .detail {
+    height: min(100%, calc(max(var(--detail-map-peek), var(--map-canvas-height, 100lvh) / 2) + 12px));
+  }
+}
+
+.pending { visibility: hidden; }
+
+.notice {
+  position: absolute;
+  z-index: 4;
+  top: 72px;
+  left: 14px;
+  max-width: calc(100% - 28px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--et-ground);
+  color: var(--et-fg);
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.opening { position: absolute; inset: 0; overflow: hidden; background: var(--map-basemap-ground); }
+.openingPlane {
+  position: absolute;
+  --plane-size: 2560px;
+  --anchor-x: 50%;
+  --anchor-y: calc(50% + 45px - 14dvh);
+  left: calc(var(--anchor-x) - var(--plane-size) * var(--camera-x));
+  top: calc(var(--anchor-y) - var(--plane-size) * var(--camera-y));
+  width: var(--plane-size);
+  height: var(--plane-size);
+}
+.openingCity, .openingArt {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+.openingCity {
+  inset: 0;
+  background: url('/basemap/overview/light/city.webp?v=20261212b') center / 100% 100% no-repeat;
+}
+:global(html[data-theme='dark']) .openingCity {
+  background-image: url('/basemap/overview/dark/city.webp?v=20261212b');
+}
+@media (max-width: 550px) and (max-height: 900px) {
+  .openingPlane[data-phone-covered] .openingCity { display: none; }
+}
+.openingArt { top: 20%; left: 20%; width: 60%; height: 60%; }
+
+/* The bootstrap can restore a local preference before hydration updates the
+   image sources, for example on a first visit with an older saved theme. */
+:global(html[data-theme='dark']) .openingPlane[data-raster-theme='light'] .openingArt {
+  content: url('/basemap/overview/dark/opening.webp?v=20261212b');
+}
+:global(html:not([data-theme='dark'])) .openingPlane[data-raster-theme='dark'] .openingArt {
+  content: url('/basemap/overview/light/opening.webp?v=20261212b');
+}
+.openingPlane > a { position: absolute; translate: -50% -100%; text-decoration: none; }
+
+.creditDock {
+  position: absolute;
+  z-index: 1;
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 72px);
+  color: var(--et-fg);
+  font: 400 12px/16px var(--et-font-body);
+}
+.creditDock details { position: relative; }
+.creditDock summary {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  list-style: none;
+}
+.creditDock summary::-webkit-details-marker { display: none; }
+.creditDock summary span {
+  width: 12px;
+  height: 12px;
+  text-align: center;
+  border-radius: 50%;
+  color: var(--et-ground);
+  background: var(--et-fg);
+  font: bold 10px/12px Georgia, serif;
+}
+.creditDock details[open] {
+  min-height: 24px;
+  padding: 4px 8px 4px 24px;
+  border-radius: 12px;
+  box-sizing: border-box;
+  background: var(--et-ground);
+}
+.creditDock details[open] summary { position: absolute; top: 0; left: 0; }
+.creditDock a { color: inherit; text-decoration: none; }
+.creditDock :is(summary, a):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+@media (max-width: 767.98px) {
+  .creditDock { left: 8px; top: calc(var(--edge-top, 12px) + 10px); bottom: auto; }
+}
+@media (min-width: 1024px) {
+  .openingPlane { --plane-size: 3620px; --anchor-x: calc(50% - var(--map-desktop-panel-width) / 2); --anchor-y: calc(50% + 7.5px); }
+}
+@media (min-width: 1920px) { .openingPlane { --plane-size: 4305px; } }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
+  .openingPlane { --anchor-y: calc(50% + 23.5px); }
+}
+
+@media (max-width: 599px) {
+  .openingArt { top: 31.25%; left: 37.5%; width: 25%; height: 45%; }
+  :global(html[data-theme='dark']) .openingPlane[data-raster-theme='light'] .openingArt {
+    content: url('/basemap/overview/dark/opening-phone.webp?v=20261212b-2');
+  }
+  :global(html:not([data-theme='dark'])) .openingPlane[data-raster-theme='dark'] .openingArt {
+    content: url('/basemap/overview/light/opening-phone.webp?v=20261212b-2');
+  }
+}
+
+/* The compact artwork is the same geographic plane cropped to x=1024..1536,
+   y=912..1680. The city backing covers panning beyond the opening. */
+@media (max-width: 430px) and (max-height: 900px) {
+  .openingPlane[data-compact] .openingArt { left: 40%; top: 35.625%; width: 20%; height: 30%; }
+  :global(html[data-theme='dark']) .openingPlane[data-compact][data-raster-theme='light'] .openingArt {
+    content: url('/basemap/overview/dark/opening-compact.webp?v=20261212b');
+  }
+  :global(html:not([data-theme='dark'])) .openingPlane[data-compact][data-raster-theme='dark'] .openingArt {
+    content: url('/basemap/overview/light/opening-compact.webp?v=20261212b');
+  }
+}

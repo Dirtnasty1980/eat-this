@@ -1,13 +1,12 @@
 'use client';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { preload } from 'react-dom';
 import type { RefObject } from 'react';
 import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/maplibre';
 import type { MapRestaurant } from '@/lib/types';
 import type { UserLocation } from '@/lib/map';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 import MapCanvas from './MapCanvas';
-import RestaurantMarker, { SPOT_MARKER } from './RestaurantMarker';
+import RestaurantMarker from './RestaurantMarker';
 import UserLocationMarker from './UserLocationMarker';
 import TransitLayer from './TransitLayer';
 
@@ -64,8 +63,11 @@ const pinZoomScale = (zoom: number) => {
    the client, instead of blocking hydration of the SSR'd list/sheet. */
 interface MapCanvasLayerProps {
   mapRef: RefObject<MapRef | null>;
+  onReady?: () => void;
+  onUnavailable?: (error: Error) => void;
   getInitialCamera: () => InitialCamera | null;
   onMapClick: () => void;
+  onUserMoveStart?: () => void;
   onMoveEnd: (e: ViewStateChangeEvent) => void;
   displayedRestaurants: MapRestaurant[];
   selectedRestaurant: MapRestaurant | null;
@@ -80,8 +82,11 @@ interface MapCanvasLayerProps {
 
 export default function MapCanvasLayer({
   mapRef,
+  onReady,
+  onUnavailable,
   getInitialCamera,
   onMapClick,
+  onUserMoveStart,
   onMoveEnd,
   displayedRestaurants,
   selectedRestaurant,
@@ -89,9 +94,6 @@ export default function MapCanvasLayer({
   focusedRestaurantId,
   location,
 }: MapCanvasLayerProps) {
-  // Download the shared pin artwork while the worker prepares the tiles.
-  if (displayedRestaurants.length) preload(SPOT_MARKER, { as: 'image' });
-
   /* `painted` gates the markers, `entering` only decides whether they arrive
      with motion — they are separate because the fallback path should still
      reveal the pins even when the basemap never reported in. */
@@ -207,8 +209,12 @@ export default function MapCanvasLayer({
     <MapCanvas
       ref={mapRef}
       getInitialCamera={getInitialCamera}
+      openingSpot={!!selectedRestaurant}
       onMapClick={onMapClick}
+      onUserMoveStart={onUserMoveStart}
       onMoveEnd={onMoveEnd}
+      onReady={onReady}
+      onUnavailable={onUnavailable}
       onFirstPaint={reveal}
     >
       {/* Die U- und S-Bahnhöfe. Immer an, nicht erst bei offener

@@ -24,7 +24,7 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
       a: 'Nein. Es reicht, wenn du vor Ort bist. Was du am Ende bestellst, entscheidest natürlich du. Aber wir hätten da eine Empfehlung.',
     },
     {
-      q: 'Was kostet der Spaß?',
+      q: 'Was kostet Eat This?',
       a: 'Zahlen musst du nur, wenn du Karten direkt aufdecken möchtest. Dafür gibt es Booster Packs: Ein Kategorie-Pack kostet 2,99 €, All Berlin kostet 9,99 € und enthält auch alle zukünftigen Must Eats. Einmal zahlen, kein Abo.',
     },
     {
@@ -34,10 +34,6 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
     {
       q: 'Was bringt’s, Freunde einzuladen?',
       a: 'Gutes Essen teilt man. Teil deinen Einladungslink und ihr bekommt beide ein zusätzliches Must Eat, sobald sich dein Freund neu anmeldet. Du kannst so bis zu 15 weitere Karten sammeln. Danach bekommen neu eingeladene Freunde weiterhin ihre Karte.',
-    },
-    {
-      q: 'Trackt ihr mich?',
-      a: 'Kein Werbetracking, kein Google Analytics und keine Bewegungsprofile. Wir zählen lediglich Seitenaufrufe, um zu verstehen, wie Eat This genutzt wird. Beim Aufdecken einer Karte prüft dein Gerät selbst, ob du vor Ort bist. Dein Standort wird dafür nicht an uns übertragen.',
     },
     {
       q: 'Kommen neue Must Eats dazu?',
@@ -66,7 +62,7 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
       a: 'No. Being there is enough. What you end up ordering is your call, of course. But we do have a recommendation.',
     },
     {
-      q: 'What’s the catch?',
+      q: 'How much does Eat This cost?',
       a: 'You only pay if you want to reveal cards right away. That’s what Booster Packs are for: a category pack is €2.99, All Berlin is €9.99 and includes every future Must Eat too. Pay once, no subscription.',
     },
     {
@@ -76,10 +72,6 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
     {
       q: 'What do I get for inviting friends?',
       a: 'Good food is for sharing. Share your invite link and you both get an extra Must Eat as soon as your friend signs up. You can collect up to 15 extra cards this way. After that, newly invited friends still get their card.',
-    },
-    {
-      q: 'Are you tracking me?',
-      a: 'No ad tracking, no Google Analytics and no movement profiles. We only count page views to understand how Eat This is used. When you reveal a card, your device checks for itself whether you’re there. Your location isn’t sent to us for that.',
     },
     {
       q: 'Are new Must Eats being added?',

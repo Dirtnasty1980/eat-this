@@ -11,7 +11,7 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ lang: locale, t: (key: string) => key }),
 }));
 vi.mock('@/lib/auth', () => ({ useLoginModal: () => ({ open: vi.fn() }) }));
-vi.mock('@/lib/map/useHeartCount', () => ({ useHeartCount: () => ({ count: 0 }) }));
+vi.mock('@/lib/map/useHeartCount', () => ({ useHeartCount: () => ({ count: 1200 }) }));
 vi.mock('./useSwipePager', () => ({ useSwipePager: vi.fn() }));
 vi.mock('../ShareButton', () => ({ default: () => null }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
@@ -54,6 +54,7 @@ function renderDetail() {
       userTier="anon"
       onClose={vi.fn()}
       onMustEatClick={vi.fn()}
+      onToggleFavorite={vi.fn()}
     />
   );
 }
@@ -63,10 +64,11 @@ afterEach(() => {
   locale = 'de';
 });
 
-describe('RestaurantDetail prose locale', () => {
+describe('RestaurantDetail locale', () => {
   it('renders the German base copy on /', () => {
     locale = 'de';
     renderDetail();
+    expect(screen.getByRole('button', { name: 'Spot herzen · 1,2k Herzen' }).textContent).toContain('1,2k');
     expect(screen.getByText('Deutsche Beschreibung.')).toBeTruthy();
     expect(screen.getByText('„Deutscher Tipp.“')).toBeTruthy();
   });
@@ -74,6 +76,7 @@ describe('RestaurantDetail prose locale', () => {
   it('renders the English override on /en', () => {
     locale = 'en';
     renderDetail();
+    expect(screen.getByRole('button', { name: 'Heart this spot · 1.2k hearts' }).textContent).toContain('1.2k');
     expect(screen.getByText('English description.')).toBeTruthy();
     expect(screen.getByText('„English tip.“')).toBeTruthy();
     expect(screen.queryByText('Deutsche Beschreibung.')).toBeNull();

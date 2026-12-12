@@ -345,10 +345,6 @@ export default function RestaurantGalleryLightbox({
   onClose,
   restaurantName,
 }: Props) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
-
   return createPortal(
     <AnimatePresence>
       {startIndex !== null && images[startIndex] && (

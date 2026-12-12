@@ -12,14 +12,14 @@ test('rotated Must Eat keeps card and restaurant visible',async({page})=>{
  const box=await card.boundingBox();
  expect(box?.height).toBeLessThan(300);
  expect(box?.height).toBeGreaterThan(100);
- await expect(page.getByRole('button',{name:'Zum Spot: Slice Society',exact:true})).toBeInViewport();
+ await expect(page.getByRole('button',{name:'Im Restaurant Slice Society',exact:true})).toBeInViewport();
  await expect.poll(()=>card.locator('img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
  await expect.poll(()=>card.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length)).toBe(0);
  await page.screenshot({path:'/tmp/eat-this-landscape-detail-after.png'});
  await detail.getByRole('button',{name:/^Nächstes Must Eat/}).click();
- await expect(page.getByRole('button',{name:/^Zum Spot: Hokey Pokey/})).toBeInViewport();
+ await expect(page.getByRole('button',{name:/^Im Restaurant Hokey Pokey/})).toBeInViewport();
  await page.setViewportSize({width:390,height:844});
- await expect(page.getByRole('button',{name:/^Zum Spot: Hokey Pokey/})).toBeInViewport();
+ await expect(page.getByRole('button',{name:/^Im Restaurant Hokey Pokey/})).toBeInViewport();
 });
 
 test('landscape map uses a side list and reachable menu',async({page})=>{

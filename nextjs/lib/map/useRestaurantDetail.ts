@@ -97,7 +97,10 @@ export function useCachedRestaurantDetail(slug: string | undefined): RestaurantM
 export function useRestaurantDetail(slug: string | undefined): {
   detail: RestaurantMapDetail | null;
   loading: boolean;
+  retry: () => void;
 } {
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt(n => n + 1);
   const [state, setState] = useState<{
     slug: string | undefined;
     detail: RestaurantMapDetail | null;
@@ -120,12 +123,12 @@ export function useRestaurantDetail(slug: string | undefined): {
       if (active) setState({ slug, detail, loading: false });
     });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, attempt]);
 
   // A reused sheet must never merge the previous spot's fields into a new spot,
   // including the render before the slug-change effect runs.
   if (state.slug !== slug) {
-    return { detail: slug ? (cache.get(slug) ?? null) : null, loading: !!slug && !cache.has(slug) };
+    return { retry, detail: slug ? (cache.get(slug) ?? null) : null, loading: !!slug && !cache.has(slug) };
   }
-  return { detail: state.detail, loading: state.loading };
+  return { retry, detail: state.detail, loading: state.loading };
 }

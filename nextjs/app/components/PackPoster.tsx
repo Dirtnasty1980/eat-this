@@ -24,6 +24,7 @@ const BOOSTER_STAGE: StageItem[] = [
 type Props = Omit<ComponentPropsWithoutRef<'section'>, 'title'> & {
   /** Guests see the Starter Pack, accounts the Booster Packs. */
   offer: 'starter' | 'booster';
+  compactArtwork?: boolean;
   kicker?: string;
   headline: string;
   /** The level the headline takes in the page around it. */
@@ -43,6 +44,7 @@ type Props = Omit<ComponentPropsWithoutRef<'section'>, 'title'> & {
  */
 export default function PackPoster({
   offer,
+  compactArtwork = false,
   kicker,
   headline,
   heading: Heading = 'h3',
@@ -64,7 +66,10 @@ export default function PackPoster({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={i}
-              src={item.src}
+              src={compactArtwork && offer === 'starter'
+                ? item.pack ? '/pics/map/starter-pack-450.webp' : '/pics/card-back-360.webp'
+                : item.src}
+              fetchPriority={compactArtwork ? 'low' : undefined}
               alt=""
               loading="lazy"
               className={styles.item}
