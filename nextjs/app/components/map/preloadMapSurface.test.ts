@@ -16,7 +16,7 @@ describe('preloadMapSurface', () => {
   });
 
   it('resolves rather than rejecting when the chunk fails to load', async () => {
-    vi.doMock('./MapCanvasLayer', () => {
+    vi.doMock('./MapOverview', () => {
       throw new Error('ChunkLoadError: Loading chunk failed');
     });
     const { preloadMapSurface } = await import('./preloadMapSurface');
@@ -25,7 +25,7 @@ describe('preloadMapSurface', () => {
   });
 
   it('drops the cached attempt after a failure so the next intent retries', async () => {
-    vi.doMock('./MapCanvasLayer', () => {
+    vi.doMock('./MapOverview', () => {
       throw new Error('ChunkLoadError: Loading chunk failed');
     });
     const { preloadMapSurface } = await import('./preloadMapSurface');
@@ -42,7 +42,7 @@ describe('preloadMapSurface', () => {
   });
 
   it('imports the chunk once when it succeeds', async () => {
-    vi.doMock('./MapCanvasLayer', () => ({ default: () => null }));
+    vi.doMock('./MapOverview', () => ({ default: () => null }));
     const { preloadMapSurface } = await import('./preloadMapSurface');
 
     const first = preloadMapSurface();

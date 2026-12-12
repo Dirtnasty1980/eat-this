@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { MapRestaurant, MapCategory, MapMustEat } from '@/lib/types';
 import { berlinNow, getOpenStatus } from './openingHours';
+import { buildCompletions } from './searchCompletions';
 import { PRICE_BUCKETS, matchesPriceBucket, priceBucketOf } from './priceBuckets';
 import { byMustEatsThenName, openFirst } from './listOrder';
 import { MUST_EATS_CATEGORY } from './mapFilterParams';
@@ -268,6 +269,17 @@ export function useMapFilters({
   /* Vorschläge fürs Suchfeld: was die Anfrage beim Abschicken in die Liste
      holen würde, also mit den Chips — wer einen Bezirk gewählt hat, sucht
      in diesem Bezirk (s. filterRestaurant). */
+  const getCompletions = useMemo(() => {
+    let complete: ReturnType<typeof buildCompletions> | undefined;
+    return () => (complete ??= buildCompletions(catalogue, mustEats));
+  }, [catalogue, mustEats]);
+
+  const suggestTerms = useCallback((query: string) => {
+    if (query.trim().length < 2) return [];
+    const eligible = catalogue.filter(r => matchesChips(r, { category, bezirk, price, openOnly }));
+    return getCompletions()(query, new Set(eligible.map(r => r._id)));
+  }, [getCompletions, catalogue, category, bezirk, price, openOnly]);
+
   const suggest = useCallback(
     (query: string) =>
       suggestSpots(catalogue, getSearchIndex(), query, {
@@ -282,6 +294,7 @@ export function useMapFilters({
     search,
     setSearch,
     suggest,
+    suggestTerms,
     bezirk,
     setBezirk,
     price,

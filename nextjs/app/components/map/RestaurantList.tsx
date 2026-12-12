@@ -1,4 +1,5 @@
 'use client';
+import { afterOpeningPaint } from './afterOpeningPaint';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { MapRestaurant, MapMustEat, OpenStatus } from '@/lib/types';
 import {
@@ -42,7 +43,6 @@ interface ItemProps {
    *  is the LCP candidate and must not be lazy. */
   priority?: boolean;
   fullPhotoLead: boolean;
-  onClick: (r: MapRestaurant) => void;
 }
 
 // `resolvePeek` returns a fresh object per render, so the memo comparison
@@ -53,7 +53,7 @@ function peekEqual(a: Peek, b: Peek): boolean {
 }
 
 const Item = memo(
-  function Item({ restaurant, peek, now, priority, fullPhotoLead, onClick }: ItemProps) {
+  function Item({ restaurant, peek, now, priority, fullPhotoLead }: ItemProps) {
     const { t, lang } = useTranslation();
     const loc = lang === 'de' ? 'de' : 'en';
     const statusLabels = {
@@ -87,7 +87,7 @@ const Item = memo(
     // Warm the on-demand detail fields once a card scrolls near the viewport —
     // by the time the user taps it, the story text is already cached and the
     // detail opens complete (no skeleton).
-    const cardRef = useRef<HTMLDivElement>(null);
+    const cardRef = useRef<HTMLButtonElement>(null);
     /* Preload photos ahead of the viewport.
        The first row has real sources in the server HTML. Other rows start
        with desktop-only sources, keeping offscreen sheet photos out of the
@@ -114,18 +114,17 @@ const Item = memo(
     useEffect(() => {
       const el = cardRef.current;
       if (!el || typeof IntersectionObserver === 'undefined') return;
-      const io = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            prefetchRestaurantDetail(restaurant.slug);
-            setDetailNear(true);
-            io.disconnect();
-          }
-        },
-        { rootMargin: '300px 0px' }
-      );
+      let cancel: (() => void) | undefined;
+      const io = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        io.disconnect();
+        cancel = afterOpeningPaint(() => {
+          prefetchRestaurantDetail(restaurant.slug);
+          setDetailNear(true);
+        });
+      }, { rootMargin: '300px 0px' });
       io.observe(el);
-      return () => io.disconnect();
+      return () => { cancel?.(); io.disconnect(); };
     }, [restaurant.slug]);
 
     /* Die Fotos lassen sich schon in der Liste durchwischen, wie im Detail
@@ -155,24 +154,15 @@ const Item = memo(
     });
 
     return (
-      /* Ein div mit Knopf-Rolle statt <button>: im Knopf liegt der
-         Foto-Streifen, und ein Scroll-Bereich gehört nicht in einen <button>.
-         Enter und Leertaste ersetzen, was der Knopf von selbst konnte. */
-      <div
+      <button
+        type="submit"
         ref={cardRef}
         role="button"
-        tabIndex={0}
         className={styles.rcard}
+        data-paper={!photos.length || undefined}
         onPointerEnter={loadMapSheetDetail}
         onPointerDown={loadMapSheetDetail}
         onFocus={loadMapSheetDetail}
-        onClick={() => onClick(restaurant)}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          onClick(restaurant);
-        }}
       >
         {/* Real <img> instead of a CSS background so the browser can natively
           lazy-load off-screen card photos (backgrounds always fetch eagerly). */}
@@ -211,8 +201,7 @@ const Item = memo(
                             ? 'eager'
                             : 'lazy'
                         }
-                        fetchPriority={priority && index === 0 ? 'high' : undefined}
-                        decoding={priority && index === 0 ? 'sync' : 'async'}
+                        decoding="async"
                         draggable={false}
                       />
                     </picture>
@@ -267,6 +256,7 @@ const Item = memo(
               }
               alt=""
               aria-hidden="true"
+              fetchPriority="low"
               loading="lazy"
               decoding="async"
               draggable={false}
@@ -286,7 +276,7 @@ const Item = memo(
             </p>
           )}
         </div>
-      </div>
+      </button>
     );
   },
   (prev, next) =>
@@ -294,7 +284,6 @@ const Item = memo(
     prev.now === next.now &&
     prev.priority === next.priority &&
     prev.fullPhotoLead === next.fullPhotoLead &&
-    prev.onClick === next.onClick &&
     peekEqual(prev.peek, next.peek)
 );
 
@@ -396,11 +385,12 @@ export default function RestaurantList({
       {rows.map((r, index) => (
         /* data-list-row: how MapSection finds a row again — closing a detail
              scrolls the list to the spot it was showing. */
-        <div key={r._id} className={styles.rcardSlot} data-list-row={r._id}>
+        <form key={r._id} className={styles.rcardSlot} data-list-row={r._id}
+          action={() => onSelect(r)}>
           <Item
             restaurant={r}
-            /* The first row peeks above the fold at the sheet's resting stop,
-               so it is the map page's LCP candidate and must not be lazy. */
+            /* The first row peeks above the resting sheet edge. Its photo
+               has real responsive sources in the opening HTML. */
             priority={index === 0}
             fullPhotoLead={fullPhotoLead}
             now={now}
@@ -408,9 +398,8 @@ export default function RestaurantList({
             // pre-revealed Must-Eat-IDs NICHT, daher prüft `resolvePeek` `revealedMustEatIds`
             // separat. Bei eingeloggten Nutzern ist `revealedMustEatIds` leer — harmloser No-op.
             peek={resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)}
-            onClick={onSelect}
           />
-        </div>
+        </form>
       ))}
       {/* Messpunkt, keine Zeile: kommt er in Sichtweite, rendert die Liste die
           nächsten Karten. */}

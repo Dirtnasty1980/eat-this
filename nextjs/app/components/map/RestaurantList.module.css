@@ -23,6 +23,8 @@
   position: relative;
   display: block;
   width: 100%;
+  padding: 0;
+  font: inherit;
   color: var(--et-fg);
   text-align: left;
   cursor: pointer;
@@ -218,3 +220,15 @@
   --et-label-bg: var(--et-ink);
   --et-wear: none;
 }
+
+.rcard[data-paper] {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px;
+  background: var(--et-ground);
+  border-block: 1px solid var(--et-quiet);
+}
+.rcard[data-paper]:has(.mustPeek) { padding-inline-end: 78px; }
+.rcard[data-paper] .rcardImg { display: none; }
+.rcard[data-paper] :is(.rcardBody, .openPill) { position: static; max-width: 100%; }

@@ -4,7 +4,6 @@ import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next-intl', () => ({ useLocale: () => 'de' }));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'de', t: (key: string) => key }) }));
 vi.mock('@/lib/map', () => ({
   abbreviateBezirk: (value: string | null) => value,

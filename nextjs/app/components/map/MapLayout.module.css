@@ -64,136 +64,6 @@
   z-index: 0;
 }
 
-.mapLoading {
-  position: absolute;
-  inset: 0;
-  background-color: var(--map-basemap-ground);
-  background-image: none;
-}
-
-/* Die Attribution muss lesbar bleiben (Gegenleistung für die freie Nutzung).
-   Die Compact-Klasse im Selektor hebt die Spezifität auf (0,3,0); mit (0,2,0)
-   gewänne MapLibres später geladenes Schwarz, und der Text zwischen den Links
-   stünde unsichtbar auf Ink. */
-.mapWrap :global(.maplibregl-ctrl-attrib),
-.mapWrap :global(.maplibregl-ctrl-attrib.maplibregl-compact) {
-  font-size: 10px;
-  background: var(--et-ground);
-  color: var(--et-muted);
-}
-
-.mapWrap :global(.maplibregl-ctrl-attrib a) {
-  color: var(--et-fg);
-}
-
-@media (max-width: 1023.98px) {
-  .mapWrap :global(.maplibregl-ctrl-bottom-left) {
-    left: 10px;
-  }
-}
-
-.mapWrap :global(.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)) {
-  background: rgba(255, 255, 255, 0.2);
-  border: 0;
-  box-shadow: none;
-  border-radius: 999px;
-  min-height: 12px;
-  min-width: 12px;
-  height: 12px;
-  width: 12px;
-  padding: 0;
-  opacity: 0.35;
-}
-
-.mapWrap
-  :global(
-    .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)
-      .maplibregl-ctrl-attrib-button
-  ) {
-  /* Sichtbar bleibt der 12-px-Punkt; die Tippfläche ist 24 px (WCAG 2.5.8)
-     und ragt gleichmäßig über ihn hinaus. */
-  box-sizing: border-box;
-  width: 24px;
-  height: 24px;
-  margin: -6px;
-  padding: 6px;
-  background-clip: content-box;
-  background-size: 7px 7px;
-  background-repeat: no-repeat;
-  background-position: center;
-}
-
-.mapWrap
-  :global(
-    .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show)
-      .maplibregl-ctrl-attrib-inner
-  ) {
-  display: none;
-}
-
-.mapWrap :global(.maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show) {
-  background: color-mix(in srgb, var(--et-ground) 94%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
-  border: 0;
-  border-radius: 999px;
-  padding: 0 10px 0 24px;
-  min-height: 20px;
-  min-width: 0;
-  height: 20px;
-  width: auto;
-  box-shadow: 0 4px 10px rgba(17, 24, 39, 0.14);
-  font-size: 10px;
-  line-height: 20px;
-  opacity: 1;
-  display: flex;
-  align-items: center;
-}
-
-.mapWrap
-  :global(
-    .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show
-      .maplibregl-ctrl-attrib-button
-  ) {
-  /* Sichtbar 20 px, Tippfläche 24 px wie beim zugeklappten Punkt. */
-  position: absolute;
-  left: -2px;
-  top: -2px;
-  transform: none;
-  box-sizing: border-box;
-  width: 24px;
-  height: 24px;
-  padding: 2px;
-  background-clip: content-box;
-  background-size: 10px 10px;
-  background-repeat: no-repeat;
-  background-position: center;
-}
-
-.mapWrap
-  :global(
-    .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show .maplibregl-ctrl-attrib-inner
-  ) {
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-@media (max-width: 1023.98px) {
-  .body[data-map-view='detail'] .mapWrap :global(.maplibregl-ctrl-bottom-left) {
-    display: none;
-  }
-}
-
-.mapWrap :global(.maplibregl-ctrl-attrib-button) {
-  box-shadow: none;
-  filter: none;
-  text-shadow: none;
-}
-
-.mapWrap :global(.maplibregl-ctrl-attrib-button:focus-visible) {
-  outline: 2px solid var(--map-action, #d9382a);
-  outline-offset: 2px;
-}
 
 @media (max-width: 767.98px) {
   .shell {
@@ -303,30 +173,12 @@
   .liveMapLayer {
     top: calc(-1 * var(--map-top-gap, 0px));
   }
-  /* The map credit stays (ODbL wants it on the map) and rides with the locate
-     button. */
-  .mapWrap :global(.maplibregl-ctrl-bottom-left) {
-    left: 14px;
-    top: var(--edge-top);
-    bottom: auto;
-    display: flex;
-    align-items: center;
-    height: 44px;
-  }
-  .mapWrap :global(.maplibregl-ctrl-bottom-left .maplibregl-ctrl) {
-    margin: 0;
-  }
   @supports (animation-timeline: scroll()) {
-    .mapWrap :global(.maplibregl-ctrl-bottom-left) {
+    .mapWrap [data-map-credit-dock] {
       animation: edgeRide linear both;
       animation-timeline: scroll(root block);
       animation-range: 0 var(--edge-ride);
     }
-  }
-  .body[data-map-view='detail'][data-detail-kind='restaurant']
-    .mapWrap
-    :global(.maplibregl-ctrl-bottom-left) {
-    display: flex;
   }
   .body[data-map-view='detail'][data-detail-kind='must-eat'] .mapWrap {
     visibility: hidden;
@@ -359,7 +211,6 @@
   }
 }
 
-:global(html[data-theme='dark']) .mapWrap :global(.maplibregl-ctrl-attrib-button) { filter: invert(1); }
 
 
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {

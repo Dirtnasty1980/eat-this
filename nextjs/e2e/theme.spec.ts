@@ -9,12 +9,12 @@ for (const en of [false, true]) {
     await menu.getByRole('button', { name: en ? 'Dark' : 'Dunkel', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await menu.getByRole('link', { name: 'Map', exact: true }).click();
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('[data-overview-map]')).toBeVisible();
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    const canvas = await page.locator('.maplibregl-canvas').elementHandle();
-    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    const canvas = await page.locator('[data-overview-map]').elementHandle();
+    await expect(page.locator('[data-overview-map]')).toBeVisible();
     await page.getByRole('button', { name: en ? 'Menu' : 'Menü', exact: true }).click();
     await menu.getByRole('button', { name: en ? 'Light' : 'Hell', exact: true }).click();
     await menu.getByRole('button', { name: en ? 'Close' : 'Schließen', exact: true }).click();

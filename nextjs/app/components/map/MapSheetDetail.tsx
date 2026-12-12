@@ -1,13 +1,16 @@
 'use client';
-import { type Ref } from 'react';
+import { useState, type Ref } from 'react';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import type { UserLocation, UserTier } from '@/lib/map';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
 import type { DetailOrigin } from '@/lib/map/phoneSheetSnaps';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import RestaurantDetail from './RestaurantDetail';
-import MustEatDetail from './MustEatDetail';
+import dynamic from 'next/dynamic';
 import styles from './MapSheetDetail.module.css';
+
+// The card and reveal animation are only needed for a Must Eat.
+const createMustEatDetail = () => dynamic(() => import('./MustEatDetail'));
 
 type CommonProps = {
   contentRef: Ref<HTMLDivElement | null>;
@@ -57,6 +60,7 @@ type RestaurantProps = CommonProps & {
 type Props = MustEatProps | RestaurantProps;
 
 export default function MapSheetDetail(props: Props) {
+  const [MustEatDetail] = useState(createMustEatDetail);
   return (
     <div
       ref={props.contentRef}

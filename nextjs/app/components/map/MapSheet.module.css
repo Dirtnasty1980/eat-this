@@ -30,6 +30,11 @@
   user-select: none;
 }
 
+.list[data-detail-kind='restaurant'] > .handle {
+  background: var(--et-list-paper);
+  background-blend-mode: multiply;
+}
+
 /* Der Griff: ein schmaler, glatter Balken in leisem Grau, kein gezeichneter
    Strich. Die Farbe kommt aus der Schrift, damit hell und dunkel mitgehen. Eine
    Farbe für Liste und Detail. */
@@ -54,6 +59,13 @@
   touch-action: pan-y pinch-zoom;
 }
 
+@media (min-width: 768px) {
+  .list[data-view='list'] {
+    background: var(--et-list-paper);
+    background-blend-mode: multiply;
+  }
+}
+
 /* ── Desktop: the rail ─────────────────────────────────────────────────── */
 @media (min-width: 1024px) {
   /* Over the map's right edge at its full width: hiding slides it out to the
@@ -72,11 +84,6 @@
 
   :global([data-map-body][data-panel-hidden='true']) .list {
     transform: translateX(100%);
-  }
-
-  /* The list lies on the hero's silver paper (globals.css). */
-  .list[data-view='list'] {
-    background: var(--et-list-paper);
   }
 
   .handle {
@@ -204,7 +211,8 @@
     content: '';
     display: block;
     height: calc(100dvh - 100svh);
-    background: var(--map-collage-paper, #fff);
+    background: var(--et-list-paper);
+    background-blend-mode: multiply;
   }
 
   /* The list sheet is see-through; its two parts carry the ink — the filter bar
@@ -218,7 +226,8 @@
   }
 
   .list[data-view='list'] .listScroll {
-    background: var(--et-list-paper-tile);
+    background: var(--et-list-paper);
+    background-blend-mode: multiply;
     isolation: isolate;
   }
 
@@ -253,7 +262,6 @@
     position: sticky;
     top: var(--map-strip, env(safe-area-inset-top, 0px));
     z-index: 8;
-    background: var(--map-collage-paper, #fff);
     border-top: 0;
     border-radius: 0;
   }
@@ -307,7 +315,8 @@
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
   .list[data-view]:is([data-view='list'], [data-detail-kind='restaurant']) {
     display: flex;
-    background: var(--et-ground);
+    background: var(--et-list-paper);
+    background-blend-mode: multiply;
     position: absolute;
     inset: 0 0 0 auto;
     width: min(42vw, 360px);
@@ -321,3 +330,11 @@
   .list[data-view]:is([data-view='list'], [data-detail-kind='restaurant']) .handle { display: none; }
   .list[data-view]:is([data-view='list'], [data-detail-kind='restaurant']) .listScroll { overflow-y: auto; max-height: none; min-height: 0; }
 }
+
+.detailError {
+  padding: 20px;
+  background: var(--et-ground);
+  color: var(--et-fg);
+}
+.detailError p { margin-block: 8px 16px; }
+.detailError button + button { margin-inline-start: 8px; }

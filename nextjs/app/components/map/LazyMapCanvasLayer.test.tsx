@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type MapCanvasLayer from './MapCanvasLayer';
 
 const preloadDetail = vi.hoisted(() => vi.fn());
+vi.mock('./MapOpening', () => ({ default: () => <div data-opening-map="" /> }));
 vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: preloadDetail }));
 
 const download = vi.hoisted(() => {
@@ -13,12 +14,12 @@ const download = vi.hoisted(() => {
   return { ready, finish, started: vi.fn() };
 });
 
-vi.mock('./MapCanvasLayer', async () => {
+vi.mock('./MapOverview', async () => {
   download.started();
   await download.ready;
   return {
-    default: ({ displayedRestaurants }: ComponentProps<typeof MapCanvasLayer>) => (
-      <div aria-label="map-canvas">{displayedRestaurants.map((r) => r.name).join(', ')}</div>
+    default: ({ displayedRestaurants, onTilesReady }: ComponentProps<typeof MapCanvasLayer> & { onTilesReady: () => void }) => (
+      <div ref={el => { if (el) onTilesReady(); }} aria-label="map-canvas">{displayedRestaurants.map((r) => r.name).join(', ')}</div>
     ),
   };
 });
@@ -34,7 +35,9 @@ describe('Map canvas download', () => {
   it('starts on mount and honours filter changes while the phone downloads the map', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     vi.useFakeTimers();
-    const props: ComponentProps<typeof MapCanvasLayer> = {
+    const props: ComponentProps<typeof LazyMapCanvasLayer> = {
+      detailMap: { navigationRef: { current: null }, afterGesture: { current: fn => fn() }, overviewCamera: { current: null }, requested: false, open: vi.fn(), ready: vi.fn(), run: vi.fn() },
+      locale: 'de',
       mapRef: { current: null },
       getInitialCamera: () => null,
       onMapClick: vi.fn(),
@@ -46,7 +49,7 @@ describe('Map canvas download', () => {
       location: null,
     };
     const { container, rerender } = render(<LazyMapCanvasLayer {...props} />);
-    expect(container.querySelector('[aria-hidden="true"]')).toBeTruthy();
+    expect(container.querySelector('[data-opening-map]')).toBeTruthy();
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(download.started).toHaveBeenCalledOnce();
     expect(preloadDetail).not.toHaveBeenCalled();
@@ -55,7 +58,7 @@ describe('Map canvas download', () => {
     rerender(<LazyMapCanvasLayer {...props} displayedRestaurants={[restaurant]} />);
     await act(async () => { download.finish(); await download.ready; });
     expect((await screen.findByLabelText('map-canvas')).textContent).toBe('Filtered spot');
-    expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(container.querySelector('[data-opening-map]')).toBeNull();
     expect(preloadDetail).not.toHaveBeenCalled();
   });
 });

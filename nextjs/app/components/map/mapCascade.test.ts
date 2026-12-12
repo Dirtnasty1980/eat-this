@@ -138,9 +138,9 @@ describe('MapControls cascade', () => {
 });
 
 describe('MapFilters cascade', () => {
-  it('keeps complete filter labels on one horizontally scrollable row', () => {
-    expect(effective(FILTERS, 'filterChipRow', 'flex-wrap')).toBe('nowrap');
-    expect(effective(FILTERS, 'filterChipRow', 'overflow-x')).toBe('auto');
+  it('wraps whole filter controls instead of cutting off the final control', () => {
+    expect(effective(FILTERS, 'filterChipRow', 'flex-wrap')).toBe('wrap');
+    expect(effective(FILTERS, 'filterChipRow', 'overflow-x')).toBeUndefined();
     expect(effective(FILTERS, 'filterChipLabel', 'white-space')).toBe('nowrap');
     expect(effective(FILTERS, 'filterChipLabel', 'text-overflow')).toBe('clip');
     expect(effective(FILTERS, 'filterChipLabel', 'overflow')).toBe('visible');

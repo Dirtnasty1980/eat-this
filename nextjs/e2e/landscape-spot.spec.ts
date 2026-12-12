@@ -3,7 +3,7 @@ test.setTimeout(90000);
 for(const width of [667,844]) test(`spot return preserves landscape map controls ${width}`,async({page})=>{
  await page.setViewportSize({width,height:390});
  await page.goto('/map',{waitUntil:'domcontentloaded'});
- await expect(page.locator('.maplibregl-marker').first()).toBeVisible({timeout:30000});
+ await expect(page.locator('[data-spot-pin]').first()).toBeVisible({timeout:30000});
  // Offene Spots stehen oben, nachts oft welche ohne Foto; geprüft wird der
  // erste Spot mit Foto. Die schmale Liste zeigt keine Fotos, darum die Kartendaten.
  const {restaurants}=await (await page.request.get('/api/map-data')).json() as {restaurants:{name:string;photo:string|null}[]};
@@ -16,8 +16,7 @@ for(const width of [667,844]) test(`spot return preserves landscape map controls
  const detail=page.locator('[data-detail-root="restaurant"]');
  await expect(detail).toBeVisible({timeout:45000});
  const hero=detail.locator('[data-detail-hero]');
- await expect.poll(()=>hero.evaluate(el=>{const bg=getComputedStyle(el).backgroundImage;return bg!=='none'})).toBe(true);
- await hero.evaluate(async el=>{const url=getComputedStyle(el).backgroundImage.slice(5,-2);const img=new Image();img.src=url;await img.decode();});
+ await expect.poll(()=>hero.locator('img').first().evaluate((img:HTMLImageElement)=>img.complete && img.naturalWidth>0)).toBe(true);
  await expect.poll(()=>hero.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length)).toBe(0);
  await page.screenshot({path:`/tmp/eat-this-spot-landscape-${width}.png`});
  const bounds=await hero.boundingBox();

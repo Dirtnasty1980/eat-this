@@ -228,7 +228,7 @@
   --et-on-solid: #fff;
   --map-collage-paper: var(--et-ground);
   --map-collage-ink: var(--et-fg);
-  --map-basemap-ground: #f4f4f4;
+  --map-basemap-ground: #eeeae3;
 }
 html[data-theme='dark'] {
   color-scheme: dark;
@@ -242,7 +242,7 @@ html[data-theme='dark'] {
   --et-link: #f29194;
   --et-solid: #fff;
   --et-on-solid: #15120e;
-  --map-basemap-ground: #0e0e0e;
+  --map-basemap-ground: #191816;
 }
 
 /* Vintage-Look (Entwurf, 21.10.2026): Papier wie auf den Must-Eat-Karten.
@@ -1263,31 +1263,39 @@ ol {
   --et-tape-fg: #000;
   --et-tape-active-fg: #fff;
   --et-tape-active-bg: #000;
-  --et-tape-img: url('/pics/tape/gaffer-2-white.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-2-black.webp');
-  --et-tape-slice: 9 13 9 17 fill;
+  --et-tape-img: var(--et-phone-gaffer-2-white, url('/pics/tape/gaffer-2-white.webp'));
+  --et-tape-active-img: var(--et-phone-gaffer-2-black, url('/pics/tape/gaffer-2-black.webp'));
+  --et-tape-slice: var(--et-phone-tape-slice, 9 13 9 17 fill);
   --et-tape-width: 2px 3px 2px 4px;
   /* Der Schatten hebt das Band von der Fläche ab und folgt den Rissen. */
   --et-tape-lift: drop-shadow(0 1px 1px rgb(21 18 14 / 0.2)) drop-shadow(0 2px 5px rgb(21 18 14 / 0.12));
-  /* Untergrund der Map-Liste im hellen Modus: weiß. */
-  --et-list-paper: #fff;
-  --et-list-paper-tile: #fff;
+  /* Filterauswahl, Liste und Spot-Detail teilen sich im Dunkelmodus das Papier. */
+  --et-map-filter-paper: var(--et-ground) url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / 768px auto repeat;
+  --et-list-paper: var(--et-ground);
 }
 html[data-theme='dark'] {
   --et-tape-fg: #fff;
   --et-tape-active-fg: #000;
   --et-tape-active-bg: #fff;
-  --et-tape-img: url('/pics/tape/gaffer-2-black.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-2-white.webp');
+  --et-tape-img: var(--et-phone-gaffer-2-black, url('/pics/tape/gaffer-2-black.webp'));
+  --et-tape-active-img: var(--et-phone-gaffer-2-white, url('/pics/tape/gaffer-2-white.webp'));
   --et-tape-lift: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)) drop-shadow(0 2px 5px rgb(0 0 0 / 0.35));
-  --et-list-paper:
-    linear-gradient(rgb(21 18 14 / 0.86), rgb(21 18 14 / 0.86)),
-    url('/pics/home/silver-hero/paper.webp') center / cover, #15120e;
-  --et-list-paper-tile:
-    linear-gradient(rgb(21 18 14 / 0.86), rgb(21 18 14 / 0.86)),
-    url('/pics/home/silver-hero/paper.webp') center top / 1024px auto repeat, #15120e;
+  --et-list-paper: var(--et-map-filter-paper);
 }
 
+/* The map's narrow strips use the same artwork at phone resolution.
+   Percentages preserve the original 639×180 image's torn edges at either size. */
+@media (max-width: 599px) and (max-resolution: 2dppx) {
+  html[data-active-page='map'] {
+    --et-phone-gaffer-2-white: url('/pics/map/gaffer-2-white-320.webp');
+    --et-phone-gaffer-2-black: url('/pics/map/gaffer-2-black-320.webp');
+    --et-phone-gaffer-2-label: url('/pics/map/gaffer-2-label-320.webp');
+    --et-phone-gaffer-2m-label: url('/pics/map/gaffer-2m-label-320.webp');
+    --et-phone-gaffer-2m-black: url('/pics/map/gaffer-2m-black-320.webp');
+    --et-phone-tape-slice: 5% 2.0344% 5% 2.6604% fill;
+    --et-phone-tape-slice-mirrored: 5% 2.6604% 5% 2.0344% fill;
+  }
+}
 /* Map menu follows the compact filter typography on a strip of tape. */
 .et-btn.et-btn-map-control {
   background: none;
@@ -1472,7 +1480,7 @@ html[data-theme='dark'] .et-btn-text {
 /* Name, Bezirk und Küche der Map-Spots auf Gewebeband:
    hell die weißeste Fassung mit Gewebe, dunkel schwarz. */
 .et-label-tape {
-  --et-tape-img: url('/pics/tape/gaffer-2-label.webp');
+  --et-tape-img: var(--et-phone-gaffer-2-label, url('/pics/tape/gaffer-2-label.webp'));
   padding-inline: 11px;
   background: none;
   border-style: solid;
@@ -1482,15 +1490,15 @@ html[data-theme='dark'] .et-btn-text {
 }
 .et-label-paper.et-label-tape {
   /* The name's piece mirrored: the straightest bottom edge of the sheet. */
-  --et-tape-img: url('/pics/tape/gaffer-2m-label.webp');
-  --et-tape-slice: 9 17 9 13 fill;
+  --et-tape-img: var(--et-phone-gaffer-2m-label, url('/pics/tape/gaffer-2m-label.webp'));
+  --et-tape-slice: var(--et-phone-tape-slice-mirrored, 9 17 9 13 fill);
   --et-tape-width: 2px 4px 2px 3px;
 }
 html[data-theme='dark'] .et-label-tape {
-  --et-tape-img: url('/pics/tape/gaffer-2-black.webp');
+  --et-tape-img: var(--et-phone-gaffer-2-black, url('/pics/tape/gaffer-2-black.webp'));
 }
 html[data-theme='dark'] .et-label-paper.et-label-tape {
-  --et-tape-img: url('/pics/tape/gaffer-2m-black.webp');
+  --et-tape-img: var(--et-phone-gaffer-2m-black, url('/pics/tape/gaffer-2m-black.webp'));
 }
 /* Bezirk · Küche: etwas höher, damit die Schrift nicht an den Riss stößt. */
 .et-label-paper.et-label-tape { padding-block: 8px 9px; }

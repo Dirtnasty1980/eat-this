@@ -224,21 +224,6 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
     configRef.current = { ...configRef.current, ...cfg };
   }, []);
 
-  // MapLibre mounts its controls asynchronously, usually after the first
-  // applyY; the last offset is re-applied when they appear.
-  const lastControlOffsetRef = useRef<number>(0);
-  const ctrlRetryTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const updateControls = useCallback((root: HTMLElement, offsetPx: number) => {
-    root
-      .querySelectorAll<HTMLElement>('.maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left')
-      .forEach((c) => {
-        c.style.bottom = `${offsetPx}px`;
-      });
-  }, []);
-
-  /* 'drag' writes only the element's transform (60×/s, must stay cheap); 'snap'
-     also writes --sheet-visible-px and re-offsets the MapLibre controls. */
   const sheetHRef = useRef<number>(0);
 
   /* iOS Safari fires touchmove faster than 60 Hz on some devices; one write per
@@ -290,44 +275,10 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
       sheetHRef.current = h;
       const visible = Math.max(0, h - px);
       el.style.setProperty('--sheet-visible-px', `${visible}px`);
-      const parent = el.parentElement;
-      if (parent) {
-        parent.style.setProperty('--sheet-visible-px', `${visible}px`);
-        /* Controls sit in the 100lvh map body; lift them past the URL-bar
-           overhang. */
-        const overhang = Math.max(0, parent.getBoundingClientRect().height - h);
-        const offset = visible + 10 + overhang;
-        lastControlOffsetRef.current = offset;
-        updateControls(parent, offset);
-        ctrlRetryTimers.current.forEach(clearTimeout);
-        ctrlRetryTimers.current = [
-          setTimeout(() => updateControls(parent, offset), 200),
-          setTimeout(() => updateControls(parent, offset), 800),
-        ];
-      }
+      el.parentElement?.style.setProperty('--sheet-visible-px', `${visible}px`);
     },
-    [updateControls]
+    []
   );
-
-  useEffect(() => {
-    const el = sheetNode.current;
-    const parent = el?.parentElement;
-    if (!parent) return;
-    const apply = () => {
-      let offset = lastControlOffsetRef.current;
-      if (!offset && el && isMobile() && !(configRef.current.inflow && usesNativeScroll())) {
-        const h = visibleViewportH();
-        const px = snapToPx(snapRef.current, h, configRef.current.peekVisiblePx);
-        const overhang = Math.max(0, parent.getBoundingClientRect().height - h);
-        offset = Math.max(0, h - px) + 10 + overhang;
-      }
-      if (offset) updateControls(parent, offset);
-    };
-    apply();
-    const observer = new MutationObserver(apply);
-    observer.observe(parent, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [updateControls]);
 
   // Callback ref: plain refs and effects race against the parent's loading gate
   // that defers mounting the sheet.
@@ -343,23 +294,10 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
         const visible = Math.max(0, h - px);
         el.style.setProperty('--sheet-y', `${px}px`);
         el.style.setProperty('--sheet-visible-px', `${visible}px`);
-        const parent = el.parentElement;
-        if (parent) {
-          parent.style.setProperty('--sheet-visible-px', `${visible}px`);
-          const overhang = Math.max(0, parent.getBoundingClientRect().height - h);
-          const offset = visible + 10 + overhang;
-          lastControlOffsetRef.current = offset;
-          updateControls(parent, offset);
-          // MapLibre may still be mounting its controls.
-          ctrlRetryTimers.current.forEach(clearTimeout);
-          ctrlRetryTimers.current = [
-            setTimeout(() => updateControls(parent, offset), 250),
-            setTimeout(() => updateControls(parent, offset), 1000),
-          ];
-        }
+        el.parentElement?.style.setProperty('--sheet-visible-px', `${visible}px`);
       }
     },
-    [updateControls]
+    []
   );
 
   useEffect(() => {

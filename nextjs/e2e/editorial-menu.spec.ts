@@ -100,6 +100,7 @@ for (const motion of ['reduce', 'no-preference'] as const) {
     expect(motionState.movedWord).toBe(false);
     expect(motionState.maxTravel).toBeLessThanOrEqual(motion === 'reduce' ? 0 : 24.1);
     await expect(page.locator('#burgerClose')).toBeFocused();
+    await expect(menu.locator('#openWithdrawal')).toHaveCSS('font-weight', '400');
     for (const href of [
       '/map',
       '/news',

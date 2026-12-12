@@ -1,6 +1,27 @@
 import { expect, test } from './test';
 import AxeBuilder from '@axe-core/playwright';
 
+test('spot cover loads before the detail response', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/restaurant-detail/bar-basta', async route => {
+    await pending;
+    await route.continue();
+  });
+  const cover = page.locator('[data-detail-hero] img').first();
+  let src: string;
+  try {
+    await page.goto('/map?r=bar-basta', { waitUntil: 'domcontentloaded' });
+    await expect(cover).toBeVisible();
+    await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    src = await cover.evaluate((img: HTMLImageElement) => img.currentSrc);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('button', { name: 'Bar Basta: Fotos 1/2' })).toBeVisible();
+  await expect(cover).toHaveJSProperty('currentSrc', src);
+});
+
 for (const locale of ['de', 'en'] as const) {
   for (const reduced of [false, true]) {
     test(`restaurant gallery filmstrip ${locale}, reduced motion ${reduced}`, async ({ page, isMobile }, info) => {

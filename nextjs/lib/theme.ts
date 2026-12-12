@@ -8,6 +8,17 @@ export function currentTheme(): Theme {
   return document.documentElement.getAttribute(ATTR) === 'dark' ? 'dark' : 'light';
 }
 
+// The map response uses this hint for its initial raster sources and preload.
+export function syncThemeHint(theme: Theme): void {
+  try {
+    const dark = document.cookie.split('; ').includes(THEME_KEY + '=dark');
+    if (dark !== (theme === 'dark')) {
+      document.cookie = THEME_KEY + '=dark; Path=/; SameSite=Lax; Max-Age=' +
+        (theme === 'dark' ? 31536000 : 0);
+    }
+  } catch {}
+}
+
 export function setTheme(theme: Theme): void {
   const html = document.documentElement;
   html.setAttribute(ATTR, theme);
@@ -15,6 +26,7 @@ export function setTheme(theme: Theme): void {
   // eben nur bis zum Neuladen.
   try {
     localStorage.setItem(THEME_KEY, theme);
+    syncThemeHint(theme);
   } catch {}
 }
 

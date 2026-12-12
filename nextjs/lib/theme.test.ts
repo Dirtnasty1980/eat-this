@@ -11,6 +11,7 @@ import {
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
   localStorage.clear();
+  document.cookie = THEME_KEY + '=; Path=/; Max-Age=0';
 });
 
 describe('shared theme', () => {
@@ -22,6 +23,7 @@ describe('shared theme', () => {
     setTheme('dark');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(localStorage.getItem(THEME_KEY)).toBe('dark');
+    expect(document.cookie).toContain(THEME_KEY + '=dark');
     expect(currentTheme()).toBe('dark');
   });
 
@@ -30,6 +32,7 @@ describe('shared theme', () => {
     setTheme('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(localStorage.getItem(THEME_KEY)).toBe('light');
+    expect(document.cookie).not.toContain(THEME_KEY + '=dark');
   });
 
   it('tells every toggle on the page when it changes', async () => {

@@ -56,7 +56,7 @@ for (const width of [667, 844]) {
     test.skip(info.project.name !== 'mobile', 'Explicit landscape phone viewport.');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/map');
-    await expect(page.locator('.maplibregl-marker').first()).toBeVisible();
+    await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
     await page.locator('[data-list-row] [role="button"]').first().click();
     await expect(page.locator('[data-detail-root="restaurant"]')).toBeVisible();
     await page.setViewportSize({ width, height: 390 });

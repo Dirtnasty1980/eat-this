@@ -41,7 +41,7 @@ export const mapRestaurantsQuery = `
     priceRange,
     lat,
     lng,
-    openingHours,
+    openingHours[] { days, hours },
     "photo": ${publishableRestaurantImageUrl('image', 'mapCard')},
     "mustEatCount": count(*[_type == "mustEat" && restaurantRef._ref == ^._id])
   }

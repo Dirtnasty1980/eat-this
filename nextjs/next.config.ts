@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import { randomUUID } from 'crypto';
 import path from 'path';
+import { readFileSync } from 'node:fs';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { withSentryConfig } from '@sentry/nextjs/config';
 
@@ -22,6 +23,10 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // A defined false lets production bundles remove the local emulator wiring.
   env: {
+    // Shared by the server renderer and the lazy map controller. Only the
+    // opening link embeds this icon, so the catalogue need not carry it again.
+    NEXT_PUBLIC_OPENING_PIN_IMAGE: 'data:image/webp;base64,' +
+      readFileSync(path.join(__dirname, 'public/pics/map/spot-marker-88.webp')).toString('base64'),
     NEXT_PUBLIC_FIREBASE_EMULATORS:
       process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === 'true' ? 'true' : 'false',
   },

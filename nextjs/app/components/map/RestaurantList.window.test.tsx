@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: vi.fn().mockResolvedValue({}) }));
-vi.mock('next-intl', () => ({ useLocale: () => 'de' }));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'de', t: (key: string) => key }) }));
 vi.mock('@/lib/map', () => ({
   abbreviateBezirk: (value: string | null) => value,
@@ -275,18 +274,13 @@ describe('RestaurantList card photos', () => {
 });
 
 describe('RestaurantList card', () => {
-  /* Die Karte ist ein div mit Knopf-Rolle, weil der Foto-Streifen in ihr
-     liegt — Tastatur und Klick müssen trotzdem gehen wie beim Knopf. */
-  it('opens the spot on click, Enter and Space', () => {
+  it('submits the selected spot from its native button', () => {
     const onSelect = vi.fn();
     render(list({ restaurants: spots(1), onSelect }));
     const card = screen.getByRole('button');
-
-    expect(card.getAttribute('tabindex')).toBe('0');
+    expect(card.tagName).toBe('BUTTON');
+    expect(card.getAttribute('type')).toBe('submit');
     fireEvent.click(card);
-    fireEvent.keyDown(card, { key: 'Enter' });
-    fireEvent.keyDown(card, { key: ' ' });
-    fireEvent.keyDown(card, { key: 'a' });
-    expect(onSelect).toHaveBeenCalledTimes(3);
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 });
