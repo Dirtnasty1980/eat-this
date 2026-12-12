@@ -18,7 +18,6 @@ export interface PickerItem {
 
 interface Props {
   title: string;
-  description?: string;
   items: PickerItem[];
   /** Currently selected value. `null` means the "Alle …" reset row is active. */
   selectedValue: string | null;
@@ -52,7 +51,6 @@ interface Props {
  */
 export default function MapFilterPickerSheet({
   title,
-  description,
   items,
   selectedValue,
   onSelect,
@@ -179,7 +177,6 @@ export default function MapFilterPickerSheet({
           <CloseIcon />
         </button>
       </div>
-      {description && <p className={styles.pickerDescription}>{description}</p>}
       <div className={styles.pickerList}>
         {allLabel !== undefined && (
           <button
