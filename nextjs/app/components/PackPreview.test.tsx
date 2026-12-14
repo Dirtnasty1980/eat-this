@@ -6,7 +6,7 @@ const data = vi.hoisted(() => ({
   mustEats: [] as MapMustEat[],
 }));
 const auth = vi.hoisted(() => ({ user: null as { uid: string } | null, loading: false }));
-vi.mock('@/lib/map/server-initial-map-data', () => ({ getInitialAnonMapData: async () => data }));
+vi.mock('@/lib/map/server-initial-map-data', () => ({ getPublicCards: async () => data }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => auth }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,

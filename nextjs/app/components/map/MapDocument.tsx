@@ -1,5 +1,5 @@
 'use client';
-import { lazy, Suspense, type ComponentProps } from 'react';
+import { Suspense, type ComponentProps } from 'react';
 import dynamic from 'next/dynamic';
 // These styles apply to the server-rendered opening, including when JavaScript
 // is disabled. The controller and its gesture handlers load independently.
@@ -14,17 +14,17 @@ import './MapControls.module.css';
 import './MapLayout.module.css';
 import './MapSheet.module.css';
 import type MapSection from '../MapSection';
-import { loadMapSection, preloadMapSurface } from './preloadMapSurface';
+import { preloadMapSurface } from './preloadMapSurface';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
-// Keep the server-rendered controls and native spot links on screen while the
-// browser prepares the controller. An input event also wakes a pending mount.
-const MapController = lazy(async () => {
+// A direct import lets Next hint the search controller at low priority in the
+// initial HTML. Keep execution behind first paint or the first interaction.
+const MapController = dynamic(async () => {
   if (typeof window !== 'undefined') {
     await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
     void preloadMapSurface();
   }
-  return loadMapSection();
+  return import('../MapSection');
 });
 
 // Only a validated spot URL needs street code on first paint. Rendering this

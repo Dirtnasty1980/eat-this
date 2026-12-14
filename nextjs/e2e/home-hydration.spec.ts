@@ -1,5 +1,28 @@
 import { expect, test } from './test';
 
+test('removes extension attributes from individual nodes and large batches before hydration', async ({ page }) => {
+  await page.route('**/*.js*', (route) => route.abort());
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const remaining = await page.evaluate(async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const counts = [];
+    for (const size of [1, 70]) {
+      for (let i = 0; i < size; i++) {
+        const node = document.createElement('span');
+        node.setAttribute('bis_skin_checked', '1');
+        node.appendChild(document.createElement('i')).setAttribute('bis_skin_checked', '1');
+        root.append(node);
+      }
+      await Promise.resolve();
+      counts.push(root.querySelectorAll('[bis_skin_checked]').length);
+    }
+    root.remove();
+    return counts;
+  });
+  expect(remaining).toEqual([0, 0]);
+});
+
 // Der Hero vom Server muss derselbe Knoten bleiben, bis React ihn übernommen
 // hat: nie doppelt im DOM, nie verschwunden, nie im Browser neu gebaut.
 const WATCH_HERO = () => {

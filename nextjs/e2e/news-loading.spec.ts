@@ -1,5 +1,17 @@
 import { expect, test } from './test';
 
+test('only prepares magazine covers for movement on hover devices', async ({ page }) => {
+  await page.goto('/news');
+  const covers = page.locator('[data-magazine-cover]');
+  await expect(covers.first()).toBeVisible();
+  const hover = await page.evaluate(() => matchMedia('(hover: hover)').matches);
+  const prepared = await covers.evaluateAll((nodes) =>
+    nodes.filter((node) => getComputedStyle(node).willChange.includes('translate')).length
+  );
+  if (hover) expect(prepared).toBeGreaterThan(0);
+  else expect(prepared).toBe(0);
+});
+
 for (const route of ['/news', '/en/news']) {
   test(`news loads without the homepage bundle: ${route}`, async ({ page }) => {
     const scripts: string[] = [];

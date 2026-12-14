@@ -11,7 +11,9 @@ export type InitialMustEatsData = Pick<InitialMapData, 'mustEats' | 'revealedMus
  * The home teaser shares useMapData but renders only its cards and their
  * embedded spot details. Map-only collections stay out of the HTML/RSC payload.
  */
-export function selectHomeInitialMapData(data: InitialMapData): InitialMapData {
+export function selectHomeInitialMapData(
+  data: InitialMustEatsData & Pick<InitialMapData, 'totalCount'>
+): InitialMapData {
   const revealedIds = new Set(data.revealedMustEatIds);
   const seenRestaurants = new Set<string>();
   const faceUp: MapMustEat[] = [];
@@ -45,7 +47,7 @@ export function selectHomeInitialMapData(data: InitialMapData): InitialMapData {
  * alphabetical spot list under the covered band is sorted where it is rendered
  * (MustEatsGallery).
  */
-export function selectMustEatsCatalog(data: InitialMapData): InitialMustEatsData {
+export function selectMustEatsCatalog(data: InitialMustEatsData): InitialMustEatsData {
   const faceUp = new Set(data.revealedMustEatIds);
 
   return {
