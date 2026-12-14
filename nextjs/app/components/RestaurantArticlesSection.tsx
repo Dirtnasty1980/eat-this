@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * Die Artikel, in denen dieser Spot vorkommt, als Hefte wie auf /news
- * (MagazineCover); ein Tipp schlägt das Heft auf (MagazineLink). Daneben
+ * (MagazineCover); ein Tipp schlägt das Heft auf (MagazineLink). Darunter
  * Rubrik, Datum und Titel.
  *
  * Die Reihenfolge kommt aus der Query: Je weniger Spots ein Artikel nennt,
@@ -43,7 +43,7 @@ export default function RestaurantArticlesSection({ articles, locale, classNames
                   date={a.date}
                   locale={locale}
                   cover={a.cover}
-                  sizes="(max-width: 767px) 130px, 200px"
+                  sizes="200px"
                   widths={[320, 480]}
                 />
               </span>

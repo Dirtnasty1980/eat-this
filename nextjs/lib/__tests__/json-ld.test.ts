@@ -52,6 +52,23 @@ describe('buildRestaurantJsonLd', () => {
       })
     );
 
+  it('links only active venues to the localized Eat This map', () => {
+    const map = (flags: Partial<Restaurant>, locale = 'de') => {
+      const graph = JSON.parse(buildRestaurantJsonLd({
+        restaurant: { ...baseRestaurant, ...flags },
+        locale,
+        slug: baseRestaurant.slug,
+        description: undefined,
+        districtsLabel: 'Bezirke',
+      }));
+      return graph['@graph'].find((n: { '@type': string }) => n['@type'] === 'Restaurant').hasMap;
+    };
+    expect(map({})).toBe('https://www.eatthisdot.com/map?r=boii-boii');
+    expect(map({}, 'en')).toBe('https://www.eatthisdot.com/en/map?r=boii-boii');
+    expect(map({ isClosed: true })).toBeUndefined();
+    expect(map({ isOpen: false })).toBeUndefined();
+  });
+
   it('outputs one dated specification per shift, except for closed venues', () => {
     const specialOpeningHours = [{ from: '2099-12-24', hours: '11:00–14:00, 17:30–00:00' }];
     const venue = (flags: Partial<Restaurant>) =>
