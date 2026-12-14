@@ -3,7 +3,7 @@ import { expect, test } from './test';
 for (const en of [false, true]) {
   const prefix = en ? '/en' : '';
   for (const motion of ['reduce', 'no-preference'] as const) {
-    test('pack transparency and guest withdrawal ' + (en ? 'en ' : 'de ') + motion, async ({ page }) => {
+    test('guest pack purchase button and withdrawal ' + (en ? 'en ' : 'de ') + motion, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: motion });
       const errors: string[] = [];
       page.on('pageerror', (err) => errors.push(err.message));
@@ -15,12 +15,7 @@ for (const en of [false, true]) {
         await route.fulfill({ json: { received: '2026-12-10T12:00:00.000Z', reference: 'TEST-42', mailed: true } });
       });
       await page.goto(prefix + '/pack/pizza');
-      await expect(page.getByText(en ? /cards? · \d+ free to view/ : /Karten? · \d+ frei sichtbar/).first()).toBeVisible();
       await expect(page.getByRole('button', { name: en ? 'Buy pack' : 'Pack kaufen', exact: true })).toBeEnabled();
-      await page.getByRole('button', { name: en ? 'Sign in to check overlap' : 'Anmelden und Karten vergleichen' }).first().click();
-      await expect(page.locator('[data-login-panel]')).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(page.locator('[data-login-panel]')).toBeHidden();
       await page.goto(prefix + '/agb');
       const links = page.locator('main a[href$="/widerruf"]');
       await expect(links).toHaveCount(2);

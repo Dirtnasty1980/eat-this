@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PackBuyButton from './PackBuyButton';
 
-vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: null }), useLoginModal: () => ({ open: vi.fn() }) }));
+const auth = vi.hoisted(() => ({ user: null as { uid: string } | null }));
+vi.mock('@/lib/auth', () => ({ useAuth: () => auth }));
 const ownership = vi.hoisted(() => ({ additional: 16, owned: new Set<string>() as Set<string> | null }));
 vi.mock('@/app/components/PackOwnership', () => ({ usePackOwnership: () => ({
   owned: ownership.owned, coverage: { 'category-breakfast': { total: 18, additional: ownership.additional } }, failed: false,
@@ -11,6 +12,7 @@ vi.mock('@/i18n/navigation', () => ({
   Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 afterEach(() => {
+  auth.user = null;
   ownership.owned = new Set();
   ownership.additional = 16;
 });
@@ -40,6 +42,15 @@ describe('PackBuyButton styling contract', () => {
 });
 
 describe('PackBuyButton ownership', () => {
+  it('only shows the purchase button to guests and personal counts to account holders', () => {
+    const guest = renderToStaticMarkup(<PackBuyButton {...props} />);
+    expect(guest.match(/<button/g)).toHaveLength(1);
+    expect(guest).not.toContain('<p');
+    expect(guest).toContain('>Kaufen</button>');
+    auth.user = { uid: 'member' };
+    expect(renderToStaticMarkup(<PackBuyButton {...props} />)).toContain('18 Karten · 16 neu für dich');
+    expect(renderToStaticMarkup(<PackBuyButton {...props} locale="en" />)).toContain('18 cards · 16 new for you');
+  });
   it.each(['category-breakfast', 'all-berlin'])('opens the map immediately for %s owners', (id) => {
     ownership.owned = new Set([id]);
     const html = renderToStaticMarkup(<PackBuyButton {...props} />);
