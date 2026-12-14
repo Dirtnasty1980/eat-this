@@ -18,7 +18,8 @@ import { useMapLocationFollow } from '@/lib/map/useMapLocationFollow';
 import { useMapListAnchor, useMapListReturn } from '@/lib/map/useMapListReturn';
 import { useMapAccount } from '@/lib/map/useMapAccount';
 import MapSectionBody from './map/MapSectionBody';
-import type { Theme } from '@/lib/theme';
+import { currentTheme, type Theme } from '@/lib/theme';
+import { COMPACT_OPENING_MEDIA, OPENING_GRID, overviewAsset } from '@/lib/map/cityOverview';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 import { unpackMapDocument, type MapDocumentData } from '@/lib/map/mapDocument';
 import { prefetchRestaurantDetail } from '@/lib/map/useRestaurantDetail';
@@ -46,6 +47,15 @@ import { useMapViewportVars } from '@/lib/map/useMapViewportVars';
 import { useMapWindowScrollKeeper } from '@/lib/map/useMapWindowScrollKeeper';
 import { useDesktopPanelHidden } from '@/lib/map/useDesktopPanelHidden';
 import { useMapCameraRefit } from '@/lib/map/useMapCameraRefit';
+
+// On a direct phone landing use the time between downloading this controller
+// and mounting Leaflet to fetch the centre of the server-rendered map.
+export function preloadOpeningTile() {
+  if (window.location.search || !window.matchMedia(COMPACT_OPENING_MEDIA).matches ||
+      !document.querySelector('[data-opening-plane][data-compact]')) return;
+  const tile = `${OPENING_GRID.x + 1}-${OPENING_GRID.y + 1}.webp`;
+  preload(overviewAsset(currentTheme(), tile), { as: 'image' });
+}
 
 interface Props {
   isActive?: boolean;
