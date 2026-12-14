@@ -17,6 +17,41 @@ beforeEach(() => { localStorage.clear(); firebase.auth.currentUser = user('A'); 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('account-bound reveal responses', () => {
+  it('distinguishes a network failure during token retrieval from a rejected login', async () => {
+    const getIdToken = vi.fn()
+      .mockRejectedValueOnce({ code: 'auth/network-request-failed' })
+      .mockRejectedValueOnce({ code: 'auth/user-disabled' });
+    firebase.auth.currentUser = { uid: 'A', getIdToken };
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const { result } = renderHook(() => useUnlockedMustEats('A'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await expect(result.current.unlock('card')).rejects.toMatchObject({ reason: 'network' });
+    await expect(result.current.unlock('card')).rejects.toMatchObject({ code: 'auth/user-disabled' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each(['per_minute', 'per_day', 'unavailable'])('reports %s without caching the card', async reason => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'rate_limited', reason }, { status: 429 })));
+    const { result } = renderHook(() => useUnlockedMustEats('A'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await expect(result.current.unlock('card')).rejects.toMatchObject({ reason });
+    expect(result.current.unlockedIds.size).toBe(0);
+  });
+
+  it('distinguishes an interrupted connection from unknown server errors', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('invalid', { status: 429 }))
+      .mockResolvedValueOnce(Response.json({ reason: 'per_day' }, { status: 500 })));
+    const { result } = renderHook(() => useUnlockedMustEats('A'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await expect(result.current.unlock('card')).rejects.toMatchObject({ reason: 'network' });
+    await expect(result.current.unlock('card')).resolves.toBeNull();
+    await expect(result.current.unlock('card')).resolves.toBeNull();
+    expect(result.current.unlockedIds.size).toBe(0);
+  });
+
   it('keeps a successful reveal when an older initial snapshot arrives later', async () => {
     const snapshot = deferred<{ docs: [] }>();
     vi.mocked(getDocs).mockReturnValueOnce(snapshot.promise as unknown as ReturnType<typeof getDocs>);

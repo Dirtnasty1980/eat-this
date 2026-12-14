@@ -11,13 +11,17 @@ const kinds = {
   en: { street: 'Street', district: 'District / neighbourhood', dish: 'Dish', term: 'Search term' },
 };
 
+type SpotSuggestion = { spot: MapRestaurant; name: string };
+
 export default function MapSearchSuggestions({
+  query,
   spots,
   terms,
   onTerm,
   locale,
   onPick,
 }: {
+  query: string;
   spots: MapRestaurant[];
   terms: SearchCompletion[];
   onTerm: (label: string) => void;
@@ -76,6 +80,17 @@ export default function MapSearchSuggestions({
     };
   }, []);
 
+  // Die Suche faltet „AERA“ zu „ara“. Ein ausgeschriebener Name steht vor
+  // solchen Begriffstreffern, in derselben Reihenfolge für Blick und Tastatur.
+  const typed = query.trim().toLowerCase();
+  const exact: SpotSuggestion[] = [];
+  const others: SpotSuggestion[] = [];
+  for (const spot of spots) {
+    const name = spotNameWithoutDistrict(spot.name, spot.district ?? spot.bezirk?.name);
+    const matches = name.toLowerCase() === typed || spot.name.toLowerCase() === typed;
+    (matches ? exact : others).push({ spot, name });
+  }
+
   return (
     <div
       ref={sheetRef}
@@ -94,28 +109,27 @@ export default function MapSearchSuggestions({
           role="list"
           aria-label={locale === 'en' ? 'Suggestions' : 'Vorschläge'}
         >
-          {terms.map(({ label, kind }) => (
-            <li key={kind + ':' + label}>
-              <button
-                type="button"
-                className={styles.mapSearchSuggestion}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onTerm(label)}
-              >
-                <span className={styles.mapSearchSuggestionName}>{label}</span>
-                <span className={styles.mapSearchSuggestionMeta}>{kinds[locale][kind]}</span>
-              </button>
-            </li>
-          ))}
-          {spots.map((r) => {
+          {[...exact, ...terms, ...others].map((row) => {
+            if ('label' in row) {
+              const { label, kind } = row;
+              return (
+                <li key={kind + ':' + label}>
+                  <button
+                    type="button"
+                    className={styles.mapSearchSuggestion}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onTerm(label)}
+                  >
+                    <span className={styles.mapSearchSuggestionName}>{label}</span>
+                    <span className={styles.mapSearchSuggestionMeta}>{kinds[locale][kind]}</span>
+                  </button>
+                </li>
+              );
+            }
+            const { spot: r, name } = row;
             const district = r.bezirk?.name ?? r.district ?? null;
             const cuisine = r.cuisineType ? localizedCuisine(r.cuisineType, locale) : null;
             const meta = [district, cuisine].filter(Boolean).join(' · ');
-            // Der Bezirk steht darunter schon: „AERA Charlottenburg" heißt hier
-            // nur „AERA" (viele Spots tragen ihn im Namen).
-            const name = district
-              ? spotNameWithoutDistrict(r.name, r.district ?? r.bezirk?.name)
-              : r.name;
             return (
               <li key={r._id}>
                 <button

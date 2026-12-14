@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { MapRestaurant, MapCategory, MapMustEat } from '@/lib/types';
 import { berlinNow, getOpenStatus } from './openingHours';
+import { useBerlinMinute } from './useBerlinMinute';
 import { buildCompletions } from './searchCompletions';
 import { PRICE_BUCKETS, matchesPriceBucket, priceBucketOf } from './priceBuckets';
 import { byMustEatsThenName, openFirst } from './listOrder';
@@ -45,7 +46,7 @@ interface MapChipState {
   bezirk: string | null;
   /** Eine Preisstufen-ID aus PRICE_BUCKETS, nicht der Preis selbst. */
   price: string | null;
-  openOnly: boolean;
+  openAt: Date | null;
 }
 
 /** A picker dimension, i.e. a chip whose value is chosen from a list. */
@@ -113,9 +114,9 @@ function matchesChips(r: MapRestaurant, s: MapChipState): boolean {
   }
   if (s.bezirk && districtOf(r) !== s.bezirk) return false;
   if (s.price && !matchesPriceBucket(r, s.price)) return false;
-  if (s.openOnly) {
+  if (s.openAt) {
     if (!r.openingHours) return false;
-    if (!getOpenStatus(r.openingHours).isOpen) return false;
+    if (!getOpenStatus(r.openingHours, s.openAt).isOpen) return false;
   }
   return true;
 }
@@ -136,6 +137,8 @@ export function useMapFilters({
   const [bezirk, setBezirk] = useState<string | null>(null);
   const [price, setPrice] = useState<string | null>(null);
   const [openOnly, setOpenOnly] = useState(false);
+  const openAt = useBerlinMinute(openOnly);
+  const chips = useMemo(() => ({ category, bezirk, price, openAt }), [category, bezirk, price, openAt]);
 
   /* Der ganze Katalog: Die Karte ist frei, es gibt nur eine Menge. */
   const catalogue = restaurants;
@@ -204,16 +207,16 @@ export function useMapFilters({
      sucht in diesem Bezirk. „pizza" in Neukölln zeigt Pizza in Neukölln. */
   const filterRestaurant = useCallback(
     (r: MapRestaurant): boolean =>
-      matchesQuery(r) && matchesChips(r, { category, bezirk, price, openOnly }),
-    [category, bezirk, price, openOnly, matchesQuery]
+      matchesQuery(r) && matchesChips(r, chips),
+    [chips, matchesQuery]
   );
 
   /* What every picker row would actually yield, counted against the OTHER
      chips, so a row never promises spots it does not have. The query counts
      too: a row that reads 12 under "pizza" has to yield 12 pizza spots. */
   const optionCounts = useMemo<MapOptionCounts>(
-    () => countOptions(catalogue, { category, bezirk, price, openOnly }, matchesQuery),
-    [catalogue, category, bezirk, price, openOnly, matchesQuery]
+    () => countOptions(catalogue, chips, matchesQuery),
+    [catalogue, chips, matchesQuery]
   );
 
   const nearestTo = useCallback(
@@ -276,16 +279,16 @@ export function useMapFilters({
 
   const suggestTerms = useCallback((query: string) => {
     if (query.trim().length < 2) return [];
-    const eligible = catalogue.filter(r => matchesChips(r, { category, bezirk, price, openOnly }));
+    const eligible = catalogue.filter(r => matchesChips(r, chips));
     return getCompletions()(query, new Set(eligible.map(r => r._id)));
-  }, [getCompletions, catalogue, category, bezirk, price, openOnly]);
+  }, [getCompletions, catalogue, chips]);
 
   const suggest = useCallback(
     (query: string) =>
       suggestSpots(catalogue, getSearchIndex(), query, {
-        keep: (r) => matchesChips(r, { category, bezirk, price, openOnly }),
+        keep: (r) => matchesChips(r, chips),
       }),
-    [catalogue, getSearchIndex, category, bezirk, price, openOnly]
+    [catalogue, getSearchIndex, chips]
   );
 
   return {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 
 import { LoginModalProvider, useLoginModal } from '../LoginModalContext';
-import { takePendingStarterCard } from '../pendingStarterCard';
+import { bindPendingStarterCard } from '../pendingStarterCard';
 
 const mount = () => renderHook(() => useLoginModal(), { wrapper: LoginModalProvider });
 
@@ -31,13 +31,11 @@ describe('LoginModalContext', () => {
     expect(result.current.intent).toEqual({ starterMustEatId: 'me-9' });
   });
 
-  /* Der zweite Träger neben der Continue-URL: Google meldet im selben Dokument
-     an, der Magic-Link nicht. Das Modal merkt sich die Karte selbst, nicht
-     jeder Auslöser. */
-  it('merkt sich die angetippte Karte für die Anmeldung per Google', () => {
+  it('hinterlässt nach Schließen ohne Anmeldung keine Karte für das nächste Konto', () => {
     const { result } = mount();
     act(() => result.current.open({ kind: 'card', mustEatId: 'me-7' }));
-    expect(takePendingStarterCard()).toBe('me-7');
+    act(() => result.current.close());
+    expect(bindPendingStarterCard('a')).toBeNull();
   });
 
   it('macht aus dem Herz die Absicht, den Spot zu herzen', () => {

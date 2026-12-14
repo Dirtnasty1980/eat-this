@@ -7,6 +7,7 @@ import { setRequestLocale } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { maskEmail } from '@/lib/maskEmail';
 import { retrieveVerifiedCheckoutSession, type CheckoutMode } from '@/lib/stripe-session';
+import { readCheckoutFulfillment } from '@/lib/stripe-fulfill';
 import CheckoutSuccessAnalytics from './CheckoutSuccessAnalytics';
 import styles from './success.module.css';
 
@@ -30,7 +31,7 @@ type CheckoutState =
       mode: CheckoutMode;
       email: string | null;
     }
-  | { kind: 'pending'; packLabel: string }
+  | { kind: 'pending' | 'processing' | 'refunded'; packLabel: string }
   | { kind: 'invalid' };
 
 interface CheckoutCopy {
@@ -43,7 +44,47 @@ interface CheckoutCopy {
   backHref: '/map' | '/packs';
 }
 
+const orderCopy = {
+  de: {
+    processing: {
+      eyebrow: 'Kauf in Bearbeitung',
+      headline: 'Einen Moment.',
+      body: 'Deine Zahlung ist eingegangen. Wir prüfen noch, ob dein Pack freigeschaltet wurde.',
+      check: 'Lade diese Seite später neu. Du musst nicht noch einmal bezahlen.',
+    },
+    refunded: {
+      eyebrow: 'Zahlung erstattet',
+      headline: 'Geld zurück.',
+      body: 'Diese Bestellung schaltet kein weiteres Pack frei.',
+      check: 'Deine anderen Käufe bleiben gültig.',
+    },
+  },
+  en: {
+    processing: {
+      eyebrow: 'Purchase processing',
+      headline: 'One moment.',
+      body: 'We received your payment. We’re checking whether your pack has been unlocked.',
+      check: 'Reload this page later. You don’t need to pay again.',
+    },
+    refunded: {
+      eyebrow: 'Payment refunded',
+      headline: 'Refund issued.',
+      body: 'This order does not unlock an additional pack.',
+      check: 'Your other purchases are unaffected.',
+    },
+  },
+};
+
 function getCheckoutCopy(locale: 'de' | 'en', checkout: CheckoutState): CheckoutCopy {
+  if (checkout.kind === 'refunded' || checkout.kind === 'processing') {
+    const de = locale === 'de';
+    return {
+      ...orderCopy[locale][checkout.kind],
+      packTag: `${checkout.packLabel} ${de ? 'Pack' : 'pack'}`,
+      backLabel: de ? 'Zurück zur Map' : 'Back to the map',
+      backHref: '/map',
+    };
+  }
   if (locale === 'de') {
     if (checkout.kind === 'paid') {
       return {
@@ -52,9 +93,9 @@ function getCheckoutCopy(locale: 'de' | 'en', checkout: CheckoutState): Checkout
         body:
           checkout.mode === 'guest'
             ? checkout.email
-              ? `Deine Zahlung ist bestätigt. Den Anmeldelink für dein Pack bekommst du per E-Mail an ${checkout.email}.`
-              : 'Deine Zahlung ist bestätigt. Den Anmeldelink für dein Pack bekommst du per E-Mail.'
-            : 'Deine Zahlung ist bestätigt. Die Karten erscheinen in deiner Sammlung, sobald dein Kauf verarbeitet wurde.',
+              ? `Wir haben den Anmeldelink für dein Pack an ${checkout.email} geschickt.`
+              : 'Wir haben dir den Anmeldelink für dein Pack per E-Mail geschickt.'
+            : 'Die Karten findest du in deiner Sammlung.',
         packTag: `${checkout.packLabel} Pack`,
         check:
           checkout.mode === 'guest'
@@ -93,9 +134,9 @@ function getCheckoutCopy(locale: 'de' | 'en', checkout: CheckoutState): Checkout
       body:
         checkout.mode === 'guest'
           ? checkout.email
-            ? `Your payment is confirmed. You will receive the sign-in link for your pack by email at ${checkout.email}.`
-            : 'Your payment is confirmed. You will receive the sign-in link for your pack by email.'
-          : 'Your payment is confirmed. The cards will appear in your collection once your purchase has been processed.',
+            ? `We sent the sign-in link for your pack to ${checkout.email}.`
+            : 'We emailed you the sign-in link for your pack.'
+          : 'The cards are in your collection.',
       packTag: `${checkout.packLabel} pack`,
       check:
         checkout.mode === 'guest'
@@ -150,8 +191,12 @@ export default async function CheckoutSuccessPage({
     const allowed = await checkRateLimit(rateLimitKey('checkout-result:ip', ip), 30, 60_000);
     if (allowed) {
       try {
-        const { session, pack, mode } = await retrieveVerifiedCheckoutSession(session_id);
-        if (session.payment_status === 'paid') {
+        const verified = await retrieveVerifiedCheckoutSession(session_id);
+        const { session, pack, mode } = verified;
+        const status = session.payment_status === 'paid'
+          ? await readCheckoutFulfillment(verified).catch(() => 'processing' as const)
+          : 'pending';
+        if (status === 'fulfilled') {
           checkout = {
             kind: 'paid',
             transactionId: session.id,
@@ -165,7 +210,7 @@ export default async function CheckoutSuccessPage({
                 : null,
           };
         } else {
-          checkout = { kind: 'pending', packLabel: pack.displayName };
+          checkout = { kind: status, packLabel: pack.displayName };
         }
       } catch {
         checkout = { kind: 'invalid' };

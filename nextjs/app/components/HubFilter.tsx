@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useHubFilter, type HubFilter as HubFilterState } from '@/lib/useHubFilter';
+import MapIntentLink from './MapIntentLink';
 import styles from './HubIssue.module.css';
 
 /**
@@ -91,6 +92,7 @@ export function HubFilterBar({
   allLabel,
   allStatus,
   groupLabel,
+  map,
 }: {
   facets: HubFacet[];
   /** Beschriftung des Zurücksetzen-Chips („Alle" / „All"). */
@@ -98,9 +100,17 @@ export function HubFilterBar({
   allStatus: string;
   /** aria-label der Chip-Gruppe. */
   groupLabel: string;
+  map?: { label: string } & ({ cat: string } | { bezirk: string });
 }) {
   const { active, select } = useContext(HubFilterContext);
   const current = facets.find((f) => f.slug === active) ?? null;
+  const mapParams = new URLSearchParams();
+  if (map) {
+    const cat = 'cat' in map ? map.cat : active;
+    const bezirk = 'bezirk' in map ? map.bezirk : active;
+    if (cat) mapParams.set('cat', cat);
+    if (bezirk) mapParams.set('bezirk', bezirk);
+  }
   const bar = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const [away, setAway] = useState(false);
@@ -142,7 +152,7 @@ export function HubFilterBar({
       <p className={styles.filterStatus} role="status">
         {current ? current.status : allStatus}
       </p>
-      <div className={styles.filterBar} ref={bar}>
+      <div className={map ? `${styles.filterBar} ${styles.filterWithMap}` : styles.filterBar} ref={bar}>
         <div className={styles.filterRail} ref={rail} role="group" aria-label={groupLabel}>
           <button
             type="button"
@@ -164,6 +174,11 @@ export function HubFilterBar({
             </button>
           ))}
         </div>
+        {map && (
+          <MapIntentLink href={`/map?${mapParams}`} className="et-btn et-btn-sm">
+            {map.label}
+          </MapIntentLink>
+        )}
       </div>
       <button
         type="button"

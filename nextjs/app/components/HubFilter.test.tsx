@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import {
@@ -9,6 +10,10 @@ import {
   HubFilterProvider,
   type HubFacet,
 } from './HubFilter';
+
+vi.mock('./MapIntentLink', () => ({
+  default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+}));
 
 // jsdom kennt kein scrollIntoView — hier reine Kosmetik, der Filter selbst
 // hängt nicht daran.
@@ -165,6 +170,27 @@ describe('HubFilter', () => {
     expect(back().textContent).toBe('Filter');
     fireEvent.click(chip('Dinner'));
     expect(back().textContent).toBe('Filter · Dinner');
+  });
+
+  it('übernimmt nur gültige Zusatzfilter und entfernt sie beim Zurücksetzen', () => {
+    window.history.replaceState(null, '', '/bezirk/prenzlauer-berg?cat=coffee&open=1');
+    render(
+      <HubFilterProvider queryKey="cat" slugs={CATEGORIES.map(f => f.slug)}>
+        <HubFilterBar
+          facets={CATEGORIES}
+          allLabel="Alle"
+          allStatus="Alle Spots in Prenzlauer Berg"
+          groupLabel="Nach Kategorie filtern"
+          map={{ bezirk: 'prenzlauer-berg', label: 'Zur Map' }}
+        />
+      </HubFilterProvider>
+    );
+    const link = screen.getByRole('link', { name: 'Zur Map' });
+    expect(link.getAttribute('href')).toBe('/map?cat=coffee&bezirk=prenzlauer-berg');
+    fireEvent.click(chip('^Alle$'));
+    expect(link.getAttribute('href')).toBe('/map?bezirk=prenzlauer-berg');
+    fireEvent.click(chip('Pizza'));
+    expect(link.getAttribute('href')).toBe('/map?cat=pizza&bezirk=prenzlauer-berg');
   });
 
   it('schreibt den Query-Parameter, den die Seite vorgibt', () => {

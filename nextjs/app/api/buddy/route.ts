@@ -21,6 +21,7 @@ import {
 } from '@/lib/buddy/retrieval';
 import { clientIpFromXff } from '@/lib/clientIp';
 import { encodeBuddyEvent } from '@/lib/buddy/stream';
+import type { LatLng } from '@/lib/buddy/geo';
 import type { ChatMessage, Locale } from '@/lib/buddy/types';
 
 export const runtime = 'nodejs';
@@ -99,14 +100,14 @@ async function resolveViewer(
 }
 
 /**
- * Die geherzten Spots eines Kontos, als Slug-Liste. `users/{uid}/favorites` ist
+ * Die geherzten Spots eines Kontos. `users/{uid}/favorites` ist
  * die Quelle (dieselbe wie die Karte), gelesen mit dem Admin-SDK; die uid
  * stammt aus dem verifizierten Token, nie aus dem Body.
  *
- * Einträge ohne `slug` fallen still raus, statt die Liste zu kippen. Ein Fehler
- * beim Lesen heißt „keine Merkliste", nicht „Chat kaputt".
+ * Einträge ohne `slug` fallen still raus. Bei Lesefehlern in Firestore oder
+ * Sanity signalisiert null, dass der Inhalt der Merkliste unbekannt ist.
  */
-async function savedSpotSlugs(uid: string): Promise<string[]> {
+async function savedSpots(uid: string, locale: Locale, geo?: LatLng) {
   try {
     const snap = await getAdminFirestore()
       .collection('users')
@@ -114,12 +115,13 @@ async function savedSpotSlugs(uid: string): Promise<string[]> {
       .collection('favorites')
       .limit(SAVED_SPOTS_LIMIT)
       .get();
-    return snap.docs
+    const slugs = snap.docs
       .map((d) => d.get('slug'))
       .filter((slug): slug is string => typeof slug === 'string' && slug.length > 0);
+    return await spotsBySlugs(slugs, locale, geo);
   } catch (error) {
     Sentry.captureException(error, { tags: { source: 'buddy-saved-spots' } });
-    return [];
+    return null;
   }
 }
 
@@ -194,7 +196,7 @@ export async function POST(request: Request) {
      beantworten kann. Die Slugs werden erst geholt, wenn Remy das Werkzeug
      tatsächlich ruft — die meisten Fragen brauchen es nie. */
   const listSavedSpots = viewer
-    ? async (locale: Locale) => spotsBySlugs(await savedSpotSlugs(viewer.uid), locale, parsed.geo)
+    ? (locale: Locale) => savedSpots(viewer.uid, locale, parsed.geo)
     : undefined;
   const llm = createAnthropicLlmClient();
   const encoder = new TextEncoder();

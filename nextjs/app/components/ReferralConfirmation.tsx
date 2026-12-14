@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { auth, getDb } from '@/lib/firebase/config';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useTranslation } from '@/lib/i18n';
-import { takePendingStarterCard } from '@/lib/auth/pendingStarterCard';
+import { bindPendingStarterCard, clearPendingStarterCard } from '@/lib/auth/pendingStarterCard';
 import { announceStarterPackGranted, settleArrival } from '@/lib/auth/signInArrival';
 import { trackEvent } from '@/lib/analytics';
 import { notify } from '@/lib/notice';
@@ -49,14 +49,17 @@ export default function ReferralConfirmation() {
       const { signal } = current;
       const flag = sessionFlag(sessionKey(user.uid));
       const starter = sessionFlag(starterKey(user.uid));
-      if (starter.seen) settleArrival(user.uid, false);
+      const mustEatId = bindPendingStarterCard(user.uid);
+      if (starter.seen) {
+        clearPendingStarterCard(user.uid);
+        settleArrival(user.uid, false);
+      }
       void (async () => {
         let granted = false;
         if (!starter.seen) {
           try {
             const idToken = await user.getIdToken();
             if (signal.aborted) return;
-            const mustEatId = takePendingStarterCard();
             const res = await fetch('/api/starter-pack', {
               method: 'POST',
               headers: {
@@ -68,7 +71,12 @@ export default function ReferralConfirmation() {
             });
             if (res.ok && !signal.aborted) {
               const outcome = await res.json();
-              starter.mark();
+              if (signal.aborted) return;
+              const alreadyClaimed = outcome?.granted === false && outcome.reason === 'already_claimed';
+              if (outcome?.granted === true || alreadyClaimed) {
+                starter.mark();
+                clearPendingStarterCard(user.uid);
+              }
               if (outcome?.granted === true) {
                 trackEvent('starter_pack_granted');
                 announceStarterPackGranted(
@@ -86,7 +94,7 @@ export default function ReferralConfirmation() {
           }
           if (!signal.aborted) settleArrival(user.uid, granted);
         }
-        if (!flag.seen && (await confirmReferral(() => user.getIdToken(), signal))) {
+        if (!signal.aborted && !flag.seen && (await confirmReferral(() => user.getIdToken(), signal))) {
           if (!signal.aborted) flag.mark();
         }
       })();

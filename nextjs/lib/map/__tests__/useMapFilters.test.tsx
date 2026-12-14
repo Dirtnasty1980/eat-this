@@ -27,6 +27,32 @@ function spot(partial: Partial<MapRestaurant>): MapRestaurant {
   } as MapRestaurant;
 }
 
+it('aktualisiert Filter, Trefferzahl und Vorschläge zur Berliner Schließzeit', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-14T14:59:30Z'));
+    const cafe = spot({
+      name: 'AKKURAT Café',
+      openingHours: [{ days: 'Mon-Fri', hours: '08:30-16:00' }],
+    });
+    const restaurants = [cafe];
+    const { result, unmount } = renderHook(() => useMapFilters({ restaurants, location: null }));
+    act(() => result.current.setOpenOnly(true));
+    expect(result.current.displayedRestaurants).toEqual([cafe]);
+    expect(result.current.suggest('akkurat')).toEqual([cafe]);
+    expect(result.current.optionCounts.withoutDimension.category).toBe(1);
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(result.current.displayedRestaurants).toEqual([]);
+    expect(result.current.suggest('akkurat')).toEqual([]);
+    expect(result.current.optionCounts.withoutDimension.category).toBe(0);
+    act(() => result.current.setOpenOnly(false));
+    expect(result.current.displayedRestaurants).toEqual([cafe]);
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('reads search-only fields on demand and reuses the index until the catalogue changes', () => {
   const readText = vi.fn(() => 'tortellini');
   const first = Object.defineProperty(spot({}), 'searchText', { get: readText });

@@ -100,6 +100,42 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+for (const english of [false, true]) {
+  test('explains reveal limits and network failures ' + (english ? 'EN' : 'DE'), async ({ page, context, request }, info) => {
+    await page.emulateMedia({ reducedMotion: english ? 'reduce' : 'no-preference' });
+    if (info.project.name === 'mobile') await page.setViewportSize({ width: 360, height: 740 });
+    const data = await (await request.get('/api/map-data')).json();
+    const card = (data.mustEats as MapMustEat[]).find(c => !data.revealedMustEatIds.includes(c._id))!;
+    const account = await createAccount(request);
+    await restoreAccount(context, account);
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: card.restaurant.lat, longitude: card.restaurant.lng });
+    await page.goto((english ? '/en' : '') + '/map?me=' + encodeURIComponent(card._id));
+    await expect(page.locator('#loginBtn')).toHaveText(english ? 'Profile' : 'Profil');
+    const detail = page.locator('[data-detail-root="must-eat"]');
+    const reveal = detail.locator('[data-reveal-ready]');
+    await expect(reveal).toBeVisible();
+
+    for (const [reason, de, en] of [
+      ['per_minute', 'Warte eine Minute', 'Try again in a minute'],
+      ['per_day', '24-Stunden-Limit', '24-hour limit'],
+      ['unavailable', 'Aufdecken gerade nicht möglich', 'Reveals are unavailable'],
+      ['network', 'Prüf deine Verbindung', 'Check your connection'],
+    ]) {
+      await page.route('**/api/must-eat-reveal', route => reason === 'network'
+        ? route.abort('internetdisconnected')
+        : route.fulfill({ status: 429, json: { error: 'rate_limited', reason } }), { times: 1 });
+      // With full motion the card continuously moves while in range.
+      if (english) await reveal.click();
+      else await reveal.press('Enter');
+      await expect(detail.getByRole('alert')).toContainText(english ? en : de);
+      await expect(reveal).toBeVisible();
+      await page.screenshot({ path: `/tmp/et-kartenfeedback-after-${info.project.name}-${english ? 'en' : 'de'}-${reason}.png` });
+    }
+    expect(await readDocument(request, `users/${account.localId}/unlockedMustEats/${card._id}`)).toBeNull();
+  });
+}
+
 test('signed-in account reveals a nearby card without a purchase and keeps it after reload', async ({ page, context, request }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const account = await createAccount(request);
@@ -131,38 +167,52 @@ test('signed-in account reveals a nearby card without a purchase and keeps it af
   await page.screenshot({ path: `/tmp/eat-this-account-reveal-${test.info().project.name}.png` });
 });
 
-test('email-link sign-in grants the promised starter card once', async ({ page, context, request, baseURL }) => {
-  await emulatorRoutes(context);
-  const data = await (await request.get('/api/map-data')).json();
-  const wanted = (data.mustEats as MapMustEat[]).find(c => !data.revealedMustEatIds.includes(c._id))!;
-  const email = `starter-${crypto.randomUUID()}@example.invalid`;
-  const oobCode = await emailSignInCode(request, email, baseURL);
-  await context.addInitScript(email => localStorage.setItem('emailForSignIn', email), email);
-  const granted = page.waitForResponse(r => r.url().endsWith('/api/starter-pack') && r.request().method() === 'POST');
-  await page.goto(`/?mode=signIn&oobCode=${encodeURIComponent(oobCode)}&apiKey=${clientApiKey()}&starter=${encodeURIComponent(wanted._id)}&e=untrusted@example.invalid`);
-  await expect(page.getByRole('dialog').getByText(email, { exact: true })).toBeVisible();
-  await expect(page.getByRole('dialog')).not.toContainText('untrusted@example.invalid');
-  await expect(page).not.toHaveURL(/oobCode=/);
-  await page.getByRole('dialog', { name: 'Anmeldung bei Eat This' }).getByRole('button', { name: 'Anmelden', exact: true }).click();
-  const grant = await granted;
-  expect(grant.status()).toBe(200);
-  const pack = await grant.json();
-  expect(pack.granted).toBe(true);
-  expect(pack.faceUpIds).toHaveLength(20);
-  expect(new Set(pack.faceUpIds).size).toBe(20);
-  expect(pack.faceUpIds[0]).toBe(wanted._id);
-  const accountList = await (await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-eat-this-quality/accounts:lookup', { headers: { Authorization: 'Bearer owner' }, data: { email: [email] } })).json();
-  const account = accountList.users.find((u: { email: string }) => u.email === email);
-  expect(account).toBeTruthy();
-  const stored = await readDocument(request, `users/${account.localId}/entitlements/starter`);
-  expect(stored?.mustEatIds?.arrayValue?.values?.map(v => v.stringValue)).toEqual(pack.faceUpIds);
-  // Revisit in a fresh tab: no session flag, so the listener really calls the
-  // endpoint again, and the entitlement's create guard must reject a re-grant.
-  const next = await context.newPage();
-  const repeated = next.waitForResponse(r => r.url().endsWith('/api/starter-pack'));
-  await next.goto('/restaurant/engelbecken');
-  expect((await repeated).status()).toBe(200);
-  expect(await (await repeated).json()).toMatchObject({ granted: false, reason: 'already_claimed' });
-  await expect(next.locator('#loginBtn')).toHaveText('Profil');
-  await next.close();
-});
+for (const retry of [false, true]) {
+  test(`email-link sign-in grants the promised starter card once${retry ? ' after a 503 and reload' : ''}`, async ({ page, context, request, baseURL }) => {
+    await emulatorRoutes(context);
+    const data = await (await request.get('/api/map-data')).json();
+    const wanted = (data.mustEats as MapMustEat[]).find(c => !data.revealedMustEatIds.includes(c._id))!;
+    const email = `starter-${crypto.randomUUID()}@example.invalid`;
+    const oobCode = await emailSignInCode(request, email, baseURL);
+    await context.addInitScript(email => localStorage.setItem('emailForSignIn', email), email);
+    if (retry) {
+      await page.route('**/api/starter-pack', route => route.fulfill({ status: 503 }), { times: 1 });
+    }
+    const waitForPack = () => page.waitForResponse(r => r.url().endsWith('/api/starter-pack') && r.request().method() === 'POST');
+    let granted = waitForPack();
+    await page.goto(`/?mode=signIn&oobCode=${encodeURIComponent(oobCode)}&apiKey=${clientApiKey()}&starter=${encodeURIComponent(wanted._id)}&e=untrusted@example.invalid`);
+    await expect(page.getByRole('dialog').getByText(email, { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).not.toContainText('untrusted@example.invalid');
+    await expect(page).not.toHaveURL(/oobCode=/);
+    await page.getByRole('dialog', { name: 'Anmeldung bei Eat This' }).getByRole('button', { name: 'Anmelden', exact: true }).click();
+    if (retry) {
+      const failed = await granted;
+      expect(failed.status()).toBe(503);
+      expect(failed.request().postDataJSON()).toEqual({ mustEatId: wanted._id });
+      await expect(page).toHaveURL(/\/profile(?:\?|$)/);
+      granted = waitForPack();
+      await page.reload();
+    }
+    const grant = await granted;
+    expect(grant.status()).toBe(200);
+    const pack = await grant.json();
+    expect(pack.granted).toBe(true);
+    expect(pack.faceUpIds).toHaveLength(20);
+    expect(new Set(pack.faceUpIds).size).toBe(20);
+    expect(pack.faceUpIds[0]).toBe(wanted._id);
+    const accountList = await (await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-eat-this-quality/accounts:lookup', { headers: { Authorization: 'Bearer owner' }, data: { email: [email] } })).json();
+    const account = accountList.users.find((u: { email: string }) => u.email === email);
+    expect(account).toBeTruthy();
+    const stored = await readDocument(request, `users/${account.localId}/entitlements/starter`);
+    expect(stored?.mustEatIds?.arrayValue?.values?.map(v => v.stringValue)).toEqual(pack.faceUpIds);
+    // Revisit in a fresh tab: no session flag, so the listener really calls the
+    // endpoint again, and the entitlement's create guard must reject a re-grant.
+    const next = await context.newPage();
+    const repeated = next.waitForResponse(r => r.url().endsWith('/api/starter-pack'));
+    await next.goto('/restaurant/engelbecken');
+    expect((await repeated).status()).toBe(200);
+    expect(await (await repeated).json()).toMatchObject({ granted: false, reason: 'already_claimed' });
+    await expect(next.locator('#loginBtn')).toHaveText('Profil');
+    await next.close();
+  });
+}

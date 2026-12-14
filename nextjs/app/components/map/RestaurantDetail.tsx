@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import { useRestaurantDetail, type RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
@@ -44,13 +43,13 @@ import RestaurantDetailArticles from './RestaurantDetailArticles';
 import PackPoster from '../PackPoster';
 import { trackEvent } from '@/lib/analytics';
 import {
-  berlinNow,
   localizeOpeningDays,
   localizeOpeningHours,
   slotCoversDay,
   withDash,
 } from '@/lib/map/openingHours';
 import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
+import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { UNLOCK_RADIUS_METERS } from './useMustEatDetailState';
 
 function MustEatMiniCard({
@@ -92,17 +91,6 @@ function MustEatMiniCard({
     </li>
   );
 }
-
-/* Die Uhr für den Öffnungs-Tag, auf die Minute. Auf dem Server null: die Map
-   wird vorgerendert, ein „Geöffnet" aus dem Build wäre bald falsch. Geht das
-   Detail per Tipp auf, steht der Tag dagegen schon im ersten Bild — aus einem
-   Effekt käme er einen Frame später in die Zeile gerutscht. */
-const subscribeMinute = (onChange: () => void) => {
-  const timer = window.setInterval(onChange, 60_000);
-  return () => window.clearInterval(timer);
-};
-const currentMinute = () => Math.floor(Date.now() / 60_000);
-const serverMinute = () => null;
 
 interface RestaurantDetailProps {
   restaurant: MapRestaurant;
@@ -199,14 +187,7 @@ export default function RestaurantDetail({
   }, [restaurant._id]);
 
   const hasHours = !!r.openingHours?.length;
-  const minute = useSyncExternalStore(subscribeMinute, currentMinute, serverMinute);
-  /* Heute in Berlin, für die Markierung in den Öffnungszeiten. Erst nach der
-     Hydrierung (minute ist auf dem Server null), und nur bei mehr als einer
-     Zeile: steht da nur „Täglich", gibt es nichts zu unterscheiden. */
-  const today =
-    minute !== null && (r.openingHours?.length ?? 0) > 1
-      ? berlinNow(new Date(minute * 60_000)).getDay()
-      : null;
+  const today = useBerlinMinute((r.openingHours?.length ?? 0) > 1)?.getDay() ?? null;
 
   const displayName = normalizeName(r.name);
   const galleryImages = useMemo<RestaurantGalleryImage[]>(() => {

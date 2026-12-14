@@ -49,6 +49,28 @@ describe('limitNotice', () => {
 });
 
 
+it('keeps cards from every search within one answer, once per slug and in first-seen order', async () => {
+  const response = (...lists: string[][]) => new Response(
+    lists.map((slugs) => JSON.stringify({
+      type: 'spots',
+      value: slugs.map((slug) => ({ slug })),
+    }) + '\n').join('') + '{"type":"done"}\n'
+  );
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(response(['pizza', 'bar'], ['bar', 'cafe'], []))
+    .mockResolvedValueOnce(response(['bar'])));
+  const { result } = renderHook(useBuddyChat);
+
+  await act(() => result.current.send('Pizza oder Bar?'));
+  await act(() => result.current.send('Und danach?'));
+
+  const answers = result.current.messages.filter((m) => m.role === 'assistant');
+  expect(answers.map((m) => m.spots?.map((s) => s.slug))).toEqual([
+    ['pizza', 'bar', 'cafe'],
+    ['bar'],
+  ]);
+});
+
 it('clears a saved conversation even when an answer is still arriving', async () => {
   const response = Promise.withResolvers<Response>();
   vi.stubGlobal('fetch', vi.fn(() => response.promise));

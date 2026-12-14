@@ -1,10 +1,8 @@
-// Welche Must-Eat-Karten ohne Konto offen liegen.
-//
-// Consumers: nextjs/app/api/map-data/route.ts,
-//            nextjs/lib/map/server-initial-map-data.ts,
-//            nextjs/lib/map/visible-restaurants.server.ts
-
 import type { MapMustEat } from '@/lib/types';
+
+export type PublicCardCandidate = Pick<MapMustEat, '_id' | 'previewCategory' | 'revealedForAnon'> & {
+  restaurant: { _id: string };
+};
 
 /**
  * Ten public cards: two for the catalog cover, eight for its gallery. One
@@ -15,10 +13,10 @@ import type { MapMustEat } from '@/lib/types';
  */
 export const REVEALED_TARGET = 10;
 
-export function composeRevealedMustEats(all: MapMustEat[]): Set<string> {
+export function composeRevealedMustEats(all: PublicCardCandidate[]): Set<string> {
   const out = new Set<string>();
   const usedRestaurants = new Set<string>();
-  const take = (m: MapMustEat) => {
+  const take = (m: PublicCardCandidate) => {
     if (out.size >= REVEALED_TARGET) return;
     if (usedRestaurants.has(m.restaurant._id)) return;
     usedRestaurants.add(m.restaurant._id);

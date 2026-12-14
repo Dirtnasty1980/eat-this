@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   captureException: vi.fn(),
   runBuddyTurn: vi.fn(),
+  spotsBySlugs: vi.fn(),
 }));
 
 vi.mock('@sentry/nextjs', () => ({
@@ -21,12 +22,19 @@ vi.mock('@/lib/buddy/orchestrator', () => ({
   createAnthropicLlmClient: () => ({ runTurn: () => ({}) }),
   runBuddyTurn: mocks.runBuddyTurn,
 }));
-vi.mock('@/lib/buddy/retrieval', () => ({ searchSpots: vi.fn(), searchArticles: vi.fn() }));
+vi.mock('@/lib/buddy/retrieval', () => ({
+  searchSpots: vi.fn(),
+  searchArticles: vi.fn(),
+  SAVED_SPOTS_LIMIT: 24,
+  spotsBySlugs: mocks.spotsBySlugs,
+}));
 const account = vi.hoisted(() => ({
   verifyIdToken: vi.fn(),
   resolveEntitlements: vi.fn(),
+  getAdminFirestore: vi.fn(),
 }));
 vi.mock('@/lib/firebase/admin', () => ({
+  getAdminFirestore: account.getAdminFirestore,
   getAdminAuth: () => ({ verifyIdToken: account.verifyIdToken }),
 }));
 vi.mock('@/lib/firebase/entitlements', () => ({
@@ -107,6 +115,49 @@ describe('POST /api/buddy', () => {
     const text = await res.text();
     expect(text).toContain('"type":"text"');
     expect(text).toContain('"type":"done"');
+  });
+
+  it('reports read failures separately from an empty saved list', async () => {
+    vi.mocked(checkWindowedRateLimit).mockResolvedValue({
+      allowed: true,
+      state: { minuteStart: 0, minuteCount: 1, dayStart: 0, dayCount: 1 },
+    });
+    account.verifyIdToken.mockResolvedValueOnce({
+      uid: 'u1',
+      email: 'user@example.com',
+      email_verified: true,
+    });
+    account.resolveEntitlements.mockResolvedValueOnce({ categorySlugs: new Set() });
+    const request = req({ sessionId: 's1', messages: [{ role: 'user', content: 'Map?' }] });
+    request.headers.set('authorization', 'Bearer tok');
+    await (await POST(request)).text();
+    const { listSavedSpots } = mocks.runBuddyTurn.mock.calls.at(-1)![1];
+    const get = vi.fn();
+    const db = {
+      collection: vi.fn().mockReturnThis(),
+      doc: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      get,
+    };
+    account.getAdminFirestore.mockReturnValue(db);
+    const firestoreError = new Error('Firestore unavailable');
+    get.mockRejectedValueOnce(firestoreError);
+    await expect(listSavedSpots('de')).resolves.toBeNull();
+    expect(mocks.spotsBySlugs).not.toHaveBeenCalled();
+
+    const sanityError = new Error('Sanity unavailable');
+    get.mockResolvedValueOnce({ docs: [{ get: () => 'bar-basta' }] });
+    mocks.spotsBySlugs.mockRejectedValueOnce(sanityError);
+    await expect(listSavedSpots('de')).resolves.toBeNull();
+    for (const error of [firestoreError, sanityError]) {
+      expect(mocks.captureException).toHaveBeenCalledWith(error, {
+        tags: { source: 'buddy-saved-spots' },
+      });
+    }
+
+    get.mockResolvedValueOnce({ docs: [] });
+    mocks.spotsBySlugs.mockResolvedValueOnce([]);
+    await expect(listSavedSpots('de')).resolves.toEqual([]);
   });
 
   it('derives owned packs from a verified token and passes none for guests', async () => {

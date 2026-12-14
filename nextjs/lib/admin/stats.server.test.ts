@@ -669,6 +669,23 @@ describe('summarizeAccounts', () => {
 });
 
 describe('summarizeDeck', () => {
+  it('zählt nur die tatsächlich ausgewählten öffentlichen Karten bei zu vielen Markierungen', () => {
+    const restaurants = Array.from({ length: 12 }, (_, i) => ({ _id: `r${i}` }));
+    const mustEats = restaurants.map((restaurant, i) => ({
+      _id: `m${i}`,
+      restaurant,
+      previewCategory: i < 8 ? `pack-${i}` : undefined,
+      revealedForAnon: true,
+    }));
+    expect(summarizeDeck({ restaurants, mustEats, categories: [] }).publicCards).toBe(10);
+  });
+
+  it('füllt fehlende Vorschauen mit höchstens einer Karte je Spot auf', () => {
+    const restaurant = { _id: 'r1' };
+    const mustEats = [{ _id: 'm1', restaurant }, { _id: 'm2', restaurant }];
+    expect(summarizeDeck({ restaurants: [restaurant], mustEats, categories: [] }).publicCards).toBe(1);
+  });
+
   it('zählt Karten je Kategorie und weiß, welches Pack käuflich ist', () => {
     const deck = summarizeDeck({
       restaurants: [
@@ -691,7 +708,7 @@ describe('summarizeDeck', () => {
 
     expect(deck).toMatchObject({
       cards: 2,
-      publicCards: 1,
+      publicCards: 2,
       spots: 4,
       freeCards: 10,
       starterCards: 20,

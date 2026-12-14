@@ -85,6 +85,8 @@ test('retries the vector source while keeping the open spot', async ({ page }) =
 
 for (const english of [false, true]) {
   test('search suggestions support keyboard navigation ' + (english ? 'EN' : 'DE'), async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: english ? 'reduce' : 'no-preference' });
+    if (test.info().project.name === 'mobile') await page.setViewportSize({ width: 360, height: 740 });
     await page.goto((english ? '/en' : '') + '/map');
     await page.getByRole('search').locator('label').click();
     const input = page.getByRole('searchbox');
@@ -109,6 +111,13 @@ for (const english of [false, true]) {
     // Tab can leave the suggestions using the browser's native focus order.
     await page.keyboard.press('Tab');
     await expect(sheet).toHaveCount(0);
+    await input.fill('AERA');
+    await expect(choices.first()).toContainText('AERA');
+    await expect(choices.nth(1)).toContainText('AERA');
+    await input.press('ArrowDown');
+    await expect(choices.first()).toBeFocused();
+    await page.screenshot({ path: `/tmp/et-kartenfeedback-after-${test.info().project.name}-${english ? 'en' : 'de'}-search.png` });
+    await page.keyboard.press('Escape');
     await input.fill('Brammibals');
     await expect(choices.first()).toBeVisible();
     await input.press('ArrowDown');

@@ -170,6 +170,7 @@ export default function MustEatsSection({ initialMapData, locale }: Props) {
         data-guest-only=""
         className={styles.close}
         offer="starter"
+        compactArtwork
         kicker={c.closeGuestKicker}
         headline={c.closeGuestTitle}
         heading="h2"
