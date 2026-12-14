@@ -9,23 +9,33 @@ type SpotField = keyof DocumentSpot;
 interface SpotColumns {
   fields: SpotField[];
   values: DocumentSpot[SpotField][][];
+  calendars: [row: number, hours: DocumentSpot['specialOpeningHours']][];
 }
 
 function compactSpots(rows: DocumentSpot[]): SpotColumns | DocumentSpot[] {
   if (!rows.length) return rows;
-  const fields = Object.keys(rows[0]) as SpotField[];
-  // A common Sanity projection has the same fields on every row. Preserve
-  // heterogeneous and optional-field records without padding or coercing them.
-  if (!rows.every(row => Object.keys(row).length === fields.length &&
-      fields.every(field => Object.hasOwn(row, field) && row[field] !== undefined))) return rows;
-  return { fields, values: fields.map(field => rows.map(row => row[field])) };
+  // Sanity omits the calendar on ordinary weeks. Send it only for affected
+  // rows so the rest of the catalogue still shares one set of field names.
+  const fields = Object.keys(rows[0]).filter(key => key !== 'specialOpeningHours') as SpotField[];
+  const calendars: SpotColumns['calendars'] = [];
+  for (const [index, row] of rows.entries()) {
+    const hasCalendar = Object.hasOwn(row, 'specialOpeningHours');
+    if (hasCalendar) calendars.push([index, row.specialOpeningHours]);
+    const count = Object.keys(row).length - Number(hasCalendar);
+    if (count !== fields.length || fields.some(key => !Object.hasOwn(row, key) || row[key] === undefined)) {
+      return rows;
+    }
+  }
+  return { fields, values: fields.map(field => rows.map(row => row[field])), calendars };
 }
 
 function readSpotRows(spots: SpotColumns | DocumentSpot[]): DocumentSpot[] {
   if (Array.isArray(spots)) return spots;
-  const { fields, values } = spots;
-  return values[0].map((_, row) =>
+  const { fields, values, calendars } = spots;
+  const rows = values[0].map((_, row) =>
     Object.fromEntries(fields.map((field, column) => [field, values[column][row]])) as DocumentSpot);
+  for (const [index, hours] of calendars) rows[index].specialOpeningHours = hours;
+  return rows;
 }
 
 export interface MapDocumentData extends Omit<InitialMapData, 'restaurants' | 'mustEats'> {
