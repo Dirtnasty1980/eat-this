@@ -34,3 +34,20 @@ it('keeps a common spot projection in order, including empty strings and repeate
   expect(Array.isArray(document.restaurants)).toBe(false);
   expect(unpackMapDocument(JSON.parse(JSON.stringify(document)))).toStrictEqual(data);
 });
+
+it.each([0, 2])('keeps columns with a calendar first appearing at row %i', index => {
+  const spot = { _id: 's', _createdAt: '', name: 'S', slug: 's', lat: 52.51, lng: 13.41,
+    mustEatCount: 0, searchText: 'S | Pizza' };
+  const restaurants: InitialMapData['restaurants'] = Array.from({ length: 6 }, (_, i) =>
+    ({ ...spot, _id: String(i) }));
+  restaurants[index].specialOpeningHours = [
+    { from: '2026-12-24', hours: '12:00–14:00, 17:30–20:00' },
+    { from: '2026-12-25', through: '2026-12-27', hours: 'closed' },
+  ];
+  restaurants[4].specialOpeningHours = [];
+  restaurants[5].specialOpeningHours = null;
+  const data = { restaurants, mustEats: [], categories: [], totalCount: 6, revealedMustEatIds: [] };
+  const document = packMapDocument(data);
+  expect(Array.isArray(document.restaurants)).toBe(false);
+  expect(unpackMapDocument(JSON.parse(JSON.stringify(document)))).toStrictEqual(data);
+});
