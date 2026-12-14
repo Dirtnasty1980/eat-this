@@ -1,4 +1,7 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, render as mount } from '@testing-library/react';
+import gsap from 'gsap';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
@@ -71,8 +74,8 @@ const routerStub = {
   prefetch: vi.fn(),
 } as unknown as AppRouterInstance;
 
-function render(initialMapData: InitialMapData, locale: 'de' | 'en' = 'de') {
-  return renderToStaticMarkup(
+function teaser(initialMapData: InitialMapData, locale: 'de' | 'en' = 'de') {
+  return (
     <AppRouterContext.Provider value={routerStub}>
       <NextIntlClientProvider
         locale={locale}
@@ -86,6 +89,56 @@ function render(initialMapData: InitialMapData, locale: 'de' | 'en' = 'de') {
     </AppRouterContext.Provider>
   );
 }
+
+function render(initialMapData: InitialMapData, locale: 'de' | 'en' = 'de') {
+  return renderToStaticMarkup(teaser(initialMapData, locale));
+}
+
+describe('Must Eats deal during account refresh', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([false, true])('keeps dealing when account cards arrive (new card: %s)', (newCard) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('no-preference'),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }));
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList);
+    let setVisible!: (visible: boolean) => void;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+        setVisible = (isIntersecting) => notify([{ isIntersecting }]);
+      }
+      observe() {}
+      disconnect() {}
+    });
+
+    account.uid = 'owner';
+    const publicCards = Array.from({ length: 5 }, (_, i) => me({ _id: `public-${i}` }));
+    const initial = dataRevealed(publicCards);
+    const { container, rerender } = mount(teaser(initial));
+    setVisible(false);
+    setVisible(true);
+    const first = container.querySelector('li')!;
+    gsap.globalTimeline.time(gsap.globalTimeline.time() + 0.15);
+    expect(gsap.isTweening(first)).toBe(true);
+
+    account.dataUid = account.uid;
+    account.cards = newCard ? [me({ _id: 'owned' }), ...publicCards] : publicCards;
+    account.open = account.cards.map((card) => card._id);
+    rerender(teaser(initial));
+
+    expect(container.querySelector('li')).toBe(first);
+    expect(first.querySelector('a')?.getAttribute('href')).toBe(`/map?me=${account.open[0]}`);
+    expect(gsap.isTweening(first)).toBe(true);
+    gsap.globalTimeline.time(gsap.globalTimeline.time() + 2);
+    expect(first.style.transform).toBe('');
+  });
+});
 
 describe('HubMustEatsTeaser', () => {
   it('keeps a covered preview even when the account owns every card', () => {

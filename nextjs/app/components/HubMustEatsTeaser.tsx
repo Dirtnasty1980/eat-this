@@ -95,7 +95,8 @@ export default function HubMustEatsTeaser() {
   };
 
   const sectionRef = useRef<HTMLElement>(null);
-  // Only the component that owns these cards starts their DOM animation.
+  // Das Austeilen bewegt feste Plätze. Nachgeladene Kontodaten tauschen
+  // deren Motive und Links aus, ohne die laufende Animation zu unterbrechen.
   useEffect(() => {
     const section = sectionRef.current;
     if (!section) return;
@@ -111,14 +112,14 @@ export default function HubMustEatsTeaser() {
       }
     );
     return () => media.revert();
-  }, [cards]);
+  }, [cards.length]);
 
   const deckRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck) return;
     return guardSwipeClick(deck);
-  }, [cards]);
+  }, [cards.length]);
 
   if (!cards.length) return null;
 
@@ -221,7 +222,7 @@ export default function HubMustEatsTeaser() {
                 const image = HOME_CARD_ART[m._id] ?? m.image!;
                 const cardAria = `${dish} ${mustEatAria}`;
                 return (
-                  <Fragment key={m._id}>
+                  <Fragment key={index}>
                     <li className={styles.slide}>
                       <article className={styles.cardShell}>
                         <MapIntentLink
@@ -232,6 +233,7 @@ export default function HubMustEatsTeaser() {
                           <span data-stack-photo="open" className={styles.photo}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
+                              key={m._id}
                               className={styles.card}
                               src={mustEatCardSrc(image, 360)}
                               srcSet={cardSrcSet(image)}
