@@ -28,18 +28,24 @@ const HOME_CARD_ART: Readonly<Record<string, string>> = {
   'mustead-main-10': '/pics/home/must-eat-011.webp?v=20261103',
   'mustead-main-9': '/pics/home/must-eat-012.webp?v=20261103',
 };
-const CARD_WIDTHS = [180, 360, 440, 720] as const;
+const CARD_WIDTHS = [180, 360, 440, 540, 720] as const;
 
 function cardSrcSet(url: string): string {
   // Die eigenen Karten sind 720 px breit; kleinere Breiten liefert der Optimierer.
-  if (url.startsWith('/pics/home/')) return `${optimizedImageSrcSet(url, [256, 384, 480, 640])}, ${url} 720w`;
+  if (url.startsWith('/pics/home/')) return `${optimizedImageSrcSet(url, [256, 288, 384, 432, 480, 640])}, ${url} 720w`;
   return CARD_WIDTHS.map((w) => `${mustEatCardSrc(url, w)} ${w}w`).join(', ');
 }
 
 const CARD_BACK = '/pics/card-back.webp?v=20261028';
 const CARD_BACK_SRC = optimizedImageSrc(CARD_BACK, 480);
-const CARD_BACK_SRCSET = optimizedImageSrcSet(CARD_BACK, [256, 384, 480, 750]);
-const CARD_SIZES = '(orientation: landscape) and (max-height: 500px) and (max-width: 1023px) 130px, (min-width: 900px) 17vw, calc((100vw - 64px) / 2)';
+const CARD_BACK_SRCSET = optimizedImageSrcSet(CARD_BACK, [256, 288, 384, 432, 480, 640, 750]);
+// The deck has two columns on phones, three on tablets and a capped grid on desktop.
+const CARD_SIZES = [
+  '(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 130px',
+  '(max-width: 599.98px) calc((100vw - 64px) / 2)',
+  '(max-width: 899px) min(220px, calc((91.1vw - 48px) / 3))',
+  'min(275px, calc(19.81vw - 29.9px))',
+].join(', ');
 
 export default function HubMustEatsTeaser() {
   const { initialMapData, visibleMapData, uid } = useHomeMapData();

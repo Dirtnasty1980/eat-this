@@ -213,7 +213,8 @@ describe('HubMustEatsTeaser', () => {
     expect(html).toContain('360w');
     expect(html).toContain('440w');
     expect(html).toContain('720w');
-    expect(html).toContain('sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023px) 130px, (min-width: 900px) 17vw, calc((100vw - 64px) / 2)"');
+    expect(html).toContain('540w');
+    expect(html).toContain('(max-width: 899px) min(220px, calc((91.1vw - 48px) / 3))');
   });
 
   it('renders nothing when no card is face-up', () => {
