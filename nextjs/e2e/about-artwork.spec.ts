@@ -30,9 +30,7 @@ for (const locale of ['de', 'en']) {
     await fan.scrollIntoViewIfNeeded();
     expect(await angles()).toEqual([-24, -12, 0, 12, 24]);
     await expect(portrait).toHaveCSS('transform', 'none');
-    await expect(page.locator('figcaption')).toHaveCount(3);
-    const caption = page.locator('figcaption').filter({ hasText: locale === 'de' ? 'Berliner Must Eats für deine Sammlung.' : 'Berlin Must Eats for your collection.' });
-    await expect(caption).toHaveCSS('margin-top', '12px');
+    await expect(page.locator('[data-about-chapter] figcaption')).toHaveCount(0);
     if (page.viewportSize()!.width >= 768) expect((await cards.first().boundingBox())!.width).toBeGreaterThan(200);
   });
 }
