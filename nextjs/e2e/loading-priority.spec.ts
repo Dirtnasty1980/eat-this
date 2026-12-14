@@ -1,5 +1,30 @@
 import { expect, test } from './test';
 
+test.describe('hero artwork on a small tablet', () => {
+  const tablet = { width: 668, height: 820 };
+  test.use({ viewport: tablet, screen: tablet, deviceScaleFactor: 2 });
+
+  test('loads the matching wordmark and skips the hidden mobile slogan', async ({ page }) => {
+    const mobileSlogans: string[] = [];
+    // Mobile Chromium can cancel a speculative fetch after applying the viewport.
+    page.on('requestfinished', request => {
+      if (request.url().includes('slogan-mobile.webp')) mobileSlogans.push(request.url());
+    });
+    await page.goto('/');
+    const mark = page.locator('[data-hero-mark]');
+    await expect(mark).toBeVisible();
+    const { selected, required } = await mark.evaluate((img: HTMLImageElement) => ({
+      selected: Number(new URL(img.currentSrc).searchParams.get('w')),
+      required: img.clientWidth * devicePixelRatio,
+    }));
+    expect(selected).toBeGreaterThanOrEqual(required);
+    expect(selected).toBeLessThanOrEqual(750);
+    await expect.poll(() => page.locator('picture img[src*="slogan-mobile.webp"]')
+      .evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/^data:/);
+    expect(mobileSlogans).toEqual([]);
+  });
+});
+
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
   test(`phone screens wait for their section and remain usable (${reducedMotion})`, async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 823 });

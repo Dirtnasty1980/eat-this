@@ -190,6 +190,7 @@ const Item = memo(
                         src={photoNear === null ? EMPTY_PHOTO : thumbnails[index].src}
                         srcSet={photoNear === null ? undefined : thumbnails[index].srcSet}
                         sizes={LIST_PHOTO_SIZES}
+                        fetchPriority={priority && index === 0 ? 'high' : undefined}
                         alt=""
                         /* Das Nachbarfoto muss schon da sein, wenn der Finger es
                          hereinzieht — `lazy` lädt im Querstreifen erst, wenn es

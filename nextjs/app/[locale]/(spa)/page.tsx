@@ -8,7 +8,8 @@ import { localeUrl } from '@/lib/locale-url';
 import { buildHreflangAlternates } from '@/lib/seo/metadata';
 import HubSection from '@/app/components/HubSection';
 import { getHomeData } from '@/lib/home/getHomeData';
-import { getHomeInitialMapData } from '@/lib/map/server-initial-map-data';
+import { selectHomeInitialMapData } from '@/lib/map/initial-surface-data';
+import { getMustEatsCatalogData } from '@/lib/map/server-initial-map-data';
 import { buildHomeJsonLd } from '@/lib/json-ld';
 import { getLandingFaqs } from '@/lib/landing/faqs';
 import { HOME_PREVIEW_IMAGE } from '@/lib/constants';
@@ -78,11 +79,14 @@ export default async function HomePage({ params }: PageProps) {
   // Render the magazine and the public card teaser from Sanity in parallel.
   // The teaser receives five open cards and one covered card, with their
   // embedded spot details; map-only collections stay on the server.
-  const [initialData, initialMapData, { allBerlin }] = await Promise.all([
+  const [initialData, cards, { allBerlin }] = await Promise.all([
     getHomeData(locale as 'de' | 'en'),
-    getHomeInitialMapData(),
+    getMustEatsCatalogData(),
     getPackContents(),
   ]);
+
+  // Pack counts and the map use the same liveRestaurant filter.
+  const initialMapData = selectHomeInitialMapData({ ...cards, totalCount: allBerlin.spots });
 
   // WebPage (representative image) + FAQPage graph — the FAQ entries mirror what
   // the hub renders (HubFaq uses the same getLandingFaqs source). Organization/

@@ -10,6 +10,17 @@ interface NewsSectionProps {
   locale: 'de' | 'en';
 }
 
+// Der Fächer steht innerhalb der Seitenränder und ist höchstens 940 px breit.
+// Die Stufen zwischen 320 und 800 px bedienen insbesondere Telefone mit 2–3× Pixeldichte.
+const FAN_WIDTHS = [240, 288, 320, 384, 480, 540, 640, 800, 1200];
+function fanSizes(phoneShare: 0.42 | 0.46) {
+  return [
+    '(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) min(51svh, calc((100vw - 56px) * 0.306))',
+    `(max-width: 599.98px) calc((100vw - 40px) * ${phoneShare})`,
+    'min(319.6px, 31.7vw)',
+  ].join(', ');
+}
+
 function IssueMeta({ article, issue, locale }: { article: NewsArticle; issue: number; locale: 'de' | 'en' }) {
   const month = formatMonth(article.date, locale);
   return <p className={styles.meta}>
@@ -46,15 +57,13 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                 {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
                   <MagazineCover title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover} priority
-                    sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 51svh, (max-width: 599.98px) 42vw, 320px"
-                    widths={[320, 480, 800, 1200]} />
+                    sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
                 </MagazineLink>)}
                 <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="">
                   <MagazineCover
                     title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
                     locale={locale} cover={current.cover} priority
-                    sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 51svh, (max-width: 599.98px) 46vw, 320px"
-                    widths={[320, 480, 800, 1200]}
+                    sizes={fanSizes(0.46)} widths={FAN_WIDTHS}
                   />
                 </MagazineLink>
               </div>

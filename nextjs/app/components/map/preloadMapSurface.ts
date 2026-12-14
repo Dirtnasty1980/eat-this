@@ -1,7 +1,6 @@
 'use client';
 
-// Keep one import site per entry so webpack can reuse the same JS and CSS
-// chunks when the component mounts after the speculative download.
+// Share the overview import with the speculative download.
 export function loadMapOverview() {
   return import('./MapOverview');
 }

@@ -1,4 +1,4 @@
-import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
+import { getPublicCards } from '@/lib/map/server-initial-map-data';
 import { selectPackPreview } from '@/lib/pack/preview';
 import PackPreviewCard from './PackPreviewCard';
 
@@ -10,7 +10,7 @@ export default async function PackPreview({
   locale: 'de' | 'en';
   category?: string;
 }) {
-  const data = await getInitialAnonMapData();
+  const data = await getPublicCards();
   const initialCard = selectPackPreview({
     mustEats: data.mustEats,
     revealedIds: new Set(data.revealedMustEatIds),

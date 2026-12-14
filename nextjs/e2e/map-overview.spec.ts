@@ -117,6 +117,25 @@ test('reveals names on pin intent and opens the matching spot in either renderer
   }
 });
 
+test('keeps focus and suggests a spot typed before the map controller loads', async ({ page }) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/**', async route => {
+    await promise;
+    await route.continue();
+  });
+  const input = page.getByRole('searchbox');
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await page.getByRole('search').locator('label').click();
+    await input.fill('Brammibals');
+  } finally {
+    resolve();
+  }
+  await expect(page.locator('[data-map-search-suggestions] button').first()).toContainText('Brammibal');
+  await expect(input).toHaveValue('Brammibals');
+  await expect(input).toBeFocused();
+});
+
 test('applies one filter tap made while the map controller is downloading', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });

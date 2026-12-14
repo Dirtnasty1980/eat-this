@@ -23,8 +23,8 @@ export default function HubHeroCopy({ locale }: Props) {
           className={styles.heroMark}
           data-hero-mark=""
           src={optimizedImageSrc(BRAND_WORDMARK.src, 1200)}
-          srcSet={optimizedImageSrcSet(BRAND_WORDMARK.src, [384, 640, 828, 1200])}
-          sizes="(max-width: 1023px) 370px, 560px"
+          srcSet={optimizedImageSrcSet(BRAND_WORDMARK.src, [384, 480, 640, 750, 828, 1080, 1200])}
+          sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) min(30vw, 240px), (min-width: 600px) and (max-width: 1023.98px) and (orientation: portrait) 360px, (max-width: 767.98px) min(342px, calc(100vw - 48px)), min(560px, calc((100vw - 152px) * 0.435))"
           width={BRAND_WORDMARK.width}
           height={BRAND_WORDMARK.height}
           alt="Eat This"
@@ -37,9 +37,9 @@ export default function HubHeroCopy({ locale }: Props) {
         <span className={styles.heroSloganDesktop} aria-hidden="true">
           <BrandSlogan />
         </span>
-        {/* Ab 768 px ist dieses Bild immer ausgeblendet; die leere Quelle spart den Download. */}
+        {/* Die leere Quelle gilt in den Layouts mit sichtbarem BrandSlogan. */}
         <picture className={styles.heroSloganPicture}>
-          <source media="(min-width: 768px)" srcSet={EMPTY_IMAGE} />
+          <source media="(min-width: 768px), (min-width: 600px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)" srcSet={EMPTY_IMAGE} />
           <img
             className={styles.heroSloganMobile}
             src={optimizedImageSrc(SLOGAN, 750)}
