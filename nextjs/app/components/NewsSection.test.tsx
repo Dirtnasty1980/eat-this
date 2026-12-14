@@ -84,6 +84,21 @@ describe('NewsSection — issue numbers', () => {
 });
 
 describe('NewsSection — back issues', () => {
+  it('sizes each recent cover to its own slot and keeps previews small', () => {
+    const html = render([1, 2, 3].map(n => story(n, {
+      imageUrl: `https://cdn.sanity.io/images/p/d/story-${n}-1200x1600.jpg`,
+    })));
+    const recent = html.slice(html.indexOf('data-recent-issues'));
+    const photos = (recent.match(/<img [^>]+>/g) ?? []).filter(tag => tag.includes('story-'));
+    expect(photos).toHaveLength(2);
+    expect(photos[0]).toContain('min(320px, calc((100vw - 40px) * 0.8))');
+    expect(photos[1]).toContain('min(270px, calc((100vw - 40px) * 0.7))');
+    for (const photo of photos) {
+      expect(photo).toContain('w=160');
+      expect(photo).toContain('loading="lazy"');
+    }
+  });
+
   it('splits the two recent issues from the archive without duplicating links or renumbering covers', () => {
     const html = render();
     const recent = html.slice(html.indexOf('data-recent-issues'), html.indexOf('aria-labelledby="news-archive"'));
