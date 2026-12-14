@@ -97,10 +97,8 @@
 .section.cardChapter { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 .cardChapter .sectionCopy { grid-column: 2; grid-row: 1; }
 .cardChapter .fanFigure { grid-column: 1; grid-row: 1; width: 100%; }
-/* The box hugs the fanned cards, so the caption sits the same distance below
-   them as below every other figure. The cards pivot on their bottom edge: the
-   outer pair rise above the straight card and their inner corners dip below
-   the pivot by 12.2% of this height, at either card width. */
+/* The box hugs the fanned cards. They pivot on their bottom edges, and the
+   outer pair's inner corners dip below the pivot by 12.2% of the box height. */
 .fan { position: relative; width: 100%; aspect-ratio: 1.88; }
 .fanCard {
   position: absolute;
@@ -113,8 +111,6 @@
   transform: translateX(var(--fan-x)) rotate(var(--fan-angle));
   filter: drop-shadow(0 6px 8px rgb(0 0 0 / .14));
 }
-.fanFigure .caption { margin-top: 12px; }
-.caption { margin-top: 32px; color: var(--et-copy); font: 400 var(--et-type-caption)/1.5 var(--et-font-body); text-align: center; text-wrap: balance; }
 .remy { --home-gutter: var(--about-gutter); --et-ground: #d9382a; }
 /* Mehr Spezifität als das eigenständige Remy-Modul, unabhängig von der Ladefolge. */
 .page .remy > :global([data-hub-fragremy].homeV2.hv-wrap) {
@@ -172,7 +168,6 @@
   .figureImg { width: min(100%, 240px); }
   .figureImg.phoneFigure { width: min(100%, 156px); }
   .figure, .heroArt { align-self: start; }
-  .caption { margin-top: 16px; }
   .sectionTitle { margin-bottom: 20px; }
   /* Zwei feste Spalten: der Text läuft nie unter das Bild. */
   .section { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); align-items: start; gap: 0 32px; }
@@ -180,7 +175,6 @@
   .section .sectionCopy { grid-column: 2; grid-row: 1; }
   .section .body { max-width: none; }
   .section .figure { grid-column: 1; grid-row: 1; width: 100%; }
-  .section .caption { margin-top: 24px; font-size: 12px; }
   .sectionTitle { font-size: 32px; }
   /* Unter dem Fächer bliebe neben dem langen Text nur Leere: die Karten liegen
      als schiefer Stapel untereinander. Der Abstand folgt der Textlänge, die mit

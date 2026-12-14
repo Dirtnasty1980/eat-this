@@ -29,7 +29,6 @@ type Figure = {
   tilt: number;
   /** The homepage Remy stage follows this section. */
   remyAfter?: true;
-  caption?: { de: string; en: string };
   alt: { de: string; en: string };
 };
 
@@ -49,7 +48,6 @@ const FIGURES: (Figure | null)[] = [
     // Wide enough to read as a phone beside the desktop copy.
     renderWidth: 300,
     tilt: -2,
-    caption: { de: 'Alle Empfehlungen an einem Ort.', en: 'Every recommendation in one place.' },
     alt: {
       de: 'Die Spot-Liste mit Slice Society, Gazzo und Romeo’s Sandwiches',
       en: 'The spot list with Slice Society, Gazzo and Romeo’s Sandwiches',
@@ -61,7 +59,6 @@ const FIGURES: (Figure | null)[] = [
     height: 1044,
     renderWidth: 300,
     tilt: 5,
-    caption: { de: 'Sabich bei Kitten Deli in Neukölln.', en: 'Sabich at Kitten Deli in Neukölln.' },
     alt: {
       de: 'Eine aufgedeckte Eat-This-Sammelkarte mit dem Sabich',
       en: 'A revealed Eat This trading card featuring sabich',
@@ -76,7 +73,6 @@ const FIGURES: (Figure | null)[] = [
     renderWidth: 1000,
     tilt: 0,
     remyAfter: true,
-    caption: { de: 'Berliner Must Eats für deine Sammlung.', en: 'Berlin Must Eats for your collection.' },
     alt: {
       de: 'Fünf Eat-This-Sammelkarten als Fächer: eine Rückseite, Hamachi Head, Rinderschaufel, Cappuccino und ODB Sandwich',
       en: 'Five Eat This trading cards in a fan: a card back, Hamachi Head, Rinderschaufel, Cappuccino and ODB Sandwich',
@@ -313,11 +309,6 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
                         />
                       )}
                     </div>
-                    {figure.caption && (
-                      <figcaption className={styles.caption}>
-                        {de ? figure.caption.de : figure.caption.en}
-                      </figcaption>
-                    )}
                   </figure>
                 )}
                 <div className={styles.sectionCopy}>
