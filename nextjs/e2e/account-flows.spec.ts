@@ -73,14 +73,14 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     expect(spot).toBeTruthy();
     const count = async () => Number((await readDocument(request, `restaurants/${spot._id}`))?.heartCount?.integerValue ?? 0);
     const before = await count();
-    await page.goto('/restaurant/engelbecken');
+    await page.goto('/map?r=engelbecken');
     await expect(page.locator('#loginBtn')).toHaveText('Profil');
-    const heart = page.getByRole('button', { name: /^Engelbecken herzen/ });
+    const heart = page.getByRole('button', { name: /^Spot herzen/ });
     await expect(heart).toHaveAttribute('aria-pressed', 'false');
     const added = page.waitForResponse(r => r.url().endsWith('/api/heart') && r.request().method() === 'POST');
     await heart.click();
     expect((await added).status()).toBe(200);
-    await expect(page.getByRole('button', { name: /^Herz für Engelbecken entfernen/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /^Herz entfernen/ })).toHaveAttribute('aria-pressed', 'true');
     expect(await readDocument(request, `users/${account.localId}/favorites/${spot._id}`)).not.toBeNull();
     expect(await count()).toBe(before + 1);
     // Repeating the same server action cannot count the account twice.
@@ -88,12 +88,12 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     expect(repeated.status()).toBe(200);
     expect(await count()).toBe(before + 1);
     await page.reload();
-    const remove = page.getByRole('button', { name: /^Herz für Engelbecken entfernen/ });
+    const remove = page.getByRole('button', { name: /^Herz entfernen/ });
     await expect(remove).toHaveAttribute('aria-pressed', 'true');
     const removed = page.waitForResponse(r => r.url().endsWith('/api/heart') && r.request().method() === 'POST');
     await remove.click();
     expect((await removed).status()).toBe(200);
-    await expect(page.getByRole('button', { name: /^Engelbecken herzen/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('button', { name: /^Spot herzen/ })).toHaveAttribute('aria-pressed', 'false');
     expect(await readDocument(request, `users/${account.localId}/favorites/${spot._id}`)).toBeNull();
     expect(await count()).toBe(before);
     await page.screenshot({ path: `/tmp/eat-this-account-heart-${test.info().project.name}-${motion}.png` });

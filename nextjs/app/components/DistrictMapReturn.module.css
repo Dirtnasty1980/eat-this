@@ -1,13 +1,7 @@
 .return { --district-return-surface: color-mix(in srgb, var(--et-ground) 85%, var(--et-fg)); max-width: var(--issue-wide); margin: 104px auto 0; padding: 56px 24px; background: var(--district-return-surface) url('/pics/paper/folded-white.webp?v=20261028-hq') center / cover; background-blend-mode: multiply; }
 .link { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--et-fg); text-align: center; text-decoration: none; }
 .link svg { width: min(100%, 440px); height: auto; margin-bottom: 20px; overflow: visible; color: var(--et-fg); }
-.link path { fill: none; stroke: currentColor; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 .title { font-size: clamp(20px, 2vw, 24px); font-weight: 700; line-height: 1.2; }
 .link:hover, .link:active { color: var(--et-fg); text-decoration: none; }
 .link:focus-visible { outline: 2px solid var(--et-fg); outline-offset: 8px; border-radius: 8px; }
 @media (max-width:767.98px) { .return { margin-top: 72px; padding: 40px 20px; } .link svg { width: min(100%, 340px); margin-bottom: 8px; } }
-
-.link .silhouette { fill: var(--et-fg); stroke: var(--et-ground); stroke-opacity: .85; stroke-width: 1.4; }
-.link .boundaries path { stroke: var(--et-ground); stroke-opacity: .24; stroke-width: .7; fill: var(--et-accent); fill-opacity: 0; transition: fill-opacity 450ms ease; }
-.link .boundaries path[data-active] { fill-opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .link .boundaries path { transition: none; } }

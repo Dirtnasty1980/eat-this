@@ -113,9 +113,7 @@
   --et-z-gallery-stage: 2147483001; /* Bildstreifen, */
   --et-z-gallery-controls: 2147483002; /* Schließen und Blättern */
 
-  /* Das gefüllte Herz, überall dasselbe: Spot-Seite, Karten-Detail,
-     Anmelde-Layer (Betreiber, 26.09.2026). Eigenes Token, weil es vom
-     Marken-Rot abweicht und an drei Modulen hängt. */
+  /* Das gefüllte Herz in Map und Chat hat ein eigenes Rot. */
   --et-heart: #ef3108;
   /* Die Weiss-Stufen auf dem Ink-Grund. Seit 03.09.2026 stehen alle
      Inhaltsseiten auf durchgehendem Ink (siehe die Rahmen-Regel weiter

@@ -36,7 +36,6 @@ const RESTAURANT_DETAIL_FIELDS = `
     lat,
     lng,
     phone,
-    mapsUrl,
     website,
     menuUrl,
     instagramHandle,
@@ -209,6 +208,8 @@ export const restaurantsByCategoryQuery = `
 
 const RESTAURANT_SIBLING_CARD_PROJECTION = `{
   _id,
+  lat,
+  lng,
   name,
   "slug": slug.current,
   cuisineType,

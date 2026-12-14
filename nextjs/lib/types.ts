@@ -63,7 +63,6 @@ export interface Restaurant {
   lat: number;
   lng: number;
   phone?: string;
-  mapsUrl?: string;
   website?: string;
   menuUrl?: string;
   instagramHandle?: string;
@@ -224,6 +223,8 @@ export interface BezirkWithStats extends Pick<BezirkDoc, '_id' | 'name' | 'slug'
 
 export interface RestaurantCard {
   _id: string;
+  lat?: number;
+  lng?: number;
   name: string;
   slug: string;
   district?: string;

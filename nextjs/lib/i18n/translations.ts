@@ -11,7 +11,6 @@ const en = {
     // Alt-Text der verdeckten Karte, gleiches Wort wie auf der Pack-Seite.
     covered: 'Covered',
     revealed: 'Revealed',
-    spotStarter: 'With an account you get a Starter Pack of {count} Must Eats.',
     howItWorks: 'How does it work?',
     onb1Kicker: 'Must Eats',
     onb1Title: 'What will you try next?',
@@ -362,7 +361,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
   mustEats: {
     covered: 'Verdeckt',
     revealed: 'Aufgedeckt',
-    spotStarter: 'Mit deinem Konto bekommst du ein Starter Pack mit {count} Must Eats.',
     howItWorks: "Wie funktioniert's?",
     onb1Kicker: 'Must Eats',
     onb1Title: 'Was probierst du als Nächstes?',

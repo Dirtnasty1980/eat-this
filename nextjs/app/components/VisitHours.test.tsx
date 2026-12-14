@@ -51,3 +51,12 @@ it('shows a dated closure instead of the normal hours in the summary and schedul
   expect(current[0].textContent).toContain('15.12.2026');
   expect(current[0].textContent).toContain('17.12.2026');
 });
+
+it('renders the full article schedule with both shifts visible and no disclosure', () => {
+  render(<VisitHours expanded calendar={{ openingHours: slots }} locale="en" />);
+  expect(screen.getByRole('heading', { name: 'Opening hours' })).toBeTruthy();
+  expect(document.querySelector('details')).toBeNull();
+  expect(screen.getByText('12:00 – 14:00')).toBeTruthy();
+  expect(screen.getByText('18:00 – 22:00')).toBeTruthy();
+  expect(screen.getByText('closed')).toBeTruthy();
+});

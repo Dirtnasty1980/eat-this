@@ -1,13 +1,12 @@
-/** Restaurant photo rhythm: keep paragraphs intact. Image-heavy stories
- * collect photos into matching pairs instead of manufacturing text separators.
- * The cover remains separate from the gallery. */
-
-type SpotFlowBlock =
+export type SpotSection =
   | { kind: 'text'; text: string; short: boolean }
   | { kind: 'tip' }
-  | { kind: 'mustEats' }
-  | { kind: 'image'; index: number }
-  | { kind: 'imageGroup'; indices: number[] };
+  | { kind: 'mustEats' };
+
+type Size = { width: number; height: number } | null;
+type SpotBlock = SpotSection
+  | { kind: 'photo'; index: number }
+  | { kind: 'pair'; index: number; ratio: number; between: SpotSection[] };
 
 /**
  * Ein einzelner Satz unter dieser Länge wirkt zwischen großen Bildern wie eine
@@ -58,63 +57,73 @@ export function splitSentences(text: string): string[] {
   return out;
 }
 
+// Nur wenn Absätze fehlen, teilen wir den längsten möglichen Absatz an
+// einer Satzgrenze. Der Wortlaut bleibt in beiden Layouts derselbe.
+function distributeParagraphs(paragraphs: string[], minimum: number) {
+  const texts = paragraphs.map(p => p.trim()).filter(Boolean);
+  while (texts.length < minimum) {
+    let candidate = -1;
+    let sentences: string[] = [];
+    for (const [i, text] of texts.entries()) {
+      if (candidate >= 0 && text.length <= texts[candidate].length) continue;
+      const parts = splitSentences(text);
+      if (parts.length < 2) continue;
+      candidate = i;
+      sentences = parts;
+    }
+    if (candidate < 0) break;
+    const half = Math.ceil(sentences.length / 2);
+    texts.splice(candidate, 1, sentences.slice(0, half).join(' '), sentences.slice(half).join(' '));
+  }
+  return texts;
+}
+
+function pairRatio(a: Size, b: Size) {
+  if (!a || !b || Math.min(a.width, a.height, b.width, b.height) <= 0) return null;
+  const ratio = (a.width / a.height) / (b.width / b.height);
+  // Bei gleicher Höhe soll jedes Bild mindestens ein Drittel der Reihe einnehmen.
+  return ratio >= 0.5 && ratio <= 2 ? ratio : null;
+}
+
+/** Das Titelbild steht separat. Auf dem Handy folgt jedes weitere Foto
+ * einem Textabschnitt. Auf dem Desktop rückt das zweite Foto eines Paars
+ * neben das erste, der Text dazwischen folgt direkt darunter. */
 export function buildSpotFlow({
-  paragraphs,
-  hasTip,
-  hasMustEats,
-  imageCount,
-  imageSizes = [],
+  paragraphs, hasTip, hasMustEats, imageSizes,
 }: {
-  /** Die Beschreibung, nach Absätzen (`\n\n`) geteilt. */
   paragraphs: string[];
   hasTip: boolean;
   hasMustEats: boolean;
-  /** Fotos der Strecke, ohne das Titelfoto. */
-  imageCount: number;
-  imageSizes?: ({ width: number; height: number } | null)[];
-}): { blocks: SpotFlowBlock[]; rest: number[] } {
-  const texts = paragraphs.map(p => p.trim()).filter(Boolean);
-  // Der Tipp nach dem ersten Textabschnitt, die Must Eats nach dem zweiten:
-  // getrennt, nicht als ein Block.
-  const sections: SpotFlowBlock[] = [];
-  const asText = (text: string): SpotFlowBlock => ({
-    kind: 'text',
-    text,
+  imageSizes: Size[];
+}): { blocks: SpotBlock[]; rest: number[] } {
+  const texts = distributeParagraphs(paragraphs, imageSizes.length - Number(hasTip));
+  const sections: SpotSection[] = texts.map(text => ({
+    kind: 'text', text,
     short: text.length < SHORT_TEXT && splitSentences(text).length === 1,
-  });
-  if (texts[0]) sections.push(asText(texts[0]));
-  if (hasTip) sections.push({ kind: 'tip' });
-  if (texts[1]) sections.push(asText(texts[1]));
-  if (hasMustEats) sections.push({ kind: 'mustEats' });
-  texts.slice(2).forEach((text) => sections.push(asText(text)));
+  }));
+  if (hasTip) sections.splice(1, 0, { kind: 'tip' });
+  if (hasMustEats) sections.splice(2 + Number(hasTip), 0, { kind: 'mustEats' });
 
-  const words = texts.join(' ').split(/\s+/).filter(Boolean).length;
-  if (imageCount >= 2 && words < imageCount * 120) {
-    const blocks = [...sections];
-    let next = 0;
-    while (next < imageCount) {
-      const first = imageSizes[next];
-      const second = imageSizes[next + 1];
-      // Only pair matching native proportions; unknown dimensions stay solo.
-      const matches = first && second && first.width > 0 && first.height > 0 &&
-        second.width > 0 && second.height > 0 &&
-        Math.abs(first.width / first.height - second.width / second.height) < 0.001;
-      if (matches) {
-        blocks.push({ kind: 'imageGroup', indices: [next, next + 1] });
-        next += 2;
-      } else {
-        blocks.push({ kind: 'image', index: next++ });
-      }
+  const blocks: SpotBlock[] = [];
+  const slots = Math.min(imageSizes.length, sections.length);
+  const boundary = (n: number) => Math.floor(n * (sections.length + 1) / (slots + 1));
+  let cursor = 0;
+  let index = 0;
+  while (index < slots) {
+    const end = boundary(index + 1);
+    blocks.push(...sections.slice(cursor, end));
+    cursor = end;
+    const ratio = index + 1 < slots ? pairRatio(imageSizes[index], imageSizes[index + 1]) : null;
+    if (ratio) {
+      cursor = boundary(index + 2);
+      blocks.push({ kind: 'pair', index, ratio, between: sections.slice(end, cursor) });
+      index += 2;
+    } else {
+      blocks.push({ kind: 'photo', index });
+      index++;
     }
-    return { blocks, rest: [] };
   }
-
-  const blocks: SpotFlowBlock[] = [];
-  let next = 0;
-  for (const section of sections) {
-    blocks.push(section);
-    if (next < imageCount) blocks.push({ kind: 'image', index: next++ });
-  }
-  const rest = Array.from({ length: imageCount - next }, (_, i) => next + i);
-  return { blocks, rest };
+  blocks.push(...sections.slice(cursor));
+  // Für sehr kurze Einträge bleiben überzählige Bilder horizontal erreichbar.
+  return { blocks, rest: imageSizes.slice(index).map((_, i) => index + i) };
 }
