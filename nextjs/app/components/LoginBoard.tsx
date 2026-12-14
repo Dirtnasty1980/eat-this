@@ -62,7 +62,7 @@ export default function LoginBoard({
   const locale = useLocale();
   const { sendLink, state, errorMessage, reset } = useMagicLink();
   /* Phasen, Abbruch-Zeile und Ereignisse des Google-Knopfs: lib/auth/useGoogleSignIn.ts. */
-  const google = useGoogleSignIn();
+  const google = useGoogleSignIn(intent?.starterMustEatId);
   const { prepare: prepareGoogle } = google;
   useEffect(() => {
     if (googleWarmup === 'mount') prepareGoogle();

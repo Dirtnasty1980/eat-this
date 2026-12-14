@@ -205,6 +205,7 @@ export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, on
       </form>
       {suggesting && (
         <MapSearchSuggestions
+          query={draft}
           spots={suggestions}
           terms={terms}
           onTerm={submitSearch}

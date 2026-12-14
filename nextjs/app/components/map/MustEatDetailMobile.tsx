@@ -56,6 +56,14 @@ interface Props {
   onboardingData?: InitialMustEatsData;
 }
 
+const revealHints = {
+  per_minute: 'map.revealMinuteLimit',
+  per_day: 'map.revealDayLimit',
+  unavailable: 'map.revealUnavailable',
+  network: 'map.revealNetwork',
+  unknown: 'map.revealRetry',
+} as const;
+
 export default function MustEatDetailMobile({
   mustEat,
   isUnlocked,
@@ -76,7 +84,8 @@ export default function MustEatDetailMobile({
   const { t, lang } = useTranslation();
   // Legacy t() can't interpolate ICU values.
   const tMap = useTranslations('map');
-  const localizedDescription = pickLocale(mustEat.description, mustEat.descriptionEn, lang);
+  const localizedDescription = (lang === 'de' ? mustEat.orderTip : mustEat.orderTipEn)?.trim()
+    || pickLocale(mustEat.description, mustEat.descriptionEn, lang);
   const {
     distance,
     canUnlock,
@@ -267,7 +276,7 @@ export default function MustEatDetailMobile({
   /* Ein Gast bekommt „Wie funktioniert's?" statt des Näherungs-Hinweises;
      beides zusammen sprengte den Text-Slot. */
   const coverSub = unlockError
-    ? t('map.revealRetry')
+    ? t(revealHints[unlockError])
     : canUnlock
       ? tMap('proximityTapReveal')
       : (needsLocation && !locationDenied) || explainerData

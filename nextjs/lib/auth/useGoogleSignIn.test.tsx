@@ -20,6 +20,7 @@ vi.mock('./AuthContext', () => ({
 vi.mock('@/lib/analytics', () => ({ trackEvent }));
 
 import { useGoogleSignIn } from './useGoogleSignIn';
+import { bindPendingStarterCard } from './pendingStarterCard';
 
 function firebaseError(code: string) {
   return Object.assign(new Error(code), { code });
@@ -35,6 +36,7 @@ describe('useGoogleSignIn', () => {
   });
 
   afterEach(() => {
+    sessionStorage.clear();
     vi.useRealTimers();
   });
 
@@ -45,12 +47,13 @@ describe('useGoogleSignIn', () => {
         finish = resolve;
       })
     );
-    const { result } = renderHook(() => useGoogleSignIn());
+    const { result } = renderHook(() => useGoogleSignIn('me-42'));
     let request!: Promise<void>;
     act(() => {
       request = result.current.start();
     });
     expect(result.current.phase).toBe('busy');
+    expect(bindPendingStarterCard('a')).toBe('me-42');
     await act(async () => {
       finish();
       await request;
@@ -61,12 +64,13 @@ describe('useGoogleSignIn', () => {
 
   it('immediately restores the form with a quiet note when Google is cancelled', async () => {
     authState.signInWithGoogle.mockRejectedValue(firebaseError('auth/popup-closed-by-user'));
-    const { result } = renderHook(() => useGoogleSignIn());
+    const { result } = renderHook(() => useGoogleSignIn('me-9'));
     await act(async () => {
       await result.current.start();
     });
     expect(result.current.phase).toBe('idle');
     expect(result.current.note).toBe('cancelled');
+    expect(bindPendingStarterCard('b')).toBeNull();
     expect(result.current.noteKey).toBe('auth.googleCancelled');
   });
 

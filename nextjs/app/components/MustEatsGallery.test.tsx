@@ -100,6 +100,13 @@ describe('MustEatsGallery', () => {
     ]);
   });
 
+  it('offers the 360px back for thumbnails and the full back for dense screens', () => {
+    const html = section(render(), 'set');
+    expect(html).toContain('src="/pics/card-back-360.webp"');
+    expect(html).toContain('card-back-360.webp 360w, /pics/card-back.webp?v=20261028 1026w');
+    expect(html).toContain('sizes="auto, ');
+  });
+
   it('does not repeat cover cards in the face-up gallery', () => {
     const feature = section(render(DATA, 'de', ['m2']), 'open');
     expect(feature).not.toContain('Dish 2');

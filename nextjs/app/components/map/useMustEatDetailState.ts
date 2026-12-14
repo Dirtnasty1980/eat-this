@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { haversineDistance, type UserLocation } from '@/lib/map';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
 import type { MapMustEat } from '@/lib/types';
+import { MustEatRevealError } from '@/lib/map/mustEatRevealError';
 import { trackEvent } from '@/lib/analytics';
 import { GUEST_SHAKE_MS, prefersReducedMotion } from '@/lib/guestCardShake';
 
@@ -100,12 +101,15 @@ export function useMustEatDetailState({
 
   const [tapping, setTapping] = useState(false);
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
-  const [unlockErrorId, setUnlockErrorId] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    id: string;
+    reason: MustEatRevealError['reason'] | 'unknown';
+  } | null>(null);
   const unlockingRef = useRef(false);
   const currentMustEatIdRef = useRef(mustEat._id);
   currentMustEatIdRef.current = mustEat._id;
   const unlocking = unlockingId === mustEat._id;
-  const unlockError = unlockErrorId === mustEat._id;
+  const unlockError = failure?.id === mustEat._id ? failure.reason : null;
 
   // While `revealOrigin` is set, the body-portaled overlay takes over the
   // unlock moment — the inline locked card is hidden so it visually morphs
@@ -159,7 +163,7 @@ export function useMustEatDetailState({
       unlockingRef.current = true;
       const mustEatId = mustEat._id;
       setUnlockingId(mustEatId);
-      setUnlockErrorId(null);
+      setFailure(null);
       setRevealStatus('pending');
       setRevealOrigin(e.currentTarget.getBoundingClientRect());
       try {
@@ -178,7 +182,7 @@ export function useMustEatDetailState({
           distance_meters: distance === null ? -1 : Math.round(distance),
         });
         setRevealStatus('ok');
-      } catch {
+      } catch (error) {
         if (currentMustEatIdRef.current !== mustEatId) {
           setRevealOrigin(null);
           return;
@@ -189,7 +193,10 @@ export function useMustEatDetailState({
           result: 'failed',
           distance_meters: distance === null ? -1 : Math.round(distance),
         });
-        setUnlockErrorId(mustEatId);
+        setFailure({
+          id: mustEatId,
+          reason: error instanceof MustEatRevealError ? error.reason : 'unknown',
+        });
         setRevealStatus('failed');
       } finally {
         unlockingRef.current = false;

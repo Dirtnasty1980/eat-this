@@ -84,6 +84,11 @@ export async function POST(req: Request) {
     getUnlockedMustEatIds(uid),
   ]);
 
+  // Ein leerer Katalog darf die einmalige Vergabe nicht verbrauchen.
+  if (allMustEats.length === 0) {
+    return NextResponse.json({ error: 'catalog_unavailable' }, { status: 503 });
+  }
+
   /* Was das Konto schon sieht, wird nicht noch einmal vergeben: das
      öffentliche Schaufenster, gekaufte Karten, eigene Aufdeckungen. Ein Pack
      aus Karten, die der Beschenkte längst hat, ist um diese Karten kleiner. */

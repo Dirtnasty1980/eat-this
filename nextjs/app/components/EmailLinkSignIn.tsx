@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import AuthSurfaceLoading from './AuthSurfaceLoading';
 import { EMAIL_LINK_PARAMS } from '@/lib/auth/emailLinkParams';
 import { HEART_PARAM, STARTER_PARAM } from '@/lib/auth/loginContinueUrl';
-import { rememberPendingStarterCard } from '@/lib/auth/pendingStarterCard';
+import { rememberPendingStarterCard, validStarterCardId } from '@/lib/auth/pendingStarterCard';
 import { PROFILE_PATH, SIGNED_IN_EVENT, shouldGoToProfile } from '@/lib/auth/afterSignIn';
 import { finishEmailLink } from '@/lib/auth/emailLinkPending';
 import { arrivalDecided } from '@/lib/auth/signInArrival';
@@ -82,7 +82,7 @@ export default function EmailLinkSignIn() {
        Profil, und dort lösen Pack-Vergabe und Spot-Liste sie ein. */
     const starterId = params.get(STARTER_PARAM);
     intentRef.current = { starterId, heartId: params.get(HEART_PARAM) };
-    setClaimingCard(Boolean(starterId));
+    setClaimingCard(validStarterCardId(starterId));
     for (const name of [...EMAIL_LINK_PARAMS, STARTER_PARAM, HEART_PARAM]) params.delete(name);
     window.history.replaceState(
       window.history.state,
@@ -133,9 +133,12 @@ export default function EmailLinkSignIn() {
     /* Vor der Anmeldung gemerkt: Pack-Vergabe und Spot-Liste lesen sie,
        sobald das Konto da ist — und die Frist (zehn Minuten) beginnt erst
        jetzt, nicht beim Öffnen des Links. */
-    if (starterId) rememberPendingStarterCard(starterId);
+    const cancelWish = starterId ? rememberPendingStarterCard(starterId) : undefined;
     if (heartId) pendingHeart?.rememberPendingHeart(heartId);
-    const credential = await signInWithEmailLink(auth, email, linkRef.current);
+    const credential = await signInWithEmailLink(auth, email, linkRef.current).catch((error) => {
+      cancelWish?.();
+      throw error;
+    });
     const { user } = credential;
     try {
       localStorage.removeItem('emailForSignIn');

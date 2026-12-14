@@ -72,9 +72,8 @@ interface OrchestratorDeps {
   llm: LlmClient;
   searchSpots: (filters: SpotFilters, locale: Locale) => Promise<SpotCandidate[]>;
   searchArticles: (input: ArticleQuery, locale: Locale) => Promise<ArticleResult[]>;
-  /** Die geherzten Spots des angemeldeten Kontos. Fehlt für Gäste — dann
-   *  bietet der Werkzeugkasten `list_saved_spots` gar nicht erst an. */
-  listSavedSpots?: (locale: Locale) => Promise<SpotCandidate[]>;
+  /** Fehlt für Gäste. Bei Lesefehlern liefert das Werkzeug null. */
+  listSavedSpots?: (locale: Locale) => Promise<SpotCandidate[] | null>;
 }
 
 const MAX_TOOL_ROUNDS = 4;
@@ -221,6 +220,18 @@ export async function* runBuddyTurn(
       } else if (tu.name === 'list_saved_spots' && deps.listSavedSpots) {
         const saved = await deps.listSavedSpots(input.locale);
         throwIfAborted(options.signal);
+        if (saved === null) {
+          toolResults.push({
+            type: 'tool_result',
+            tool_use_id: tu.id,
+            is_error: true,
+            content:
+              input.locale === 'de'
+                ? 'Die Merkliste ist gerade nicht abrufbar. Sag das und lass offen, was gespeichert ist.'
+                : 'Saved spots are temporarily unavailable. Say so without guessing what is saved.',
+          });
+          continue;
+        }
         yield { type: 'spots', value: saved.map(forClient) };
         // Kein Pack-Teaser auf die eigene Merkliste: dort verkauft man dem
         // Nutzer seine eigene Auswahl zurück.

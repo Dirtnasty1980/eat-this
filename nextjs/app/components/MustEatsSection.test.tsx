@@ -205,7 +205,9 @@ describe('MustEatsSection', () => {
     const auth = html.slice(html.indexOf('<section data-auth-only'));
 
     expect(guest).toContain('data-offer="starter"');
-    expect(guest.match(/starter-pack-front\.webp/g)).toHaveLength(1);
+    expect(guest.match(/starter-pack-450\.webp/g)).toHaveLength(1);
+    expect(guest.match(/card-back-360\.webp/g)).toHaveLength(2);
+    expect(guest).not.toContain('/pics/card-back.webp');
     expect(guest).not.toContain('/pics/booster/');
     expect(auth).toContain('data-offer="booster"');
     expect(auth).not.toContain('starter-pack-front.webp');

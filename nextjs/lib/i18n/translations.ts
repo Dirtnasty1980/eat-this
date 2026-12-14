@@ -143,6 +143,10 @@ const en = {
     revealCollected: 'New in your collection',
     revealError: "That didn't work.",
     revealRetry: 'Tap the card again.',
+    revealMinuteLimit: 'Minute limit reached. Try again in a minute.',
+    revealDayLimit: "You've reached the 24-hour limit. Try again later.",
+    revealUnavailable: 'Reveals are unavailable. Try again later.',
+    revealNetwork: 'Check your connection and try again.',
   },
   breadcrumb: {},
   footer: {
@@ -488,6 +492,10 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     revealCollected: 'Neu in deiner Sammlung',
     revealError: 'Hat nicht geklappt.',
     revealRetry: 'Tipp nochmal auf die Karte.',
+    revealMinuteLimit: 'Minutenlimit erreicht. Warte eine Minute.',
+    revealDayLimit: '24-Stunden-Limit erreicht. Versuch es später nochmal.',
+    revealUnavailable: 'Aufdecken gerade nicht möglich. Versuch es später nochmal.',
+    revealNetwork: 'Prüf deine Verbindung und versuch es nochmal.',
   },
   breadcrumb: {},
   footer: {

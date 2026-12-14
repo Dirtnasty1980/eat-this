@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   retrieveVerified: vi.fn(),
+  fulfillment: vi.fn(),
   allowed: vi.fn(),
   analytics: vi.fn(() => null),
 }))
@@ -19,6 +20,7 @@ vi.mock('../../i18n/navigation', () => ({
 vi.mock('../../lib/stripe-session', () => ({
   retrieveVerifiedCheckoutSession: mocks.retrieveVerified,
 }))
+vi.mock('../../lib/stripe-fulfill', () => ({ readCheckoutFulfillment: mocks.fulfillment }))
 vi.mock('../../app/[locale]/checkout/success/CheckoutSuccessAnalytics', () => ({
   default: mocks.analytics,
 }))
@@ -36,6 +38,7 @@ async function render(searchParams: Record<string, string> = {}, locale = 'de') 
 beforeEach(() => {
   mocks.allowed.mockReset().mockResolvedValue(true)
   mocks.retrieveVerified.mockReset()
+  mocks.fulfillment.mockReset().mockResolvedValue('fulfilled')
   mocks.analytics.mockClear()
 })
 
@@ -68,9 +71,9 @@ describe('checkout success page', () => {
   })
 
   it.each([
-    ['de', 'in deiner Sammlung, sobald dein Kauf verarbeitet wurde'],
-    ['en', 'in your collection once your purchase has been processed'],
-  ])('explains when a paid pack reaches the collection (%s)', async (locale, expected) => {
+    ['de', 'in deiner Sammlung'],
+    ['en', 'in your collection'],
+  ])('shows the collection after the entitlement is confirmed (%s)', async (locale, expected) => {
     mocks.retrieveVerified.mockResolvedValueOnce({
       session: { id: 'cs_test_paid1234567890123456', payment_status: 'paid', amount_total: 299 },
       pack: { packId: 'category-pizza', displayName: 'Pizza' },
@@ -82,6 +85,42 @@ describe('checkout success page', () => {
     const html = await render({ session_id: 'cs_test_paid1234567890123456' }, locale)
 
     expect(html).toContain(expected)
+  })
+
+  it.each([
+    ['de', 'processing', 'Kauf in Bearbeitung'],
+    ['en', 'processing', 'Purchase processing'],
+    ['de', 'refunded', 'Zahlung erstattet'],
+    ['en', 'refunded', 'Payment refunded'],
+  ])('does not promise mail or count a purchase for %s / %s', async (locale, status, label) => {
+    const id = 'cs_test_second1234567890123456'
+    const verified = {
+      session: { id, payment_status: 'paid', amount_total: 299, customer_details: { email: 'buyer@example.com' } },
+      pack: { packId: 'category-pizza', displayName: 'Pizza' },
+      mode: 'guest', locale, uid: null,
+    }
+    mocks.retrieveVerified.mockResolvedValueOnce(verified)
+    mocks.fulfillment.mockResolvedValueOnce(status)
+    const html = await render({ session_id: id }, locale)
+
+    expect(mocks.fulfillment).toHaveBeenCalledWith(verified)
+    expect(html).toContain(label)
+    expect(html).toContain('Pizza')
+    expect(html).not.toMatch(/Anmeldelink|sign-in link|@example|gesichert|secured/i)
+    expect(mocks.analytics).not.toHaveBeenCalled()
+  })
+
+  it('keeps a verified payment in processing if the receipt cannot be read', async () => {
+    const id = 'cs_test_receipt1234567890123456'
+    mocks.retrieveVerified.mockResolvedValueOnce({
+      session: { id, payment_status: 'paid', amount_total: 299 },
+      pack: { packId: 'category-pizza', displayName: 'Pizza' },
+      mode: 'auth', locale: 'de', uid: 'u1',
+    })
+    mocks.fulfillment.mockRejectedValueOnce(new Error('unavailable'))
+    const html = await render({ session_id: id })
+    expect(html).toContain('Du musst nicht noch einmal bezahlen')
+    expect(mocks.analytics).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -111,6 +150,7 @@ describe('checkout success page', () => {
     expect(html).toContain(pending)
     expect(html).toContain(copy)
     expect(html).not.toContain(paid)
+    expect(mocks.fulfillment).not.toHaveBeenCalled()
     expect(mocks.analytics).not.toHaveBeenCalled()
   })
 

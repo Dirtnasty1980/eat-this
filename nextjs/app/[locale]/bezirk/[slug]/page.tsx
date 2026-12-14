@@ -151,6 +151,7 @@ export default async function BezirkDetailPage({ params }: PageProps) {
   // wären Karten hinter keinem Chip erreichbar. Die Statuszeilen entstehen
   // hier, weil nur die Seite weiß, wie der Satz herum läuft — „Kaffee in
   // Schöneberg", auf der Kategorieseite dagegen „Frühstück in Mitte".
+  const mapLink = slug === 'prenzlauer-berg' ? { bezirk: slug, label: de ? 'Zur Map' : 'View map' } : undefined;
   const categoryFilters: HubFacet[] = bezirkCategoryLinks(restaurants, loc, Infinity).map((c) => ({
     slug: c.slug,
     label: c.label,
@@ -189,8 +190,9 @@ export default async function BezirkDetailPage({ params }: PageProps) {
           {/* Filtert die Liste an Ort und Stelle: „Kaffee in Schöneberg" bleibt
               in Schöneberg, statt auf den Kategorie-Hub für ganz Berlin zu
               führen. */}
-          {categoryFilters.length > 1 && (
+          {(categoryFilters.length > 1 || mapLink) && (
             <HubFilterBar
+              map={mapLink}
               facets={categoryFilters}
               allLabel={de ? 'Alle' : 'All'}
               allStatus={

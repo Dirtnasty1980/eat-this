@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { auth, getDb } from '@/lib/firebase/config';
 import type { MapMustEat } from '@/lib/types';
+import { MustEatRevealError } from './mustEatRevealError';
 
 interface UseUnlockedMustEatsResult {
   unlockedIds: Set<string>;
@@ -11,7 +12,8 @@ interface UseUnlockedMustEatsResult {
   unlockedAt: ReadonlyMap<string, number>;
   /** On-site reveal: persists the unlock server-side and returns the full
    *  must-eat (covered cards ship stripped — see stripCoveredMustEats), or
-   *  null when not signed in / the request failed. */
+   *  null for an invalid session or unknown failure. Rate limits and network
+   *  failures throw MustEatRevealError for the card's recovery hint. */
   unlock: (mustEatId: string) => Promise<MapMustEat | null>;
   loading: boolean;
 }
@@ -113,8 +115,14 @@ export function useUnlockedMustEats(uid: string | null): UseUnlockedMustEatsResu
       if (!uid || user?.uid !== uid) return null;
       const requestViewer = viewer.current;
       const isCurrent = () => viewer.current === requestViewer && requestViewer.uid === uid && auth.currentUser?.uid === uid;
-      const token = await user.getIdToken();
-      if (!isCurrent()) return null;
+      const token = await user.getIdToken().catch((error: unknown) => {
+        if (!isCurrent()) return null;
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'auth/network-request-failed') {
+          throw new MustEatRevealError('network');
+        }
+        throw error;
+      });
+      if (!token || !isCurrent()) return null;
       const r = await fetch('/api/must-eat-reveal', {
         method: 'POST',
         headers: {
@@ -122,8 +130,18 @@ export function useUnlockedMustEats(uid: string | null): UseUnlockedMustEatsResu
           authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ mustEatId }),
-      });
-      if (!r.ok || !isCurrent()) return null;
+      }).catch(() => null);
+      if (!isCurrent()) return null;
+      if (!r) throw new MustEatRevealError('network');
+      if (r.status === 429) {
+        const body = await r.json().catch(() => null);
+        if (!isCurrent()) return null;
+        const reason = body?.reason;
+        if (reason === 'per_minute' || reason === 'per_day' || reason === 'unavailable') {
+          throw new MustEatRevealError(reason);
+        }
+      }
+      if (!r.ok) return null;
       const { mustEat } = (await r.json()) as { mustEat: MapMustEat };
       if (!isCurrent()) return null;
       const revealedAt = Date.now();

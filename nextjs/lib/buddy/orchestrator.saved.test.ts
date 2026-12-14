@@ -46,13 +46,38 @@ const saved: SpotCandidate = {
   categorySlugs: ['drinks'],
 };
 
-const deps = (listSavedSpots?: (locale: 'de' | 'en') => Promise<SpotCandidate[]>) => ({
+const deps = (listSavedSpots?: (locale: 'de' | 'en') => Promise<SpotCandidate[] | null>) => ({
   searchSpots: vi.fn(async () => []),
   searchArticles: vi.fn(async () => []),
   ...(listSavedSpots ? { listSavedSpots } : {}),
 });
 
 describe('list_saved_spots', () => {
+  it.each([
+    ['de', null, { is_error: true, content: expect.stringContaining('nicht abrufbar') }],
+    ['en', null, { is_error: true, content: expect.stringContaining('unavailable') }],
+    ['de', [], { content: '[]' }],
+  ] as const)('distinguishes an empty list from an unavailable list (%s, %j)', async (locale, result, expected) => {
+    let response: unknown;
+    const llm: LlmClient = {
+      runTurn: ({ messages }) => {
+        if (messages.length === 1) {
+          return turnOf([], [{ id: 't1', name: 'list_saved_spots', input: {} }]);
+        }
+        response = messages.at(-1)?.content;
+        return turnOf(['OK']);
+      },
+    };
+    const events = await collect(runBuddyTurn(
+      { messages: [{ role: 'user', content: 'Map?' }], locale },
+      { llm, ...deps(async () => result === null ? null : []) }
+    ));
+    expect(response).toEqual([{ type: 'tool_result', tool_use_id: 't1', ...expected }]);
+    expect(events.filter((e) => e.type === 'spots')).toEqual(
+      result === null ? [] : [{ type: 'spots', value: [] }]
+    );
+  });
+
   it('streams the account’s hearted spots and hands them back to the model', async () => {
     const turns = [
       turnOf(['Schau mal… '], [{ id: 't1', name: 'list_saved_spots', input: {} }]),

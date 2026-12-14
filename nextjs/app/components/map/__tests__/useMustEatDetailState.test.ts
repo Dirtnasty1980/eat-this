@@ -5,6 +5,7 @@ import { renderHook, act } from '@testing-library/react';
 vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
 
 import { useMustEatDetailState } from '../useMustEatDetailState';
+import { MustEatRevealError } from '@/lib/map/mustEatRevealError';
 import { GUEST_SHAKE_MS } from '@/lib/guestCardShake';
 import { trackEvent } from '@/lib/analytics';
 import type { MapMustEat } from '@/lib/types';
@@ -83,7 +84,7 @@ describe('useMustEatDetailState — handleCardClick auth gate', () => {
     });
 
     expect(result.current.unlocking).toBe(false);
-    expect(result.current.unlockError).toBe(false);
+    expect(result.current.unlockError).toBeNull();
     expect(result.current.revealOrigin).toBe(fakeRect);
     expect(result.current.revealStatus).toBe('ok');
     expect(trackEvent).toHaveBeenCalledWith(
@@ -108,7 +109,7 @@ describe('useMustEatDetailState — handleCardClick auth gate', () => {
     });
 
     expect(result.current.unlocking).toBe(false);
-    expect(result.current.unlockError).toBe(true);
+    expect(result.current.unlockError).toBe('unknown');
     expect(result.current.revealStatus).toBe('failed');
     expect(trackEvent).toHaveBeenCalledWith(
       'must_eat_reveal_attempt',
@@ -120,8 +121,10 @@ describe('useMustEatDetailState — handleCardClick auth gate', () => {
     );
   });
 
-  it('handles a rejected unlock request without flipping the card', async () => {
-    const onUnlock = vi.fn().mockRejectedValue(new Error('network down'));
+  it('shows a connection failure until a successful retry', async () => {
+    const onUnlock = vi.fn()
+      .mockRejectedValueOnce(new MustEatRevealError('network'))
+      .mockResolvedValueOnce(true);
     const { result } = renderHook(() =>
       useMustEatDetailState({
         mustEat: mkMustEat(),
@@ -135,8 +138,11 @@ describe('useMustEatDetailState — handleCardClick auth gate', () => {
       await expect(result.current.handleCardClick(mkEvent())).resolves.toBeUndefined();
     });
 
-    expect(result.current.unlockError).toBe(true);
+    expect(result.current.unlockError).toBe('network');
     expect(result.current.revealStatus).toBe('failed');
+    await act(async () => { await result.current.handleCardClick(mkEvent()); });
+    expect(result.current.unlockError).toBeNull();
+    expect(result.current.revealStatus).toBe('ok');
   });
 
   it('within unlock radius but NOT authed: does NOT set revealOrigin or call onUnlock', () => {

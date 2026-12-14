@@ -55,6 +55,16 @@ import MustEatDetailMobile from './MustEatDetailMobile';
 
 afterEach(cleanup);
 
+it('zeigt den Bestelltipp erst auf der offenen Karte', () => {
+  const card = { ...mustEat, dish: 'Cappuccino', orderTip: 'Mit Bananenbrot.', description: 'Kaffee' };
+  const props = { mustEat: card, onClose: vi.fn(), state: makeState() };
+  const { rerender } = render(<MustEatDetailMobile {...props} isUnlocked={false} />);
+  expect(screen.queryByText('Mit Bananenbrot.')).toBeNull();
+  rerender(<MustEatDetailMobile {...props} isUnlocked />);
+  expect(screen.getByText('Mit Bananenbrot.')).toBeTruthy();
+  expect(screen.queryByText('Kaffee')).toBeNull();
+});
+
 const mustEat: MapMustEat = {
   _id: 'must-eat-1',
   restaurant: {
@@ -76,7 +86,7 @@ function makeState(overrides: Partial<MustEatDetailState> = {}): MustEatDetailSt
     vibrateIntensity: 0.18,
     tapping: false,
     unlocking: false,
-    unlockError: false,
+    unlockError: null,
     revealOrigin: null,
     revealStatus: 'pending',
     zoomRect: null,

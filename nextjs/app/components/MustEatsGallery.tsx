@@ -14,6 +14,8 @@ import styles from './MustEatsSection.module.css';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
 
 const CARD_BACK = '/pics/card-back.webp?v=20261028';
+const CARD_BACK_THUMB = '/pics/card-back-360.webp';
+const CARD_BACK_SOURCES = `${CARD_BACK_THUMB} 360w, ${CARD_BACK} 1026w`;
 
 interface GalleryCopy {
   numberLabel: string;
@@ -92,6 +94,7 @@ export default function MustEatsGallery({ initialMapData, copy, coverIds }: Prop
   const renderCard = (m: MapMustEat, sizes: string, label: string) => {
     const isOpen = faceUp.has(m._id);
     const imageUrl = (isOpen && m.image) || CARD_BACK;
+    const showBack = imageUrl === CARD_BACK;
     const alt = (isOpen ? m.dish : undefined) ?? t('mustEats.covered');
     return (
       <MustEatZoomCard
@@ -104,15 +107,14 @@ export default function MustEatsGallery({ initialMapData, copy, coverIds }: Prop
         // freestanding — so the face is data, not a style hook.
         data-face={isOpen ? 'up' : 'down'}
       >
-        {/* `key` je Motiv, damit Safari beim Wechsel Rueckseite → Karte nicht
-            zwei Varianten laedt (siehe ProfileAlbum.tsx). Die Rueckseite aus
-            public/ laeuft ohne Breiten durch. */}
+        {/* Die Großansicht behält das Original. Im Raster entscheidet die
+            tatsächliche Breite der Miniatur über die benötigte Auflösung. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           key={imageUrl}
-          sizes={sizes}
-          srcSet={mustEatCardSrcSet(imageUrl)}
-          src={mustEatCardSrc(imageUrl, 360)}
+          sizes={showBack ? `auto, ${sizes}` : sizes}
+          srcSet={showBack ? CARD_BACK_SOURCES : mustEatCardSrcSet(imageUrl)}
+          src={showBack ? CARD_BACK_THUMB : mustEatCardSrc(imageUrl, 360)}
           alt={alt}
           width={760}
           height={1044}

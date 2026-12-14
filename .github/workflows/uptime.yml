@@ -38,6 +38,9 @@ jobs:
       # Gebraucht, um in apphosting.yaml nachzusehen, ob der CDN-Nothebel
       # gerade gezogen ist — siehe unten.
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
 
       - name: Probe
         id: probe
@@ -47,26 +50,38 @@ jobs:
         run: |
           set -uo pipefail
           failures=""
+          content_failed=0
 
           check_page() {
-            url="$1"
+            local url="$1" body=/dev/null reason code attempt
+            if [ "${2:-}" = "map" ]; then
+              body="$RUNNER_TEMP/map.html"
+            fi
             # Drei Versuche: eine einzelne Zeitüberschreitung ist kein Ausfall.
             for attempt in 1 2 3; do
-              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "$url" || echo 000)
-              if [ "$code" = "200" ]; then
+              code=$(curl -s -o "$body" -w '%{http_code}' --max-time 25 "$url") || code=000
+              if [ "$code" != "200" ]; then
+                reason="HTTP ${code} statt 200"
+              elif [ "${2:-}" = "map" ] && ! grep -Eq '<form[^>]* data-list-row="[^"]+"' "$body"; then
+                reason="HTTP 200 ohne Spot in der Map-Liste"
+              else
                 echo "OK   $url ($code)"
                 return 0
               fi
-              echo "..   $url -> $code (Versuch $attempt)"
-              sleep 10
+              echo "..   $url -> $reason (Versuch $attempt)"
+              if [ "$attempt" -lt 3 ]; then sleep 10; fi
             done
-            echo "FAIL $url -> $code"
-            failures="${failures}- \`${url}\` antwortet mit HTTP ${code} statt 200\n"
+            echo "FAIL $url -> $reason"
+            if [ "$code" = "200" ]; then
+              content_failed=1
+              return 1
+            fi
+            failures="${failures}- \`${url}\`: ${reason}\n"
             return 1
           }
 
           check_page "https://www.eatthisdot.com/"    || true
-          check_page "https://www.eatthisdot.com/map" || true
+          check_page "https://www.eatthisdot.com/map" map || true
           check_page "https://www.eatthisdot.com/packs" || true
           check_page "https://www.eatthisdot.com/widerruf" || true
           check_page "https://www.eatthisdot.com/en/widerruf" || true
@@ -102,24 +117,37 @@ jobs:
             echo "INFO CDN-Nothebel ist für die Laufzeit gezogen (SANITY_USE_CDN=false) — CDN-Kontingent wird nur berichtet, nicht gemeldet."
           fi
 
+          # Der Katalogfilter der Map läuft mit Node 24 direkt aus der TS-Datei.
+          active_filter=$(node -p "require('./nextjs/lib/sanity-filters.ts').liveRestaurant()") || exit 1
+          query="count(*[_type == \"restaurant\" && ${active_filter}])"
+
           # CDN und normale API ziehen auf getrennte Kontingente. Beide einzeln
           # prüfen, sonst liest sich ein halber Ausfall wie ein ganzer.
           probe_sanity() {
-            host="$1"; label="$2"; fatal="$3"
-            code=$(curl -s -o /tmp/sanity.json -w '%{http_code}' --max-time 25 \
-              --get --data-urlencode 'query=count(*[_type=="restaurant"])' \
-              "https://${SANITY_PROJECT_ID}.${host}/v2024-01-01/data/query/${SANITY_DATASET}" || echo 000)
-            if [ "$code" = "200" ]; then
+            local host="$1" label="$2" fatal="$3" body="$RUNNER_TEMP/sanity.json" code reason
+            code=$(curl -s -o "$body" -w '%{http_code}' --max-time 25 \
+              --get --data-urlencode "query=$query" \
+              "https://${SANITY_PROJECT_ID}.${host}/v2024-01-01/data/query/${SANITY_DATASET}") || code=000
+            if [ "$code" = "402" ] && grep -q 'plan_limit_reached' "$body"; then
+              reason="HTTP 402 (plan_limit_reached)"
+            elif [ "$code" != "200" ]; then
+              reason="HTTP ${code} statt 200"
+            elif ! jq -se 'length == 1 and (.[0].result | type == "number" and . > 0 and . == floor)' "$body" >/dev/null; then
+              reason="HTTP 200 ohne gültige positive Anzahl aktiver Spots"
+            else
               echo "OK   sanity ${label} ($code)"
               return 0
             fi
-            reason=$(head -c 200 /tmp/sanity.json | tr -d '\n')
             if [ "$fatal" = "0" ]; then
-              echo "INFO sanity ${label} -> ${code} (erwartet, nicht gemeldet): ${reason}"
+              echo "INFO sanity ${label} (CDN-Nothebel aktiv): ${reason}"
               return 0
             fi
-            echo "FAIL sanity ${label} -> ${code}"
-            failures="${failures}- Sanity **${label}** antwortet mit HTTP ${code}: \`${reason}\`\n"
+            echo "FAIL sanity ${label} -> ${reason}"
+            if [ "$code" = "200" ]; then
+              content_failed=1
+              return 1
+            fi
+            failures="${failures}- Sanity **${label}**: ${reason}\n"
             return 1
           }
 
@@ -130,6 +158,13 @@ jobs:
             probe_sanity 'apicdn.sanity.io' 'API-CDN' 1 || true
           fi
           probe_sanity 'api.sanity.io' 'API' 1 || true
+
+          # Ein leerer Katalog bei HTTP 200 lässt die Prüfung fehlschlagen.
+          # Dafür weder ein öffentliches Ticket öffnen noch Entwarnung geben.
+          if [ "$content_failed" = 1 ] && [ -z "$failures" ]; then
+            echo "::error::Katalogprüfung fehlgeschlagen"
+            exit 1
+          fi
 
           if [ -n "$failures" ]; then
             {

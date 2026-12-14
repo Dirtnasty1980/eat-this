@@ -223,11 +223,13 @@ describe('Link aus der Anmelde-Mail', () => {
   });
 
   it('zeigt die Sackgasse, wenn der Code beim Klick schon verbraucht ist', async () => {
+    arriveWith('starter=me-1&mode=signIn&oobCode=abc&apiKey=k');
     fb.signInWithEmailLink.mockRejectedValue({ code: 'auth/invalid-action-code' });
     await mount();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
     });
+    expect(sessionStorage.getItem('eatthis_pending_starter_card')).toBeNull();
     expect(screen.getByText('Dieser Link geht nicht mehr')).toBeTruthy();
     expect(screen.getByRole('img').querySelector('img')?.getAttribute('src')).toContain(
       'starter-pack-front.webp'

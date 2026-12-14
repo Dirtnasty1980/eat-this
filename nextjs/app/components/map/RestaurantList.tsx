@@ -16,6 +16,7 @@ import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { prefetchRestaurantDetail, useCachedRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto, spotGallery } from '@/lib/map/spotGallery';
 import { DAY_LABELS } from '@/lib/map/openingHours';
+import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
 import MapListEmpty from './MapListEmpty';
@@ -333,14 +334,7 @@ export default function RestaurantList({
     return () => window.removeEventListener('scroll', expand);
   }, [fullPhotoLead]);
 
-  const [now, setNow] = useState<Date | null>(null);
-
-  useEffect(() => {
-    const refresh = () => setNow(new Date());
-    refresh();
-    const timer = window.setInterval(refresh, 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const now = useBerlinMinute();
 
   /* Die Auswahl zählt immer ins Budget — ein von der Karte angetippter Spot
      muss als Zeile existieren, auch wenn er weit unten liegt, und nach dem

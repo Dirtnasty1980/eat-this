@@ -84,6 +84,17 @@
   max-width: var(--issue-wide);
 }
 
+.filterWithMap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .filterWithMap .filterChip { padding-inline: 9px; }
+}
+
 /* `position`: Bezug für offsetLeft beim Einmitten des gesetzten Worts. */
 .filterRail {
   position: relative;
@@ -191,6 +202,10 @@ html[data-theme='dark'] .filterReturn {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
+  }
+  .filterWithMap .filterRail {
+    margin-inline-end: 0;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
   .filterRail::-webkit-scrollbar { display: none; }
   .filterRail .filterChip:active { translate: none; }

@@ -5,6 +5,7 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 const mocks = vi.hoisted(() => ({
   verifyIdToken: vi.fn(),
   docExists: false,
+  catalogSize: 30,
   created: [] as unknown[],
   createThrows: null as { code: number } | null,
 }));
@@ -35,7 +36,7 @@ vi.mock('firebase-admin/firestore', () => ({
 vi.mock('@/lib/map/cached-sanity', () => ({
   getCachedMapData: async () => ({
     restaurants: [],
-    mustEats: Array.from({ length: 30 }, (_, i) => ({
+    mustEats: Array.from({ length: mocks.catalogSize }, (_, i) => ({
       _id: `m${String(i + 1).padStart(2, '0')}`,
       restaurant: { _id: `r${i}` },
     })),
@@ -89,6 +90,7 @@ beforeEach(() => {
   mocks.verifyIdToken.mockReset();
   mocks.verifyIdToken.mockResolvedValue({ email_verified: true, uid: 'u1', email: 'u@x.com' });
   mocks.docExists = false;
+  mocks.catalogSize = 30;
   mocks.created = [];
   mocks.createThrows = null;
   faceUp.ids = new Set<string>();
@@ -96,6 +98,17 @@ beforeEach(() => {
 });
 
 describe('/api/starter-pack', () => {
+  it('reserves the one-time grant until the catalog is available', async () => {
+    mocks.catalogSize = 0;
+    expect((await POST(req('tok', { mustEatId: 'm27' }))).status).toBe(503);
+    expect(mocks.created).toHaveLength(0);
+
+    mocks.catalogSize = 30;
+    const granted = await POST(req('tok', { mustEatId: 'm27' }));
+    expect((await granted.json()).faceUpIds[0]).toBe('m27');
+    expect(mocks.created).toHaveLength(1);
+  });
+
   it('rejects anonymous callers', async () => {
     const res = await POST(req(null));
     expect(res.status).toBe(401);
