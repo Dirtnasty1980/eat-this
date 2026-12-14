@@ -532,6 +532,7 @@
 }
 .rdAddress {
   display: block;
+  padding-block: 2px;
   color: inherit;
   text-decoration: none;
   margin: 0;
