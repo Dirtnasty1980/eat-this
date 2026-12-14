@@ -3,7 +3,6 @@ import {
   addressLines,
   classifyWebsite,
   formatPriceLabel,
-  handleBreakParts,
 } from './restaurantDetail.helpers';
 
 describe('formatPriceLabel', () => {
@@ -88,17 +87,5 @@ describe('addressLines', () => {
     expect(addressLines(null)).toEqual([]);
     expect(addressLines(undefined)).toEqual([]);
     expect(addressLines(' , ')).toEqual([]);
-  });
-});
-
-describe('handleBreakParts', () => {
-  it('splits after dots and underscores, keeping every character', () => {
-    expect(handleBreakParts('wencheng_handpullednoodles')).toEqual(['wencheng_', 'handpullednoodles']);
-    expect(handleBreakParts('hier.restaurant.catering')).toEqual(['hier.', 'restaurant.', 'catering']);
-    expect(handleBreakParts('a__b.')).toEqual(['a__', 'b.']);
-  });
-  it('leaves a name without separators in one piece', () => {
-    expect(handleBreakParts('foodtechniqueberlin')).toEqual(['foodtechniqueberlin']);
-    expect(handleBreakParts('')).toEqual([]);
   });
 });

@@ -10,7 +10,6 @@ import type { RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';
 import RestaurantGallery from './RestaurantGallery';
 import { rememberSpotPhoto } from '@/lib/map/spotGallery';
 
-const HINT_KEY = 'et:photo-swipe-hint';
 const photos = (n: number): RestaurantGalleryImage[] =>
   Array.from({ length: n }, (_, i) => ({
     _key: `p${i}`,
@@ -28,14 +27,11 @@ function mockReducedMotion(reduce: boolean) {
 }
 
 const rail = (container: HTMLElement) => container.querySelector<HTMLElement>('[role="region"]')!;
-const loadFirstTwo = (container: HTMLElement) =>
-  container.querySelectorAll('img').forEach((img, i) => i < 2 && fireEvent.load(img));
 const dots = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll('[aria-hidden="true"] > span'));
+  Array.from(container.querySelectorAll('span[aria-hidden="true"] > span'));
 
 describe('RestaurantGallery', () => {
   beforeEach(() => {
-    window.localStorage.clear();
     mockReducedMotion(false);
   });
   afterEach(() => vi.restoreAllMocks());
@@ -51,57 +47,25 @@ describe('RestaurantGallery', () => {
     expect(getByText('map.photos 1/4')).toBeTruthy();
   });
 
-  it('zeigt bei einem Foto weder Punkte noch Hinweis', () => {
+  it('zeigt bei einem Foto keine Punkte', () => {
     const { container } = render(<RestaurantGallery images={photos(1)} restaurantName="Volk" slug="volk" />);
     expect(dots(container)).toHaveLength(0);
-    expect(rail(container).className).not.toContain('rdHeroPhotosHint');
   });
 
-  it('stupst beim ersten Besuch, sobald Foto 1 und 2 geladen sind, und zählt den Durchlauf', () => {
-    const { container } = render(<RestaurantGallery images={photos(3)} restaurantName="Volk" slug="volk" />);
-    const el = rail(container);
-    expect(el.className).not.toContain('rdHeroPhotosHint');
-    fireEvent.load(container.querySelector('img')!);
-    expect(el.className).not.toContain('rdHeroPhotosHint');
-    loadFirstTwo(container);
-    expect(el.className).toContain('rdHeroPhotosHint');
-    fireEvent.animationEnd(el.firstElementChild!);
-    expect(el.className).not.toContain('rdHeroPhotosHint');
-    expect(window.localStorage.getItem(HINT_KEY)).toBe('1');
-  });
-
-  it('stupst nach drei Durchläufen nicht mehr', () => {
-    window.localStorage.setItem(HINT_KEY, '3');
-    const { container } = render(<RestaurantGallery images={photos(3)} restaurantName="Volk" slug="volk" />);
-    loadFirstTwo(container);
-    expect(rail(container).className).not.toContain('rdHeroPhotosHint');
-  });
-
-  it('stupst nie wieder, sobald selbst geblättert wurde', () => {
-    const { container, unmount } = render(
-      <RestaurantGallery images={photos(3)} restaurantName="Volk" slug="volk" />,
+  it.each([true, false])('blättert um den Abstand der Fotostarts und erkennt das letzte Bild (reduce=%s)', (reduce) => {
+    mockReducedMotion(reduce);
+    const { container } = render(
+      <RestaurantGallery images={photos(4)} restaurantName="Volk" slug="volk" />,
     );
     const el = rail(container);
-    loadFirstTwo(container);
-    expect(el.className).toContain('rdHeroPhotosHint');
-    Object.defineProperty(el, 'clientWidth', { value: 300 });
-    el.scrollLeft = 300;
+    Object.defineProperty(el, 'clientWidth', { value: 380 });
+    Object.defineProperty(el.children[1], 'offsetLeft', { value: 330 });
+    el.scrollTo = vi.fn();
+    fireEvent.keyDown(el, { key: 'ArrowRight' });
+    expect(el.scrollTo).toHaveBeenCalledWith({ left: 330, behavior: reduce ? 'instant' : 'smooth' });
+    el.scrollLeft = 940;
     fireEvent.scroll(el);
-    expect(el.className).not.toContain('rdHeroPhotosHint');
-    expect(window.localStorage.getItem(HINT_KEY)).toBe('done');
-    expect(dots(container)[1].className).toContain('rdHeroPhotoDotOn');
-    unmount();
-
-    const again = render(<RestaurantGallery images={photos(3)} restaurantName="Volk" slug="volk" />);
-    loadFirstTwo(again.container);
-    expect(rail(again.container).className).not.toContain('rdHeroPhotosHint');
-  });
-
-  it('stupst bei reduzierter Bewegung nicht', () => {
-    mockReducedMotion(true);
-    const { container } = render(<RestaurantGallery images={photos(3)} restaurantName="Volk" slug="volk" />);
-    loadFirstTwo(container);
-    expect(rail(container).className).not.toContain('rdHeroPhotosHint');
+    expect(dots(container)[3].className).toContain('rdHeroPhotoDotOn');
   });
 
   it('öffnet auf dem Foto, das zuletzt in der Liste zu sehen war', () => {

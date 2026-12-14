@@ -52,15 +52,9 @@ interface MapChipState {
 /** A picker dimension, i.e. a chip whose value is chosen from a list. */
 export type FilterDimension = 'category' | 'bezirk' | 'price';
 
-/** How many spots each picker row would yield. `byValue` is keyed by the same
- *  value the picker passes back (category slug, district name, raw cuisine);
- *  `withoutDimension` is the "Alle …" reset row for that picker.
- *
- *  Counted over the WHOLE catalogue — was uebrig bleibt, wenn eine Zahl auf
- *  null faellt, ist eine echte Null. */
+/** Treffer je Option unter Berücksichtigung der anderen Filter und der Suche. */
 export interface MapOptionCounts {
   byValue: Record<FilterDimension, Map<string, number>>;
-  withoutDimension: Record<FilterDimension, number>;
 }
 
 function countOptions(
@@ -73,11 +67,6 @@ function countOptions(
     bezirk: new Map(),
     price: new Map(),
   };
-  const withoutDimension: Record<FilterDimension, number> = {
-    category: 0,
-    bezirk: 0,
-    price: 0,
-  };
   const bump = (into: Map<string, number>, key: string) => into.set(key, (into.get(key) ?? 0) + 1);
 
   for (const r of list) {
@@ -85,22 +74,19 @@ function countOptions(
     // Each dimension is counted with its own chip lifted — otherwise every
     // row but the active one reads 0.
     if (matchesChips(r, { ...base, category: 'All' })) {
-      withoutDimension.category += 1;
       for (const c of r.categories ?? []) if (c.slug) bump(byValue.category, c.slug);
       if (r.mustEatCount > 0) bump(byValue.category, MUST_EATS_CATEGORY);
     }
     if (matchesChips(r, { ...base, bezirk: null })) {
-      withoutDimension.bezirk += 1;
       const d = districtOf(r);
       if (d) bump(byValue.bezirk, d);
     }
     if (matchesChips(r, { ...base, price: null })) {
-      withoutDimension.price += 1;
       const bucket = priceBucketOf(r);
       if (bucket) bump(byValue.price, bucket);
     }
   }
-  return { byValue, withoutDimension };
+  return { byValue };
 }
 
 /** Pulled out of `filterRestaurant` so the same rules can answer a
@@ -210,9 +196,6 @@ export function useMapFilters({
     [chips, matchesQuery]
   );
 
-  /* What every picker row would actually yield, counted against the OTHER
-     chips, so a row never promises spots it does not have. The query counts
-     too: a row that reads 12 under "pizza" has to yield 12 pizza spots. */
   const optionCounts = useMemo<MapOptionCounts>(
     () => countOptions(catalogue, chips, matchesQuery),
     [catalogue, chips, matchesQuery]

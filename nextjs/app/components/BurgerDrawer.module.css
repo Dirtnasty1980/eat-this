@@ -23,8 +23,15 @@
 .nav { display: flex; flex-direction: column; align-items: flex-start; gap: var(--row-gap); margin-left: -12px; }
 /* Die Schrift steht fest auf dem Papier und bewegt sich nur mit dem Blatt. */
 .navItem { display: block; width: fit-content; max-width: 100%; padding: 4px 12px 6px; color: inherit; background: transparent; font-size: clamp(18px, calc((var(--row) - 10px) / 1.02), 64px); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; text-align: left; text-decoration: none; overflow-wrap: break-word; transition: background-color 120ms ease, color 120ms ease; }
-/* Die aktuelle Seite steht mit umgekehrtem Kontrast im geraden Kasten. */
 .navItem[aria-current='page'] { color: var(--et-ground); background: var(--et-fg); }
+:global(html[data-theme='dark']) .panel .navItem[aria-current='page'] {
+  background: var(--et-accent);
+  color: var(--et-on-accent);
+}
+:global(html[data-theme='dark']) .panel .navItem[aria-current='page']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
 .cta {
   align-self: flex-start;
   margin-top: var(--air-cta);

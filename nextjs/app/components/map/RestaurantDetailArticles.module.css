@@ -1,14 +1,14 @@
-/* Space between the section headline and its explanatory caption. */
-.header > p {
-  margin-top: 8px;
+.articles {
+  margin: 44px var(--rd-gut) 18px;
 }
+.articles > h3 { margin: 0; }
 
 /* Same magazine artwork and type as the restaurant page (Rubrik · Datum über
    dem Titel), sized for the map detail. */
 .list {
   display: grid;
   gap: 24px;
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }

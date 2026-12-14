@@ -129,6 +129,12 @@
   object-fit: contain;
 }
 
+/* Die Papierkante des 228×254-Motivs schneidet den mitinvertierten Schatten ab. */
+:global(html[data-theme='dark']) .pinLogoArt {
+  clip-path: polygon(11% 14%, 84.5% 8.5%, 89% 73%, 58% 75.5%, 50% 86%, 42% 77%, 14.5% 79%);
+  filter: contrast(1.2) brightness(.62) sepia(1) hue-rotate(129deg) saturate(2.45) invert(1);
+}
+
 @media (hover: hover) {
   .pinLogo:hover {
     transform: translateY(-3px) scale(1.08);

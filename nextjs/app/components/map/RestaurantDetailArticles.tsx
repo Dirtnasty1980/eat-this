@@ -3,7 +3,6 @@ import MagazineCover from '../MagazineCover';
 import MagazineLink from '../MagazineLink';
 import type { RestaurantArticleCard } from '@/lib/types';
 import { articleCardText } from '@/lib/articleCard';
-import detail from './RestaurantDetail.module.css';
 import styles from './RestaurantDetailArticles.module.css';
 
 interface Props {
@@ -15,17 +14,11 @@ interface Props {
  * sized for the map detail's narrow column. */
 export default function RestaurantDetailArticles({ articles, locale }: Props) {
   if (articles.length === 0) return null;
-  const de = locale === 'de';
-  const heading = de ? 'Im Magazin' : 'In the magazine';
+  const heading = locale === 'de' ? 'Im Magazin' : 'In the magazine';
 
   return (
-    <section className={detail.rdMustSection} aria-label={heading}>
-      <div className={`${detail.rdMustHead} ${styles.header}`}>
-        <h3 className={`et-label ${detail.rdSecH}`}>{heading}</h3>
-        <p className={detail.rdMustSub}>
-          {de ? 'Hier haben wir über diesen Spot geschrieben.' : 'We wrote about this place.'}
-        </p>
-      </div>
+    <section className={styles.articles} aria-label={heading}>
+      <h3 className="et-label">{heading}</h3>
       <ul className={styles.list}>
         {articles.map((article) => {
           const { title, kicker, date } = articleCardText(article, locale);

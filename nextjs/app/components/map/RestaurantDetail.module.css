@@ -1,8 +1,7 @@
 /* ==========================================================
    Restaurant-Detail im Map-Sheet: RestaurantDetail.tsx, dazu
    RestaurantGallery und RestaurantDetailArticles.
-   Hero / Fotostreifen / Story + Tipp / Must Eats / Tafel /
-   Aktionen / Pack-Angebot.
+   Foto / Name und Must Eats / Besuch / Story und Tipp / Pack-Angebot.
 
    Das Must-Eat-Detail hat sein eigenes Modul (MustEatDetail.module.css),
    der Mount um beide steht in MapSheetDetail.module.css. Bis zum
@@ -49,21 +48,112 @@
    rasterize that shadow as a rectangular tile on Safari/3D transforms. */
 .medishPh img {
   max-width: 100%;
-  filter: none;
   transform: rotate(var(--medish-tilt, 0deg));
   transition: transform 0.18s ease;
   max-height: none;
   display: block;
 }
-/* The resting tilt rides on the li as a variable, not as a `transform` on the
-   img: as a rule it would out-specify every state below it, and pressing a card
-   would do nothing at all. */
-.rdMustGrid li:nth-child(odd) {
-  --medish-tilt: -2.5deg;
+/* Safari kann transparente Karten beim Scrollen als Rechteck zeichnen,
+   wenn ein Filter auf dem gedrehten Bild liegt. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    .medishPh img { filter: none; }
+  }
 }
-.rdMustGrid li:nth-child(even) {
-  --medish-tilt: 2.5deg;
+
+/* Der Fächer liegt auf der Papierkante. Jeder sichtbare Streifen gehört zu
+   genau einer Karte, auch wenn sich die Motive überlappen. */
+.rdMustSection {
+  --card-width: clamp(76px, 26cqi, 110px);
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: max(var(--card-width), 94px);
+  text-align: center;
 }
+.rdMustGrid {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  align-items: flex-end;
+  list-style: none;
+  padding: 0;
+  height: 42px;
+  margin: 0;
+}
+.rdMustGrid:has(li:nth-child(3)) {
+  padding-inline: clamp(6px, 2cqi, 10px);
+}
+.rdMustGrid li {
+  --medish-tilt: 6deg;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.rdMustGrid li:first-child:not(:only-child) { --medish-tilt: -10deg; }
+.rdMustGrid li:last-child:not(:only-child) { --medish-tilt: 10deg; }
+.rdMustGrid li:not(:first-child, :last-child) {
+  --medish-tilt: 0deg;
+  z-index: 1;
+  bottom: 14px;
+}
+.rdMustGrid li:focus-within { z-index: 2; }
+.rdMustSection:has(li:nth-child(2)) {
+  width: clamp(132px, 40cqi, 190px);
+  --card-width: clamp(62px, 19cqi, 96px);
+  margin-right: 7px;
+}
+.rdMustSection:has(li:nth-child(4)) {
+  width: clamp(176px, 47cqi, 236px);
+  --card-width: clamp(54px, 16cqi, 76px);
+}
+@media (max-width: 767.98px) and (max-height: 800px), (max-height: 500px) {
+  .rdMustSection:not(:has(li:nth-child(2))) { --card-width: min(26cqi, 86px); }
+  .rdMustSection:has(li:nth-child(2)):not(:has(li:nth-child(4))) { --card-width: min(19cqi, 76px); }
+}
+.medish {
+  --et-press-opacity: 1;
+  position: relative;
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.medishPh {
+  /* Die Karte wächst über ihren Platz hinaus, die Namensspalte bleibt gleich. */
+  --image-width: calc(var(--card-width) * 1.05);
+  width: var(--image-width);
+  margin-left: calc((100% - var(--image-width)) / 2);
+  aspect-ratio: 1539 / 2115;
+}
+.medishPh img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.medish:focus-visible { outline: 3px solid var(--et-link); outline-offset: 3px; }
+.rdMustTitle {
+  /* Das Detail ist um die beiden 8px breiten Listenränder breiter. */
+  --list-inset: 16px;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  margin: -3px 0 0;
+  pointer-events: none;
+}
+.rdMustSection:has(li:only-child) .rdMustTitle {
+  /* Die Unterkante der um 6° gedrehten Einzelkarte liegt leicht links. */
+  left: calc(var(--card-width) * -0.07);
+  margin-top: -6px;
+}
+.paper {
+  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104') center / cover;
+  background-blend-mode: multiply;
+  padding-bottom: 10px;
+}
+.paper:has([data-paper]) .rdMustGrid { height: auto; }
 @media (hover: hover) and (pointer: fine) {
   .medish:hover .medishPh img {
     transform: translateY(-3px) rotate(0deg) scale(1.03);
@@ -82,107 +172,11 @@
   transform-origin: 50% 58%;
 }
 @media (prefers-reduced-motion: reduce) {
+  .medishPh img { transition: none; }
   .medishReady .medishPh img {
     animation: none;
   }
 }
-
-/* iOS Safari occasionally rasterizes alpha WebP + drop-shadow as a rectangular
-   layer during scroll/3D transforms. Keep these cut-outs flat on touch WebKit. */
-@supports (-webkit-touch-callout: none) {
-  @media (pointer: coarse) {
-    .medishPh img {
-      filter: none;
-    }
-  }
-}
-
-.rdMustGrid li {
-  min-width: 0;
-  border-right: 0;
-  border-bottom: 0;
-}
-.rdMustGrid li:nth-child(even),
-.rdMustGrid li:last-child {
-  border-right: 0;
-}
-.rdMustGrid li:last-child,
-.rdMustGrid li:nth-last-child(2):nth-child(odd) {
-  border-bottom: 0;
-}
-
-.rdMustSection {
-  padding: 0;
-}
-
-.rdMustGrid li,
-.rdMustGrid li:nth-child(even),
-.rdMustGrid li:last-child,
-.rdMustGrid li:nth-last-child(2):nth-child(odd) {
-  border: 0;
-}
-
-.rdMustSection {
-  margin: 14px 14px 18px;
-  overflow: visible;
-}
-.rdMustGrid li:only-child {
-  grid-column: 1 / -1;
-  max-width: 150px;
-}
-.medish {
-  --et-press-opacity: 1;
-  position: relative;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  gap: 6px;
-  cursor: pointer;
-  width: 100%;
-  min-height: 0;
-  border: 0;
-  padding: 0;
-  background: transparent;
-}
-
-.medish {
-  border-radius: var(--et-radius-photo);
-  box-shadow: none;
-}
-/* ============ Restaurant Detail (Chewy Screen 04) ============ */
-/* Detail polish pass: lighter, calmer, fewer boxes. */
-/* Final detail redesign: photo-led restaurant sheet. */
-
-.rdMustSection {
-  margin-left: 14px;
-  margin-right: 14px;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.rdMustGrid {
-  margin: 0;
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 0 0 12px;
-}
-.medishPh {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1539 / 2115;
-  min-height: 132px;
-}
-.detail .medishPh img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* Name truncates; the arrow never shrinks away. */
 
 /* ══════════════════════════════════════════════════════════════════════
    IN-FLOW MAP LIST (phones ≤767.98px) — the list is window-scrolled in-flow
@@ -216,14 +210,6 @@
     overflow-y: visible;
   }
 }
-/* Etwas Luft über der "Must Eats"-Sektion im Restaurant-Detail — sie klebte
-   direkt am Insider-Tipp-Banner. */
-.rdMustSection {
-  margin-top: 46px;
-  background: transparent;
-}
-/* Detail surface pass: kill white-on-white framed modules. */
-
 @media (max-width: 767.98px) {
   [data-map-sheet][data-view='detail'] .detail .scroll {
     overscroll-behavior: auto;
@@ -321,7 +307,7 @@
   }
 }
 
-/* Full-size photo rail; title and restaurant controls stay in place.
+/* Der Anschnitt zeigt das Nachbarfoto auch ohne Bewegung.
    `pan-x pan-y`, nicht `pan-y`: der Streifen ist selbst der Scroll-Container
    für die x-Achse, der Browser sperrt die Achse beim ersten Zug (senkrecht
    scrollt das Sheet, waagerecht blättert das Foto) und zieht den Streifen auf
@@ -338,7 +324,8 @@
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  background: var(--et-ink);
+  gap: 4px;
+  background: var(--et-ground);
 }
 
 .rdHeroPhotos::-webkit-scrollbar {
@@ -355,6 +342,12 @@
   cursor: zoom-in;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+}
+.rdHeroPhoto:not(:only-child) {
+  flex-basis: calc(100% - clamp(46px, 14%, 72px));
+}
+.rdHeroPhoto:last-child:not(:only-child) {
+  scroll-snap-align: end;
 }
 
 .rdHeroPhoto img {
@@ -409,61 +402,16 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Wisch-Stups: ein Zug nach links, das zweite Foto blitzt herein, dann
-   gleitet alles zurück. Kein Überschwingen nach rechts — links vom ersten Foto
-   läge die Ink-Fläche des Streifens frei. Die Verzögerung lässt das Sheet
-   erst ankommen. */
-@keyframes rdPhotoNudge {
-  0% {
-    transform: translateX(0);
-    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
-  }
-  38% {
-    transform: translateX(-56px);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-.rdHeroPhotosHint .rdHeroPhoto {
-  animation: rdPhotoNudge 1.1s 0.9s both;
-}
 @media (prefers-reduced-motion: reduce) {
   .rdHeroPhotoDot,
   .rdHeroPhotoDotOn {
     transition: none;
   }
-  .rdHeroPhotosHint .rdHeroPhoto {
-    animation: none;
-  }
 }
 
-
-.detail .rdMustSection,
-.detail .rdMustGrid,
-.detail .rdMustGrid li,
-.detail .medish,
-.detail .medishPh { color: var(--et-fg); }
-
-/* ==========================================================
-   Neu gefasst am 22.10.2026 („eigentlich muss alles besser werden"):
-   Foto hell mit Etiketten statt Abdunklung, kein Blättern zwischen Spots,
-   Fakten als ein Blatt, Hausknöpfe.
-   Etiketten: `et-label` / `et-label-paper` / `et-label-title` (globals.css).
-   ========================================================== */
 .detail {
-  --rd-gut: 20px;
+  --rd-gut: clamp(14px, 4vw, 20px);
 }
-
-/* ── Kopf: Name und Angaben im hellen Foto ─────────────────────────────── */
-
-/* Pfeil zurück links, Herz rechts, wie bei Airbnb, aber ohne Fläche: weiße
-   Symbole mit einem schmalen dunklen Schatten für helle Fotos. Das Foto bleibt hell. */
-/* Geherzt füllt sich das Herz in der Herz-Farbe, wie auf der Spot-Seite
-   (HeartDraw); die Fläche trägt die Bedeutung, das Rot kommt dazu. Die
-   Zahl daneben bleibt weiß. */
-
 /* Feste Leiste für das gescrollte Detail (RestaurantDetail.tsx). Sie nimmt
    keinen Platz ein und ist sichtbar, sobald der Pfeil im Foto verdeckt ist. Am
    Telefon klebt sie unter Kartenstreifen und Griff (26px, MapSheet.module.css). */
@@ -578,50 +526,9 @@
   line-height: 1.35;
   text-wrap: pretty;
 }
-.detail .rdMustSection {
-  margin-inline: var(--rd-gut);
-}
-.detail .rdMustSection {
-  margin-top: 44px;
-}
-.rdMustHead .rdSecH {
-  margin-bottom: 10px;
-}
-.rdMustSub {
-  margin: 0 0 16px;
-  color: var(--et-muted);
-  font-size: 15px;
-  line-height: 1.35;
-}
-
-.rdFacts {
-  margin: 36px var(--rd-gut) 0;
-  padding: 20px;
-  color: var(--et-fg);
-  background: var(--et-quiet) url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover no-repeat;
-  background-blend-mode: multiply;
-}
-@supports (background-color: color-mix(in srgb, black, white)) {
-  .rdFacts {
-    background-color: color-mix(in srgb, var(--et-fg) 19%, var(--et-ground));
-  }
-}
-@media (max-width: 767.98px) and (orientation: portrait) {
-  .rdFacts {
-    background-image: url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104');
-  }
-}
-.rdBlock + .rdBlock {
-  margin-top: 24px;
-}
-.rdK {
-  margin: 0 0 8px;
-  color: var(--et-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
-  text-transform: uppercase;
+.visit {
+  padding: 4px var(--rd-gut) 0;
+  text-align: center;
 }
 .rdAddress {
   display: block;
@@ -633,108 +540,33 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.rdAddress span {
-  display: block;
-}
 .rdVMeta {
   margin: 6px 0 0;
   color: var(--et-muted);
   font-size: 13px;
 }
 
-/* Die Woche: Tag links, Zeit rechts; heute kräftig, die übrigen Tage leise. */
-.rdHours {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.rdHoursRow,
-.rdHoursRowToday {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-}
-.rdHoursRow dd,
-.rdHoursRowToday dd {
-  margin: 0;
-  text-align: right;
-}
-.rdHoursRow {
-  color: var(--et-muted);
-}
-.rdHoursRow dt {
-  color: var(--et-fg);
-}
-.rdHoursRowToday {
-  color: var(--et-fg);
-  font-weight: 700;
-}
-.rdHoursSpan {
-  display: block;
-  white-space: nowrap;
-}
-
-/* Preis und Instagram nebeneinander, Instagram ab der Mitte. Ein Name, der
-   breiter ist als seine Hälfte, nimmt sich den Platz, den der Preis nicht
-   braucht; reicht auch der nicht, rutscht Instagram unter den Preis. Erst ein
-   Name, der die ganze Tafel sprengt, bricht — an „." oder „_". */
-.rdPair {
+/* Aktionen direkt am Besuchshinweis. */
+.rdActs,
+.rdMore {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px 16px;
+  gap: 6px 8px;
+  margin-top: 4px;
 }
-.rdPair > * {
-  flex: 1 0 auto;
-}
-.rdPair > * + * {
-  flex: 0 1 auto;
-  min-width: calc(50% - 8px);
-}
-.rdPair > :only-child {
+.rdActs .rdActBtn {
   flex: 1 1 0;
-  min-width: 0;
 }
-.rdV {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+.rdMore .rdActBtn {
+  flex: 1 1 auto;
 }
-.rdVLink {
-  color: inherit;
-  text-decoration: none;
-  transition: color var(--et-motion-fast);
-}
-@media (hover: hover) {
-  .rdVLink:hover {
-    color: var(--et-link);
-  }
-}
-
-/* Knöpfe paarweise, klein (et-btn-sm), auf der Fläche. */
-.rdActs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 24px;
-}
-.rdActBtn {
-  flex: 1 1 calc(50% - 5px);
-  padding-inline: 12px;
-}
-
-/* Etiketten auf dem Foto bleiben auch im Dunkelmodus Ink (globals.css). */
 
 /* Die Adresse ist selbst das Maps-Ziel, mit unverändertem Lesesatz. */
 .rdAddress:focus-visible { color: var(--et-link); text-decoration: none; }
 @media (hover: hover) { .rdAddress:hover { color: var(--et-link); text-decoration: none; } }
 .rdAddress:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 
-/* Ein Abschluss für Anmeldung, Booster-Pack und das letzte Magazin/Steckbrief:
+/* Ein Abschluss für Anmeldung, Booster-Pack und das letzte Magazin:
    Außenabstände nicht mit dem Scroll-Abstand stapeln. Die Safe Area bleibt frei. */
 .detail .scroll {
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
