@@ -21,6 +21,17 @@ function fanSizes(phoneShare: 0.42 | 0.46) {
   ].join(', ');
 }
 
+// The same two covers appear in the fan and in larger slots below it.
+function recentSizes(index: number) {
+  const first = index === 0;
+  return [
+    `(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) ${first ? 50 : 46}svh`,
+    `(max-width: 599.98px) min(${first ? 320 : 270}px, calc((100vw - 40px) * ${first ? 0.8 : 0.7}))`,
+    `(max-width: 1099.98px) ${first ? 30 : 25.5}vw`,
+    first ? '380px' : '320px',
+  ].join(', ');
+}
+
 function IssueMeta({ article, issue, locale }: { article: NewsArticle; issue: number; locale: 'de' | 'en' }) {
   const month = formatMonth(article.date, locale);
   return <p className={styles.meta}>
@@ -87,8 +98,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                   <MagazineCover
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover}
-                    sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 50svh, (max-width: 599.98px) 80vw, (max-width: 1099.98px) 30vw, 380px"
-                    widths={[320, 480, 800, 1200]}
+                    sizes={recentSizes(index)} widths={[320, 480, 540, 640, 800, 1200]}
                   />
                 </span>
                 <IssueMeta article={article} issue={issueOf(index + 1)} locale={locale} />
