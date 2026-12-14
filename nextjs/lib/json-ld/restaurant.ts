@@ -3,7 +3,7 @@ import { buildWebPageNodes } from './webpage';
 import { localeUrl } from '@/lib/locale-url';
 import type { Restaurant } from '@/lib/types';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
-import { buildOpeningHoursSpec } from '@/lib/map/openingHours';
+import { berlinNow, buildOpeningHoursSpec, specialHoursSpec } from '@/lib/map/openingHours';
 
 interface BuildRestaurantJsonLdArgs {
   restaurant: Restaurant;
@@ -75,6 +75,7 @@ export function buildRestaurantJsonLd({
   description,
   districtsLabel,
 }: BuildRestaurantJsonLdArgs): string {
+  const special = r.specialOpeningHours?.length ? specialHoursSpec(r, berlinNow()) : [];
   // Google liest 00:00 bis 00:00 als ganztägig geschlossen.
   const openingHours = buildOpeningHoursSpec(
     r.isClosed ? [{ days: 'daily', hours: '00:00-00:00' }] : (r.openingHours ?? [])
@@ -136,6 +137,7 @@ export function buildRestaurantJsonLd({
             },
           }),
         ...(openingHours.length > 0 && { openingHoursSpecification: openingHours }),
+        ...(special.length > 0 && { specialOpeningHoursSpecification: special }),
       },
       {
         '@type': 'BreadcrumbList',

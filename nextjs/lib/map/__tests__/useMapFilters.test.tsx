@@ -666,3 +666,24 @@ describe('useMapFilters Suche, dritte Runde', () => {
     expect(liste('sushi')).toEqual([]);
   });
 });
+
+it('beachtet Schließtage im Jetzt-geöffnet-Filter und den Trefferzahlen', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2027-01-01T12:00Z'));
+    const restaurants = [
+      spot({
+        openingHours: [{ days: 'daily', hours: '11:00–22:00' }],
+        specialOpeningHours: [{ from: '2027-01-01', hours: 'closed' }],
+      }),
+      spot({ specialOpeningHours: [{ from: '2027-01-01', hours: '12:00–18:00' }] }),
+    ];
+    const { result, unmount } = renderHook(() => useMapFilters({ restaurants, location: null }));
+    act(() => result.current.setOpenOnly(true));
+    expect(result.current.displayedRestaurants).toEqual([restaurants[1]]);
+    expect(result.current.optionCounts.withoutDimension.category).toBe(1);
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});

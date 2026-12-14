@@ -71,8 +71,8 @@ const Item = memo(
       days: DAY_LABELS[loc],
     };
     const status: OpenStatus | null =
-      now && restaurant.openingHours
-        ? getOpenStatus(restaurant.openingHours, now, statusLabels)
+      now && (restaurant.openingHours?.length || restaurant.specialOpeningHours?.length)
+        ? getOpenStatus(restaurant, now, statusLabels)
         : null;
 
     const district = restaurant.bezirk?.name ?? restaurant.district ?? null;

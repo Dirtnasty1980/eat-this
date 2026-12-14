@@ -4,6 +4,12 @@ export interface OpeningHourSlot {
   hours: string;
 }
 
+export interface SpecialOpeningHours {
+  from: string;
+  through?: string | null;
+  hours: string;
+}
+
 interface RestaurantSeo {
   preferSearchTitleDe?: boolean;
   metaTitle?: string;
@@ -63,6 +69,7 @@ export interface Restaurant {
   instagramHandle?: string;
   reservationUrl?: string;
   openingHours?: OpeningHourSlot[];
+  specialOpeningHours?: SpecialOpeningHours[] | null;
   tip?: string;
   tipEn?: string;
   shortDescription?: string;
@@ -257,6 +264,7 @@ export interface MapRestaurant {
   instagramHandle?: string;
   reservationUrl?: string;
   openingHours?: OpeningHourSlot[];
+  specialOpeningHours?: SpecialOpeningHours[] | null;
   tip?: string;
   tipEn?: string;
   shortDescription?: string;

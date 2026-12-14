@@ -5,6 +5,9 @@ import {
   restaurantPhotoCreditUrl,
 } from './sanity-image-presets';
 import { liveRestaurant } from './sanity-filters';
+export const specialHoursProjection =
+  'defined(specialOpeningHours[0]) => { specialOpeningHours[] { from, through, hours } }';
+
 // `defined(@->_id)` drops dangling refs, which would otherwise project as null
 // rows.
 const CATEGORY_PROJECTION = `categories[defined(@->_id)]->{
@@ -39,6 +42,7 @@ const RESTAURANT_DETAIL_FIELDS = `
     instagramHandle,
     reservationUrl,
     openingHours[] { days, hours },
+    ${specialHoursProjection},
     tip,
     tipEn,
     description,
