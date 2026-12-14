@@ -66,6 +66,12 @@
 .nameBlock:only-child .meta span + span::before { content: none; }
 .nameBlock:only-child .meta span:not(:last-child) { color: var(--et-muted); }
 
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
+  .cover { height: clamp(144px, 42svh, 176px); }
+  .identity { padding-block: 8px; }
+  .meta { margin-top: 4px; }
+}
+
 .rdHeroPreview {
   position: absolute;
   inset: 0;
