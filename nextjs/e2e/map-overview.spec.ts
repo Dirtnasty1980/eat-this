@@ -15,9 +15,10 @@ test('shows local Berlin tiles and switches from a draggable 2D overview to vect
   await expect.poll(() => overview.length).toBeGreaterThan(0);
   expect(vectors).toHaveLength(0);
   await expect(page.locator('.maplibregl-canvas')).toHaveCount(0);
+  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   await page.locator('[data-overview-map]').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible();
   expect(vectors).toHaveLength(0);
   await page.keyboard.press('Equal');
   await expect.poll(() => vectors.length).toBeGreaterThan(0);
@@ -34,6 +35,7 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
   for (const theme of ['light', 'dark']) {
     await page.evaluate(value => document.documentElement.setAttribute('data-theme', value), theme);
     await expect(namedPin.locator('img')).toHaveAttribute('src', /spot-marker\.webp/);
+    await expect(namedPin.locator('img')).toHaveCSS('filter', theme === 'dark' ? /invert\(1\)/ : 'none');
     await expect(namedPin.locator('[data-spot-name]')).toHaveText((await namedPin.getAttribute('aria-label'))!);
     const placement = await namedPin.evaluate(pin => {
       const label = getComputedStyle(pin.querySelector('[data-spot-name]')!);
@@ -42,7 +44,7 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
     expect(placement.below).toBe(true);
     expect(placement.left).toBeCloseTo(placement.center);
     expect(placement.translate).toMatch(/^-50%/);
-    await expect(page.locator('[data-list-row]').first().locator('.et-label-title.et-label-tape')).toBeVisible();
+    await expect(page.locator('[data-list-row]').first().getByRole('heading', { level: 2 })).toBeVisible();
     await expect(page.locator('[data-map-burger]')).toHaveText('Menü');
   }
   const toolbar = page.getByRole('search');
@@ -55,6 +57,7 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
   await expect(page.locator('[data-detail-root="restaurant"] h2').first()).toHaveText(/Brammibal/);
   const selected = page.locator('.maplibregl-marker [aria-pressed="true"]');
   await expect(selected.locator('img')).toHaveAttribute('src', /spot-marker\.webp/);
+  await expect(selected.locator('img')).toHaveCSS('filter', /invert\(1\)/);
 });
 
 test('keeps the selected pizza name in its compact red label', async ({ page }) => {
@@ -296,12 +299,14 @@ test.describe('phone spot map', () => {
       await page.mouse.move(180, mid + delta, { steps: 10 });
       await page.mouse.up();
     };
-    await drag(290);
+    // The resting edge follows the gallery height. Drag to the same viewport position.
+    const travel = 690 - (await handle.boundingBox())!.y;
+    await drag(travel);
     await expect.poll(() => handle.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(650);
     await expect.poll(height).toBeGreaterThanOrEqual(780);
     await expect.poll(() => tiles.size).toBe(6);
     await expect.poll(async () => Math.abs(await tip() - y)).toBeLessThan(2);
-    await drag(-300);
+    await drag(-travel);
     await expect.poll(height).toBeLessThan(420);
     await expect.poll(async () => Math.abs(await tip() - y)).toBeLessThan(2);
   });

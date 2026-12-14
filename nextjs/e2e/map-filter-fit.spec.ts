@@ -1,4 +1,14 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './test';
+
+async function expectTape(control: Locator, state: 'inactive' | 'open' | 'selected', theme = 'light') {
+  await expect.poll(() => control.evaluate(el => {
+    const tape = getComputedStyle(el, '::after');
+    return [tape.borderImageSource, tape.backgroundColor, tape.maskImage];
+  })).toEqual(state !== 'inactive'
+    ? ['none', state === 'open' ? 'rgb(18, 106, 67)' : 'rgb(168, 43, 46)', expect.stringMatching(/gaffer-2-white/)]
+    : [expect.stringMatching(theme === 'light' ? /gaffer-2-black/ : /gaffer-2-white/), 'rgba(0, 0, 0, 0)', 'none']);
+}
 
 for (const locale of ['de', 'en']) {
   test(`all map filter values stay fully readable with all four filters active (${locale})`, async ({ page }, info) => {
@@ -38,11 +48,11 @@ for (const locale of ['de', 'en']) {
     await open.scrollIntoViewIfNeeded();
     await expect(open).toHaveAttribute('aria-pressed', 'true');
     await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expect(open).toHaveCSS('border-image-source', /gaffer-2-black/);
+    await expectTape(open, 'open');
     await open.click();
     await expect(open).toHaveAttribute('aria-pressed', 'false');
-    await expect(open).toHaveCSS('color', 'rgb(0, 0, 0)');
-    await expect(open).toHaveCSS('border-image-source', /gaffer-2-white/);
+    await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expectTape(open, 'inactive');
     await open.click();
     await expect(open).toHaveAttribute('aria-pressed', 'true');
     await district.scrollIntoViewIfNeeded();
@@ -50,6 +60,7 @@ for (const locale of ['de', 'en']) {
     await expect(district).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(district).toHaveAttribute('aria-expanded', 'false');
+    await expectTape(district.locator('..'), 'selected');
     await clearDistrict.click();
     await expect(row.getByRole('button', { name: locale === 'en' ? 'District' : 'Bezirk', exact: true })).toBeVisible();
     await expect(open).toHaveAttribute('aria-pressed', 'true');
@@ -62,10 +73,16 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('/map');
     const toolbar = page.getByRole('search');
     const open = page.locator('[data-filter-chip-row] [name=chip][value=open]');
-    const light = theme === 'light';
-    await expect(open).toHaveCSS('border-image-source', light ? /gaffer-2-white/ : /gaffer-2-black/);
+    await expectTape(open, 'inactive', theme);
+    await expect(open).toHaveCSS('color', theme === 'dark' ? 'rgb(229, 229, 229)' : 'rgb(255, 255, 255)');
+    if (theme === 'dark') {
+      await expect.poll(() => open.evaluate(el => getComputedStyle(el, '::after').filter))
+        .toMatch(/brightness\(0\.22\)/);
+    }
     await open.click();
-    await expect(open).toHaveCSS('border-image-source', light ? /gaffer-2-black/ : /gaffer-2-white/);
+    await expectTape(open, 'open', theme);
+    await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect.poll(() => open.evaluate(el => getComputedStyle(el, '::after').filter)).toBe('none');
     await open.click();
     await toolbar.locator('label').click();
     const input = page.getByRole('searchbox');

@@ -1,6 +1,5 @@
 'use client';
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -29,8 +28,6 @@ import { heartCountShort } from '@/lib/map/heartLabel';
 import {
   addressLines,
   classifyWebsite,
-  formatPriceLabel,
-  handleBreakParts,
 } from './restaurantDetail.helpers';
 import { normalizeName } from '@/lib/normalizeName';
 import { useLoginModal } from '@/lib/auth';
@@ -42,13 +39,8 @@ import { spotGallery } from '@/lib/map/spotGallery';
 import RestaurantDetailArticles from './RestaurantDetailArticles';
 import PackPoster from '../PackPoster';
 import { trackEvent } from '@/lib/analytics';
-import {
-  openingRows,
-  localizeOpeningHours,
-  withDash,
-} from '@/lib/map/openingHours';
+import VisitHours from '../VisitHours';
 import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
-import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { UNLOCK_RADIUS_METERS } from './useMustEatDetailState';
 
 function MustEatMiniCard({
@@ -81,9 +73,9 @@ function MustEatMiniCard({
         <div className={styles.medishPh}>
           <img
             src={unlocked && mustEat.image ? mustEatCardSrc(mustEat.image, 360) : '/pics/card-back-360.webp?v=20261104'}
-            fetchPriority="low"
             alt={unlocked ? dish : ''}
-            loading="lazy"
+            width="360"
+            height="495"
           />
         </div>
       </button>
@@ -185,10 +177,6 @@ export default function RestaurantDetail({
     };
   }, [restaurant._id]);
 
-  const now = useBerlinMinute((r.openingHours?.length ?? 0) > 1 || !!r.specialOpeningHours?.length);
-  const rows = openingRows(r, locale, now);
-  const hasHours = rows.length > 0;
-
   const displayName = normalizeName(r.name);
   const galleryImages = useMemo<RestaurantGalleryImage[]>(() => {
     if (!detail) return [];
@@ -213,18 +201,12 @@ export default function RestaurantDetail({
   const walkingTime = meters !== null ? formatWalkingTime(meters) : null;
 
   const loc = locale === 'en' ? 'en' : 'de';
-  const priceLabel = formatPriceLabel(r, loc);
 
   const websiteInfo = classifyWebsite(r.website);
-  let igHandle: string | null = null;
-  let igUrl: string | null = null;
-  if (r.instagramHandle) {
-    igHandle = r.instagramHandle;
-    igUrl = `https://instagram.com/${r.instagramHandle}`;
-  } else if (websiteInfo?.kind === 'instagram') {
-    igHandle = websiteInfo.handle;
-    igUrl = websiteInfo.url;
-  }
+  const igHandle = r.instagramHandle || (websiteInfo?.kind === 'instagram' ? websiteInfo.handle : null);
+  const igUrl = r.instagramHandle
+    ? `https://instagram.com/${r.instagramHandle}`
+    : websiteInfo?.kind === 'instagram' ? websiteInfo.url : null;
 
   // One Maps button. A name+address Google search always resolves, unlike a
   // possibly stale curated mapsUrl.
@@ -244,8 +226,6 @@ export default function RestaurantDetail({
   const hasStory = !!storyText;
   const hasTipp = !!tipText;
 
-  // Booking provider, from the reservation host — named on the Reservieren
-  // button so you know where the link lands before you leave the map.
   let reservationProvider: string | null = null;
   if (r.reservationUrl) {
     try {
@@ -258,6 +238,15 @@ export default function RestaurantDetail({
       else if (host.includes('resmio')) reservationProvider = 'Resmio';
       else if (host.includes('sevenrooms')) reservationProvider = 'SevenRooms';
     } catch {}
+  }
+
+  const isCardOpen = (m: MapMustEat) => unlockedIds.has(m._id) || revealedMustEatIds.has(m._id);
+  const cards = mustEats.slice(0, 4);
+  // Im Fächer soll die erste sichtbare Vorderseite frei liegen.
+  const front = cards.findIndex(isCardOpen);
+  if (cards.length >= 3 && front >= 0 && !isCardOpen(cards[1])) {
+    const [card] = cards.splice(front, 1);
+    cards.splice(1, 0, card);
   }
 
   const showBooster = showsPackPromos(userTier);
@@ -297,26 +286,163 @@ export default function RestaurantDetail({
             )}
           </div>
         </div>
-        <RestaurantHero restaurant={r} locale={locale} closeTarget={closeTarget} onClose={onClose} backRef={backRef}
-          previewPhoto={!detail ? restaurant.photo : null}
-          gallery={galleryImages.length > 0 && <RestaurantGallery key={r._id} images={galleryImages} restaurantName={displayName} slug={r.slug} />}>
-          {/* Free heart icon and public count; tapping toggles the favorite. */}
-          {onToggleFavorite && (
-            <button
-              type="button"
-              className={heroStyles.rdHeartToggle}
-              aria-label={heartCountText ? `${heartAction} · ${heartCountText} ${heartUnit}` : heartAction}
-              aria-pressed={!!isFavorite}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleFavorite();
-              }}
-            >
-              <HeartIcon filled={!!isFavorite} />
-              {heartCountText && <span>{heartCountText}</span>}
-            </button>
-          )}
-        </RestaurantHero>
+        <div className={styles.paper}>
+          <RestaurantHero
+            restaurant={r}
+            locale={locale}
+            closeTarget={closeTarget}
+            onClose={onClose}
+            backRef={backRef}
+            cards={cards.length > 0 && (
+              <section className={styles.rdMustSection} aria-label={t('map.mustEatsExplainer')}>
+                <ol className={styles.rdMustGrid}>
+                  {cards.map((m) => (
+                    <MustEatMiniCard
+                      key={m._id}
+                      mustEat={m}
+                      unlocked={isCardOpen(m)}
+                      inReach={meters !== null && meters <= UNLOCK_RADIUS_METERS}
+                      onClick={() => onMustEatClick(m)}
+                    />
+                  ))}
+                </ol>
+                <h3 className={styles.rdMustTitle}>
+                  <em className="et-label-must-eat">{cards.length === 1 ? 'Must Eat.' : 'Must Eats.'}</em>
+                </h3>
+              </section>
+            )}
+            previewPhoto={!detail ? restaurant.photo : null}
+            gallery={galleryImages.length > 0 && <RestaurantGallery key={r._id} images={galleryImages} restaurantName={displayName} slug={r.slug} />}>
+            {/* Free heart icon and public count; tapping toggles the favorite. */}
+            {onToggleFavorite && (
+              <button
+                type="button"
+                className={heroStyles.rdHeartToggle}
+                aria-label={heartCountText ? `${heartAction} · ${heartCountText} ${heartUnit}` : heartAction}
+                aria-pressed={!!isFavorite}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite();
+                }}
+              >
+                <HeartIcon filled={!!isFavorite} />
+                {heartCountText && <span>{heartCountText}</span>}
+              </button>
+            )}
+          </RestaurantHero>
+          <div className={styles.visit}>
+            {addressParts.length > 0 && (
+              <div>
+                <a
+                  className={styles.rdAddress}
+                  aria-label={`${t('map.address')}: ${addressParts.join(', ')}`}
+                  href={mapsHref ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('restaurant_maps_clicked', {
+                    restaurant_id: r._id,
+                    restaurant_slug: r.slug,
+                  })}
+                >
+                  {addressParts.join(', ')}
+                </a>
+                {walkingTime && (
+                  <p className={styles.rdVMeta}>
+                    {walkingTime} {t('map.walkMinutes')}
+                  </p>
+                )}
+              </div>
+            )}
+            <VisitHours key={r._id} calendar={r} locale={loc} />
+            <div className={styles.rdActs}>
+              {r.reservationUrl && (
+                <a
+                  className={`et-btn et-btn-sm et-btn-square ${styles.rdActBtn}`}
+                  href={r.reservationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent('restaurant_reservation_clicked', {
+                      restaurant_id: r._id,
+                      restaurant_slug: r.slug,
+                      provider: reservationProvider ?? 'other',
+                    })
+                  }
+                >
+                  {t('map.reserve')}
+                </a>
+              )}
+              {mapsHref && (
+                <a
+                  className={`et-btn et-btn-sm et-btn-square ${styles.rdActBtn}`}
+                  href={mapsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent('restaurant_maps_clicked', {
+                      restaurant_id: r._id,
+                      restaurant_slug: r.slug,
+                    })
+                  }
+                >
+                  {t('map.maps')}
+                </a>
+              )}
+              {r.menuUrl && (
+                <a
+                  className={`et-btn et-btn-sm et-btn-square ${styles.rdActBtn}`}
+                  href={r.menuUrl}
+                  target="_blank"
+                  rel="noopener nofollow noreferrer"
+                  onClick={() =>
+                    trackEvent('restaurant_menu_clicked', {
+                      restaurant_id: r._id,
+                      restaurant_slug: r.slug,
+                    })
+                  }
+                >
+                  {locale === 'en' ? 'Menu' : 'Speisekarte'}
+                </a>
+              )}
+            </div>
+            <div className={styles.rdMore}>
+              {r.phone && (
+                <a className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`} href={`tel:${r.phone.replace(/\s+/g, '')}`}>
+                  {locale === 'en' ? 'Call' : 'Anrufen'}
+                </a>
+              )}
+              {websiteInfo?.kind === 'web' && (
+                <a
+                  className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`}
+                  href={websiteInfo.url}
+                  target="_blank"
+                  rel="noopener nofollow noreferrer"
+                >
+                  Website
+                </a>
+              )}
+              {igUrl && (
+                <a
+                  className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`}
+                  href={igUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={igHandle ? `@${igHandle}` : undefined}
+                >
+                  Instagram
+                </a>
+              )}
+              <ShareButton
+                title={r.name}
+                slug={r.slug}
+                contentType="restaurant"
+                className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`}
+                label={t('map.share')}
+                copiedLabel={locale === 'en' ? 'Copied' : 'Kopiert'}
+              />
+            </div>
+          </div>
+        </div>
         {!detail && !detailLoading && <div className={styles.rdRetry}>
           <p role="status">{locale === 'en' ? 'Additional spot details are unavailable.' : 'Weitere Spotdetails sind gerade nicht verfügbar.'}</p>
           <button type="button" className="et-btn et-btn-sm" onClick={retry}>
@@ -350,208 +476,6 @@ export default function RestaurantDetail({
           </section>
         )}
 
-        {/* MUST EATS — reveal state mirrors the map/list (unlocked OR proximity-revealed) */}
-        {mustEats.length > 0 && (
-          <section className={styles.rdMustSection}>
-            <div className={styles.rdMustHead}>
-              <h3 className={`et-label ${styles.rdSecH}`}>Must Eats</h3>
-              {/* „Must Eat" ist ein Hauswort — wer zum ersten Mal auf der Karte
-                  landet, sieht hier nur Karten und keine Erklärung.
-
-                  Der Satz nennt bewusst KEINE Anzahl: ein Spot kann mehrere
-                  Must Eats haben (Bar Basta hat zwei), und „das eine Gericht"
-                  wäre unter der Überschrift schlicht falsch. */}
-              <p className={styles.rdMustSub}>{t('map.mustEatsExplainer')}</p>
-            </div>
-            <ol className={styles.rdMustGrid}>
-              {mustEats.slice(0, 4).map((m) => (
-                <MustEatMiniCard
-                  key={m._id}
-                  mustEat={m}
-                  unlocked={unlockedIds.has(m._id) || revealedMustEatIds.has(m._id)}
-                  inReach={meters !== null && meters <= UNLOCK_RADIUS_METERS}
-                  onClick={() => onMustEatClick(m)}
-                />
-              ))}
-            </ol>
-          </section>
-        )}
-
-        {/* FAKTEN — eine Fläche für alles, was man zum Hingehen braucht:
-            Adresse, die Woche (heute fett), Preis und Instagram, darunter
-            die Knöpfe (Ansage 22.10.2026: „eine einheitliche Ebene, ein
-            bisschen dezenter"). Bezirk und Küche stehen schon im Foto. */}
-        <section className={styles.rdFacts} aria-label={locale === 'en' ? 'Details' : 'Steckbrief'}>
-          {addressParts.length > 0 && (
-            <div className={styles.rdBlock}>
-              <h3 className={styles.rdK}>{t('map.address')}</h3>
-              <a
-                className={styles.rdAddress}
-                href={mapsHref ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackEvent('restaurant_maps_clicked', {
-                  restaurant_id: r._id,
-                  restaurant_slug: r.slug,
-                })}
-              >
-                {addressParts.map((line, i) => (
-                  <span key={`${i}-${line}`}>{line}</span>
-                ))}
-              </a>
-              {walkingTime && (
-                <p className={styles.rdVMeta}>
-                  {walkingTime} {t('map.walkMinutes')}
-                </p>
-              )}
-            </div>
-          )}
-          {hasHours && (
-            <div className={styles.rdBlock}>
-              <h3 className={styles.rdK}>{t('map.openingHours')}</h3>
-              <dl className={styles.rdHours}>
-                {rows.map((slot, i) => {
-                  const isToday = slot.isToday;
-                  return (
-                    <div
-                      key={i}
-                      className={isToday ? styles.rdHoursRowToday : styles.rdHoursRow}
-                      aria-current={isToday ? 'date' : undefined}
-                    >
-                      <dt>{slot.throughLabel ? (
-                        <span>{slot.label} –<br />{slot.throughLabel}</span>
-                      ) : slot.label}</dt>
-                      {/* Jede Zeitspanne eine eigene, unbrechbare Zeile —
-                          „18:00-" / „01:00" bricht so nie mehr auseinander. */}
-                      <dd>
-                        {withDash(localizeOpeningHours(slot.hours, locale))
-                          .split(/,\s*/)
-                          .map((range, j) => (
-                            <span key={j} className={styles.rdHoursSpan}>
-                              {range}
-                            </span>
-                          ))}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </div>
-          )}
-          {(priceLabel || igUrl) && (
-            <div className={`${styles.rdBlock} ${styles.rdPair}`}>
-              {priceLabel && (
-                <div>
-                  <h3 className={styles.rdK}>{t('map.price')}</h3>
-                  <p className={styles.rdV}>{priceLabel}</p>
-                </div>
-              )}
-              {igUrl && (
-                <div>
-                  <h3 className={styles.rdK}>Instagram</h3>
-                  <p className={styles.rdV}>
-                    <a className={styles.rdVLink} href={igUrl} target="_blank" rel="noopener noreferrer">
-                      {igHandle ? (
-                        <>
-                          @
-                          {handleBreakParts(igHandle).map((part, i) => (
-                            <Fragment key={i}>
-                              {i > 0 && <wbr />}
-                              {part}
-                            </Fragment>
-                          ))}
-                        </>
-                      ) : (
-                        'Profil'
-                      )}
-                    </a>
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className={styles.rdActs}>
-            {r.reservationUrl && (
-              <a
-                className={`et-btn et-btn-sm ${styles.rdActBtn}`}
-                href={r.reservationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackEvent('restaurant_reservation_clicked', {
-                    restaurant_id: r._id,
-                    restaurant_slug: r.slug,
-                    provider: reservationProvider ?? 'other',
-                  })
-                }
-              >
-                {t('map.reserve')}
-              </a>
-            )}
-            {mapsHref && (
-              <a
-                className={`et-btn et-btn-sm ${styles.rdActBtn}`}
-                href={mapsHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackEvent('restaurant_maps_clicked', {
-                    restaurant_id: r._id,
-                    restaurant_slug: r.slug,
-                  })
-                }
-              >
-                {t('map.maps')}
-              </a>
-            )}
-            {r.phone && (
-              <a className={`et-btn et-btn-sm ${styles.rdActBtn}`} href={`tel:${r.phone.replace(/\s+/g, '')}`}>
-                {locale === 'en' ? 'Call' : 'Anrufen'}
-              </a>
-            )}
-            {websiteInfo?.kind === 'web' && (
-              <a
-                className={`et-btn et-btn-sm ${styles.rdActBtn}`}
-                href={websiteInfo.url}
-                target="_blank"
-                rel="noopener nofollow noreferrer"
-              >
-                Website
-              </a>
-            )}
-            {r.menuUrl && (
-              <a
-                className={`et-btn et-btn-sm ${styles.rdActBtn}`}
-                href={r.menuUrl}
-                target="_blank"
-                rel="noopener nofollow noreferrer"
-                onClick={() =>
-                  trackEvent('restaurant_menu_clicked', {
-                    restaurant_id: r._id,
-                    restaurant_slug: r.slug,
-                  })
-                }
-              >
-                {locale === 'en' ? 'Menu' : 'Speisekarte'}
-              </a>
-            )}
-            <ShareButton
-              title={r.name}
-              slug={r.slug}
-              contentType="restaurant"
-              className={`et-btn et-btn-sm ${styles.rdActBtn}`}
-              label={t('map.share')}
-              copiedLabel={locale === 'en' ? 'Copied' : 'Kopiert'}
-            />
-          </div>
-        </section>
-
-        {/* IM MAGAZIN — die Artikel, in denen der Spot vorkommt; derselbe Block
-            wie auf der Restaurant-Seite. Nach den Fakten: erst, was man zum
-            Hingehen braucht, dann, was man darüber lesen kann. Kommt mit dem
-            Detail-Fetch, also erst nach dem Öffnen — kein Platzhalter, der
-            Block steht ganz unten und schiebt nichts. */}
         <RestaurantDetailArticles articles={detail?.articles ?? []} locale={loc} />
 
         {/* PACK PROMO — anon + starter only, qualitative (no counts/prices). */}

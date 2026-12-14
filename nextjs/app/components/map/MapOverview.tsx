@@ -95,15 +95,19 @@ export default function MapOverview(props: OverviewProps & {
       });
     }
     function loadTiles() {
-      if (map.hasLayer(tiles)) return;
-      backing.setUrl(cityUrl()).addTo(map);
-      tiles.setUrl(tileUrl()).addTo(map);
+      if (!map.hasLayer(backing)) backing.setUrl(cityUrl()).addTo(map);
+      if (!map.hasLayer(tiles)) tiles.setUrl(tileUrl()).addTo(map);
     }
     positionOpening();
     map.on('move zoom resize', positionOpening);
+    // Replace the small opening preview with sharp local tiles after first paint.
+    // The full-city backing is only needed for a pan or a missing tile.
+    tiles.once('tileerror', loadTiles);
     if (!plane) loadTiles();
+    else if (!selected && !detailMap.requested && !latest.current.location) tiles.addTo(map);
     const unsubscribe = subscribeTheme(() => {
-      if (map.hasLayer(tiles)) { backing.setUrl(cityUrl()); tiles.setUrl(tileUrl()); }
+      if (map.hasLayer(backing)) backing.setUrl(cityUrl());
+      if (map.hasLayer(tiles)) tiles.setUrl(tileUrl());
     });
     const pins = installOverviewPins(map, () => latest.current);
     const removeStations = addOverviewStations(map);

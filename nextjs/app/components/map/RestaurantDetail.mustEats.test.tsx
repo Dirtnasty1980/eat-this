@@ -35,6 +35,7 @@ const restaurant: MapRestaurant = {
   _createdAt: '2026-01-01T00:00:00Z',
   name: 'Test Spot',
   slug: 'test-spot',
+  priceRange: { min: 20, max: 30 },
   lat: 52.52,
   lng: 13.405,
   mustEatCount: 2,
@@ -51,11 +52,11 @@ const covered: MapMustEat = {
 };
 const open: MapMustEat = { ...covered, _id: 'me-open', dish: 'Croissant', image: '/card.webp' };
 
-function renderAt(userLocation: { lat: number; lng: number } | null) {
+function renderAt(userLocation: { lat: number; lng: number } | null, cards = [covered, open]) {
   render(
     <RestaurantDetail
       restaurant={restaurant}
-      mustEats={[covered, open]}
+      mustEats={cards}
       unlockedIds={new Set(['me-open'])}
       revealedMustEatIds={new Set()}
       userLocation={userLocation}
@@ -74,6 +75,16 @@ afterEach(() => {
 /* Wer im Lokal steht, sieht schon im Restaurant-Detail, dass es etwas
    aufzudecken gibt: Die verdeckte Karte zittert wie im Must-Eat-Detail. */
 describe('RestaurantDetail must-eat cards within reach', () => {
+  it('groups the price and the playable cards with the restaurant name', () => {
+    renderAt(null, [open, covered, { ...covered, _id: 'also-covered' }]);
+    const hero = screen.getByRole('heading', { name: 'Test Spot' }).closest('header')!;
+    expect(hero.textContent).toContain('20\u00a0–\u00a030\u00a0€');
+    const cards = hero.querySelectorAll('li button');
+    expect(cards).toHaveLength(3);
+    expect(cards[1].getAttribute('aria-label')).toBe('Croissant');
+    expect(cards[0].getAttribute('aria-label')).toBe('map.hiddenMustEatAria');
+  });
+
   it('shakes only the covered card once the visitor is within 50 m', () => {
     renderAt({ lat: 52.52, lng: 13.405 });
     const ready = screen.getByRole('button', { name: 'map.revealHere' });

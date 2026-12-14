@@ -1,6 +1,6 @@
 'use client';
 import { afterOpeningPaint } from './afterOpeningPaint';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { MapRestaurant, MapMustEat, OpenStatus } from '@/lib/types';
 import {
   getOpenStatus,
@@ -19,6 +19,7 @@ import { DAY_LABELS } from '@/lib/map/openingHours';
 import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
+import { formatMapPriceLabel } from './restaurantDetail.helpers';
 import MapListEmpty from './MapListEmpty';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
 import { usePhotoRail } from './usePhotoRail';
@@ -80,6 +81,8 @@ const Item = memo(
     // The cuisine, as on the detail sheet — the categories are what the filter
     // above the list already says.
     const cuisine = restaurant.cuisineType ? localizedCuisine(restaurant.cuisineType, loc) : null;
+    const price = formatMapPriceLabel(restaurant, loc);
+    const meta = [district, cuisine, price].filter(Boolean);
     const [statusMain] = status?.label ? status.label.split(' · ') : [];
     const displayName = normalizeName(restaurant.name);
     const nameRef = useRef<HTMLHeadingElement>(null);
@@ -237,9 +240,21 @@ const Item = memo(
           )}
         </div>
 
-        {/* Geöffnet: ein Streifen schwarzes Band wie ein gesetzter Filter;
-            geschlossen: Rot. Getragen vom Wort und von Hell gegen Dunkel,
-            nicht von Grün gegen Rot. */}
+        <div className={styles.rcardBody}>
+          <h2
+            ref={nameRef}
+            className={styles.rcardName}
+            style={{ '--name-length': Math.max(1, displayName.length) } as CSSProperties}
+          >
+            {displayName}
+          </h2>
+          {meta.length > 0 && (
+            <p className={styles.rcardMeta}>
+              {meta.map((value, i) => <span key={i}>{value}</span>)}
+            </p>
+          )}
+        </div>
+
         {statusMain && (
           <span
             className={`et-label ${status?.isOpen ? 'et-label-open et-label-tape' : 'et-label-closed'} ${styles.openPill}`}
@@ -256,28 +271,15 @@ const Item = memo(
                   ? sanityImageLoader({ src: peek.image, width: 180 })
                   : '/pics/card-back-sm.webp?v=20261028'
               }
-              alt=""
-              aria-hidden="true"
+              alt={peek.kind === 'covered' ? t('mustEats.covered') : t('mustEats.revealed')}
               fetchPriority="low"
               loading="lazy"
               decoding="async"
               draggable={false}
             />
+            <em className="et-label-must-eat">Must Eat.</em>
           </span>
         )}
-
-        <div className={styles.rcardBody}>
-          <h2 ref={nameRef} className={styles.rcardName}>
-            <span className="et-label-title et-label-tape">{displayName}</span>
-          </h2>
-          {(district || cuisine) && (
-            <p className={styles.rcardMeta}>
-              <span className="et-label et-label-paper et-label-tape">
-                {[district, cuisine].filter(Boolean).join(' · ')}
-              </span>
-            </p>
-          )}
-        </div>
       </button>
     );
   },

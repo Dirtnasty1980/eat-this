@@ -69,6 +69,11 @@ export function formatPriceLabel(
   return `${r.min}–${r.max} ${cur}`;
 }
 
+/* Preisspanne und Währung stehen in der Map zusammen auf einer Zeile. */
+export function formatMapPriceLabel(...args: Parameters<typeof formatPriceLabel>) {
+  return formatPriceLabel(...args)?.replace('–', ' – ').replaceAll(' ', '\u00a0');
+}
+
 /**
  * Eine Adresse aus Sanity ("KaDeWe, 6. Etage, Tauentzienstraße 21-24, 10789
  * Berlin, Deutschland") als Zeilen: jeder Komma-Teil steht für sich, das Land
@@ -81,14 +86,4 @@ export function addressLines(address: string | null | undefined): string[] {
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part && !/^(deutschland|germany)$/i.test(part));
-}
-
-/**
- * Ein Instagram-Name in Stücken, die jeweils auf „." oder „_" enden. Zwischen
- * den Stücken darf die Zeile brechen: ein Name, der auch die volle Breite
- * sprengt, trennt sich dann an seinem eigenen Trennzeichen und nicht mitten im
- * Wort.
- */
-export function handleBreakParts(handle: string): string[] {
-  return handle.match(/[^._]*[._]+|[^._]+/g) ?? [];
 }

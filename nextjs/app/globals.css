@@ -58,6 +58,7 @@
   --et-ink: #15120e;
   --et-white: #fff;
   --et-red: #d9382a;
+  --et-status-open: #126a43;
   --et-status-closed: #b52d25;
   /* Ari’s Berlin: https://www.arisberlin.com/menu */
   --et-accent: #a82b2e;
@@ -82,6 +83,9 @@
   /* Neue CI: dieselbe Grotesk für Titel, Bedienelemente und Fließtext. */
   --et-font-body: 'neue-haas-grotesk-text-1', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --et-font-text: var(--et-font-body);
+  /* Bezirk, Küche und Preis in Liste und Detail. Die feine Kontur verstärkt Roman, ohne die Laufweite zu ändern. */
+  --et-spot-meta-font: 400 clamp(12.5px, 3.5cqi, 14px) / 1.35 var(--et-font-body);
+  --et-spot-meta-stroke: 0.018em currentColor;
   /* Schmale Hauptleiste: dieselbe Höhe für Navigation und Seitenabstand. */
   --site-nav-h: calc(52px + env(safe-area-inset-top, 0px));
 
@@ -235,6 +239,7 @@ html[data-theme='dark'] {
   --et-ground: #15120e;
   --et-fg: #fff;
   --et-muted: #b7b3ae;
+  --et-filter-fg: #e5e5e5;
   --et-copy: #d4d1cd;
   --et-quiet: #25231f;
   --et-line: #514e49;
@@ -1213,8 +1218,14 @@ ol {
     background-color var(--et-motion-fast),
     color var(--et-motion-fast);
 }
-/* The homepage shares the angular button shape across its sections. */
-.homeV2 .et-btn { border-radius: 2px; }
+.homeV2 .et-btn,
+.et-btn-square { border-radius: 2px; }
+[data-detail-root='restaurant'] .et-btn-sm.et-btn-square { --et-btn-pad-sm: 0px; }
+[data-detail-root='restaurant'] .et-btn-sm.et-btn-text { --et-btn-pad-sm: 4px; }
+html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-square {
+  --et-btn-bg: var(--et-line);
+  --et-btn-fg: var(--et-fg);
+}
 .et-btn-sm {
   min-height: var(--et-btn-h-sm);
   padding-inline: var(--et-btn-pad-sm);
@@ -1255,8 +1266,8 @@ ol {
 /* Gewebeband (Adobe-Stock-Lizenz, pics/tape, design/tape-2026-10-26)
    für die Bedienung über der Map: Filter, Suche, Menü, ihre Listen, die Lasche
    und die Etiketten der Spots. Sechs freigestellte Stücke,
-   jedes als Schwarz (Original, Glanz gedämpft) und Weiß (umgefärbt). Hell: weißes
-   Band, gesetzte Filter schwarz; dunkel umgekehrt. Gesetzt wird `border-image`:
+   jedes als Schwarz (Original, Glanz gedämpft) und Weiß (umgefärbt). Die Filterleiste nutzt
+   das kontrastierende Band. Für `border-image` gilt:
    die Risse bleiben bei jeder Breite gleich, nur die Mitte dehnt sich. Ein
    Stück = --et-tape-img/-active-img + --et-tape-slice/-width (gemessen). */
 :root {
@@ -1320,7 +1331,7 @@ html[data-theme='dark'] {
 @media (max-width: 767.98px) {
   .et-btn.et-btn-map-control { min-height: 44px; }
 }
-/* Ein Stück Band in der Farbe des gesetzten Filters, in normaler Knopfschrift.
+/* Ein kontrastierendes Band in normaler Knopfschrift.
    Die Fläche hinter dem Wort trägt die Schrift, solange das Bandbild fehlt;
    sie endet vor den Rissen. */
 .et-btn.et-btn-tape {
@@ -1401,7 +1412,7 @@ html[data-theme='dark'] .et-btn-text {
 }
 /* Fokus als Fläche, kein Ring: ein Ring mit Abstand um die Pille las sich
    als doppelter Rahmen (Ansage 22.10.2026: „kein doppelten Rahmen im
-   Button"). Gelb mit Ink-Schrift — dieselbe Fläche wie ein gesetzter Filter. */
+   Button"). Gelb mit Ink-Schrift. */
 .et-btn:focus-visible {
   outline: 0;
   background-color: #ffc600;
@@ -1454,11 +1465,22 @@ html[data-theme='dark'] .et-btn-text {
   text-transform: uppercase;
   white-space: nowrap;
 }
+.et-label-must-eat {
+  --label-size: calc((100cqi - var(--list-inset, 0px)) * 0.048);
+  position: relative;
+  display: inline-block;
+  background: var(--et-accent);
+  color: var(--et-on-accent);
+  padding: 2px 7px 3px;
+  font: italic 700 clamp(16px, var(--label-size), 19px) / 1 var(--et-font-display);
+  letter-spacing: -0.03em;
+  text-transform: none;
+  white-space: nowrap;
+}
 .et-label-paper {
   background: #fff;
   color: var(--et-ink);
 }
-/* „Geöffnet" ist schwarz wie ein gesetzter Filter, nicht mehr grün (26.10.2026). */
 .et-label-open {
   --et-label-bg: var(--et-ink);
 }
@@ -1502,7 +1524,7 @@ html[data-theme='dark'] .et-label-paper.et-label-tape {
 }
 /* Bezirk · Küche: etwas höher, damit die Schrift nicht an den Riss stößt. */
 .et-label-paper.et-label-tape { padding-block: 8px 9px; }
-/* „Geöffnet" ist das Band eines gesetzten Filters. */
+/* „Geöffnet“ nutzt das kontrastierende Band. */
 .et-label.et-label-open.et-label-tape {
   --et-tape-img: var(--et-tape-active-img);
   color: var(--et-tape-active-fg);
@@ -1520,6 +1542,14 @@ html[data-active-page='map'] .et-label.et-label-closed {
 }
 html[data-active-page='map'] .et-label.et-label-open.et-label-tape {
   padding: 6px 10px 7px;
+}
+[data-list-row] .et-label.et-label-open.et-label-tape {
+  --et-tape-img: var(--et-phone-gaffer-2-white, url('/pics/tape/gaffer-2-white.webp'));
+  border-image: none;
+  background: var(--et-status-open) var(--et-tape-img) center / 100% 100% no-repeat;
+  background-blend-mode: multiply;
+  mask: var(--et-tape-img) center / 100% 100% no-repeat;
+  color: var(--et-white);
 }
 @media (max-width: 767.98px) {
   html[data-active-page='map'] {

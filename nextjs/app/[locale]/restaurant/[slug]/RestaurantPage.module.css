@@ -1,5 +1,5 @@
 /* Spot-Seite /restaurant/[slug] im Heftlook nach 032c: eine Spalte von 768px,
-   alles mittig, der Name riesig, darunter nur der Bezirk, dann der Vorspann
+   alles mittig, der Name riesig, darunter die Besuchsdaten, dann der Vorspann
    groß und fett. Die Fotos stehen spaltenbreit und ungeschnitten zwischen dem
    Text, bei wenig Text in Bildgruppen; am Telefon randlos untereinander
    (lib/spotFlow.ts). RestaurantDiscovery setzt den redaktionellen Abschluss.
@@ -31,7 +31,7 @@
 /* ---------------------------------------------------------------- kopf --- */
 
 .head {
-  padding-top: calc(var(--nav-offset) + clamp(36px, 4.5vw, 64px));
+  padding-top: calc(var(--nav-offset) + clamp(18px, 2.5vw, 36px));
   text-align: center;
   /* Container für `--word-fit` am Titel. */
   container-type: inline-size;
@@ -62,25 +62,6 @@
   }
 }
 
-/* Unter dem Namen nur der Bezirk. */
-.district {
-  display: inline-block;
-  margin: 18px 0 0;
-  color: var(--et-fg);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.3;
-  text-decoration: none;
-  text-transform: none;
-}
-
-@media (hover: hover) {
-  a.district:hover {
-    color: var(--et-fg);
-  }
-}
-
 /* -------------------------------------------------------------- spalte --- */
 
 .column {
@@ -103,6 +84,7 @@
 .figure {
   margin: var(--rhythm) 0 0;
 }
+.figure:first-child { margin-top: 20px; }
 
 /* Fotos hintereinander sind eine Strecke, kein neuer Abschnitt: dicht
    untereinander, der Credit trennt sie. */
@@ -199,30 +181,6 @@
 
 /* -------------------------------------------------------- steckbrief ---- */
 
-/* Der Steckbrief: in der Typografie der Seite selbst und zentriert wie der
-   Kopf. Oben der Name, darunter Bezirk · Küche · Preis wie der Bezirk unter dem
-   großen Namen; dann wie beim Insider-Tipp kleine Zwischentitel über großer
-   Schrift. Jede Zeile steht für sich mittig, auch die Zeiten: An einer
-   Mittelachse (Tage rechts, Zeiten links) wirkt der Block nach rechts versetzt.
-   Keine Ink-Tafel mit gelben Labels (zu schwarz für die weiße Seite) und kein
-   Datenblatt mit Haarlinien. */
-.brief {
-  margin-top: clamp(48px, 5vw, 72px);
-  text-align: center;
-}
-
-.briefTitle {
-  margin: 0;
-  font-size: clamp(30px, 3.6vw, 44px);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  /* Unter 0.9 stiesse eine zweite Zeile an. */
-  line-height: 0.95;
-  text-transform: none;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
 .briefMeta {
   display: flex;
   flex-wrap: wrap;
@@ -265,93 +223,25 @@
   text-transform: none;
 }
 
-.briefBlock {
-  margin-top: 36px;
-}
-
-/* Zwischentitel klein, fett, versal — wie „Insider-Tipp". */
-.kicker {
-  color: var(--et-link);
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  line-height: 1.3;
-  text-transform: none;
-}
-
 .briefAddress {
-  margin: 0;
-  font-size: clamp(26px, 2.6vw, 36px);
+  margin: 14px auto 0;
+  max-width: var(--restaurant-content-width);
+  font-size: clamp(17px, 2vw, 22px);
   font-weight: 700;
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
-.line {
-  display: block;
-}
-
-.hours {
-  display: grid;
-  gap: 6px;
-  width: min(100%, 420px);
-  margin: 0 auto;
-  font-size: clamp(19px, 1.8vw, 24px);
   line-height: 1.25;
-  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-/* Wie auf einer Speisekarte: links der Tag, rechts die Zeit, dazwischen eine
-   gepunktete Führungslinie. Mehrere Zeitspannen stehen rechtsbündig
-   untereinander. */
-.hoursRow {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  text-align: left;
-}
-
-.hoursRow dt {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.hoursRow dt::after {
-  content: '';
-  flex: 1;
-  min-width: 16px;
-  border-bottom: 2px dotted color-mix(in srgb, var(--et-fg) 35%, transparent);
-  translate: 0 -0.28em;
-}
-
-.hoursRow dd {
-  margin: 0;
-  text-align: right;
-}
-
-.hoursRange {
-  display: block;
-  white-space: nowrap;
-}
-
-.hoursClosed {
-  color: var(--et-muted);
-}
-
-/* Die Knöpfe im Steckbrief, zentriert wie alles dort. Wie sie aussehen,
-   bestimmt `et-btn` (globals.css); hier steht nur, wo sie stehen. */
 .buttons {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 34px;
+  margin: 8px auto 0;
+  max-width: var(--restaurant-content-width);
+  align-items: center;
+  row-gap: 0;
 }
 
 /* ------------------------------------------------------------ telefon --- */
