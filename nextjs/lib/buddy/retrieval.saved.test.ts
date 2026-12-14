@@ -75,3 +75,20 @@ describe('spotsBySlugs', () => {
     expect(seen).toHaveLength(SAVED_SPOTS_LIMIT);
   });
 });
+
+it('berechnet Remys Status in Berlin aus der datierten Ausnahme ohne Rohdaten zu streamen', async () => {
+  const fetch = vi.fn(async () => [
+    row('pause', {
+      openingHours: [{ days: 'daily', hours: '12:00–23:00' }],
+      specialOpeningHours: [{ from: '2026-12-21', hours: 'closed' }],
+    }),
+  ]);
+  const [spot] = await spotsBySlugs(['pause'], 'de', undefined, {
+    client: { fetch },
+    now: new Date('2026-12-21T16:30Z'),
+  });
+  expect(buildSavedSpotsQuery()).toContain('specialOpeningHours[]');
+  expect(spot.openNow).toBe(false);
+  expect(spot.openLabel).toBe('Geschlossen · Öffnet Di 12:00');
+  expect(spot).not.toHaveProperty('specialOpeningHours');
+});

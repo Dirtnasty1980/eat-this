@@ -115,8 +115,7 @@ function matchesChips(r: MapRestaurant, s: MapChipState): boolean {
   if (s.bezirk && districtOf(r) !== s.bezirk) return false;
   if (s.price && !matchesPriceBucket(r, s.price)) return false;
   if (s.openAt) {
-    if (!r.openingHours) return false;
-    if (!getOpenStatus(r.openingHours, s.openAt).isOpen) return false;
+    if (!getOpenStatus(r, s.openAt).isOpen) return false;
   }
   return true;
 }

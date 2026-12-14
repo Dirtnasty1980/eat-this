@@ -5,7 +5,7 @@ import {
   restaurantPhotoCreditUrl,
 } from '@/lib/sanity-image-presets';
 import { liveRestaurant } from '../sanity-filters';
-import { articlesAboutRestaurant } from '../queries';
+import { articlesAboutRestaurant, specialHoursProjection } from '../queries';
 // Category projection — only resolves reference entries. See lib/queries.ts.
 const CATEGORY_PROJECTION = `categories[defined(@->_id)]->{
   "slug": slug.current,
@@ -42,6 +42,7 @@ export const mapRestaurantsQuery = `
     lat,
     lng,
     openingHours[] { days, hours },
+    ${specialHoursProjection},
     "photo": ${publishableRestaurantImageUrl('image', 'mapCard')},
     "mustEatCount": count(*[_type == "mustEat" && restaurantRef._ref == ^._id])
   }

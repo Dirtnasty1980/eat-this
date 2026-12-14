@@ -28,7 +28,7 @@ import {
   classifyWebsite,
   formatPriceLabel,
 } from '@/app/components/map/restaurantDetail.helpers';
-import { isClosedSlot, localizeOpeningDays, localizeOpeningHours, withDash } from '@/lib/map/openingHours';
+import { berlinNow, isClosedSlot, openingRows, localizeOpeningHours, withDash } from '@/lib/map/openingHours';
 import { buildSpotFlow } from '@/lib/spotFlow';
 import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
 import HeartButton from '@/app/components/HeartButton';
@@ -239,7 +239,8 @@ export default async function RestaurantPage({ params }: PageProps) {
   const cuisineLabel = r.cuisineType ? localizedCuisine(r.cuisineType, loc) : null;
   const districtName = r.bezirk?.name ?? r.district ?? null;
   const bezirkSlug = r.bezirk?.slug;
-  const hasHours = (r.openingHours?.length ?? 0) > 0;
+  const rows = openingRows(r, loc, r.specialOpeningHours?.length ? berlinNow() : null);
+  const hasHours = rows.length > 0;
   // Beschreibender Alt-Text statt des bloßen Namens — „SOFI" sagt einem
   // Screenreader (und der Bilder-SERP) nichts über das Bild.
   const heroAlt = cuisineLabel
@@ -461,9 +462,11 @@ export default async function RestaurantPage({ params }: PageProps) {
               <div className={styles.briefBlock}>
                 <h3 className={styles.kicker}>{de ? 'Öffnungszeiten' : 'Hours'}</h3>
                 <dl className={styles.hours}>
-                  {r.openingHours!.map((slot, i) => (
+                  {rows.map((slot, i) => (
                     <div key={i} className={styles.hoursRow}>
-                      <dt>{localizeOpeningDays(slot.days, loc)}</dt>
+                      <dt>{slot.throughLabel ? (
+                        <span>{slot.label} –<br />{slot.throughLabel}</span>
+                      ) : slot.label}</dt>
                       {/* Jede Zeitspanne eine Zeile, rechtsbündig. */}
                       <dd>
                         {withDash(localizeOpeningHours(slot.hours, loc))

@@ -1,8 +1,9 @@
+import { specialHoursProjection } from '@/lib/queries';
 import { client as sanityClient } from '@/lib/sanity';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
 import { OPEN_STATUS_LABELS, DAY_LABELS, berlinNow, getOpenStatus } from '@/lib/map/openingHours';
 import { distanceKm, distanceLabel, type LatLng } from './geo';
-import type { OpeningHourSlot } from '@/lib/types';
+import type { OpeningHourSlot, SpecialOpeningHours } from '@/lib/types';
 import type { Locale, SpotCandidate, ArticleResult } from './types';
 import { groqImageUrl } from '@/lib/sanity-image-presets';
 import { semanticRank, applySemanticOrder } from './semanticSearch';
@@ -32,6 +33,7 @@ const SPOTS_PROJECTION = `{
   priceRange, // raw {min,max,currency} object — formatted to a label in searchSpots
   mapsUrl,
   openingHours, // [{days, hours}] — open-now status computed in searchSpots
+  ${specialHoursProjection},
   lat, lng, // used to compute distance when the user shares their location
   "categorySlugs": categories[defined(@->_id)]->slug.current, // pack-teaser vote (server-internal)
   "image": ${groqImageUrl('image', 'buddyThumb')}
@@ -285,6 +287,7 @@ export const MIN_SEMANTIC_CANDIDATES = 8;
 type RawSpotRow = Omit<SpotCandidate, 'priceRange' | 'openNow' | 'openLabel' | 'distanceLabel'> & {
   priceRange?: { min?: number; max?: number; currency?: string } | null;
   openingHours?: OpeningHourSlot[] | null;
+  specialOpeningHours?: SpecialOpeningHours[] | null;
   lat?: number | null;
   lng?: number | null;
 };
@@ -316,14 +319,15 @@ function hydrateSpots(
 ): (SpotCandidate & { _km: number | null })[] {
   const berlin = berlinNow(now ?? new Date());
   const labels = { ...OPEN_STATUS_LABELS[locale], days: DAY_LABELS[locale] };
-  return (rows ?? []).map(({ openingHours, priceRange: rawPrice, lat, lng, ...rest }) => {
+  return (rows ?? []).map(({ openingHours, specialOpeningHours, priceRange: rawPrice, lat, lng, ...rest }) => {
     // priceRange is a {min,max,currency} object in Sanity; format it to the
     // same "10–20 €" label as the rest of the app.
     const priceRange = formatPriceLabel({ priceRange: rawPrice ?? undefined }, locale);
     // Compute "open now" (Berlin time) so Remy can prioritise open spots and
     // the card can show a status badge. Null when there's no hours data.
-    const hours = openingHours ?? [];
-    const status = hours.length > 0 ? getOpenStatus(hours, berlin, labels) : null;
+    const status = openingHours?.length || specialOpeningHours?.length
+      ? getOpenStatus({ openingHours, specialOpeningHours }, berlin, labels)
+      : null;
     // Distance from the user, when they shared their location.
     const km =
       userGeo && typeof lat === 'number' && typeof lng === 'number'
