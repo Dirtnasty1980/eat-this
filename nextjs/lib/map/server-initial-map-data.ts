@@ -10,7 +10,6 @@ import { getCachedMapData, getCachedMustEats } from './cached-sanity';
 import { composeRevealedMustEats } from './revealed-must-eats';
 import { stripCoveredMustEats } from './stripCoveredMustEats';
 import {
-  selectHomeInitialMapData,
   selectMustEatsCatalog,
   type InitialMustEatsData,
 } from './initial-surface-data';
@@ -28,26 +27,6 @@ export interface InitialMapData {
   // Serialisable: array form so the RSC → client boundary doesn't break.
   // Client converts to Set on hydration.
   revealedMustEatIds: string[];
-}
-
-async function composeInitialAnonMapMetadata(): Promise<InitialMapData> {
-  const { restaurants: all, mustEats: allMustEats, categories } = await getCachedMapData();
-
-  // Jeder Spot, die Spots sind frei. Vom Kartenstapel sieht ein Besucher ohne
-  // Konto jede Karte, aber offen nur das Schaufenster. Dieselbe Regel wie
-  // composeAccountSurface für ein Konto ohne alles: Die SSR-Nutzlast und der
-  // spätere Fetch müssen dasselbe meinen, sonst springt die Karte beim
-  // Hydrieren. Die Rücken sind der Anlass zur Anmeldung; was darunter liegt,
-  // bleibt auf dem Server (getInitialAnonMapData strippt).
-  const revealedMustEatIds = composeRevealedMustEats(allMustEats);
-
-  return {
-    restaurants: all,
-    mustEats: allMustEats,
-    categories,
-    totalCount: all.length,
-    revealedMustEatIds: Array.from(revealedMustEatIds),
-  };
 }
 
 /**
@@ -105,55 +84,32 @@ export async function getPublishedMustEatContentKey(id: string): Promise<string 
  * Verraten wird dabei nichts: eine verdeckte Karte trägt hier weder Gericht
  * noch Bild (stripCoveredMustEats); von ihrem Spot nur Name, Bezirk und Slug
  * (trimCoveredSpot) — welcher Spot eine Karte hält, zeigt die Map ohnehin.
- *
- * `getInitialAnonMapData()` entscheidet, welche Karten offen liegen, und
- * hydriert nur die; der Rest kommt als bloße Metadaten aus dem Katalog dazu.
  */
 export async function getMustEatsCatalogData(): Promise<InitialMustEatsData> {
-  const [anon, { mustEats: catalog }] = await Promise.all([
-    getInitialAnonMapData(),
-    getCachedMapData(),
-  ]);
-  return composeMustEatsCatalog(anon, catalog);
+  return selectMustEatsCatalog(await getPublicCards());
 }
 
-function composeMustEatsCatalog(anon: InitialMapData, catalog: MapMustEat[]): InitialMustEatsData {
-  const faceUp = new Set(anon.revealedMustEatIds);
-  const hydrated = new Map(anon.mustEats.map((m) => [m._id, m]));
-  const complete = catalog.map((m) => hydrated.get(m._id) ?? m);
-  const ordered = selectMustEatsCatalog({ ...anon, mustEats: complete });
+/** Pack previews keep the query order, including for cards with the same number. */
+export async function getPublicCards(): Promise<InitialMustEatsData> {
+  return hydratePublicCards(await getCachedMustEats());
+}
 
+/** The map and card-only surfaces use the same reveal policy and private reader. */
+async function hydratePublicCards(cards: MapMustEat[]): Promise<InitialMustEatsData> {
+  const faceUpIds = composeRevealedMustEats(cards);
+  const hydrated = await hydrateAuthorizedMustEats(cards, faceUpIds, readPublicMustEatContent);
   return {
-    ...ordered,
-    // The strip is what makes "covered cards carry no paid fields" a property
-    // of this function rather than of a query somewhere else.
-    mustEats: stripCoveredMustEats(ordered.mustEats, faceUp),
+    mustEats: stripCoveredMustEats(hydrated, faceUpIds),
+    revealedMustEatIds: Array.from(faceUpIds),
   };
 }
 
-/** Homepage payload: five public cards and one covered preview. */
-export async function getHomeInitialMapData(): Promise<InitialMapData> {
-  const [anon, { mustEats: catalog }] = await Promise.all([
-    getInitialAnonMapData(), getCachedMapData(),
-  ]);
-  const { mustEats } = composeMustEatsCatalog(anon, catalog);
-  return selectHomeInitialMapData({ ...anon, mustEats });
-}
-
 export async function getInitialAnonMapData(): Promise<InitialMapData> {
-  const metadata = await composeInitialAnonMapMetadata();
-  const faceUpIds = new Set(metadata.revealedMustEatIds);
-  const hydrated = await hydrateAuthorizedMustEats(
-    metadata.mustEats,
-    faceUpIds,
-    readPublicMustEatContent
-  );
-
+  const { restaurants, categories, mustEats } = await getCachedMapData();
   return {
-    ...metadata,
-    // Anonymous HTML receives only the curated set.
-    // Covered cards are metadata-only and premium fields come exclusively
-    // from the private store after this server-side authorization decision.
-    mustEats: stripCoveredMustEats(hydrated, faceUpIds),
+    restaurants,
+    categories,
+    totalCount: restaurants.length,
+    ...(await hydratePublicCards(mustEats)),
   };
 }

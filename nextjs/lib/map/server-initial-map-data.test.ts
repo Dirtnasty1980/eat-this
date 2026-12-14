@@ -12,9 +12,58 @@ vi.mock('@/lib/must-eat/private-store', () => ({
   readPrivateMustEatContent: vi.fn(),
 }));
 
-import { getPublicMustEatIds } from './server-initial-map-data';
+import { hydrateAuthorizedMustEats } from '@/lib/must-eat/private-store';
+import {
+  getInitialAnonMapData,
+  getMustEatsCatalogData,
+  getPublicCards,
+  getPublicMustEatIds,
+} from './server-initial-map-data';
 
 const CARD = { _id: 'card-a', restaurant: { _id: 'spot-a' }, revealedForAnon: true };
+
+describe('öffentliche Kartenflächen', () => {
+  const covered = {
+    _id: 'card-b',
+    order: 1,
+    dish: 'Verdeckt',
+    image: 'private',
+    restaurant: { _id: 'spot-a', name: 'Spot', address: 'Teststraße', lat: 1, lng: 2 },
+  };
+  const cards = [covered, { ...CARD, order: 2, dish: 'Offen' }];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getCachedMustEats.mockResolvedValue(cards);
+    vi.mocked(hydrateAuthorizedMustEats).mockImplementation(async (metadata) => metadata);
+  });
+
+  it('holt den Stapel einmal und liefert auch bei unvollständiger Projektion nur erlaubte Felder', async () => {
+    const catalog = await getMustEatsCatalogData();
+    expect(getCachedMustEats).toHaveBeenCalledTimes(1);
+    expect(getCachedMapData).not.toHaveBeenCalled();
+    expect(hydrateAuthorizedMustEats).toHaveBeenCalledExactlyOnceWith(
+      cards, new Set(['card-a']), expect.any(Function)
+    );
+    expect(catalog.revealedMustEatIds).toEqual(['card-a']);
+    expect(catalog.mustEats[0].dish).toBe('Offen');
+    expect(catalog.mustEats[1]).toEqual({
+      _id: 'card-b', order: 1, restaurant: { _id: 'spot-a', name: 'Spot', lat: 0, lng: 0 },
+    });
+  });
+
+  it('behält für die Packvorschau die Abfragefolge und die Freigaben der Map', async () => {
+    const preview = await getPublicCards();
+    expect(getCachedMapData).not.toHaveBeenCalled();
+    expect(getCachedMustEats).toHaveBeenCalledTimes(1);
+    expect(preview.mustEats.map((card) => card._id)).toEqual(['card-b', 'card-a']);
+    expect(preview.mustEats[0]).not.toHaveProperty('dish');
+    getCachedMapData.mockResolvedValue({ mustEats: cards, restaurants: [CARD.restaurant], categories: [] });
+    expect(await getInitialAnonMapData()).toEqual({
+      ...preview, restaurants: [CARD.restaurant], categories: [], totalCount: 1,
+    });
+  });
+});
 
 describe('getPublicMustEatIds', () => {
   beforeEach(() => {
