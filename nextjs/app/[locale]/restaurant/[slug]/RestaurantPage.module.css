@@ -124,7 +124,7 @@
   margin: clamp(28px, 3.6vw, 48px) auto 0;
   font: 400 clamp(17px, 2.1vw, 20px) / 1.48 var(--et-font-body);
   letter-spacing: -0.012em;
-  text-wrap: balance;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 
