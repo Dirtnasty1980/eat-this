@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 
-test('fetches the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
-  test.skip(!isMobile, 'Only the compact phone view preloads the centre.');
+test('shows the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Only the compact phone view shows the sharp centre before Leaflet.');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
   const held = Promise.withResolvers<void>();
@@ -17,6 +17,14 @@ test('fetches the sharp dark centre while Leaflet is still loading', async ({ is
   });
   try {
     await page.goto('/map', { waitUntil: 'domcontentloaded' });
+    const picture = page.locator('[data-opening-plane] picture');
+    const layer = await picture.evaluate(node => {
+      const style = getComputedStyle(node, '::after');
+      return { image: style.backgroundImage, size: style.width, events: style.pointerEvents };
+    });
+    expect(layer.image).toMatch(centre);
+    expect(layer.size).toBe('512px');
+    expect(layer.events).toBe('none');
     await expect.poll(() => requests.length).toBe(1);
     await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
     await expect(page.locator('[data-overview-map]')).toHaveCount(0);
@@ -26,6 +34,32 @@ test('fetches the sharp dark centre while Leaflet is still loading', async ({ is
   await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   await expect(page.locator('.leaflet-tile-loaded[src*="/dark/2200-1343."]')).toHaveCount(1);
   expect(requests).toHaveLength(1);
+});
+
+test('loads the paper below the first photo on early scroll without waiting for hydration', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Only compact phones defer offscreen paper.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/**', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  const paper = /hero-paper-phone\.webp/;
+  const first = page.locator('[data-list-row] button').first();
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await expect(first).toBeVisible();
+    await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
+    test.skip(await first.getAttribute('data-paper') !== null, 'A text-only row needs the paper immediately.');
+    expect(await first.locator('h2').evaluate(title => title.getBoundingClientRect().top)).toBeGreaterThan(844);
+    expect(await first.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
+    const loaded = page.waitForResponse(paper);
+    await page.evaluate(() => window.scrollBy(0, 200));
+    await expect(first).toHaveCSS('background-image', paper);
+    expect((await loaded).ok()).toBe(true);
+  } finally {
+    held.resolve();
+  }
 });
 
 for (const stalled of [false, true]) {

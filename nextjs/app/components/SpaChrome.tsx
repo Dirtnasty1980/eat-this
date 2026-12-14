@@ -17,7 +17,7 @@ const MapChrome = lazy(async () => {
       // providers. The map then loads its own controller without a burst of
       // speculative downloads. Explicit input warms both immediately.
       if (reason !== 'timeout') {
-        void loadMapSection().then(module => module.preloadOpeningTile()).catch(() => {});
+        void loadMapSection().catch(() => {});
         void preloadMapSurface();
       }
       resolve();

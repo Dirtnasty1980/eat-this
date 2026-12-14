@@ -75,6 +75,11 @@ const CRITICAL_BOOTSTRAP = `(function(){
       document.head.appendChild(link);
     });
   }
+  // Scrolling can expose the list before the map has hydrated.
+  if(slug==='map'&&!location.search){
+    document.documentElement.setAttribute('data-map-at-top','');
+    document.addEventListener('scroll',function(){document.documentElement.removeAttribute('data-map-at-top');},{capture:true,passive:true,once:true});
+  }
   // Startseite und Kategorien: Die Papier-Texturen unterhalb des ersten
   // Bildschirms teilen sich am Telefon die Leitung mit dem grössten Bild. Sie
   // kommen erst nach dem Laden oder beim ersten Scrollen (data-paper-later:
