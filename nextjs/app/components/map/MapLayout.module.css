@@ -103,6 +103,13 @@
       )
     );
   }
+  /* Das größere Restaurantfoto braucht Platz, ohne die Besuchsaktionen
+     aus dem ersten Blick zu schieben. svh bleibt beim Scrollen stabil. */
+  @media (orientation: portrait) {
+    .body[data-map-view='detail'][data-detail-kind='restaurant'] {
+      --detail-map-peek: max(calc(172px + env(safe-area-inset-top, 0px)), 34svh);
+    }
+  }
   .body[data-map-view='detail'] {
     --frame-edge: var(--detail-map-peek);
     --edge-ride: max(

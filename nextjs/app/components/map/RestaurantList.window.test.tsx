@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: vi.fn().mockResolvedValue({}) }));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'de', t: (key: string) => key }) }));
-vi.mock('@/lib/map', () => ({
+vi.mock('@/lib/map', async () => ({
   abbreviateBezirk: (value: string | null) => value,
   getOpenStatus: () => null,
-  resolvePeek: () => ({ kind: 'none' }),
+  resolvePeek: (await import('@/lib/map/mustEatPeek')).resolvePeek,
 }));
 vi.mock('@/lib/sanityImageLoader', () => ({ default: ({ src }: { src: string }) => src }));
 vi.mock('@/lib/map/useRestaurantDetail', () => ({
@@ -87,6 +87,34 @@ function list(props: Partial<React.ComponentProps<typeof RestaurantList>> = {}) 
 }
 
 const rows = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+describe('RestaurantList spot details', () => {
+  it('labels the preview without exposing a covered dish and keeps the spot as one button', () => {
+    const [spot] = spots(1);
+    const card = { _id: 'm', restaurant: spot, image: '/dish.webp', dish: 'Ramen' };
+    const props = {
+      restaurants: [{ ...spot, district: 'Mitte', priceRange: { min: 10, max: 20 } }],
+      primaryMustEats: new Map([[spot._id, card]]),
+    };
+    const { rerender, container } = render(list(props));
+    expect(screen.getByRole('button', {
+      name: /^Spot 0 Mitte 10\s–\s20\s€ mustEats\.covered Must Eat\.$/,
+    })).toBeTruthy();
+    expect(container.querySelector('img')?.src).toContain('card-back');
+    expect(container.innerHTML).not.toContain('dish.webp');
+    expect(screen.queryByText('Ramen')).toBeNull();
+    expect(screen.queryByText('mustEats.covered')).toBeNull();
+
+    rerender(list({ ...props, revealedMustEatIds: new Set(['m']) }));
+    expect(screen.getByRole('button', { name: /mustEats\.revealed Must Eat\.$/ })).toBeTruthy();
+    expect(container.querySelector('img')?.src).toContain('dish.webp');
+    expect(screen.queryByText('mustEats.revealed')).toBeNull();
+
+    rerender(list({ restaurants: [spot] }));
+    expect(screen.queryByText('Must Eat.')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
 
 describe('RestaurantList windowing', () => {
   it('renders only the requested rows, not the whole filtered list', () => {

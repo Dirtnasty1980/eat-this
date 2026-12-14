@@ -1,7 +1,7 @@
 /* Restaurant List — isolated map subsystem.
 
-   Glatte Fotos mit kräftigen Namen und Angaben auf weißen Textflächen, direkt
-   im Bild (032c-Referenz). Keine Abdunklung.
+   Foto und Must-Eat-Karte teilen sich die erste Zeile. Das rote Etikett
+   liegt über der Papierkante, die Angaben stehen darunter.
 
    Kein `content-visibility: auto` auf den Zeilen. Safari legt einen solchen
    Slot erst aus, wenn er schon im Bild steht (in WebKit: Oberkante 13px über
@@ -9,34 +9,44 @@
    echte Höhe; beim Scrollen ruckt die Liste am unteren Rand. Die Liste rendert
    ohnehin nur ein Fenster von Zeilen (lib/map/listWindow). */
 .rcardSlot {
-  margin-inline: -6px;
-  padding-top: 10px;
-  padding-bottom: 0;
+  container-type: inline-size;
+  margin-inline: -14px;
 }
-.rcardSlot:has(.rcard:focus-visible) {
-  outline: 3px solid var(--et-focus, var(--et-fg));
-  outline-offset: 2px;
+.rcardSlot + .rcardSlot {
+  margin-top: 10px;
 }
 .rcard {
   /* Die ganze Karte bleibt beim Ansetzen einer Wischgeste deckend. */
   --et-press-opacity: 1;
+  --et-label-bg: var(--et-ink);
+  --et-wear: none;
   position: relative;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   padding: 0;
+  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104') center / cover;
+  background-blend-mode: multiply;
   font: inherit;
   color: var(--et-fg);
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.rcard:focus-visible {
-  outline: 0;
+.rcard:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 3px solid var(--et-focus, var(--et-fg));
+  pointer-events: none;
 }
 
 .rcardImg {
   position: relative;
-  aspect-ratio: 4 / 3;
+  grid-area: 1 / 1;
+  width: 100%;
+  aspect-ratio: 20 / 11;
   overflow: hidden;
   /* Bis das Foto da ist, steht die Fläche als Fläche da, nicht als Loch. */
   background: var(--et-quiet);
@@ -120,69 +130,73 @@
 .openPill {
   position: absolute;
   top: 14px;
-  left: 14px;
+  left: 16px;
   z-index: 4;
   max-width: calc(100% - 110px);
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: none;
 }
 
-/* Leichter Überstand; die Slot-Luft hält auch die erste Karte vollständig
-   innerhalb des Scrollbereichs. Der Abstand zwischen Fotos bleibt 10px. */
+/* Der Drehpunkt hält die Mitte der Kartenunterkante auf der Etikettmitte. */
 .mustPeek {
-  position: absolute;
-  top: -4px;
-  right: 4px;
+  position: relative;
   z-index: 4;
-  width: clamp(54px, 15vw, 66px);
-  aspect-ratio: 1539 / 2115;
-  transform: rotate(5deg);
-  transform-origin: 58% 72%;
-  filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.25));
+  grid-area: 1 / 1;
+  place-self: end;
+  display: grid;
+  justify-items: center;
+  --list-inset: 16px;
+  margin: 0 16px -19px 0;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.26));
   pointer-events: none;
 }
 .mustPeek img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: clamp(52px, 19.5cqi, 80px);
+  aspect-ratio: 1539 / 2115;
   object-fit: contain;
+  margin-bottom: -6px;
+  transform-origin: center bottom;
+  transform: rotate(6deg);
 }
 
-/* Name und Bezirk · Küche unten links im Foto. Ohne pointer-events, damit ein Wisch, der auf
-   einem Etikett beginnt, beim Foto-Streifen ankommt; der Tipp landet
-   trotzdem bei der Karte. */
-.rcardBody,
-.openPill {
-  pointer-events: none;
-}
 .rcardBody {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 16px;
-  z-index: 3;
+  grid-area: 2 / 1;
   display: grid;
-  justify-items: start;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 14px 16px 12px;
+}
+.rcard:has(.mustPeek):not([data-paper]) .rcardBody {
+  padding-top: 21px;
 }
 .rcardName {
-  max-width: 100%;
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  /* `--ink-lead` zieht die Zeilen nur dort auseinander, wo eine Unterlänge
-     genau über einer Oberlänge steht (lib/dom/inkSafeLeading.ts). */
-  line-height: max(1.22em, var(--ink-lead, 0px));
+  font: 700 clamp(18px, calc((176cqi - 60px) / var(--name-length)), 24px) / max(1.05em, var(--ink-lead, 0px)) var(--et-font-display);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .rcardMeta {
-  max-width: 100%;
-  margin: 0;
-}
-.rcardMeta > span {
-  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  margin: 0;
+  font: var(--et-spot-meta-font);
+  -webkit-text-stroke: var(--et-spot-meta-stroke);
+}
+/* Wie im Detail verschwinden Trennpunkte am Zeilenanfang. */
+.rcardMeta > span {
+  position: relative;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.rcardMeta > span + span::before {
+  content: '·';
+  position: absolute;
+  left: -9px;
 }
 
 @media (hover: hover) {
@@ -215,20 +229,14 @@
   }
 }
 
-/* Foto-Etiketten behalten ihren festen Kontrast auch im Dunkelmodus. */
-.rcard {
-  --et-label-bg: var(--et-ink);
-  --et-wear: none;
-}
-
 .rcard[data-paper] {
-  display: grid;
   justify-items: start;
+  align-items: center;
   gap: 10px;
   padding: 16px;
-  background: var(--et-ground);
-  border-block: 1px solid var(--et-quiet);
 }
-.rcard[data-paper]:has(.mustPeek) { padding-inline-end: 78px; }
+.rcard[data-paper]:has(.mustPeek) { grid-template-columns: minmax(0, 1fr) auto; }
+.rcard[data-paper] .mustPeek { grid-area: 1 / 2 / 3 / 3; align-self: center; margin: 0; }
+.rcard[data-paper] .rcardBody { padding: 0; }
 .rcard[data-paper] .rcardImg { display: none; }
-.rcard[data-paper] :is(.rcardBody, .openPill) { position: static; max-width: 100%; }
+.rcard[data-paper] .openPill { position: static; max-width: 100%; }

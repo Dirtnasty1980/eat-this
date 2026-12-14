@@ -33,6 +33,7 @@ it('aktualisiert Filter, Trefferzahl und Vorschläge zur Berliner Schließzeit',
     vi.setSystemTime(new Date('2026-12-14T14:59:30Z'));
     const cafe = spot({
       name: 'AKKURAT Café',
+      district: 'Mitte',
       openingHours: [{ days: 'Mon-Fri', hours: '08:30-16:00' }],
     });
     const restaurants = [cafe];
@@ -40,11 +41,11 @@ it('aktualisiert Filter, Trefferzahl und Vorschläge zur Berliner Schließzeit',
     act(() => result.current.setOpenOnly(true));
     expect(result.current.displayedRestaurants).toEqual([cafe]);
     expect(result.current.suggest('akkurat')).toEqual([cafe]);
-    expect(result.current.optionCounts.withoutDimension.category).toBe(1);
+    expect(result.current.optionCounts.byValue.bezirk.get('Mitte') ?? 0).toBe(1);
     act(() => vi.advanceTimersByTime(30_000));
     expect(result.current.displayedRestaurants).toEqual([]);
     expect(result.current.suggest('akkurat')).toEqual([]);
-    expect(result.current.optionCounts.withoutDimension.category).toBe(0);
+    expect(result.current.optionCounts.byValue.bezirk.get('Mitte') ?? 0).toBe(0);
     act(() => result.current.setOpenOnly(false));
     expect(result.current.displayedRestaurants).toEqual([cafe]);
     unmount();
@@ -133,26 +134,24 @@ function mount() {
 describe('useMapFilters option counts', () => {
   it('counts every row of an untouched picker', () => {
     const { result } = mount();
-    const { byValue, withoutDimension } = result.current.optionCounts;
+    const { byValue } = result.current.optionCounts;
 
     // Neun Spots, ein Katalog.
     expect(byValue.bezirk.get('Mitte')).toBe(5);
     expect(byValue.bezirk.get('Neukölln')).toBe(2);
     expect(byValue.price.get('20')).toBe(4);
     expect(byValue.category.get('dinner')).toBe(5);
-    expect(withoutDimension.bezirk).toBe(9);
   });
 
   it('narrows the other pickers once a chip is set', () => {
     const { result } = mount();
     act(() => result.current.setBezirk('Mitte'));
 
-    const { byValue, withoutDimension } = result.current.optionCounts;
+    const { byValue } = result.current.optionCounts;
     // Mitte hält vier 20-€-Spots und einen 10-€-Spot, und nichts unter 10.
     expect(byValue.price.get('20')).toBe(4);
     expect(byValue.price.get('10')).toBe(1);
     expect(byValue.price.get('u10')).toBeUndefined();
-    expect(withoutDimension.price).toBe(5);
   });
 
   it('lifts a pickers own chip so it can still be switched', () => {
@@ -161,11 +160,10 @@ describe('useMapFilters option counts', () => {
 
     // Counted with the Bezirk chip lifted: every district keeps its own total,
     // or the Bezirk picker would read 3 / 0 / 0 and offer no way out of Mitte.
-    const { byValue, withoutDimension } = result.current.optionCounts;
+    const { byValue } = result.current.optionCounts;
     expect(byValue.bezirk.get('Mitte')).toBe(5);
     expect(byValue.bezirk.get('Neukölln')).toBe(2);
     expect(byValue.bezirk.get('Wedding')).toBe(2);
-    expect(withoutDimension.bezirk).toBe(9);
   });
 
   it('combines the remaining chips', () => {
@@ -184,11 +182,10 @@ describe('useMapFilters option counts', () => {
     act(() => result.current.setSearch('pizza'));
 
     // Vier Pizza-Spots: drei in Mitte, einer in Neukölln, keiner in Wedding.
-    const { byValue, withoutDimension } = result.current.optionCounts;
+    const { byValue } = result.current.optionCounts;
     expect(byValue.bezirk.get('Mitte')).toBe(3);
     expect(byValue.bezirk.get('Neukölln')).toBe(1);
     expect(byValue.bezirk.get('Wedding')).toBeUndefined();
-    expect(withoutDimension.bezirk).toBe(4);
   });
 });
 
@@ -676,12 +673,12 @@ it('beachtet Schließtage im Jetzt-geöffnet-Filter und den Trefferzahlen', () =
         openingHours: [{ days: 'daily', hours: '11:00–22:00' }],
         specialOpeningHours: [{ from: '2027-01-01', hours: 'closed' }],
       }),
-      spot({ specialOpeningHours: [{ from: '2027-01-01', hours: '12:00–18:00' }] }),
+      spot({ district: 'Mitte', specialOpeningHours: [{ from: '2027-01-01', hours: '12:00–18:00' }] }),
     ];
     const { result, unmount } = renderHook(() => useMapFilters({ restaurants, location: null }));
     act(() => result.current.setOpenOnly(true));
     expect(result.current.displayedRestaurants).toEqual([restaurants[1]]);
-    expect(result.current.optionCounts.withoutDimension.category).toBe(1);
+    expect(result.current.optionCounts.byValue.bezirk.get('Mitte') ?? 0).toBe(1);
     unmount();
   } finally {
     vi.useRealTimers();

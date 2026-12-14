@@ -80,10 +80,9 @@ export function isClosedSlot(hours: string | undefined): boolean {
   return /closed|ruhetag|geschlossen/i.test(hours ?? '');
 }
 
-/** Same treatment for the time column: "closed" and the run-together "24Stundengeöffnet". */
-/** Zeiten mit Halbgeviertstrich statt Bindestrich: 09:00–16:00. */
+/** Zeitspannen mit beidseitigem Abstand zum Halbgeviertstrich. */
 export function withDash(hours: string): string {
-  return hours.replace(/(\d)\s*-\s*(\d)/g, '$1–$2');
+  return hours.replace(/(\d)\s*[-–]\s*(\d)/g, '$1 – $2');
 }
 
 export function localizeOpeningHours(hours: string | undefined, locale: string): string {
@@ -241,7 +240,7 @@ export function berlinNow(base: Date = new Date()): Date {
   return new Date(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'));
 }
 
-type Calendar = {
+export type OpeningCalendar = {
   openingHours?: OpeningHourSlot[] | null;
   specialOpeningHours?: SpecialOpeningHours[] | null;
   isClosed?: boolean;
@@ -255,7 +254,7 @@ function dateKey(now: Date, offset = 0): string {
     .slice(0, 10);
 }
 
-function exceptions(calendar: Calendar): SpecialOpeningHours[] {
+function exceptions(calendar: OpeningCalendar): SpecialOpeningHours[] {
   const items = calendar.specialOpeningHours;
   if (calendar.isClosed || calendar.isOpen === false || !items?.length) return [];
   return validateSpecialHours(items) === true ? items : [];
@@ -271,7 +270,7 @@ function cutsNight(start?: SpecialOpeningHours, end?: SpecialOpeningHours) {
   return !!end && (!start || end.hours === 'closed');
 }
 
-function visibleExceptions(calendar: Calendar, now: Date | null) {
+function visibleExceptions(calendar: OpeningCalendar, now: Date | null) {
   const items = exceptions(calendar);
   if (!items.length) return { days: [], active: undefined };
   const date = now && dateKey(now);
@@ -298,7 +297,7 @@ interface OpeningRow {
   isToday: boolean;
 }
 
-export function openingRows(calendar: Calendar, locale: string, now: Date | null): OpeningRow[] {
+export function openingRows(calendar: OpeningCalendar, locale: string, now: Date | null): OpeningRow[] {
   const { days, active } = visibleExceptions(calendar, now);
   const format = (date: string) => (locale === 'de' ? date.split('-').reverse().join('.') : date);
   return [
@@ -316,7 +315,7 @@ export function openingRows(calendar: Calendar, locale: string, now: Date | null
   ];
 }
 
-export function specialHoursSpec(calendar: Calendar, now: Date) {
+export function specialHoursSpec(calendar: OpeningCalendar, now: Date) {
   return visibleExceptions(calendar, now).days.flatMap((item) => {
     const ranges = item.hours === 'closed' ? [{ open: 0, close: 0 }] : parseTimeRanges(item.hours);
     return ranges.map((range) => ({
@@ -329,7 +328,7 @@ export function specialHoursSpec(calendar: Calendar, now: Date) {
   });
 }
 
-export function getOpenStatus(calendar: Calendar, now: Date, l: OpenStatusLabels = {}): OpenStatus {
+export function getOpenStatus(calendar: OpeningCalendar, now: Date, l: OpenStatusLabels = {}): OpenStatus {
   const L = {
     open: l.open ?? 'Open',
     closed: l.closed ?? 'Closed',

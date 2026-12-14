@@ -7,12 +7,7 @@ import { CloseIcon } from './icons';
 export interface PickerItem {
   value: string;
   label: string;
-  /** Small muted text rendered right-aligned (e.g. result count). */
-  sub?: string;
-  /** Nothing behind this row, anywhere in the catalogue. Stays listed — hiding
-   *  it reshuffles the picker between openings, and "Peruanisch: 0" is the
-   *  answer someone came for — but it is not pickable, because the only thing
-   *  it could ever show is an empty list. */
+  /** Empty options stay in place but cannot be selected. */
   disabled?: boolean;
 }
 
@@ -38,8 +33,6 @@ interface Props {
   inline?: boolean;
   /** Label for the "Alle …" reset row. Omit to skip the reset row. */
   allLabel?: string;
-  /** Count for the reset row — hits with this picker's filter lifted. */
-  allSub?: string;
   closeAriaLabel: string;
 }
 
@@ -58,7 +51,6 @@ export default function MapFilterPickerSheet({
   anchorEl,
   inline = false,
   allLabel,
-  allSub,
   closeAriaLabel,
 }: Props) {
   // Callback-ref into state so the touchmove and focus effects re-run the
@@ -189,7 +181,6 @@ export default function MapFilterPickerSheet({
             }}
           >
             <span className={styles.pickerItemLabel}>{allLabel}</span>
-            {allSub && <span className={styles.pickerItemSub}>{allSub}</span>}
           </button>
         )}
         {items.map((item) => {
@@ -213,7 +204,6 @@ export default function MapFilterPickerSheet({
               }}
             >
               <span className={styles.pickerItemLabel}>{item.label}</span>
-              {item.sub && <span className={styles.pickerItemSub}>{item.sub}</span>}
             </button>
           );
         })}

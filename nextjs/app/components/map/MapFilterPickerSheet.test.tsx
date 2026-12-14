@@ -4,16 +4,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import MapFilterPickerSheet, { type PickerItem } from './MapFilterPickerSheet';
 
-/**
- * A picker row promises a result set. A row reading 0 would deliver a list that
- * can only say "keine Spots" — the one thing nobody opens a filter for. A zero
- * means the catalogue has nothing, so the row leads nowhere and is not
- * tappable.
- */
 const ITEMS: PickerItem[] = [
-  { value: 'italian', label: 'Italienisch', sub: '4' },
-  { value: 'peruvian', label: 'Peruanisch', sub: '3' },
-  { value: 'georgian', label: 'Georgisch', sub: '0', disabled: true },
+  { value: 'italian', label: 'Italienisch' },
+  { value: 'peruvian', label: 'Peruanisch' },
+  { value: 'georgian', label: 'Georgisch', disabled: true },
 ];
 
 function open(props: Partial<React.ComponentProps<typeof MapFilterPickerSheet>> = {}) {
@@ -23,7 +17,6 @@ function open(props: Partial<React.ComponentProps<typeof MapFilterPickerSheet>> 
       items={ITEMS}
       selectedValue={null}
       allLabel="Alle"
-      allSub="12"
       onSelect={vi.fn()}
       onClose={vi.fn()}
       closeAriaLabel="Schließen"
@@ -35,11 +28,9 @@ function open(props: Partial<React.ComponentProps<typeof MapFilterPickerSheet>> 
 describe('MapFilterPickerSheet rows', () => {
   it('keeps a row with nothing behind it listed, but not pickable', () => {
     open();
-    // Listed: hiding it would reshuffle the picker between two openings, and
-    // "Georgisch: 0" is an answer.
     const dead = screen.getByRole('button', { name: /Georgisch/ }) as HTMLButtonElement;
     expect(dead.disabled).toBe(true);
-    expect(dead.textContent).toContain('0');
+    expect(dead.textContent).toBe('Georgisch');
   });
 
   it('leaves every row with something behind it tappable', () => {

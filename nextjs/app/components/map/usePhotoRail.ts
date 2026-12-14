@@ -9,6 +9,14 @@ import {
   type UIEvent,
 } from 'react';
 
+/* Im Detail bleibt ein Teil des Nachbarfotos sichtbar. Der Abstand der
+   Fotostarts enthält auch die Fuge. Listenkarten sind eine volle Seite breit. */
+function photoStep(rail: HTMLDivElement) {
+  const first = rail.children[0] as HTMLElement | undefined;
+  const second = rail.children[1] as HTMLElement | undefined;
+  return first && second ? second.offsetLeft - first.offsetLeft || rail.clientWidth : rail.clientWidth;
+}
+
 /* Gemeinsamer Fotostreifen für Liste und Detail. Das Detail scrollt nativ.
    Die Liste steuert horizontale Touch-Gesten selbst; vertikale Gesten
    bleiben beim Dokument. Touch-Events halten eine einmal horizontal
@@ -123,7 +131,7 @@ export function usePhotoRail(
     const rail = railRef.current;
     if (startSettled.current || !startPage || startPage >= count || !rail?.clientWidth) return;
     startSettled.current = true;
-    rail.scrollLeft = startPage * rail.clientWidth;
+    rail.scrollLeft = startPage * photoStep(rail);
     setPage(startPage);
   }, [count, startPage]);
 
@@ -132,7 +140,7 @@ export function usePhotoRail(
     const rail = railRef.current;
     if (!rail) return;
     rail.scrollTo({
-      left: clampPage(n) * rail.clientWidth,
+      left: clampPage(n) * photoStep(rail),
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'instant'
         : 'smooth',
@@ -170,7 +178,7 @@ export function usePhotoRail(
       suppressClick.current = true;
       const rail = event.currentTarget;
       const dx = event.clientX - drag.x;
-      const from = Math.round(drag.left / rail.clientWidth);
+      const from = Math.round(drag.left / photoStep(rail));
       rail.style.removeProperty('scroll-snap-type');
       scrollToPage(from + (Math.abs(dx) > 40 ? (dx < 0 ? 1 : -1) : 0));
     },
@@ -189,7 +197,7 @@ export function usePhotoRail(
       startSettled.current = true;
       const rail = event.currentTarget;
       if (!rail.clientWidth) return;
-      const next = clampPage(Math.round(rail.scrollLeft / rail.clientWidth));
+      const next = clampPage(Math.round(rail.scrollLeft / photoStep(rail)));
       setPage(next);
       onPage?.(next);
     },

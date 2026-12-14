@@ -28,7 +28,7 @@ import {
   classifyWebsite,
   formatPriceLabel,
 } from '@/app/components/map/restaurantDetail.helpers';
-import { berlinNow, isClosedSlot, openingRows, localizeOpeningHours, withDash } from '@/lib/map/openingHours';
+import VisitHours from '@/app/components/VisitHours';
 import { buildSpotFlow } from '@/lib/spotFlow';
 import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
 import HeartButton from '@/app/components/HeartButton';
@@ -186,18 +186,6 @@ function SpotPhoto({
   );
 }
 
-/**
- * Die Spot-Seite im Heftlook nach 032c: eine Spalte von 768px, der Name riesig,
- * darunter nur der Bezirk, dann der Vorspann groß und fett. Bei wenig Text
- * stehen Galeriefotos als breite Bildgruppen; Absätze bleiben zusammen
- * (lib/spotFlow.ts). Insider-Tipp und Must Eats sind eigene Abschnitte. Was man
- * zum Hingehen braucht (Adresse, Zeiten, Küche, Preis und die Knöpfe), steht am
- * Ende, überschrieben mit dem Namen des Spots. Der Schluss führt über
- * Kategorien und zwei weitere Spots zurück ins Entdecken.
- *
- * Nicht auf dieser Seite: Öffnungsstatus im Kopf, Küche und Preis über dem
- * Namen, Remy (Abschnitt und Knopf) und eine Map-Tafel am Ende.
- */
 export default async function RestaurantPage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
@@ -239,8 +227,6 @@ export default async function RestaurantPage({ params }: PageProps) {
   const cuisineLabel = r.cuisineType ? localizedCuisine(r.cuisineType, loc) : null;
   const districtName = r.bezirk?.name ?? r.district ?? null;
   const bezirkSlug = r.bezirk?.slug;
-  const rows = openingRows(r, loc, r.specialOpeningHours?.length ? berlinNow() : null);
-  const hasHours = rows.length > 0;
   // Beschreibender Alt-Text statt des bloßen Namens — „SOFI" sagt einem
   // Screenreader (und der Bilder-SERP) nichts über das Bild.
   const heroAlt = cuisineLabel
@@ -318,26 +304,86 @@ export default async function RestaurantPage({ params }: PageProps) {
       />
       <main className={styles.page} data-page="restaurant">
         <SpotArrival slug={slug} />
-        {/* Unter dem Namen nur der Bezirk: keine Küche, kein Preis, kein
-            Status, keine Knöpfe. */}
         <header className={styles.head}>
           <h1 className={styles.title} style={titleFitStyle(displayName)}>
             {displayName}
           </h1>
-          {districtName &&
-            (bezirkSlug ? (
-              <MapIntentLink href={`/bezirk/${bezirkSlug}`} className={styles.district}>
-                {districtName}
+          {metaParts.length > 0 && (
+            <p className={styles.briefMeta}>
+              {metaParts.flatMap((part, i) =>
+                i === 0
+                  ? [part]
+                  : [
+                      <span key={`dot-${i}`} aria-hidden="true">
+                        ·
+                      </span>,
+                      part,
+                    ]
+              )}
+            </p>
+          )}
+          {r.isClosed && (
+            <p className={styles.closed}>
+              {de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}
+            </p>
+          )}
+          {addressParts.length > 0 && (
+            <p className={styles.briefAddress}>{addressParts.join(', ')}</p>
+          )}
+          {!r.isClosed && (
+            <VisitHours
+              calendar={{ openingHours: r.openingHours, specialOpeningHours: r.specialOpeningHours, isOpen: r.isOpen }}
+              locale={loc}
+            />
+          )}
+          <div className={styles.buttons}>
+            {/* nofollow: `mapHref` trägt eine Query, jede Variante würde
+                sonst einzeln gecrawlt. */}
+            {onMap && (
+              <MapIntentLink href={mapHref} rel="nofollow" className={`et-btn ${styles.btn}`}>
+                {de ? 'Zur Map' : 'On the map'}
               </MapIntentLink>
-            ) : (
-              <p className={styles.district}>{districtName}</p>
-            ))}
+            )}
+            {r.reservationUrl && (
+              <a
+                className={`et-btn ${styles.btn}`}
+                href={r.reservationUrl}
+                target="_blank"
+                rel="noopener nofollow noreferrer"
+              >
+                {de ? 'Reservieren' : 'Reserve'}
+              </a>
+            )}
+            {r.menuUrl && (
+              <a
+                className={`et-btn ${styles.btn}`}
+                href={r.menuUrl}
+                target="_blank"
+                rel="noopener nofollow noreferrer"
+              >
+                {de ? 'Speisekarte' : 'Menu'}
+              </a>
+            )}
+            {telHref && (
+              <a className={`et-btn et-btn-sm et-btn-text ${styles.btn}`} href={telHref}>
+                {de ? 'Anrufen' : 'Call'}
+              </a>
+            )}
+            {websiteUrl && (
+              <a
+                className={`et-btn et-btn-sm et-btn-text ${styles.btn}`}
+                href={websiteUrl}
+                target="_blank"
+                rel="noopener nofollow noreferrer"
+              >
+                Website
+              </a>
+            )}
+          </div>
         </header>
 
         <div className={styles.column}>
           <div data-reading-content>
-          {shortDescription && <p className={styles.lede}>{shortDescription}</p>}
-
           {r.photo && (
             <figure className={styles.figure}>
               <SpotPhoto src={r.photo} alt={heroAlt} priority />
@@ -346,6 +392,8 @@ export default async function RestaurantPage({ params }: PageProps) {
               </figcaption>}
             </figure>
           )}
+
+          {shortDescription && <p className={styles.lede}>{shortDescription}</p>}
 
           {flow.blocks.map((block, i) => {
             switch (block.kind) {
@@ -418,121 +466,6 @@ export default async function RestaurantPage({ params }: PageProps) {
             </ul>
           )}
 
-          {/* Der Steckbrief: in der Typografie der Seite selbst, zentriert wie
-              der Kopf. Der Name, darunter Bezirk · Küche · Preis, dann wie beim
-              Insider-Tipp kleine Zwischentitel über großer Schrift. Jede Zeile
-              für sich mittig. Keine Ink-Tafel mit gelben Labels und kein
-              Datenblatt mit Haarlinien. */}
-          <section className={styles.brief} aria-labelledby="spot-facts">
-            <h2 id="spot-facts" className={styles.briefTitle}>
-              {displayName}
-            </h2>
-            {metaParts.length > 0 && (
-              <p className={styles.briefMeta}>
-                {metaParts.flatMap((part, i) =>
-                  i === 0
-                    ? [part]
-                    : [
-                        <span key={`dot-${i}`} aria-hidden="true">
-                          ·
-                        </span>,
-                        part,
-                      ]
-                )}
-              </p>
-            )}
-            {r.isClosed && (
-              <p className={styles.closed}>
-                {de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}
-              </p>
-            )}
-            {addressParts.length > 0 && (
-              <div className={styles.briefBlock}>
-                <h3 className={styles.kicker}>{de ? 'Adresse' : 'Address'}</h3>
-                <p className={styles.briefAddress}>
-                  {addressParts.map((line) => (
-                    <span key={line} className={styles.line}>
-                      {line}
-                    </span>
-                  ))}
-                </p>
-              </div>
-            )}
-            {hasHours && (
-              <div className={styles.briefBlock}>
-                <h3 className={styles.kicker}>{de ? 'Öffnungszeiten' : 'Hours'}</h3>
-                <dl className={styles.hours}>
-                  {rows.map((slot, i) => (
-                    <div key={i} className={styles.hoursRow}>
-                      <dt>{slot.throughLabel ? (
-                        <span>{slot.label} –<br />{slot.throughLabel}</span>
-                      ) : slot.label}</dt>
-                      {/* Jede Zeitspanne eine Zeile, rechtsbündig. */}
-                      <dd>
-                        {withDash(localizeOpeningHours(slot.hours, loc))
-                          .split(/,\s*/)
-                          .map((range, j) => (
-                            <span
-                              key={j}
-                              className={`${styles.hoursRange} ${isClosedSlot(slot.hours) ? styles.hoursClosed : ''}`}
-                            >
-                              {range}
-                            </span>
-                          ))}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            )}
-            <div className={styles.buttons}>
-              {/* nofollow: `mapHref` trägt eine Query, jede Variante würde
-                  sonst einzeln gecrawlt. */}
-              {onMap && (
-                <MapIntentLink href={mapHref} rel="nofollow" className={`et-btn ${styles.btn}`}>
-                  {de ? 'Zur Map' : 'On the map'}
-                </MapIntentLink>
-              )}
-              {r.reservationUrl && (
-                <a
-                  className={`et-btn ${styles.btn}`}
-                  href={r.reservationUrl}
-                  target="_blank"
-                  rel="noopener nofollow noreferrer"
-                >
-                  {de ? 'Reservieren' : 'Reserve'}
-                </a>
-              )}
-              {telHref && (
-                <a className={`et-btn ${styles.btn}`} href={telHref}>
-                  {de ? 'Anrufen' : 'Call'}
-                </a>
-              )}
-              {websiteUrl && (
-                <a
-                  className={`et-btn ${styles.btn}`}
-                  href={websiteUrl}
-                  target="_blank"
-                  rel="noopener nofollow noreferrer"
-                >
-                  Website
-                </a>
-              )}
-              {r.menuUrl && (
-                <a
-                  className={`et-btn ${styles.btn}`}
-                  href={r.menuUrl}
-                  target="_blank"
-                  rel="noopener nofollow noreferrer"
-                >
-                  {de ? 'Speisekarte' : 'Menu'}
-                </a>
-              )}
-            </div>
-          </section>
-
-          {/* Das Herz als Satz „Ich ♥ <Name>" nach dem Steckbrief, über „Im
-              Magazin". */}
           <HeartButton
             restaurantId={r._id}
             name={r.name}

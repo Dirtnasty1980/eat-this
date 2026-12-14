@@ -83,15 +83,11 @@ export default function MapListHeader({
     return () => mq.removeEventListener('change', apply);
   }, []);
 
-  /* Every row carries what it would actually return over the whole catalogue,
-     which is what the list renders. A zero is therefore a real zero, and the
-     row stops being pickable: it stays listed (hiding it reshuffles the picker
-     between two openings, and "Peruanisch: 0" is a real answer) but cannot lead
-     anywhere except an empty list. */
-  const withCount = useCallback(
+  /* Leere Optionen bleiben an ihrer Position und sind deaktiviert. */
+  const pickerOption = useCallback(
     (value: string, label: string, dim: FilterDimension): PickerItem => {
       const hits = optionCounts.byValue[dim].get(value) ?? 0;
-      return { value, label, sub: String(hits), disabled: hits === 0 };
+      return { value, label, disabled: hits === 0 };
     },
     [optionCounts]
   );
@@ -101,22 +97,22 @@ export default function MapListHeader({
      Kategorie-Seiten. */
   const categoryItems: PickerItem[] = useMemo(
     () => [
-      withCount(MUST_EATS_CATEGORY, t('map.filterMustEats'), 'category'),
+      pickerOption(MUST_EATS_CATEGORY, t('map.filterMustEats'), 'category'),
       ...categories
         .filter((c) => c.slug !== MUST_EATS_CATEGORY)
-        .map((c) => withCount(c.slug, localizedCategoryName(c, loc), 'category')),
+        .map((c) => pickerOption(c.slug, localizedCategoryName(c, loc), 'category')),
     ],
-    [categories, loc, t, withCount]
+    [categories, loc, t, pickerOption]
   );
   const bezirkItems: PickerItem[] = useMemo(
-    () => bezirkNames.map((n) => withCount(n, n, 'bezirk')),
-    [bezirkNames, withCount]
+    () => bezirkNames.map((n) => pickerOption(n, n, 'bezirk')),
+    [bezirkNames, pickerOption]
   );
   /* NICHT nachsortiert: eine Preisskala hat ihre Reihenfolge schon, und
      alphabetisch stünde „ab 100 €" vorn. */
   const priceItems: PickerItem[] = useMemo(
-    () => priceBucketIds.map((id) => withCount(id, t(priceBucketLabelKey(id)), 'price')),
-    [priceBucketIds, t, withCount]
+    () => priceBucketIds.map((id) => pickerOption(id, t(priceBucketLabelKey(id)), 'price')),
+    [priceBucketIds, t, pickerOption]
   );
 
   const activeCategoryLabel = useMemo(() => {
@@ -132,14 +128,19 @@ export default function MapListHeader({
     <div ref={headerRef} className={styles.listHeader} data-sheet-grab-zone="">
       {grabber}
       {/* Chip rail — Kategorie · Bezirk · Preis · Jetzt offen. */}
-      <form className={styles.filterChipRow} data-filter-chip-row="" action={fields => {
-        // React replays a native submit made during the controller download.
-        const chip = fields.get('chip');
-        if (chip === 'open') onOpenOnly(!openOnly);
-        else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
-          setOpenChip(previous => previous === chip ? null : chip);
-        }
-      }}>
+      <form
+        className={styles.filterChipRow}
+        data-filter-chip-row=""
+        data-multiple={[activeCategoryLabel, bezirk, price].filter(Boolean).length > 1 || undefined}
+        action={fields => {
+          // React replays a native submit made during the controller download.
+          const chip = fields.get('chip');
+          if (chip === 'open') onOpenOnly(!openOnly);
+          else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
+            setOpenChip(previous => previous === chip ? null : chip);
+          }
+        }}
+      >
         <FilterChip
           ref={categoryBtnRef}
           label={activeCategoryLabel ?? t('map.filterChipCategory')}
@@ -172,7 +173,8 @@ export default function MapListHeader({
         )}
         <button
           type="submit" name="chip" value="open"
-          className={`${styles.filterChip} ${openOnly ? styles.filterChipOpenActive : ''}`}
+          className={`${styles.filterChip} ${openOnly ? styles.filterChipSelected : ''}`}
+          aria-label={t('map.filterChipOpen')}
           aria-pressed={openOnly}
         >
           <span className={styles.filterChipLabel}>{t('map.filterChipOpen')}</span>
@@ -185,7 +187,6 @@ export default function MapListHeader({
           items={categoryItems}
           selectedValue={category === 'All' ? null : category}
           allLabel={t('map.filterAll')}
-          allSub={String(optionCounts.withoutDimension.category)}
           onSelect={(v) => onCategoryChange((v ?? 'All') as MapCategory)}
           onClose={() => setOpenChip(null)}
           anchorEl={categoryBtnRef.current}
@@ -199,7 +200,6 @@ export default function MapListHeader({
           items={bezirkItems}
           selectedValue={bezirk}
           allLabel={t('map.filterAll')}
-          allSub={String(optionCounts.withoutDimension.bezirk)}
           onSelect={(v) => onBezirk(v)}
           onClose={() => setOpenChip(null)}
           anchorEl={bezirkBtnRef.current}
@@ -213,7 +213,6 @@ export default function MapListHeader({
           items={priceItems}
           selectedValue={price}
           allLabel={t('map.filterAll')}
-          allSub={String(optionCounts.withoutDimension.price)}
           onSelect={(v) => onPrice(v)}
           onClose={() => setOpenChip(null)}
           anchorEl={priceBtnRef.current}
@@ -242,12 +241,12 @@ const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(function Filte
   ref
 ) {
   return (
-    <span className={styles.filterChipWrap}>
+    <span className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
       <button
         ref={ref}
         type="submit" name="chip" value={chip}
         className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? label}
         title={ariaLabel ?? label}
         aria-expanded={expanded}
         /* Without this, `aria-expanded` alone says the chip expands in place —
