@@ -1,5 +1,69 @@
 import { expect, test } from './test';
 
+test('fetches the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Only the compact phone view preloads the centre.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_next/static/css/**', async route => {
+    const response = await route.fetch();
+    if ((await response.text()).includes('.leaflet-pane')) await held.promise;
+    await route.fulfill({ response });
+  });
+  const centre = /\/basemap\/overview\/dark\/2200-1343\.webp\?/;
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (centre.test(request.url())) requests.push(request.url());
+  });
+  try {
+    await page.goto('/map', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => requests.length).toBe(1);
+    await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
+    await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+  } finally {
+    held.resolve();
+  }
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+  await expect(page.locator('.leaflet-tile-loaded[src*="/dark/2200-1343."]')).toHaveCount(1);
+  expect(requests).toHaveLength(1);
+});
+
+for (const stalled of [false, true]) {
+  const scenario = stalled ? 'the centre stalls' : 'the centre loads';
+  test(`loads compact map edges when ${scenario}`, async ({ isMobile, page }) => {
+    test.skip(!isMobile, 'Only the compact phone view prioritizes one tile.');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const centre = /\/basemap\/overview\/light\/2200-1343\.webp\?/;
+    const edges = page.locator('.leaflet-tile-loaded:is([src*="2200-1342."], [src*="2200-1344."])');
+    const held = Promise.withResolvers<void>();
+    await page.route(centre, async route => {
+      await held.promise;
+      await route.continue();
+    });
+
+    // Keep the 750 ms fallback independent of network and CI speed.
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1000);
+    const requested = page.waitForRequest(centre);
+    try {
+      await page.goto('/map', { waitUntil: 'domcontentloaded' });
+      await requested;
+      await expect(page.locator('[data-overview-map] [data-spot-pin]').first()).toBeVisible();
+      await expect(page.locator('[data-opening-map]')).toBeVisible();
+      await expect(page.locator('.leaflet-tile')).toHaveCount(0);
+      if (stalled) {
+        await page.clock.fastForward(750);
+        await expect(edges).toHaveCount(2);
+      }
+    } finally {
+      held.resolve();
+    }
+    await expect(edges).toHaveCount(2);
+    await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+  });
+}
+
 test('shows local Berlin tiles and switches from a draggable 2D overview to vector streets on zoom', async ({ page }) => {
   const overview: string[] = [];
   const vectors: string[] = [];
