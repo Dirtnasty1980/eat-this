@@ -4,7 +4,7 @@ import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
-import { OVERVIEW_GRID, overviewBounds, overviewAsset } from '@/lib/map/cityOverview';
+import { COMPACT_OPENING_MEDIA, OVERVIEW_GRID, overviewBounds, overviewAsset } from '@/lib/map/cityOverview';
 import { transferPadding, type NavigationMap } from '@/lib/map/useDetailMap';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 import type { OverviewProps } from './LazyMapCanvasLayer';
@@ -78,9 +78,10 @@ export default function MapOverview(props: OverviewProps & {
     const cityUrl = () => overviewAsset(currentTheme(), 'city.webp');
     const backing = L.imageOverlay(cityUrl(), bounds, { pane: 'tilePane', zIndex: 0 });
     backing.once('load', () => latest.current.onTilesReady());
+    const nativeZoom = OVERVIEW_GRID.zoom + 1;
     const tiles = L.tileLayer(tileUrl(), {
-      tileSize: OVERVIEW_GRID.tileSize, minNativeZoom: OVERVIEW_GRID.zoom + 1,
-      maxNativeZoom: OVERVIEW_GRID.zoom + 1, bounds, noWrap: true,
+      tileSize: OVERVIEW_GRID.tileSize, minNativeZoom: nativeZoom,
+      maxNativeZoom: nativeZoom, bounds, noWrap: true,
     });
     let successful = false;
     tiles.on('tileload', () => { successful = true; });
@@ -94,9 +95,38 @@ export default function MapOverview(props: OverviewProps & {
         left: corner.x + 'px', top: corner.y + 'px', width: size.x + 'px', height: size.y + 'px',
       });
     }
+    let openingTileRequest: HTMLImageElement | undefined;
+    let openingTileTimeout: number | undefined;
+    function stopPrioritizingOpeningTile() {
+      window.clearTimeout(openingTileTimeout);
+      if (openingTileRequest) {
+        openingTileRequest.onload = openingTileRequest.onerror = null;
+        openingTileRequest = undefined;
+      }
+    }
+    function addTiles() {
+      stopPrioritizingOpeningTile();
+      if (!map.hasLayer(tiles)) tiles.setUrl(tileUrl()).addTo(map);
+    }
     function loadTiles() {
       if (!map.hasLayer(backing)) backing.setUrl(cityUrl()).addTo(map);
-      if (!map.hasLayer(tiles)) tiles.setUrl(tileUrl()).addTo(map);
+      addTiles();
+    }
+    function loadOpeningTiles() {
+      const cameraCenter: L.LatLngTuple = [opening.latitude, opening.longitude];
+      if (savedCamera || !plane?.hasAttribute('data-compact') ||
+          !window.matchMedia(COMPACT_OPENING_MEDIA).matches || !bounds.contains(cameraCenter)) {
+        addTiles();
+        return;
+      }
+      // On a compact phone the centre tile covers most of the opening. Start it
+      // first while the preview covers the edges and Leaflet installs its controls.
+      const { x, y } = map.project(cameraCenter, nativeZoom).divideBy(OVERVIEW_GRID.tileSize).floor();
+      openingTileRequest = new Image();
+      openingTileRequest.onload = openingTileRequest.onerror = addTiles;
+      openingTileRequest.src = overviewAsset(currentTheme(), `${x}-${y}.webp`);
+      // A stalled image must leave room for the rest of the map to load.
+      openingTileTimeout = window.setTimeout(addTiles, 750);
     }
     positionOpening();
     map.on('move zoom resize', positionOpening);
@@ -104,10 +134,11 @@ export default function MapOverview(props: OverviewProps & {
     // The full-city backing is only needed for a pan or a missing tile.
     tiles.once('tileerror', loadTiles);
     if (!plane) loadTiles();
-    else if (!selected && !detailMap.requested && !latest.current.location) tiles.addTo(map);
+    else if (!selected && !detailMap.requested && !latest.current.location) loadOpeningTiles();
     const unsubscribe = subscribeTheme(() => {
       if (map.hasLayer(backing)) backing.setUrl(cityUrl());
       if (map.hasLayer(tiles)) tiles.setUrl(tileUrl());
+      else if (openingTileRequest) addTiles();
     });
     const pins = installOverviewPins(map, () => latest.current);
     const removeStations = addOverviewStations(map);
@@ -177,6 +208,7 @@ export default function MapOverview(props: OverviewProps & {
       removeStations();
       pins.remove();
       refresh.current = () => {};
+      stopPrioritizingOpeningTile();
       map.remove();
     };
   }, []);
