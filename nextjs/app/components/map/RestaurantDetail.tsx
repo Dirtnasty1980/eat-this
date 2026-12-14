@@ -43,9 +43,8 @@ import RestaurantDetailArticles from './RestaurantDetailArticles';
 import PackPoster from '../PackPoster';
 import { trackEvent } from '@/lib/analytics';
 import {
-  localizeOpeningDays,
+  openingRows,
   localizeOpeningHours,
-  slotCoversDay,
   withDash,
 } from '@/lib/map/openingHours';
 import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
@@ -186,8 +185,9 @@ export default function RestaurantDetail({
     };
   }, [restaurant._id]);
 
-  const hasHours = !!r.openingHours?.length;
-  const today = useBerlinMinute((r.openingHours?.length ?? 0) > 1)?.getDay() ?? null;
+  const now = useBerlinMinute((r.openingHours?.length ?? 0) > 1 || !!r.specialOpeningHours?.length);
+  const rows = openingRows(r, locale, now);
+  const hasHours = rows.length > 0;
 
   const displayName = normalizeName(r.name);
   const galleryImages = useMemo<RestaurantGalleryImage[]>(() => {
@@ -410,15 +410,17 @@ export default function RestaurantDetail({
             <div className={styles.rdBlock}>
               <h3 className={styles.rdK}>{t('map.openingHours')}</h3>
               <dl className={styles.rdHours}>
-                {r.openingHours!.map((slot, i) => {
-                  const isToday = today !== null && slotCoversDay(slot.days, today);
+                {rows.map((slot, i) => {
+                  const isToday = slot.isToday;
                   return (
                     <div
                       key={i}
                       className={isToday ? styles.rdHoursRowToday : styles.rdHoursRow}
                       aria-current={isToday ? 'date' : undefined}
                     >
-                      <dt>{localizeOpeningDays(slot.days, locale)}</dt>
+                      <dt>{slot.throughLabel ? (
+                        <span>{slot.label} –<br />{slot.throughLabel}</span>
+                      ) : slot.label}</dt>
                       {/* Jede Zeitspanne eine eigene, unbrechbare Zeile —
                           „18:00-" / „01:00" bricht so nie mehr auseinander. */}
                       <dd>

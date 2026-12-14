@@ -36,8 +36,7 @@ export function openFirst(list: MapRestaurant[], now: Date): MapRestaurant[] {
   const open: MapRestaurant[] = [];
   const closed: MapRestaurant[] = [];
   for (const spot of list) {
-    const hours = spot.openingHours;
-    const group = hours?.length && getOpenStatus(hours, now).isOpen ? open : closed;
+    const group = getOpenStatus(spot, now).isOpen ? open : closed;
     group.push(spot);
   }
   return open.concat(closed);

@@ -3,6 +3,7 @@ import {CategoryCheckboxInput} from '../components/CategoryCheckboxInput'
 import {BezirkDropdownInput} from '../components/BezirkDropdownInput'
 import {GalleryInput, SpotPhotoInput} from '../components/PhotoInputs'
 import {OpeningHoursInput} from '../components/OpeningHoursInput'
+import {validateSpecialHours} from '../../nextjs/lib/map/specialHoursValidation'
 
 // Spiegel von FIRST_PARTY_RESTAURANT_PHOTO_SLUGS in
 // nextjs/lib/sanity-image-presets.ts — Spots, deren Foto von uns selbst stammt
@@ -378,6 +379,41 @@ export default {
             {name: 'hours', title: 'Zeiten', type: 'string', description: 'z. B. „12:00–22:00“ oder „closed“'},
           ],
           preview: {select: {title: 'days', subtitle: 'hours'}},
+        },
+      ],
+    },
+    {
+      name: 'specialOpeningHours',
+      title: 'Sonderöffnungszeiten und Betriebsferien',
+      type: 'array',
+      group: 'infos',
+      description: 'Ersetzt den Wochenplan für die angegebenen Berliner Kalendertage. Danach gilt wieder der Wochenplan.',
+      validation: (Rule) => Rule.custom(validateSpecialHours),
+      of: [
+        {
+          name: 'specialDay',
+          title: 'Ausnahme',
+          type: 'object',
+          fields: [
+            {name: 'from', title: 'Datum oder erster Tag', type: 'date', validation: (Rule) => Rule.required()},
+            {name: 'through', title: 'Letzter Tag einschließlich', type: 'date', description: 'Bei einem einzelnen Tag leer lassen.'},
+            {
+              name: 'hours',
+              title: 'Zeiten',
+              type: 'string',
+              description: 'Für eine Schließung „closed“ eintragen. Mehrere Zeitfenster mit Komma trennen, z. B. 12:00–15:00, 18:00–01:00.',
+              validation: (Rule) => Rule.required(),
+            },
+          ],
+          preview: {
+            select: {from: 'from', through: 'through', hours: 'hours'},
+            prepare({from, through, hours}) {
+              return {
+                title: through && from ? `${from} bis ${through}` : from || 'Datum fehlt',
+                subtitle: hours === 'closed' ? 'Geschlossen' : hours,
+              }
+            },
+          },
         },
       ],
     },

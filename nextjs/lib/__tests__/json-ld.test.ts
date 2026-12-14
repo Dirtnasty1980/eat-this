@@ -52,6 +52,30 @@ describe('buildRestaurantJsonLd', () => {
       })
     );
 
+  it('outputs one dated specification per shift, except for closed venues', () => {
+    const specialOpeningHours = [{ from: '2099-12-24', hours: '11:00–14:00, 17:30–00:00' }];
+    const venue = (flags: Partial<Restaurant>) =>
+      build({ ...baseRestaurant, specialOpeningHours, ...flags })['@graph'].find(
+        (n: { '@type': string }) => n['@type'] === 'Restaurant'
+      );
+    expect(venue({}).specialOpeningHoursSpecification).toEqual([
+      expect.objectContaining({
+        validFrom: '2099-12-24',
+        validThrough: '2099-12-24',
+        opens: '11:00',
+        closes: '14:00',
+      }),
+      expect.objectContaining({
+        validFrom: '2099-12-24',
+        validThrough: '2099-12-24',
+        opens: '17:30',
+        closes: '00:00',
+      }),
+    ]);
+    expect(venue({ isClosed: true })).not.toHaveProperty('specialOpeningHoursSpecification');
+    expect(venue({ isOpen: false })).not.toHaveProperty('specialOpeningHoursSpecification');
+  });
+
   it('emits hasMenu when menuUrl is maintained', () => {
     const graph = build({ ...baseRestaurant, menuUrl: 'https://boiiboii.de/menu' });
     const restaurant = graph['@graph'].find(

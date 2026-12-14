@@ -1,4 +1,5 @@
-import type { OpeningHourSlot, OpenStatus } from '../types';
+import type { OpeningHourSlot, OpenStatus, SpecialOpeningHours } from '../types';
+import { validateSpecialHours } from './specialHoursValidation';
 
 type DayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -240,11 +241,95 @@ export function berlinNow(base: Date = new Date()): Date {
   return new Date(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'));
 }
 
-export function getOpenStatus(
-  openingHours: OpeningHourSlot[],
-  now: Date = new Date(),
-  l: OpenStatusLabels = {}
-): OpenStatus {
+type Calendar = {
+  openingHours?: OpeningHourSlot[] | null;
+  specialOpeningHours?: SpecialOpeningHours[] | null;
+  isClosed?: boolean;
+  isOpen?: boolean;
+};
+
+// Offset in Berliner Kalendertagen, auch beim Wechsel der Sommerzeit.
+function dateKey(now: Date, offset = 0): string {
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + offset))
+    .toISOString()
+    .slice(0, 10);
+}
+
+function exceptions(calendar: Calendar): SpecialOpeningHours[] {
+  const items = calendar.specialOpeningHours;
+  if (calendar.isClosed || calendar.isOpen === false || !items?.length) return [];
+  return validateSpecialHours(items) === true ? items : [];
+}
+
+function onDate(items: SpecialOpeningHours[], date: string) {
+  return items.find((item) => item.from <= date && date <= (item.through ?? item.from));
+}
+
+// Ein abweichender Tag ersetzt auch den Überhang der normalen Vorabend-Schicht.
+// Eine datierte Nachtschicht läuft bis zum Ende, außer am Schließtag.
+function cutsNight(start?: SpecialOpeningHours, end?: SpecialOpeningHours) {
+  return !!end && (!start || end.hours === 'closed');
+}
+
+function visibleExceptions(calendar: Calendar, now: Date | null) {
+  const items = exceptions(calendar);
+  if (!items.length) return { days: [], active: undefined };
+  const date = now && dateKey(now);
+  const today = date ? onDate(items, date) : undefined;
+  const previous = now && onDate(items, dateKey(now, -1));
+  const carried =
+    now &&
+    previous &&
+    !cutsNight(previous, today) &&
+    parseTimeRanges(previous.hours).some(
+      ({ open, close }) => close <= open && now.getHours() * 60 + now.getMinutes() < close
+    );
+  const active = carried ? previous : today;
+  const days = items
+    .filter((item) => item === active || !date || (item.through ?? item.from) >= date)
+    .sort((a, b) => a.from.localeCompare(b.from));
+  return { days, active };
+}
+
+interface OpeningRow {
+  label: string;
+  throughLabel?: string;
+  hours: string;
+  isToday: boolean;
+}
+
+export function openingRows(calendar: Calendar, locale: string, now: Date | null): OpeningRow[] {
+  const { days, active } = visibleExceptions(calendar, now);
+  const format = (date: string) => (locale === 'de' ? date.split('-').reverse().join('.') : date);
+  return [
+    ...days.map((item) => ({
+      label: format(item.from),
+      throughLabel: item.through && item.through !== item.from ? format(item.through) : undefined,
+      hours: item.hours,
+      isToday: item === active,
+    })),
+    ...(calendar.openingHours ?? []).map((slot) => ({
+      label: localizeOpeningDays(slot.days, locale),
+      hours: slot.hours,
+      isToday: !active && !!now && slotCoversDay(slot.days, now.getDay()),
+    })),
+  ];
+}
+
+export function specialHoursSpec(calendar: Calendar, now: Date) {
+  return visibleExceptions(calendar, now).days.flatMap((item) => {
+    const ranges = item.hours === 'closed' ? [{ open: 0, close: 0 }] : parseTimeRanges(item.hours);
+    return ranges.map((range) => ({
+      '@type': 'OpeningHoursSpecification',
+      validFrom: item.from,
+      validThrough: item.through ?? item.from,
+      opens: fmt(range.open),
+      closes: fmt(range.close),
+    }));
+  });
+}
+
+export function getOpenStatus(calendar: Calendar, now: Date, l: OpenStatusLabels = {}): OpenStatus {
   const L = {
     open: l.open ?? 'Open',
     closed: l.closed ?? 'Closed',
@@ -254,80 +339,63 @@ export function getOpenStatus(
     unitMin: l.unitMin ?? 'min',
     days: l.days ?? DAY_LABELS.en,
   };
-  const today = now.getDay() as DayIndex;
-  const yesterday = ((today + 6) % 7) as DayIndex;
+  const closed: OpenStatus = {
+    isOpen: false,
+    label: L.closed,
+    minutesUntilChange: null,
+    changeAt: null,
+    nextOpenDay: null,
+  };
+  if (calendar.isClosed || calendar.isOpen === false) return closed;
+  const openingHours = calendar.openingHours ?? [];
+  const special = exceptions(calendar);
+  if (!openingHours.length && !special.length) return closed;
+  const today = now.getDay();
   const currentMin = now.getHours() * 60 + now.getMinutes();
+  const at = (offset: number) =>
+    special.length ? onDate(special, dateKey(now, offset)) : undefined;
+  const rangesOn = (offset: number, exception: SpecialOpeningHours | undefined) => {
+    if (exception) return parseTimeRanges(exception.hours);
+    const day = (today + offset + 7) % 7;
+    return openingHours.flatMap((slot) =>
+      slotCoversDay(slot.days, day) ? parseTimeRanges(slot.hours) : []
+    );
+  };
 
-  // 1. Currently open?
-  // For overnight slots (close <= open, e.g. 11:00–01:00), the slot covers
-  // [open, 24:00) on day X and [00:00, close) on day X+1. Check both halves.
-  for (const slot of openingHours) {
-    const days = parseDays(slot.days);
-    for (const range of parseTimeRanges(slot.hours)) {
-      const isOvernight = range.close <= range.open;
-
-      if (!isOvernight) {
-        if (days.includes(today) && currentMin >= range.open && currentMin < range.close) {
-          const left = range.close - currentMin;
-          return {
-            isOpen: true,
-            label: `${L.open} · ${L.closes} ${fmt(range.close)}`,
-            minutesUntilChange: left,
-            changeAt: fmt(range.close),
-            nextOpenDay: null,
-          };
-        }
-      } else {
-        // Late-evening half: started today, runs past midnight.
-        if (days.includes(today) && currentMin >= range.open) {
-          const left = 24 * 60 - currentMin + range.close;
-          return {
-            isOpen: true,
-            label: `${L.open} · ${L.closes} ${fmt(range.close)}`,
-            minutesUntilChange: left,
-            changeAt: fmt(range.close),
-            nextOpenDay: null,
-          };
-        }
-        // Early-morning half: opened yesterday, still running today.
-        if (days.includes(yesterday) && currentMin < range.close) {
-          const left = range.close - currentMin;
-          return {
-            isOpen: true,
-            label: `${L.open} · ${L.closes} ${fmt(range.close)}`,
-            minutesUntilChange: left,
-            changeAt: fmt(range.close),
-            nextOpenDay: null,
-          };
-        }
-      }
+  const current = at(0);
+  const previous = at(-1);
+  const opened = (close: number, left: number): OpenStatus => ({
+    isOpen: true,
+    label: `${L.open} · ${L.closes} ${fmt(close)}`,
+    minutesUntilChange: left,
+    changeAt: fmt(close),
+    nextOpenDay: null,
+  });
+  const todaysRanges = rangesOn(0, current);
+  for (const { open, close } of todaysRanges) {
+    if (currentMin < open) continue;
+    if (close > open) {
+      if (currentMin < close) return opened(close, close - currentMin);
+    } else {
+      const end = cutsNight(current, at(1)) ? 0 : close;
+      return opened(end, 1440 - currentMin + end);
+    }
+  }
+  if (!cutsNight(previous, current)) {
+    for (const { open, close } of rangesOn(-1, previous)) {
+      if (close <= open && currentMin < close) return opened(close, close - currentMin);
     }
   }
 
-  // 2. Scan next 7 days (including later today) for the next opening slot.
+  // Nur die nächsten sieben Kalendertage haben ein eindeutiges Wochentagslabel.
   let next: { dayOffset: number; openMin: number } | null = null;
   for (let offset = 0; offset < 7 && !next; offset++) {
-    const day = ((today + offset) % 7) as DayIndex;
-    for (const slot of openingHours) {
-      if (!parseDays(slot.days).includes(day)) continue;
-      for (const range of parseTimeRanges(slot.hours)) {
-        if (offset === 0 && range.open <= currentMin) continue;
-        if (!next || range.open < next.openMin) {
-          next = { dayOffset: offset, openMin: range.open };
-        }
-      }
+    for (const range of offset === 0 ? todaysRanges : rangesOn(offset, at(offset))) {
+      if (offset === 0 && range.open <= currentMin) continue;
+      if (!next || range.open < next.openMin) next = { dayOffset: offset, openMin: range.open };
     }
   }
-
-  if (!next) {
-    return {
-      isOpen: false,
-      label: L.closed,
-      minutesUntilChange: null,
-      changeAt: null,
-      nextOpenDay: null,
-    };
-  }
+  if (!next) return closed;
 
   const minutesUntil = next.dayOffset * 24 * 60 + next.openMin - currentMin;
   const openAt = fmt(next.openMin);

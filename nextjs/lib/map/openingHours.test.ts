@@ -83,7 +83,7 @@ const weekdaySlot: OpeningHourSlot[] = [{ days: 'Mo–Fr', hours: '12:00–22:00
 describe('getOpenStatus', () => {
   it('treats 24-hour labels as open throughout the day', () => {
     const hours: OpeningHourSlot[] = [{ days: 'Mon-Sun', hours: '24/7' }];
-    expect(getOpenStatus(hours, new Date('2026-06-14T23:59:00'))).toMatchObject({
+    expect(getOpenStatus({ openingHours: hours }, new Date('2026-06-14T23:59:00'))).toMatchObject({
       isOpen: true,
       label: 'Open · Closes 24:00',
       minutesUntilChange: 1,
@@ -91,30 +91,30 @@ describe('getOpenStatus', () => {
   });
 
   it('returns open when within hours', () => {
-    const { isOpen, label } = getOpenStatus(weekdaySlot, MON_2PM);
+    const { isOpen, label } = getOpenStatus({ openingHours: weekdaySlot }, MON_2PM);
     expect(isOpen).toBe(true);
     expect(label).toContain('22:00');
   });
 
   it('returns closed with opening time when before opening', () => {
-    const { isOpen, label } = getOpenStatus(weekdaySlot, MON_11AM);
+    const { isOpen, label } = getOpenStatus({ openingHours: weekdaySlot }, MON_11AM);
     expect(isOpen).toBe(false);
     expect(label).toContain('12:00');
   });
 
   it('returns closed when after closing', () => {
-    const { isOpen } = getOpenStatus(weekdaySlot, MON_11PM);
+    const { isOpen } = getOpenStatus({ openingHours: weekdaySlot }, MON_11PM);
     expect(isOpen).toBe(false);
   });
 
   it('returns closed on Sunday when only Mo–Fr slot exists', () => {
-    const { isOpen } = getOpenStatus(weekdaySlot, SUNDAY);
+    const { isOpen } = getOpenStatus({ openingHours: weekdaySlot }, SUNDAY);
     expect(isOpen).toBe(false);
   });
 
   it('handles explicit closed-day marker', () => {
     const slots: OpeningHourSlot[] = [{ days: 'Mo', hours: 'closed' }];
-    const { isOpen, label } = getOpenStatus(slots, MON_2PM);
+    const { isOpen, label } = getOpenStatus({ openingHours: slots }, MON_2PM);
     expect(isOpen).toBe(false);
     expect(label.toLowerCase()).toContain('closed');
   });
@@ -123,7 +123,7 @@ describe('getOpenStatus', () => {
   // report "closed" through the entire evening service.
   it('is open during the evening half of a split shift', () => {
     const slots: OpeningHourSlot[] = [{ days: 'Mo–Fr', hours: '12:00-15:00,18:00-23:00' }];
-    expect(getOpenStatus(slots, new Date('2026-04-13T20:00:00'))).toMatchObject({
+    expect(getOpenStatus({ openingHours: slots }, new Date('2026-04-13T20:00:00'))).toMatchObject({
       isOpen: true,
       label: 'Open · Closes 23:00',
     });
@@ -131,20 +131,23 @@ describe('getOpenStatus', () => {
 
   it('is closed in the gap between two shifts and names the later opening', () => {
     const slots: OpeningHourSlot[] = [{ days: 'Mo–Fr', hours: '12:00-15:00,18:00-23:00' }];
-    const { isOpen, label } = getOpenStatus(slots, new Date('2026-04-13T16:30:00'));
+    const { isOpen, label } = getOpenStatus(
+      { openingHours: slots },
+      new Date('2026-04-13T16:30:00')
+    );
     expect(isOpen).toBe(false);
     expect(label).toContain('18:00');
   });
 
   it('still reports the earlier shift before the day starts', () => {
     const slots: OpeningHourSlot[] = [{ days: 'Mo–Fr', hours: '12:00-15:00,18:00-23:00' }];
-    expect(getOpenStatus(slots, MON_11AM).label).toContain('12:00');
+    expect(getOpenStatus({ openingHours: slots }, MON_11AM).label).toContain('12:00');
   });
 
   // Eine nackte Uhrzeit hinter „Geschlossen" liest sich als „gleich geht's
   // los" — an einem Ruhetag war damit aber der nächste Öffnungstag gemeint.
   it('names the day when the next opening is not today', () => {
-    expect(getOpenStatus(weekdaySlot, SUNDAY)).toMatchObject({
+    expect(getOpenStatus({ openingHours: weekdaySlot }, SUNDAY)).toMatchObject({
       isOpen: false,
       label: 'Closed · Opens Mon 12:00',
       changeAt: '12:00',
@@ -153,28 +156,28 @@ describe('getOpenStatus', () => {
   });
 
   it('leaves the day out when the shop still opens today', () => {
-    expect(getOpenStatus(weekdaySlot, MON_11AM)).toMatchObject({
+    expect(getOpenStatus({ openingHours: weekdaySlot }, MON_11AM)).toMatchObject({
       label: 'Closed · Opens 12:00',
       nextOpenDay: null,
     });
   });
 
   it('names the day after the last shift of the day', () => {
-    const { label } = getOpenStatus(weekdaySlot, MON_11PM);
+    const { label } = getOpenStatus({ openingHours: weekdaySlot }, MON_11PM);
     expect(label).toBe('Closed · Opens Tue 12:00');
   });
 
   it('counts the day forward across the week, not from a fixed day', () => {
     // Freitag nach Feierabend, Sa/So Ruhetag: der nächste Slot ist der Montag.
     const fridayLate = new Date('2026-04-24T22:30:00');
-    expect(getOpenStatus(weekdaySlot, fridayLate)).toMatchObject({
+    expect(getOpenStatus({ openingHours: weekdaySlot }, fridayLate)).toMatchObject({
       label: 'Closed · Opens Mon 12:00',
       nextOpenDay: 'Mon',
     });
   });
 
   it('takes the day names from the caller so German pages stay German', () => {
-    const { label } = getOpenStatus(weekdaySlot, SUNDAY, {
+    const { label } = getOpenStatus({ openingHours: weekdaySlot }, SUNDAY, {
       closed: 'Geschlossen',
       opens: 'Öffnet',
       days: DAY_LABELS.de,
@@ -183,7 +186,9 @@ describe('getOpenStatus', () => {
   });
 
   it('says nothing but closed when no slot is parseable', () => {
-    expect(getOpenStatus([{ days: 'Mo', hours: 'closed' }], MON_2PM)).toMatchObject({
+    expect(
+      getOpenStatus({ openingHours: [{ days: 'Mo', hours: 'closed' }] }, MON_2PM)
+    ).toMatchObject({
       label: 'Closed',
       changeAt: null,
       nextOpenDay: null,
