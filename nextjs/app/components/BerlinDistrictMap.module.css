@@ -1,0 +1,28 @@
+.silhouette {
+  fill: var(--et-fg);
+  stroke: var(--et-ground);
+  stroke-opacity: .85;
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.boundaries path {
+  stroke: var(--et-ground);
+  stroke-opacity: .24;
+  stroke-width: .7;
+  vector-effect: non-scaling-stroke;
+  fill: var(--et-accent);
+  fill-opacity: 0;
+}
+
+.boundaries path[data-active] { fill-opacity: 1; }
+
+.marker {
+  fill: var(--et-accent);
+  stroke: var(--et-ground);
+  stroke-width: 3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boundaries path { transition: fill-opacity 450ms ease; }
+}

@@ -83,6 +83,7 @@ describe('MustEatTeaserSection', () => {
 
     expect(html).toContain('href="/map?me=me-1"');
     expect(html).toContain('href="/map?me=me-2"');
+    expect(render(mustEats('me-1'), 'en')).toContain('href="/en/map?me=me-1"');
     expect(html).not.toContain('<button');
   });
 
@@ -104,15 +105,6 @@ describe('MustEatTeaserSection', () => {
     expect(render(mustEats('a', 'b'), 'en')).toContain(
       'Two dishes from SOFI made it onto our cards.'
     );
-  });
-
-  it('shows the one-time Starter offer in the Spot HTML in both languages', () => {
-    expect(render(mustEats('me-1'))).toContain(
-      'ein Starter Pack mit 20 Must Eats'
-    );
-    const en = render(mustEats('me-1'), 'en');
-    expect(en).toContain('a Starter Pack of 20 Must Eats');
-    expect(en).toContain('href="/en/map?me=me-1"');
   });
 
   it('uses each card as the map link without an additional CTA', () => {

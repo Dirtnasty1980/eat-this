@@ -1,44 +1,161 @@
-.discovery { max-width: var(--restaurant-content-width, 768px); margin: clamp(64px, 7vw, 96px) auto 0; }
-.heading { display: grid; grid-template-columns: 1fr; gap: 24px; }
-.heading h2 { margin: 0; font-size: var(--restaurant-section-size, clamp(32px, 3.4vw, 48px)); font-weight: 700; line-height: 1.05; text-transform: none; }
-.categories { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 28px; padding: 12px 0; margin: 0; list-style: none; }
-.categories a { display: grid; justify-items: center; gap: 14px; width: 144px; color: inherit; font-size: 19px; font-weight: 700; line-height: 1.25; text-decoration: none; }
-.packArt { width: 144px; height: auto; display: block; rotate: -3deg; transition: rotate 220ms ease, translate 220ms ease; }
-.categories li:nth-child(2n) .packArt { rotate: 3deg; }
-.district { margin: 56px 0 24px; font-size: var(--restaurant-section-size, clamp(32px, 3.4vw, 48px)); font-weight: 700; line-height: 1.05; text-transform: none; }
-.spots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 0; padding: 0; list-style: none; }
-.spot { display: block; color: inherit; text-decoration: none; }
-.photo { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: var(--et-quiet); }
-.photo img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .24s ease; }
-.name { display: block; margin-top: 14px; font-size: clamp(20px, 1.8vw, 26px); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.meta { display: block; margin-top: 8px; color: var(--et-muted); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: none; }
-.discovery a:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
+.discovery {
+  max-width: var(--restaurant-content-width);
+  margin: clamp(52px, 6vw, 84px) auto 0;
+}
+
+.heading {
+  margin: 0;
+  color: var(--et-link);
+  font-size: clamp(14px, 1.3vw, 18px);
+  line-height: 1.25;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.packs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(12px, 3vw, 28px);
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.packs a {
+  display: block;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.packs a > span { display: block; }
+
+.packs img {
+  rotate: -6deg;
+  display: block;
+  width: min(25vw, 144px);
+  height: auto;
+}
+
+.packs li:only-child img { width: min(46vw, 160px); }
+
+.packs li:nth-child(even) img { rotate: 5deg; }
+.packs li:nth-child(3n) img { rotate: -3deg; }
+
+.mapLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: min(100%, 360px);
+  margin: clamp(48px, 5vw, 72px) auto 0;
+  text-decoration: none;
+}
+
+.mapLink > span:first-child { width: 100%; }
+
+.mapLink > span:first-child svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.spots {
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: clamp(32px, 4vw, 52px);
+}
+
+.spot {
+  display: flex;
+  align-items: center;
+  flex-direction: column-reverse;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.spot img {
+  flex: none;
+  width: min(64vw, 280px);
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+.name {
+  font-size: clamp(21px, 4vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.meta {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(14px, 2vw, 17px);
+  line-height: 1.35;
+  color: var(--et-muted);
+}
+
+.mapLink:focus-visible,
+.packs a:focus-visible,
+.spot:focus-visible {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 4px;
+}
+
 @media (hover: hover) {
-  .spot:hover .name, .categories a:hover { color: var(--et-link); }
-  .categories a:hover .packArt { rotate: 0deg; translate: 0 -8px; }
-  .spot:hover img { transform: scale(1.04); }
+  .spot:hover .name { color: var(--et-link); }
 }
-@media (max-width: 1023.98px) {
-  .heading { grid-template-columns: 1fr; gap: 24px; }
-  .spots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .packs [data-in-view] img {
+    animation: packWiggle 2.45s ease-in-out 2;
+  }
+
+  .packs li:nth-child(even) img { animation-delay: 120ms; }
+  .packs li:nth-child(3n) img { animation-delay: 240ms; }
+
+  .mapLink [data-in-view] [data-active] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: districtPulse 900ms ease-in-out;
+  }
+
+  .packs a > span,
+  .mapLink > span:first-child,
+  .spot img {
+    transition: transform 320ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .packs a:focus-visible > span { transform: translateY(-5px) scale(1.04) rotate(4deg); }
+
+  @media (hover: hover) {
+    .packs a:hover > span { transform: translateY(-5px) scale(1.04) rotate(4deg); }
+    .mapLink:hover > span:first-child { transform: scale(1.035); }
+    .spot:hover img { transform: scale(1.025); }
+  }
 }
-@media (max-width: 767.98px) {
-  .categories { gap: clamp(14px, 4vw, 20px); }
-  .categories a { width: clamp(80px, 26vw, 104px); font-size: 17px; }
-  .packArt { width: clamp(80px, 26vw, 104px); }
-  .spots { gap: 24px 16px; }
-  .district { margin-top: 40px; }
-  .name { font-size: 21px; }
+
+@keyframes packWiggle {
+  0%, 34%, 100% { transform: none; }
+  6%  { transform: translateY(-5px) rotate(9deg); }
+  12% { transform: translateY(-3px) rotate(-5deg); }
+  18% { transform: translateY(-2px) rotate(4deg); }
+  24% { transform: rotate(-2deg); }
+  29% { transform: rotate(1deg); }
 }
-@media (max-width: 359px) {
-  .spots { grid-template-columns: 1fr; }
-  .spot { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 14px; }
-  .photo { grid-row: 1 / 3; aspect-ratio: 1; }
-  .name { margin: 0; font-size: 18px; overflow-wrap: break-word; }
-  .meta { margin: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .photo img, .packArt { transition: none; }
-  .spot:hover img { transform: none; }
-  .categories a:hover .packArt { translate: none; }
+
+@keyframes districtPulse {
+  0%, 100% { transform: scale(1); }
+  32% { transform: scale(1.24); }
+  60% { transform: scale(.96); }
+  80% { transform: scale(1.06); }
 }

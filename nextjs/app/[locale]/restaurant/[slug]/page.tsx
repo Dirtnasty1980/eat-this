@@ -28,12 +28,13 @@ import {
   classifyWebsite,
   formatPriceLabel,
 } from '@/app/components/map/restaurantDetail.helpers';
+import { PinIcon } from '@/app/components/map/icons';
+import { restaurantMapHref } from '@/lib/map/restaurantMapHref';
 import VisitHours from '@/app/components/VisitHours';
-import { buildSpotFlow } from '@/lib/spotFlow';
+import { buildSpotFlow, type SpotSection } from '@/lib/spotFlow';
 import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
-import HeartButton from '@/app/components/HeartButton';
 import MustEatTeaserSection from '@/app/components/MustEatTeaserSection';
-import RestaurantDiscovery from '@/app/components/RestaurantDiscovery';
+import RestaurantDiscovery, { RestaurantCategories } from '@/app/components/RestaurantDiscovery';
 import SpotArrival from '@/app/components/SpotArrival';
 import RestaurantArticlesSection from '@/app/components/RestaurantArticlesSection';
 import MapIntentLink from '@/app/components/MapIntentLink';
@@ -153,18 +154,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** Ein Foto der Strecke: spaltenbreit und ungeschnitten in seinem eigenen
- *  Format; die Masse kommen aus dem Dateinamen, damit nichts springt. */
+const PAIR_WIDTH = 960;
+
+/** Einzelbilder bleiben auch im Hochformat überschaubar. Kleine Vorlagen
+ * dürfen auf großen Bildschirmen höchstens um ein Fünftel wachsen. */
 function SpotPhoto({
   src,
   alt,
   priority = false,
+  desktopWidth = 100,
 }: {
   src: string;
   alt: string;
   priority?: boolean;
+  desktopWidth?: number;
 }) {
   const size = sanityImageSize(src);
+  const single = desktopWidth === 100;
+  const limit = single
+    ? Math.min(720, size ? Math.round(800 * size.width / size.height) : 720)
+    : Math.ceil(PAIR_WIDTH * desktopWidth / 100);
+  const desktopLimit = size ? Math.min(limit, Math.round(size.width * 1.2)) : limit;
   return (
     <div className={styles.photo}>
       {/* Sanity liefert die Grössen selbst (srcSet); ein zweites Umrechnen
@@ -173,8 +183,9 @@ function SpotPhoto({
       <img
         data-spot-hero={priority ? '' : undefined}
         src={src}
-        srcSet={sanitySrcSet(src, [480, 640, 768, 960, 1280, 1600], priority ? 80 : 85)}
-        sizes="(max-width: 767px) 100vw, 768px"
+        srcSet={sanitySrcSet(src, [480, 640, 720, 768, 960, 1280, 1440, 1600, 1920, 2400], 88)}
+        style={{ '--desktop-limit': `${desktopLimit}px`, '--native-width': size && `${size.width}px` } as CSSProperties}
+        sizes={`(min-width: 768px) min(${desktopLimit}px, ${desktopWidth}vw), 100vw`}
         width={size?.width}
         height={size?.height}
         alt={alt}
@@ -213,17 +224,20 @@ export default async function RestaurantPage({ params }: PageProps) {
   // The hero photo is NOT a gallery item: prepended here, it would show the
   // same picture twice on every spot that has no extra gallery images — header
   // photo, then the identical "gallery".
-  const galleryImages = (r.gallery ?? [])
+  const photos = (r.gallery ?? [])
     .filter((img): img is typeof img & { thumb: string; full: string } =>
       Boolean(img?.thumb && img?.full)
     )
     .filter((img) => imageAssetKey(img.full) !== heroAssetKey);
-  const heroCreditHref = safeHttpUrl(r.photoCreditUrl);
+  const first = r.photo ? undefined : photos[0];
+  const hero = r.photo || first?.full;
+  const galleryImages = first ? photos.slice(1) : photos;
+  const heroCreditHref = safeHttpUrl(first ? first.creditUrl : r.photoCreditUrl);
+  const photoCredit = first ? first.credit : r.photoCredit;
 
   const priceLabel = formatPriceLabel(r, loc);
   const websiteInfo = classifyWebsite(r.website);
   const websiteUrl = websiteInfo?.url ?? null;
-  const address = r.address;
   const cuisineLabel = r.cuisineType ? localizedCuisine(r.cuisineType, loc) : null;
   const districtName = r.bezirk?.name ?? r.district ?? null;
   const bezirkSlug = r.bezirk?.slug;
@@ -232,18 +246,13 @@ export default async function RestaurantPage({ params }: PageProps) {
   const heroAlt = cuisineLabel
     ? `${displayName} – ${cuisineLabel} in ${districtName ? `Berlin-${districtName}` : 'Berlin'}`
     : displayName;
-  // Kategorien sind Discovery-Hubs (Frühstück, Süßes …): der Weg zu ihnen als
-  // Eigenschaft des Spots als einfache Textlinks.
   const categoryLinks = (r.categories ?? []).filter(
     (c): c is typeof c & { slug: string; name: string } => Boolean(c?.slug && c?.name)
   );
-  // Zur Map führt auf unsere Map, nie zu Google.
-  const mapHref = `/map?r=${slug}`;
-  // Vorübergehend geschlossen: die Map lässt den Spot weg, `?r=` liefe dort
-  // ins Leere — also kein Map-Knopf, dafür der Hinweis bei den Angaben.
-  const onMap = r.isClosed !== true;
+  const mapHref = restaurantMapHref(r);
+  const mapLabel = de ? 'Zur Map' : 'On the map';
   const telHref = r.phone ? `tel:${r.phone.replace(/\s+/g, '')}` : null;
-  const addressParts = addressLines(address);
+  const address = addressLines(r.address).join(', ');
   // Die Meta-Zeile unter dem Namen im Steckbrief: Bezirk · Küche · Preis.
   const metaParts = [
     districtName &&
@@ -262,7 +271,6 @@ export default async function RestaurantPage({ params }: PageProps) {
     paragraphs: description.split(/\n\s*\n/),
     hasTip: Boolean(tipText),
     hasMustEats: mustEats.length > 0,
-    imageCount: galleryImages.length,
     imageSizes: galleryImages.map(image => sanityImageSize(image.full)),
   });
   const galleryAlt = (i: number) =>
@@ -272,18 +280,61 @@ export default async function RestaurantPage({ params }: PageProps) {
   // Aufmacher („Fotos: AVIV 030"); sonst unter jedem Bild.
   const sharedCredit =
     galleryImages.length > 0 &&
-    Boolean(r.photoCredit) &&
-    galleryImages.every((img) => img.credit === r.photoCredit);
-  const heroCredit = !shownPhotoCredit(r.photoCredit)
+    Boolean(photoCredit) &&
+    galleryImages.every((img) => img.credit === photoCredit);
+  const heroCredit = !shownPhotoCredit(photoCredit)
     ? null
     : sharedCredit
-      ? `${de ? 'Fotos' : 'Photos'}: ${r.photoCredit!.replace(/^(fotos?|photos?):\s*/i, '')}`
-      : r.photoCredit;
+      ? `${de ? 'Fotos' : 'Photos'}: ${photoCredit!.replace(/^(fotos?|photos?):\s*/i, '')}`
+      : photoCredit;
   const galleryCredit = (i: number) => {
     const img = galleryImages[i];
     const credit = shownPhotoCredit(img.credit);
     if (sharedCredit || !credit) return null;
     return <figcaption className={styles.caption}><PhotoCredit text={credit} href={safeHttpUrl(img.creditUrl)} className={styles.credit} /></figcaption>;
+  };
+
+  const renderPhoto = (index: number, desktopWidth = 100) => (
+    <figure key={galleryImages[index]._key} className={styles.figure}>
+      <SpotPhoto src={galleryImages[index].full} alt={galleryAlt(index)} desktopWidth={desktopWidth} />
+      {galleryCredit(index)}
+    </figure>
+  );
+
+  const renderSection = (block: SpotSection, i: number) => {
+    switch (block.kind) {
+      case 'text':
+        return (
+          <p key={i} className={block.short ? styles.short : styles.text}>
+            {block.text}
+          </p>
+        );
+      case 'tip':
+        return (
+          <section key={i} className={styles.section} aria-labelledby="spot-tip">
+            <h2 id="spot-tip" className={styles.eyebrow}>
+              {de ? 'Insider-Tipp' : 'Insider tip'}
+            </h2>
+            <blockquote className={styles.tip}>
+              {de ? `„${tipText}“` : `“${tipText}”`}
+            </blockquote>
+          </section>
+        );
+      case 'mustEats':
+        return (
+          <MustEatTeaserSection
+            key={i}
+            mustEats={mustEats}
+            initialData={initialMustEatData}
+            name={displayName}
+            locale={loc}
+            classNames={{
+              section: styles.section,
+              heading: styles.sub,
+            }}
+          />
+        );
+    }
   };
 
   const districtsLabel = de ? 'Bezirke' : 'Districts';
@@ -304,180 +355,146 @@ export default async function RestaurantPage({ params }: PageProps) {
       />
       <main className={styles.page} data-page="restaurant">
         <SpotArrival slug={slug} />
-        <header className={styles.head}>
-          <h1 className={styles.title} style={titleFitStyle(displayName)}>
-            {displayName}
-          </h1>
-          {metaParts.length > 0 && (
-            <p className={styles.briefMeta}>
-              {metaParts.flatMap((part, i) =>
-                i === 0
-                  ? [part]
-                  : [
-                      <span key={`dot-${i}`} aria-hidden="true">
-                        ·
-                      </span>,
-                      part,
-                    ]
-              )}
-            </p>
-          )}
-          {r.isClosed && (
-            <p className={styles.closed}>
-              {de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}
-            </p>
-          )}
-          {addressParts.length > 0 && (
-            <p className={styles.briefAddress}>{addressParts.join(', ')}</p>
-          )}
-          {!r.isClosed && (
-            <VisitHours
-              calendar={{ openingHours: r.openingHours, specialOpeningHours: r.specialOpeningHours, isOpen: r.isOpen }}
-              locale={loc}
-            />
-          )}
-          <div className={styles.buttons}>
-            {/* nofollow: `mapHref` trägt eine Query, jede Variante würde
-                sonst einzeln gecrawlt. */}
-            {onMap && (
-              <MapIntentLink href={mapHref} rel="nofollow" className={`et-btn ${styles.btn}`}>
-                {de ? 'Zur Map' : 'On the map'}
+        <article data-reading-content aria-labelledby="spot-title">
+          <header className={styles.head}>
+            {districtName && <p className={styles.eyebrow}>Berlin · {districtName}</p>}
+            <h1 id="spot-title" className={styles.title} style={titleFitStyle(displayName)}>
+              {displayName}
+            </h1>
+            {shortDescription && <p className={styles.lede}>{shortDescription}</p>}
+            {mapHref && (
+              <MapIntentLink href={mapHref} rel="nofollow" className="et-btn et-btn-sm et-btn-square">
+                <PinIcon />
+                {mapLabel}
               </MapIntentLink>
             )}
-            {r.reservationUrl && (
-              <a
-                className={`et-btn ${styles.btn}`}
-                href={r.reservationUrl}
-                target="_blank"
-                rel="noopener nofollow noreferrer"
-              >
-                {de ? 'Reservieren' : 'Reserve'}
-              </a>
+            {r.isClosed && (
+              <p className={styles.closed}>
+                {de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}
+              </p>
             )}
-            {r.menuUrl && (
-              <a
-                className={`et-btn ${styles.btn}`}
-                href={r.menuUrl}
-                target="_blank"
-                rel="noopener nofollow noreferrer"
-              >
-                {de ? 'Speisekarte' : 'Menu'}
-              </a>
+          </header>
+
+          <div>
+            {hero && (
+              <figure className={styles.cover}>
+                <SpotPhoto src={hero} alt={first?.alt || heroAlt} priority />
+                {heroCredit && (
+                  <figcaption className={styles.caption}>
+                    <PhotoCredit text={heroCredit} href={heroCreditHref} className={styles.credit} />
+                  </figcaption>
+                )}
+              </figure>
             )}
-            {telHref && (
-              <a className={`et-btn et-btn-sm et-btn-text ${styles.btn}`} href={telHref}>
-                {de ? 'Anrufen' : 'Call'}
-              </a>
-            )}
-            {websiteUrl && (
-              <a
-                className={`et-btn et-btn-sm et-btn-text ${styles.btn}`}
-                href={websiteUrl}
-                target="_blank"
-                rel="noopener nofollow noreferrer"
-              >
-                Website
-              </a>
+
+            {flow.blocks.map((block, i) => {
+              if (block.kind === 'photo') return renderPhoto(block.index);
+              if (block.kind !== 'pair') return renderSection(block, i);
+              const left = 100 * block.ratio / (1 + block.ratio);
+              return (
+                <div
+                  key={`pair-${i}`}
+                  className={styles.pair}
+                  style={{ '--columns': `${block.ratio}fr 1fr`, '--pair-width': `${PAIR_WIDTH}px` } as CSSProperties}
+                  data-photo-group
+                >
+                  {renderPhoto(block.index, Math.ceil(left))}
+                  <div>{block.between.map(renderSection)}</div>
+                  {renderPhoto(block.index + 1, Math.ceil(100 - left))}
+                </div>
+              );
+            })}
+
+            <section className={styles.brief} aria-labelledby="spot-facts">
+              <h2 id="spot-facts" className={styles.briefTitle}>
+                {displayName}
+              </h2>
+              {metaParts.length > 0 && (
+                <p className={styles.briefMeta}>
+                  {metaParts.flatMap((part, i) =>
+                    i === 0
+                      ? [part]
+                      : [
+                          <span key={`dot-${i}`} aria-hidden="true">
+                            ·
+                          </span>,
+                          part,
+                        ]
+                  )}
+                </p>
+              )}
+              {address && (
+                <p className={styles.briefAddress}>
+                  {mapHref ? (
+                    <MapIntentLink href={mapHref} rel="nofollow">
+                      {address}
+                    </MapIntentLink>
+                  ) : address}
+                </p>
+              )}
+              {!r.isClosed && (
+                <VisitHours
+                  expanded
+                  calendar={{ openingHours: r.openingHours, specialOpeningHours: r.specialOpeningHours, isOpen: r.isOpen }}
+                  locale={loc}
+                />
+              )}
+              {mapHref && (
+                <MapIntentLink href={mapHref} rel="nofollow" className={`et-btn et-btn-square ${styles.mapButton}`}>
+                  <PinIcon />
+                  {mapLabel}
+                </MapIntentLink>
+              )}
+              {(r.reservationUrl || r.menuUrl || telHref || websiteUrl) && (
+                <div className={styles.buttons}>
+                  {r.reservationUrl && (
+                    <a
+                      className="et-btn et-btn-sm et-btn-square"
+                      href={r.reservationUrl}
+                      target="_blank"
+                      rel="noopener nofollow noreferrer"
+                    >
+                      {de ? 'Reservieren' : 'Reserve'}
+                    </a>
+                  )}
+                  {r.menuUrl && (
+                    <a
+                      className="et-btn et-btn-sm et-btn-square"
+                      href={r.menuUrl}
+                      target="_blank"
+                      rel="noopener nofollow noreferrer"
+                    >
+                      {de ? 'Speisekarte' : 'Menu'}
+                    </a>
+                  )}
+                  {telHref && (
+                    <a className="et-btn et-btn-sm et-btn-square" href={telHref}>
+                      {de ? 'Anrufen' : 'Call'}
+                    </a>
+                  )}
+                  {websiteUrl && (
+                    <a
+                      className="et-btn et-btn-sm et-btn-square"
+                      href={websiteUrl}
+                      target="_blank"
+                      rel="noopener nofollow noreferrer"
+                    >
+                      Website
+                    </a>
+                  )}
+                </div>
+              )}
+            </section>
+            {flow.rest.length > 0 && (
+              <div className={styles.strip} role="region" aria-label={de ? 'Weitere Fotos' : 'More photos'}>
+                {flow.rest.map(index => renderPhoto(index))}
+              </div>
             )}
           </div>
-        </header>
+        </article>
 
+        <RestaurantCategories categories={categoryLinks} locale={loc} />
         <div className={styles.column}>
-          <div data-reading-content>
-          {r.photo && (
-            <figure className={styles.figure}>
-              <SpotPhoto src={r.photo} alt={heroAlt} priority />
-              {heroCredit && <figcaption className={styles.caption}>
-                <PhotoCredit text={heroCredit} href={heroCreditHref} className={styles.credit} />
-              </figcaption>}
-            </figure>
-          )}
-
-          {shortDescription && <p className={styles.lede}>{shortDescription}</p>}
-
-          {flow.blocks.map((block, i) => {
-            switch (block.kind) {
-              case 'text':
-                return (
-                  <p key={i} className={block.short ? styles.short : styles.text}>
-                    {block.text}
-                  </p>
-                );
-              case 'tip':
-                return (
-                  <section key={i} className={styles.section} aria-labelledby="spot-tip">
-                    <h2 id="spot-tip" className={styles.sub}>
-                      {de ? 'Insider-Tipp' : 'Insider tip'}
-                    </h2>
-                    <p className={styles.tip}>„{tipText}“</p>
-                  </section>
-                );
-              case 'mustEats':
-                return (
-                  <MustEatTeaserSection
-                    key={i}
-                    mustEats={mustEats}
-                    initialData={initialMustEatData}
-                    name={displayName}
-                    locale={loc}
-                    classNames={{
-                      section: styles.section,
-                      heading: styles.sub,
-                    }}
-                  />
-                );
-              case 'imageGroup':
-                return <div key={i} className={styles.imageGroup} role="region" aria-label={de ? 'Fotostrecke' : 'Photo gallery'} data-photo-group data-count={block.indices.length}>
-                  {block.indices.map(index => <figure key={galleryImages[index]._key}>
-                    <SpotPhoto src={galleryImages[index].full} alt={galleryAlt(index)} />
-                    {galleryCredit(index)}
-                  </figure>)}
-                </div>;
-              case 'image':
-                return (
-                  <figure key={i} className={styles.figure}>
-                    <SpotPhoto
-                      src={galleryImages[block.index].full}
-                      alt={galleryAlt(block.index)}
-                    />
-                    {galleryCredit(block.index)}
-                  </figure>
-                );
-            }
-          })}
-
-          {/* Weitere Fotos behalten ihr Format und stehen einzeln. */}
-          {flow.rest.length > 0 && (
-            <ul className={styles.sheet} aria-label={de ? 'Weitere Fotos' : 'More photos'}>
-              {flow.rest.map((index) => (
-                <li key={galleryImages[index]._key}><figure>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={galleryImages[index].full}
-                    srcSet={sanitySrcSet(galleryImages[index].full, [640, 960, 1600])}
-                    sizes="(max-width: 767px) 100vw, 768px"
-                    alt={galleryAlt(index)}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  {galleryCredit(index)}
-                </figure></li>
-              ))}
-            </ul>
-          )}
-
-          <HeartButton
-            restaurantId={r._id}
-            name={r.name}
-            displayName={displayName}
-            slug={slug}
-            photo={r.photo ?? undefined}
-            district={r.bezirk?.name ?? undefined}
-            locale={loc}
-          />
-
-          </div>
-
           <RestaurantArticlesSection
             articles={articles}
             locale={loc}
@@ -485,11 +502,10 @@ export default async function RestaurantPage({ params }: PageProps) {
           />
         </div>
         <RestaurantDiscovery
-          categories={categoryLinks}
           siblings={siblings}
-          district={
-            bezirkSlug && r.bezirk?.name ? { slug: bezirkSlug, name: r.bezirk.name } : undefined
-          }
+          district={districtName}
+          districtSlug={bezirkSlug}
+          origin={{ lat: r.lat, lng: r.lng }}
           locale={loc}
         />
       </main>

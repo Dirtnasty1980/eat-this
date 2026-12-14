@@ -5,7 +5,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
     const scripts: Promise<string>[] = [];
     const errors: string[] = [];
-    // Der Live-Zähler am Herz hält eine Firestore-Verbindung offen.
     // Für GSAP zählt, dass alle Skripte fertig sind und keine weiteren nachladen.
     const pending = new Set<Request>();
     let lastScript = 0;

@@ -1,19 +1,11 @@
-/* Spot-Seite /restaurant/[slug] im Heftlook nach 032c: eine Spalte von 768px,
-   alles mittig, der Name riesig, darunter die Besuchsdaten, dann der Vorspann
-   groß und fett. Die Fotos stehen spaltenbreit und ungeschnitten zwischen dem
-   Text, bei wenig Text in Bildgruppen; am Telefon randlos untereinander
-   (lib/spotFlow.ts). RestaurantDiscovery setzt den redaktionellen Abschluss.
-
-   Den Grund stellt globals.css an html/body. Die Seite hängt nicht in
-   `.app-pages`: den Streifen unter der fixen Navigation hält der Kopf selbst
-   frei. */
-
+/* Der Artikel beginnt unter der festen Navigation. Fotos behalten ihr Format,
+   die Besuchsdaten folgen auf die Fotostrecke. */
 .page {
   --et-muted: var(--et-copy);
 
   --gut: var(--et-gutter);
   --nav-offset: var(--site-nav-h);
-  --restaurant-content-width: 768px;
+  --restaurant-content-width: 640px;
   --restaurant-section-size: var(--et-type-heading);
   --rhythm: clamp(40px, 4.4vw, 64px);
 
@@ -25,194 +17,235 @@
   padding: 0 var(--gut) clamp(80px, 9vw, 120px);
   overflow-x: clip;
   color: var(--et-fg);
+  text-align: center;
   font-family: var(--et-font-display);
 }
 
 /* ---------------------------------------------------------------- kopf --- */
 
+.head,
+.column {
+  max-width: var(--restaurant-content-width);
+  margin-inline: auto;
+}
+
 .head {
-  padding-top: calc(var(--nav-offset) + clamp(18px, 2.5vw, 36px));
-  text-align: center;
-  /* Container für `--word-fit` am Titel. */
+  padding-top: calc(var(--nav-offset) + clamp(30px, 3.6vw, 54px));
   container-type: inline-size;
 }
 
 .title {
   margin: 0;
-  /* Der Grad deckelt sich am längsten Wort (`--word-fit`, gesetzt im TSX):
-     ein Eigenname wie „NATIONALGALERIE" soll ganz in die Spalte passen, statt
-     mitten im Wort umzubrechen. `overflow-wrap` bleibt die Notbremse. */
-  font-size: min(var(--et-type-page), var(--word-fit, 100cqi));
+  font-size: min(92px, 15.6cqi, var(--word-fit));
   font-weight: 700;
-  letter-spacing: -0.025em;
-  /* Unter 0.9 stösst das g einer Zeile an die Versalien der nächsten. */
-  line-height: 1.12;
-  text-transform: none;
+  letter-spacing: -0.065em;
+  line-height: 0.94;
   text-wrap: balance;
-  /* `anywhere`, nicht `break-word`: nur `anywhere` zählt in die
-     min-content-Breite. Kein `hyphens: auto` — Eigennamen trennt man nicht. */
   overflow-wrap: anywhere;
 }
 
-/* Am Desktop ein Stück kleiner, in jeder Breite um denselben Anteil. Das
-   Telefon bleibt, wie es ist. */
-@media (min-width: 768px) {
-  .title {
-    font-size: min(88px, 7vw, var(--word-fit, 100cqi));
-  }
-}
-
-/* -------------------------------------------------------------- spalte --- */
-
-.column {
-  max-width: var(--restaurant-content-width);
-  margin: 0 auto;
-}
-
-/* Der Vorspann gehört zum Kopf und steht mittig wie Name und Bezirk; erst der
-   Lesetext darunter ist linksbündig. */
 .lede {
-  font-family: var(--et-font-body);
-  margin: clamp(32px, 3.6vw, 48px) 0 0;
-  font-size: clamp(24px, 2.3vw, 32px);
-  font-weight: 700;
-  line-height: 1.18;
-  text-align: center;
+  max-width: 560px;
+  margin: clamp(20px, 2vw, 26px) auto 0;
+  font: 400 clamp(18px, 3.6cqi, 23px) / 1.22 var(--et-font-body);
+  letter-spacing: -0.03em;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-.figure {
-  margin: var(--rhythm) 0 0;
-}
-.figure:first-child { margin-top: 20px; }
+.head > a { margin-top: clamp(20px, 2vw, 26px); }
 
-/* Fotos hintereinander sind eine Strecke, kein neuer Abschnitt: dicht
-   untereinander, der Credit trennt sie. */
-.figure + .figure {
-  margin-top: 24px;
+.figure,
+.cover,
+.strip {
+  margin: var(--rhythm) calc(-1 * var(--gut)) 0;
 }
 
-/* Ungeschnitten in seinem eigenen Format; Breite und Höhe stehen am <img>,
-   damit vor dem Laden schon der Platz reserviert ist. */
-.photo {
-  background: var(--et-quiet);
-}
+.cover { margin-top: clamp(26px, 3vw, 44px); }
 
 .photo img {
   display: block;
+  max-width: var(--native-width, 100%);
   width: 100%;
   height: auto;
+  margin-inline: auto;
 }
 
-/* Der Bildnachweis dicht unter dem Foto, rechtsbündig wie im Heft. */
-.credit {
-  margin: 6px 0 0;
-  color: var(--et-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.4;
-  text-align: right;
-  text-transform: none;
+@media (min-width: 768px) {
+  .photo img { max-width: var(--desktop-limit); }
+
+  .pair {
+    display: grid;
+    grid-template-columns: var(--columns);
+    max-width: var(--pair-width);
+    margin: var(--rhythm) auto 0;
+  }
+
+  .pair > .figure {
+    grid-row: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .pair > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-inline: var(--gut);
+  }
 }
 
+.strip {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.strip .figure {
+  flex: 0 0 100%;
+  margin: 0;
+  scroll-snap-align: center;
+}
+
+.caption {
+  margin: 8px var(--gut) 0;
+  overflow-wrap: anywhere;
+  font: 400 var(--et-type-caption) / 1.4 var(--et-font-body);
+}
+
+.credit,
 .credit a {
-  color: inherit;
+  color: var(--et-muted);
   text-decoration: none;
 }
 
-/* Lesetext wie bei 032c. Im Adobe-Kit stehen 55 Roman und 75 Bold — 032c
-   setzt 65 Medium; kommt der Schnitt dazu, hier `font-weight: 500`. */
-.text {
-  margin: var(--rhythm) 0 0;
-  font-family: var(--et-font-text);
-  font-size: 18px;
-  font-weight: 400;
-  line-height: 1.4;
+.text,
+.short {
+  max-width: 570px;
+  margin: clamp(28px, 3.6vw, 48px) auto 0;
+  font: 400 clamp(17px, 2.1vw, 20px) / 1.48 var(--et-font-body);
+  letter-spacing: -0.012em;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-/* Auch kurze Beschreibungen bleiben Fließtext in Neue Haas Grotesk. */
+.text + .text { margin-top: 1.15em; }
+
 .short {
-  font-family: var(--et-font-body);
-  margin: var(--rhythm) 0 0;
-  font-size: clamp(24px, 2.3vw, 30px);
-  font-weight: 400;
-  line-height: 1.22;
-  text-wrap: pretty;
+  font-size: clamp(22px, 2.3vw, 29px);
+  line-height: 1.24;
 }
 
 .section {
+  max-width: var(--restaurant-content-width);
+  margin-inline: auto;
   margin-top: clamp(48px, 5vw, 72px);
 }
 
-/* Zwischentitel klein, fett, versal — wie bei 032c. */
 .sub {
-  color: var(--et-fg);
   margin: 0 0 14px;
   font-size: 20px;
-  font-weight: 700;
   line-height: 1.1;
-  text-transform: none;
+}
+
+.eyebrow {
+  font-weight: 700;
+  color: var(--et-link);
+  margin: 0 0 12px;
+  font-size: var(--et-type-kicker);
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  text-transform: uppercase;
 }
 
 .tip {
   margin: 0;
-  font-size: clamp(26px, 2.6vw, 36px);
+  font-size: clamp(27px, 4vw, 42px);
   font-weight: 700;
-  line-height: 1.15;
-  text-wrap: pretty;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-/* Mehr Fotos als Text: die übrigen als Reihe nebeneinander. */
-.sheet {
+/* Steckbrief auf dem Papier der Startseite. */
+.brief {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--rhythm);
-  margin: var(--rhythm) 0 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  box-sizing: border-box;
+  max-width: 528px;
+  margin: clamp(48px, 6vw, 80px) auto 0;
+  padding: clamp(28px, 4vw, 48px) clamp(20px, 4vw, 44px);
 }
 
-.sheet img {
-  display: block;
-  width: 100%;
-  height: auto;
+.brief::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover no-repeat;
 }
 
-/* -------------------------------------------------------- steckbrief ---- */
+:global(html[data-theme='dark']) .brief::before {
+  filter: invert(1) brightness(0.65);
+}
+
+@media (max-width: 567px) {
+  .brief {
+    margin-inline: calc(-1 * var(--gut));
+    max-width: none;
+    padding-inline: var(--gut);
+  }
+  .brief::before {
+    background-image: url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104');
+  }
+}
+
+.briefTitle {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 44px);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 
 .briefMeta {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0 10px;
+  gap: 0 6px;
   margin: 12px 0 0;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: clamp(14px, 2vw, 16px);
   line-height: 1.4;
-  text-transform: none;
+  overflow-wrap: anywhere;
 }
 
+.briefAddress a,
 .briefMeta a {
   color: inherit;
   text-decoration: none;
 }
 
 @media (hover: hover) {
+  .briefAddress a:hover,
   .briefMeta a:hover {
-    color: var(--et-fg);
+    color: var(--et-link);
   }
 }
 
+.briefAddress a:focus-visible,
 .briefMeta a:focus-visible {
   outline: 2px solid var(--et-fg);
   outline-offset: 3px;
 }
 
 .closed {
-  display: inline-block;
-  margin: 18px 0 0;
+  display: block;
+  width: fit-content;
+  margin: 18px auto 0;
   padding: 3px 10px 1px;
   background: var(--et-accent);
   color: var(--et-on-accent);
@@ -224,69 +257,38 @@
 }
 
 .briefAddress {
-  margin: 14px auto 0;
-  max-width: var(--restaurant-content-width);
-  font-size: clamp(17px, 2vw, 22px);
-  font-weight: 700;
-  line-height: 1.25;
-  text-wrap: balance;
+  margin: 14px 0 0;
+  font-size: clamp(18px, 2vw, 22px);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
+.mapButton,
 .buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin: 8px auto 0;
-  max-width: var(--restaurant-content-width);
-  align-items: center;
-  row-gap: 0;
+  width: 100%;
+  margin-top: 24px;
 }
 
-/* ------------------------------------------------------------ telefon --- */
-
-@media (max-width: 767.98px) {
-  /* Die Fotos randlos über den ganzen Bildschirm. */
-  .figure {
-    margin-inline: calc(-1 * var(--gut));
-  }
-
-  .sheet {
-    margin-inline: calc(-1 * var(--gut));
-  }
-
-  /* Paarweise; der schmale Innenabstand lässt auch „Reservieren" in eine
-     halbe Reihe passen. */
-  .buttons .btn {
-    flex: 1 1 calc(50% - 5px);
-    padding-inline: 12px;
-  }
-}
-
-/* Photo-led stories: wide desktop pairs/triptychs, intact photos on phones. */
-.imageGroup {
-  position: relative;
-  left: 50%;
-  transform: translateX(-50%);
+.buttons {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 24px;
-  width: min(1440px, calc(100vw - var(--gut) * 2));
-  margin-top: var(--rhythm);
+  gap: 14px;
 }
 
-.imageGroup figure { min-width: 0; margin: 0; }
+.mapButton + .buttons { margin-top: 14px; }
 
-.caption { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; color: var(--et-fg); font-family: var(--et-font-text); font-size: var(--et-type-caption); line-height: 1.5; }
-.caption .credit { display: block; margin: 0; text-align: left; }
-.sheet figure { margin: 0; }
-.imageGroup:focus-visible { outline: 2px solid var(--et-fg); outline-offset: 6px; }
-@media (max-width:767.98px) {
-  .imageGroup { width: 100vw; grid-template-columns: 1fr; gap: 32px; }
-  .imageGroup .caption { padding-inline: var(--gut); }
-  .figure > .caption { padding-inline: var(--gut); }
+.buttons > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
-.magazineHeading { margin: 0 0 24px; font-size: var(--restaurant-section-size); font-weight: 700; line-height: 1.05; text-transform: none; }
+@media (max-width: 303px) {
+  .buttons { grid-template-columns: minmax(0, 1fr); }
+}
+
+.magazineHeading {
+  margin: 0 0 24px;
+  font-size: var(--restaurant-section-size);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}

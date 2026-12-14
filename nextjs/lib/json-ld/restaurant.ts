@@ -1,5 +1,6 @@
 import { serializeJsonLd } from './serialize';
 import { buildWebPageNodes } from './webpage';
+import { restaurantMapHref } from '@/lib/map/restaurantMapHref';
 import { localeUrl } from '@/lib/locale-url';
 import type { Restaurant } from '@/lib/types';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
@@ -84,6 +85,7 @@ export function buildRestaurantJsonLd({
   // The Restaurant entity's canonical URL/@id must be OUR detail page, not the
   // venue's own website — that belongs in `sameAs`. This gives the entity a
   // stable, locale-tagged identity that DE/EN pages can both reference.
+  const mapHref = restaurantMapHref(r);
   const selfUrl = localeUrl(locale, `/restaurant/${slug}`);
   const sameAs = [
     r.website,
@@ -118,7 +120,7 @@ export function buildRestaurantJsonLd({
         // and only for actual cuisines; venue types carry it in @type instead.
         servesCuisine: servesCuisineFor(r.cuisineType),
         url: selfUrl,
-        hasMap: r.mapsUrl,
+        hasMap: mapHref ? localeUrl(locale, mapHref) : undefined,
         // Official menu URL — schema.org Restaurant.hasMenu accepts a URL.
         ...(r.menuUrl && { hasMenu: r.menuUrl }),
         // schema.org allows a reservation URL here, not just a boolean —

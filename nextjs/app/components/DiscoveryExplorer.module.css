@@ -16,9 +16,8 @@
   overflow: hidden;
   touch-action: pan-y pinch-zoom;
 }
-.cityFill, .inertRegion, .region { fill: var(--et-fg); }
+.cityFill, .region { fill: var(--et-fg); }
 .cityFill { pointer-events: none; }
-.inertRegion { pointer-events: none; }
 .region {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -62,7 +61,7 @@
   .explorer { padding-top: var(--site-nav-h); }
   /* Match the SVG box to its viewBox so shared-map snapshots scale uniformly. */
   .geography {
-    width: min(100%, calc((100svh - var(--site-nav-h) - 88px) * 640 / 550));
+    width: min(100%, calc((100svh - var(--site-nav-h) - 144px) * 640 / 550));
     height: auto;
     aspect-ratio: 640 / 550;
     margin-inline: auto;
@@ -84,6 +83,9 @@
 .hintAction { font-size: 13px; }
 }
 
+.directory { padding: 16px 0 32px; text-align: center; }
+.directory summary { margin-inline: auto; }
+.directory summary::-webkit-details-marker { display: none; }
 .districtList {
   display: flex;
   flex-wrap: wrap;
@@ -91,6 +93,6 @@
   gap: 8px 16px;
   max-width: 1000px;
   margin: 24px auto 0;
-  padding: 0 20px 32px;
+  padding: 0 20px;
   list-style: none;
 }

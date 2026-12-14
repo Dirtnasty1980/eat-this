@@ -2,7 +2,7 @@
 
 .sentence {
   max-width: 46ch;
-  margin: 0 0 clamp(18px, 2vw, 26px);
+  margin: 0 auto clamp(18px, 2vw, 26px);
   font-family: var(--et-font-text);
   font-size: 18px;
   line-height: 1.4;
@@ -19,31 +19,21 @@
      mehr addierte sich zum Seitenrhythmus und risse unter den Karten ein
      größeres Loch als zwischen den anderen Modulen. */
   padding: 10px 0 12px;
-  display: grid;
-  /* Mobile: 3-up so the row reads as "spread on the table" instead of
-     "stacked vertically". */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px 18px;
-  justify-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px 18px;
 }
 
-@media (min-width: 480px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 24px 20px;
-  }
+.grid > li { flex: 0 0 calc((100% - 36px) / 3); }
+
+@media (min-width: 480px) and (max-width: 719px) {
+  .grid > li { flex-basis: calc((100% - 54px) / 4); }
 }
 
 @media (min-width: 720px) {
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 220px));
-    justify-content: start;
-    justify-items: start;
-    gap: 28px 24px;
-    /* Wie in der Basisregel: nur Luft für Kippung und Wippen, den Abstand
-       zum nächsten Modul setzt der Seitenrhythmus. */
-    padding: 12px 0 14px;
-  }
+  .grid { gap: 28px 24px; padding: 12px 0 14px; }
+  .grid > li { flex-basis: 220px; }
 }
 
 /* Wrapper carries the tilt + breathing-room. The card-back is shown in

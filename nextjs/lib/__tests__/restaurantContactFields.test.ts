@@ -17,7 +17,6 @@ const CONTACT_FIELDS = [
   'website',
   'menuUrl',
   'reservationUrl',
-  'mapsUrl',
   'instagramHandle',
 ] as const;
 

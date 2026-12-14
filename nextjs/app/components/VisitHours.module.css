@@ -1,3 +1,4 @@
+.schedule,
 .hours {
   width: min(100%, 380px);
   margin-inline: auto;
@@ -33,16 +34,40 @@
 .hours[open] summary::after { background-size: 100% 2px, 0 0; }
 .hours summary:focus-visible { outline: 2px solid currentColor; }
 .hours dl { margin: 0 0 10px; }
+.hours dl > div { border-bottom: 1px solid var(--et-line); }
 .hours dl > div {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0 12px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--et-line);
   text-align: left;
 }
-.hours [aria-current] { font-weight: 700; }
+:is(.hours, .schedule) [aria-current] { font-weight: 700; }
 .hours dd { margin: 0 0 0 auto; text-align: right; }
-.hours dd span { display: block; }
+:is(.hours, .schedule) dd span { display: block; }
 .closed { color: var(--et-muted); }
+
+.schedule {
+  width: 100%;
+  margin-top: 24px;
+}
+.schedule h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.schedule dl {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+}
+.schedule dl > div {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.schedule dd { margin: 0; }
+.schedule [aria-current] { color: var(--et-link); }

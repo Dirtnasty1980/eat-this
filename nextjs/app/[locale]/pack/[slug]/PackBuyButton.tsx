@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { usePackOwnership } from '@/app/components/PackOwnership';
-import { useAuth, useLoginModal } from '@/lib/auth';
+import { useAuth } from '@/lib/auth';
 import { trackEvent } from '@/lib/analytics';
 import styles from './PackDetail.module.css';
 
@@ -36,18 +36,14 @@ export default function PackBuyButton({
   className,
 }: Props) {
   const { user } = useAuth();
-  const { open: openLogin } = useLoginModal();
   const { owned, coverage, failed } = usePackOwnership();
   const counts = coverage?.[packId];
   const de = locale === 'de';
   const waiting = owned === null || !counts;
-  const summary = counts && (
+  const summary = user && counts && (
     <p aria-live="polite">
       {counts.total} {de ? counts.total === 1 ? 'Karte' : 'Karten' : counts.total === 1 ? 'card' : 'cards'}
-      {' · '}
-      {user
-        ? counts.additional + (de ? ' neu für dich' : ' new for you')
-        : (counts.total - counts.additional) + (de ? ' frei sichtbar' : ' free to view')}
+      {' · '}{counts.additional} {de ? 'neu für dich' : 'new for you'}
     </p>
   );
   const alreadyOwned = owned?.has(packId) || owned?.has('all-berlin');
@@ -125,11 +121,6 @@ export default function PackBuyButton({
   return (
     <>
       {summary}
-      {!user && counts && (
-        <button type="button" className="et-btn et-btn-sm et-btn-paper" onClick={() => openLogin()}>
-          {de ? 'Anmelden und Karten vergleichen' : 'Sign in to check overlap'}
-        </button>
-      )}
       <button
         type="button"
         className={className ? `et-btn et-btn-lg ${className}` : 'et-btn et-btn-lg'}

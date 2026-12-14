@@ -36,7 +36,7 @@ export function PinIcon() {
   );
 }
 
-export const HEART_PATH =
+const HEART_PATH =
   'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z';
 
 export function HeartIcon({ filled }: { filled: boolean }) {

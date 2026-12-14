@@ -44,11 +44,6 @@ export default function PackPreviewCard({
         <p className={styles.spot}>{card.restaurant.name}</p>
         <h2 className={styles.title}>{card.dish}</h2>
         {description && <p className={styles.description}>{description}</p>}
-        <p className={styles.note}>
-          {de
-            ? 'Diese Karte kannst du schon ansehen. Mit einem Pack schaltest du weitere Empfehlungen frei.'
-            : 'You can already view this card. Unlock more recommendations with a pack.'}
-        </p>
       </div>
     </section>
   );
