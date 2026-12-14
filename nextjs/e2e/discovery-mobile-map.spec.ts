@@ -48,7 +48,7 @@ for (const locale of ['de', 'en'] as const) {
       await page.goto(`${prefix}/bezirk`);
       await page.evaluate(() => document.fonts.ready);
       const map = page.getByRole('group', { name: locale === 'de' ? 'Berlin-Karte' : 'Map of Berlin', exact: true });
-      await expect(map.locator('[data-map-area]')).toHaveCount(23);
+      await expect(map.locator('[data-map-area]')).toHaveCount(24);
       await expect(map.locator('text')).toHaveCount(0);
       await expect(page.locator('[data-map-remy], #magazine-title, #discovery-preview')).toHaveCount(0);
       await expect(page.locator('#discovery-map-help')).toHaveCount(0);
@@ -116,17 +116,22 @@ test('hover and keyboard focus identify the district without map labels or under
   }
 });
 
-test('districts without spots stay inert and all available districts have real links', async ({ page }) => {
+test('every map area responds and Friedenau opens directly', async ({ page, isMobile }) => {
   await page.goto('/bezirk');
   const nav = page.getByRole('navigation', { name: 'Alle Bezirke', exact: true });
-  for (const slug of ['spandau', 'lichtenberg', 'reinickendorf']) {
-    await expect(nav.locator(`[data-map-area="${slug}"]`)).not.toHaveAttribute('href');
-  }
+  await expect(nav.locator('a[data-map-area], [role="button"][data-map-area]')).toHaveCount(24);
   const links = await nav.getByRole('link').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
-  expect(links.length).toBeGreaterThan(5);
+  expect(links).toContain('/bezirk/friedenau');
   expect(links.every(href => href?.startsWith('/bezirk/'))).toBe(true);
+  await selectDistrict(page, 'spandau', isMobile);
+  await expect(page.locator('#discovery-announcement')).toContainText('Spandau');
+  await expect(page.locator('#discovery-announcement')).toContainText('Noch keine Spots');
+  await nav.getByRole('button', { name: 'Reinickendorf' }).press('Enter');
+  await expect(page.locator('#discovery-announcement')).toContainText('Reinickendorf');
+  await selectDistrict(page, 'friedenau', isMobile);
+  await expect(page).toHaveURL('/bezirk/friedenau');
+  await expect(page.locator('[data-district-outline="friedenau"]')).toBeVisible();
 });
-
 
 test('district glow cycles without a permanent tint and stops on interaction', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });

@@ -8,6 +8,8 @@ import type { DiscoveryEntry } from './DiscoveryExplorer';
 import styles from './DiscoveryExplorer.module.css';
 import { districtMapReady, transitionToDistrict } from '@/lib/districtMapTransition';
 
+type MapArea = Pick<DiscoveryEntry, 'slug' | 'name'>;
+
 const FULL_VIEW = '0 0 640 550';
 
 export default function DiscoveryMap({ entries, de }: { entries: DiscoveryEntry[]; de: boolean }) {
@@ -16,7 +18,7 @@ export default function DiscoveryMap({ entries, de }: { entries: DiscoveryEntry[
   const entrance = useRef<gsap.core.Tween | null>(null);
   const transition = useRef<gsap.core.Timeline | null>(null);
   const opening = useRef(false);
-  const [pointed, setPointed] = useState<DiscoveryEntry | null>(null);
+  const [pointed, setPointed] = useState<MapArea | null>(null);
   const [preview, setPreview] = useState<DiscoveryEntry | null>(null);
   const [exploring, setExploring] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -112,11 +114,12 @@ export default function DiscoveryMap({ entries, de }: { entries: DiscoveryEntry[
     setPreview(null);
   }
 
-  function pointAt(entry: DiscoveryEntry) {
+  function pointAt(entry: MapArea) {
     if (opening.current) return;
     stopPreview();
     setPointed(entry);
-    router.prefetch(entry.href);
+    const link = entriesBySlug.get(entry.slug);
+    if (link) router.prefetch(link.href);
   }
 
   function openDistrict(event: React.MouseEvent<HTMLAnchorElement>, entry: DiscoveryEntry) {
@@ -161,7 +164,9 @@ export default function DiscoveryMap({ entries, de }: { entries: DiscoveryEntry[
         <svg ref={svg} viewBox={FULL_VIEW} className={styles.geography} role="group"
           aria-label={de ? 'Berlin-Karte' : 'Map of Berlin'} data-map-view="overview"
           onPointerDown={stopPreview}
-          onPointerLeave={() => { if (!opening.current) setPointed(null); }}
+          onPointerLeave={event => {
+            if (event.pointerType === 'mouse' && !opening.current) setPointed(null);
+          }}
           onBlur={(event) => {
             if (!opening.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) setPointed(null);
           }}
@@ -177,8 +182,19 @@ export default function DiscoveryMap({ entries, de }: { entries: DiscoveryEntry[
           {geography.regions.map(area => {
             const entry = area.spotSlugs.map(slug => entriesBySlug.get(slug)).find(Boolean);
             const path = <path d={area.path} fillRule="evenodd" vectorEffect="non-scaling-stroke" />;
-            if (!entry) return <g key={area.slug} className={styles.inertRegion}
-              data-map-area={area.slug} aria-hidden="true">{path}</g>;
+            if (!entry) return (
+              <g key={area.slug} className={styles.region} role="button" tabIndex={0}
+                data-map-area={area.slug} data-highlighted={pointed?.slug === area.slug}
+                aria-label={area.name}
+                onPointerEnter={() => pointAt(area)} onFocus={() => pointAt(area)}
+                onClick={() => pointAt(area)}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  pointAt(area);
+                }}
+              >{path}</g>
+            );
             return <Link key={area.slug} href={entry.href} prefetch={false}
               aria-label={entry.name} data-map-area={area.slug}
               data-preview={preview?.slug === entry.slug}
@@ -197,9 +213,11 @@ export default function DiscoveryMap({ entries, de }: { entries: DiscoveryEntry[
       </nav>
       <p className={styles.mapHint} id="discovery-announcement" role="status" aria-live={preview ? 'off' : 'polite'}>
         {pointed ? <><span className={styles.districtName}>{pointed.name}</span>
-          <span className={styles.hintAction}>{selected
-            ? de ? 'Spots werden geöffnet …' : 'Opening spots …'
-            : de ? 'Spots entdecken' : 'Discover spots'}</span></>
+          <span className={styles.hintAction}>{!entriesBySlug.has(pointed.slug)
+            ? de ? 'Noch keine Spots' : 'No spots yet'
+            : selected
+              ? de ? 'Spots werden geöffnet …' : 'Opening spots …'
+              : de ? 'Spots entdecken' : 'Discover spots'}</span></>
           : preview ? <><span className={styles.districtName}>{preview.name}</span>
             <span className={styles.hintAction}>{de ? 'Tippen zum Entdecken' : 'Tap to discover'}</span></>
           : <span>{de ? 'Tippe auf einen Bezirk.' : 'Tap a district on the map.'}</span>}
