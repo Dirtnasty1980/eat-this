@@ -172,6 +172,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
   // Karten hinter keinem Chip erreichbar. Der Satz läuft hier andersherum als
   // auf den Bezirksseiten — die Facette ist der Bezirk, benannt wird trotzdem
   // „Kategorie in Bezirk".
+  const mapLink = slug === 'lunch' ? { cat: slug, label: de ? 'Zur Map' : 'View map' } : undefined;
   const districtFilters: HubFacet[] = categoryDistrictLinks(restaurants, Infinity).map((b) => ({
     slug: b.slug,
     label: b.label,
@@ -273,8 +274,9 @@ export default async function KategorieDetailPage({ params }: PageProps) {
         <HubFilterProvider queryKey="bezirk" slugs={districtFilters.map((b) => b.slug)}>
           {/* Spiegelbild der Kategorie-Zeile auf den Bezirksseiten: filtert an
               Ort und Stelle, „Frühstück in Mitte" bleibt beim Frühstück. */}
-          {districtFilters.length > 1 && (
+          {(districtFilters.length > 1 || mapLink) && (
             <HubFilterBar
+              map={mapLink}
               facets={districtFilters}
               allLabel={de ? 'Alle' : 'All'}
               allStatus={

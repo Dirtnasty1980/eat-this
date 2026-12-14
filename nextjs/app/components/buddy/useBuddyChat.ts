@@ -277,7 +277,9 @@ export function useBuddyChat() {
             } else if (e.type === 'spots') {
               for (const s of e.value) allowedSlugs.current.add(s.slug);
               updateAssistant((m) => {
-                m.spots = e.value;
+                const spots = new Map(m.spots?.map((spot) => [spot.slug, spot]));
+                for (const spot of e.value) spots.set(spot.slug, spot);
+                m.spots = [...spots.values()];
               });
               // Der Wächter kennt jetzt mehr Slugs: das schon Sichtbare neu
               // durchlassen, sonst bliebe ein eben entschärfter Link Text.

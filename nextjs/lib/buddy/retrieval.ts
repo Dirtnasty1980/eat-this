@@ -447,15 +447,16 @@ const ARTICLE_PROJECTION = `{
  *
  * Er sucht nach einzelnen Wortstämmen, nicht nach der ganzen Frage: ein `match
  * "*Was macht Berliner Kaffee besonders*"` trifft nie. Mit bis zu drei Tokens
- * aus der Frage bleibt ein grober Treffer möglich.
+ * aus der Frage bleibt ein grober Treffer möglich. Im Tokenfilter ist @ der
+ * Wortstamm und ^ der Artikel, dessen lokalisierte Felder wir durchsuchen.
  */
 const ARTICLES_KEYWORD_QUERY = `*[
   _type == "newsArticle"
   && defined(slug.current)
   && count([$t1, $t2, $t3][@ != null && (
-       coalesce(titleDe, title) match @ ||
-       coalesce(excerptDe, excerpt) match @ ||
-       pt::text(coalesce(contentDe, content)) match @
+       select($locale == "en" => coalesce(^.title, ^.titleDe), coalesce(^.titleDe, ^.title)) match @ ||
+       select($locale == "en" => coalesce(^.excerpt, ^.excerptDe), coalesce(^.excerptDe, ^.excerpt)) match @ ||
+       pt::text(select($locale == "en" => coalesce(^.content, ^.contentDe), coalesce(^.contentDe, ^.content))) match @
      )]) > 0
 ] | order(date desc) [0...${ARTICLES_LIMIT}] ${ARTICLE_PROJECTION}`;
 

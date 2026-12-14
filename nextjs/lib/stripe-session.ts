@@ -5,7 +5,7 @@ import { getPack, type PackDef } from './stripe-catalog';
 export type CheckoutMode = 'auth' | 'guest';
 type CheckoutLocale = 'de' | 'en';
 
-interface VerifiedCheckoutSession {
+export interface VerifiedCheckoutSession {
   session: Stripe.Checkout.Session;
   pack: PackDef;
   mode: CheckoutMode;

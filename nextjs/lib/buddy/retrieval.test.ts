@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { evaluate, parse } from 'groq-js';
 import {
   buildSpotsQuery,
   buildSpotsParams,
@@ -268,37 +269,39 @@ describe('searchArticles', () => {
     expect(calls).toBe(0);
   });
 
-  it('faellt auf EINZELNE Wortstaemme zurueck, wenn semantisch nichts verfuegbar ist', async () => {
-    // Der Rückfall sucht nach einzelnen Wortstämmen, nicht nach der ganzen
-    // Frage („*Was macht Berliner Kaffee besonders*" trifft nie). Bremst
-    // Voyage, ist dieser Weg der einzige.
+  it.each([
+    ['de', 'Was macht Berliner Kaffee besonders', 'Kaffee'],
+    ['de', 'Rösterei', 'Kaffee'],
+    ['de', 'Frühstück', 'Kaffee'],
+    ['en', 'Coffee', 'Coffee'],
+    ['en', 'Roastery', 'Coffee'],
+    ['en', 'Breakfast', 'Coffee'],
+    ['en', 'Kaffee', null],
+    ['de', 'Breakfast', null],
+    ['de', 'Gelato', 'Gelato'],
+  ] as const)('evaluates the keyword GROQ in %s for %s', async (locale, query, title) => {
     vi.mocked(semanticRank).mockResolvedValue(null);
-    const calls: Array<{ query: string; params: unknown }> = [];
-    const fakeArticle: ArticleResult = {
-      title: 'Kaffee in Berlin',
-      slug: 'kaffee',
-      excerpt: 'Third wave',
-    };
-    const fakeClient = {
-      fetch: async (query: string, params: unknown) => {
-        calls.push({ query, params });
-        return [fakeArticle];
+    const body = (text: string) => [{ _type: 'block', children: [{ _type: 'span', text }] }];
+    const dataset = [
+      {
+        _type: 'newsArticle',
+        slug: { current: 'kaffee' },
+        title: 'Coffee',
+        titleDe: 'Kaffee',
+        excerpt: 'Roastery',
+        excerptDe: 'Rösterei',
+        content: body('Breakfast'),
+        contentDe: body('Frühstück'),
       },
-    };
-    const out = await searchArticles({ query: 'Was macht Berliner Kaffee besonders' }, 'de', {
-      client: fakeClient,
+      { _type: 'newsArticle', slug: { current: 'gelato' }, title: 'Gelato' },
+      { _type: 'restaurant', slug: { current: 'cafe' }, title: 'Kaffee Coffee' },
+    ];
+    const out = await searchArticles({ query }, locale, {
+      client: {
+        fetch: async (groq, params) => (await evaluate(parse(groq), { dataset, params })).get(),
+      },
     });
-    expect(out).toEqual([fakeArticle]);
-    expect(calls[0].query).toContain('_type == "newsArticle"');
-    // „was" faellt als Stoppwort raus, „macht" bleibt drin: die Tokenliste ist
-    // fuer die Spot-Suche gebaut und bewusst grob. Fuer einen Rueckfallweg
-    // reicht das — die tragenden Begriffe sind dabei.
-    expect(calls[0].params).toMatchObject({
-      t1: '*macht*',
-      t2: '*berliner*',
-      t3: '*kaffee*',
-      locale: 'de',
-    });
+    expect(out.map((article) => article.title)).toEqual(title ? [title] : []);
   });
 
   it('sucht gar nicht erst, wenn die Frage kein brauchbares Wort enthaelt', async () => {

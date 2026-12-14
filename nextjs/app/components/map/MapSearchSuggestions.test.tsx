@@ -6,7 +6,7 @@ import MapSearchSuggestions from './MapSearchSuggestions';
 
 const spot = (partial: Partial<MapRestaurant>) =>
   ({ _id: 'x', name: 'x', lat: 0, lng: 0, ...partial }) as MapRestaurant;
-const base = { terms: [], onTerm: () => {}, locale: 'de' as const, onPick: () => {} };
+const base = { query: 'x', terms: [], onTerm: () => {}, locale: 'de' as const, onPick: () => {} };
 
 describe('MapSearchSuggestions', () => {
   it('zeigt Name, Bezirk und Küche und meldet den getippten Spot', () => {
@@ -34,6 +34,29 @@ describe('MapSearchSuggestions', () => {
     render(<MapSearchSuggestions {...base} spots={[aera]} />);
     expect(screen.getByText('AERA')).toBeTruthy();
     expect(screen.queryByText('AERA Charlottenburg')).toBeNull();
+  });
+
+  it('setzt beide AERA-Filialen vor schwache Begriffe und behält die übrigen Treffer', () => {
+    const spots = [
+      spot({ _id: 'weak', name: 'Arancini Bar' }),
+      spot({ _id: 'west', name: 'AERA Charlottenburg', district: 'Charlottenburg' }),
+      spot({ _id: 'east', name: 'AERA Mitte', district: 'Mitte' }),
+    ];
+    const onTerm = vi.fn();
+    render(<MapSearchSuggestions {...base} query=" aErA " spots={spots}
+      terms={[{ label: 'Arabisch', kind: 'term' }]} onTerm={onTerm} />);
+    const rows = screen.getAllByRole('button');
+    expect(rows.map(row => row.textContent)).toEqual([
+      'AERACharlottenburg', 'AERAMitte', 'ArabischSuchbegriff', 'Arancini Bar',
+    ]);
+    fireEvent.click(rows[2]);
+    expect(onTerm).toHaveBeenCalledWith('Arabisch');
+  });
+
+  it('lässt bei einer allgemeinen Suche den Begriff an erster Stelle', () => {
+    render(<MapSearchSuggestions {...base} query="Pizza" spots={[spot({ name: 'Pizza Klub' })]}
+      terms={[{ label: 'Pizza', kind: 'term' }]} />);
+    expect(screen.getAllByRole('button')[0].textContent).toBe('PizzaSuchbegriff');
   });
 
   it('sagt es, wenn nichts passt', () => {

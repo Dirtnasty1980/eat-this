@@ -12,7 +12,11 @@ import { summarizeVitals, type VitalDoc, type VitalSummary } from '@/lib/analyti
 
 import { measureDay, type MeasurementDay } from '@/lib/admin/pageStats';
 import type { SearchResult } from '@/lib/admin/searchConsole';
-import { REVEALED_TARGET } from '@/lib/map/revealed-must-eats';
+import {
+  composeRevealedMustEats,
+  REVEALED_TARGET,
+  type PublicCardCandidate,
+} from '@/lib/map/revealed-must-eats';
 import { STARTER_PACK_CARDS } from '@/lib/starter-pack';
 import { CATALOG } from '@/lib/stripe-catalog';
 
@@ -943,12 +947,7 @@ export function summarizeAccounts(
 
 interface DeckInput {
   restaurants: { _id: string; categories?: { slug: string; name?: string }[] }[];
-  mustEats: {
-    _id: string;
-    restaurant: { _id: string };
-    revealedForAnon?: boolean;
-    previewCategory?: string;
-  }[];
+  mustEats: PublicCardCandidate[];
   categories: { slug: string; name: string }[];
 }
 
@@ -965,9 +964,7 @@ export function summarizeDeck(input: DeckInput): Deck {
     for (const slug of slugs) spotsPerCategory.set(slug, (spotsPerCategory.get(slug) ?? 0) + 1);
   }
   const cardsPerCategory = new Map<string, number>();
-  let publicCards = 0;
   for (const m of input.mustEats) {
-    if (m.revealedForAnon || m.previewCategory) publicCards += 1;
     for (const slug of categoryOfSpot.get(m.restaurant._id) ?? []) {
       cardsPerCategory.set(slug, (cardsPerCategory.get(slug) ?? 0) + 1);
     }
@@ -992,7 +989,7 @@ export function summarizeDeck(input: DeckInput): Deck {
 
   return {
     cards: input.mustEats.length,
-    publicCards,
+    publicCards: composeRevealedMustEats(input.mustEats).size,
     spots: input.restaurants.length,
     freeCards: REVEALED_TARGET,
     starterCards: STARTER_PACK_CARDS,

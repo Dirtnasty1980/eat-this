@@ -9,6 +9,7 @@ import type { Entitlement } from './firebase/entitlements';
 import { FieldValue, type WithFieldValue } from 'firebase-admin/firestore';
 import { liveRestaurant } from './sanity-filters';
 import { pendingPacks } from './guest-packs';
+import type { VerifiedCheckoutSession } from './stripe-session';
 
 type Recipient = { uid: string; pendingEmail?: never } | { uid: null; pendingEmail: string };
 
@@ -16,6 +17,34 @@ function destination(recipient: Recipient) {
   return recipient.uid === null
     ? pendingPacks(recipient.pendingEmail)
     : getAdminFirestore().collection('users').doc(recipient.uid).collection('entitlements');
+}
+
+// Stripe's paid status survives refunds. Read the receipt and matching pack
+// together so a concurrent claim or revocation cannot mix two order states.
+export async function readCheckoutFulfillment({
+  session, pack, mode, uid,
+}: VerifiedCheckoutSession): Promise<'processing' | 'fulfilled' | 'refunded'> {
+  const db = getAdminFirestore();
+  return db.runTransaction(async (tx) => {
+    const receipt = await tx.get(db.collection('_guestPayments').doc(session.id));
+    if (receipt.get('refunded') === true) return 'refunded';
+
+    const owner = receipt.get('uid');
+    const email = session.customer_details?.email;
+    let recipient: Recipient;
+    if (typeof owner === 'string' && owner && (mode === 'guest' || uid === owner)) {
+      recipient = { uid: owner };
+    } else if (mode === 'guest' && receipt.get('pending') === true && email) {
+      recipient = { uid: null, pendingEmail: email };
+    } else {
+      return 'processing';
+    }
+
+    const order = await tx.get(destination(recipient).doc(pack.packId));
+    if (order.get('stripeSessionId') !== session.id) return 'processing';
+    if (mode === 'guest' && !order.get('guestMagicLinkSentAt')) return 'processing';
+    return 'fulfilled';
+  }, { readOnly: true });
 }
 
 type Args = Recipient & {

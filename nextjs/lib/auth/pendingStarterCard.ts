@@ -15,38 +15,59 @@ import { STARTER_PARAM } from './loginContinueUrl';
  *     anderen Browser (Mail-App → Chrome); dort ist der sessionStorage leer,
  *     nur die Continue-URL überlebt den Posteingang.
  *
- * Der Merker verfällt nach zehn Minuten: wer das Modal wegklickt und später
- * über das Burger-Menü kommt, bekommt sein Pack wie jeder andere — zufällig.
+ * Die Frist von zehn Minuten beginnt beim Anmeldeversuch.
  */
 
 const STORAGE_KEY = 'eatthis_pending_starter_card';
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
-export function rememberPendingStarterCard(mustEatId: string): void {
+type PendingCard = { id: string; at: number };
+const accountKey = (uid: string) => `${STORAGE_KEY}:${uid}`;
+const fallback = new Map<string, PendingCard>();
+
+export function validStarterCardId(id: unknown): id is string {
+  return typeof id === 'string' && id.length > 0 && id.length <= 120;
+}
+
+function save(key: string, card: PendingCard | null): void {
+  fallback.delete(key);
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ id: mustEatId, at: Date.now() }));
+    if (card) sessionStorage.setItem(key, JSON.stringify(card));
+    else sessionStorage.removeItem(key);
   } catch {
-    /* private mode — der URL-Träger deckt den Mail-Weg trotzdem ab */
+    // Bei gesperrtem Speicher gilt die Auswahl nur im aktuellen Dokument.
+    if (card) fallback.set(key, card);
   }
 }
 
-function takeFromStorage(): string | null {
-  let raw: string | null = null;
+export function rememberPendingStarterCard(mustEatId: string) {
+  if (!validStarterCardId(mustEatId)) return;
+  const at = Date.now();
+  save(STORAGE_KEY, { id: mustEatId, at });
+  return () => {
+    const pending = read(STORAGE_KEY);
+    if (pending?.id === mustEatId && pending.at === at) save(STORAGE_KEY, null);
+  };
+}
+
+function read(key: string): PendingCard | null {
   try {
-    raw = sessionStorage.getItem(STORAGE_KEY);
-    if (raw) sessionStorage.removeItem(STORAGE_KEY);
+    const card: Partial<PendingCard> | null =
+      fallback.get(key) ?? JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    if (!card) return null;
+    if (
+      validStarterCardId(card.id) &&
+      typeof card.at === 'number' &&
+      card.at <= Date.now() &&
+      Date.now() - card.at <= PENDING_TTL_MS
+    ) {
+      return { id: card.id, at: card.at };
+    }
   } catch {
-    return null;
+    /* Fehlerhafte und abgelaufene Einträge verwerfen. */
   }
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as { id?: unknown; at?: unknown };
-    if (typeof parsed.id !== 'string' || !parsed.id) return null;
-    if (typeof parsed.at !== 'number' || Date.now() - parsed.at > PENDING_TTL_MS) return null;
-    return parsed.id;
-  } catch {
-    return null;
-  }
+  save(key, null);
+  return null;
 }
 
 /* Der Marker verlässt die Adresszeile, sobald er gelesen ist — ein geteilter
@@ -54,25 +75,30 @@ function takeFromStorage(): string | null {
 function takeFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
   const id = params.get(STARTER_PARAM);
-  if (!id) return null;
+  if (id === null || (params.get('mode') === 'signIn' && params.has('oobCode'))) return null;
   params.delete(STARTER_PARAM);
   const query = params.toString();
   window.history.replaceState(
     window.history.state,
     '',
-    `${window.location.pathname}${query ? `?${query}` : ''}`
+    `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
   );
-  return id;
+  return validStarterCardId(id) ? id : null;
 }
 
-/** Holt die gemerkte Karte ab und räumt beide Träger. Null, wenn keine da ist.
- *
- *  Beide werden gelesen, auch wenn schon der erste trägt: sonst bliebe im
- *  Normalfall (gleicher Browser, beide Träger gesetzt) ein Rest im
- *  sessionStorage liegen, den ein späterer Aufruf noch einmal einlöst. */
-export function takePendingStarterCard(): string | null {
+/** Vor dem ersten await ans Konto binden. Ein erneuter Versuch im selben
+ *  Tab behält die ursprüngliche Frist, auch nach einem Reload. */
+export function bindPendingStarterCard(uid: string): string | null {
   if (typeof window === 'undefined') return null;
   const fromUrl = takeFromUrl();
-  const fromStorage = takeFromStorage();
-  return fromUrl ?? fromStorage;
+  const card = fromUrl ? { id: fromUrl, at: Date.now() } : read(STORAGE_KEY);
+  const key = accountKey(uid);
+  if (!card) return read(key)?.id ?? null;
+  save(key, card);
+  save(STORAGE_KEY, null);
+  return card.id;
+}
+
+export function clearPendingStarterCard(uid: string): void {
+  save(accountKey(uid), null);
 }

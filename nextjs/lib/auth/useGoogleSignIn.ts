@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useAuth } from './AuthContext';
+import { rememberPendingStarterCard } from './pendingStarterCard';
 import { describeGoogleSignInError } from './googleSignInError';
 import { trackEvent } from '@/lib/analytics';
 
@@ -22,7 +23,7 @@ const NOTE_KEY: Record<NonNullable<GoogleSignInNote>, string> = {
   failed: 'auth.errGooglePopup',
 };
 
-export function useGoogleSignIn(): {
+export function useGoogleSignIn(starterId?: string): {
   phase: GoogleSignInPhase;
   note: GoogleSignInNote;
   /** Übersetzungsschlüssel zur Note, für `t()` — null ohne Note. */
@@ -38,9 +39,11 @@ export function useGoogleSignIn(): {
     trackEvent('login_start', { method: 'google' });
     setPhase('busy');
     setNote(null);
+    const cancelWish = starterId ? rememberPendingStarterCard(starterId) : undefined;
     try {
       await signInWithGoogle();
     } catch (error) {
+      cancelWish?.();
       /* Auch der Abbruch bekommt eine Zeile, nur eine ruhige: Firebase meldet
          ein zugeklicktes Fenster und eine gescheiterte Übergabe mit demselben
          Code. */
@@ -49,7 +52,7 @@ export function useGoogleSignIn(): {
     } finally {
       setPhase('idle');
     }
-  }, [signInWithGoogle]);
+  }, [signInWithGoogle, starterId]);
 
   return {
     phase,

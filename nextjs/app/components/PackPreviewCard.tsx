@@ -11,7 +11,8 @@ export default function PackPreviewCard({
   locale: 'de' | 'en';
 }) {
   const de = locale === 'de';
-  const description = de ? card.description : card.descriptionEn;
+  const description = (de ? card.orderTip : card.orderTipEn)?.trim()
+    || (de ? card.description : card.descriptionEn);
   return (
     <section
       className={styles.preview}

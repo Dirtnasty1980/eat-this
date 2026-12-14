@@ -17,6 +17,16 @@ const card = (id: string, previewCategory?: string): MapMustEat => ({
   restaurant: { _id: 'spot', name: 'Restaurant', slug: 'spot', lat: 0, lng: 0 },
 });
 describe('PackPreview public content', () => {
+  it('prefers the localized ordering tip and falls back to the matching description', async () => {
+    const coffee = { ...card('public', 'coffee'), orderTip: 'Mit Bananenbrot.', orderTipEn: 'With banana bread.', descriptionEn: 'Coffee' };
+    data.mustEats = [coffee];
+    const preview = async (locale: 'de' | 'en') => renderToStaticMarkup(await PackPreview({ locale, category: 'coffee' }));
+    expect(await preview('de')).toContain('Mit Bananenbrot.');
+    expect(await preview('en')).toContain('With banana bread.');
+    coffee.orderTipEn = ' ';
+    expect(await preview('en')).toContain('Coffee');
+    expect(await preview('en')).not.toContain('Mit Bananenbrot.');
+  });
   it('keeps the editorial example identical through login, account changes and logout', async () => {
     data.mustEats = [card('other', 'fast-food'), card('public', 'lunch')];
     const props = { locale: 'de' as const, category: 'lunch' };
