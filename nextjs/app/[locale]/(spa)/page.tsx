@@ -12,7 +12,7 @@ import { selectHomeInitialMapData } from '@/lib/map/initial-surface-data';
 import { getMustEatsCatalogData } from '@/lib/map/server-initial-map-data';
 import { buildHomeJsonLd } from '@/lib/json-ld';
 import { getLandingFaqs } from '@/lib/landing/faqs';
-import { HOME_PREVIEW_IMAGE } from '@/lib/constants';
+import { HOME_PREVIEW_IMAGE, HOME_PREVIEW_IMAGE_ALT } from '@/lib/constants';
 
 // Public Must-Eat previews are hydrated from the private store only after the
 // request-time reveal policy is known. Do not pre-render them in CI/builds,
@@ -32,17 +32,13 @@ const DESCRIPTION = {
   de: 'Pizza bei Gazzo, Kaffee bei Kolo. Entdecke Restaurants, Cafés und Bars auf unserer Berlin Food Map. Unsere Lieblingsgerichte gibt’s als Must-Eat-Karten zum Sammeln.',
   en: 'Pizza at Gazzo, coffee at Kolo. Discover restaurants, cafés and bars on our Berlin Food Map. Our favorite dishes are featured on collectible Must Eat cards.',
 };
-const PREVIEW_IMAGE_ALT = {
-  de: 'Frau mit Gabel und Rotweinglas über einem leeren Teller',
-  en: 'Woman with a fork and a glass of red wine over an empty plate',
-};
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   const description = DESCRIPTION[locale];
   const title = TITLE[locale];
-  const images = [{ ...HOME_PREVIEW_IMAGE, alt: PREVIEW_IMAGE_ALT[locale] }];
+  const images = [{ ...HOME_PREVIEW_IMAGE, alt: HOME_PREVIEW_IMAGE_ALT[locale] }];
   return {
     title: { absolute: title },
     description,
