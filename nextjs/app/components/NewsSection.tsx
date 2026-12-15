@@ -66,12 +66,13 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
             <section className={styles.lead} aria-labelledby="news-current">
               <div className={styles.fan}>
                 {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
-                  <MagazineCover title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
+                  <MagazineCover pageCurl title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover} priority
                     sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
                 </MagazineLink>)}
                 <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="">
                   <MagazineCover
+                    pageCurl
                     title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
                     locale={locale} cover={current.cover} priority
                     sizes={fanSizes(0.46)} widths={FAN_WIDTHS}
@@ -96,6 +97,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
               <MagazineLink href={`/news/${article.slug}`} className={styles.featureLink}>
                 <span className={styles.featureMedia} aria-hidden="true">
                   <MagazineCover
+                    pageCurl
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover}
                     sizes={recentSizes(index)} widths={[320, 480, 540, 640, 800, 1200]}
@@ -119,6 +121,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
               <MagazineLink href={`/news/${article.slug}`} className={styles.archiveLink}>
                 <span className={styles.archiveCover} aria-hidden="true">
                   <MagazineCover
+                    pageCurl
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 3)} date={article.date}
                     locale={locale} cover={article.cover} sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 144px, (max-width: 1099.98px) 116px, 152px"
                     widths={[160, 320, 480]}

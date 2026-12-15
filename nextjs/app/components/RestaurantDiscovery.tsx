@@ -1,18 +1,19 @@
 import Link from './MapIntentLink';
 import BerlinDistrictMap from './BerlinDistrictMap';
-import RestaurantArtwork from './RestaurantArtwork';
+import InViewArtwork from './InViewArtwork';
 import CategoryPackLink from './CategoryPackLink';
 import Image from './SiteImage';
 import { categoryArt } from '@/lib/categoryArt';
 import { localizedCategoryName } from '@/lib/categories';
-import type { CategoryRef, RestaurantCard } from '@/lib/types';
-import { distanceKm, distanceLabel, type LatLng } from '@/lib/buddy/geo';
+import type { CategoryRef, RestaurantRecommendation } from '@/lib/types';
+import type { LatLng } from '@/lib/buddy/geo';
 import { PinIcon } from './map/icons';
 import { normalizeName } from '@/lib/normalizeName';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { sanityImagePosition, sanitySrcSet } from '@/lib/sanity-image-presets';
-import { formatPriceLabel } from './map/restaurantDetail.helpers';
+import { formatMapPriceLabel } from './map/restaurantDetail.helpers';
 import styles from './RestaurantDiscovery.module.css';
+import sectionStyles from './RestaurantSection.module.css';
 
 export function RestaurantCategories({ categories, locale }: {
   categories: CategoryRef[];
@@ -25,8 +26,8 @@ export function RestaurantCategories({ categories, locale }: {
     ? (single ? 'Mehr in dieser Kategorie' : 'Mehr in diesen Kategorien')
     : (single ? 'More in this category' : 'More in these categories');
   return (
-    <nav className={styles.discovery} aria-label={de ? 'Kategorien dieses Spots' : 'Categories of this spot'}>
-      <h2 className={styles.heading}>{heading}</h2>
+    <nav className={`${sectionStyles.band} ${styles.categories}`} aria-label={de ? 'Kategorien dieses Spots' : 'Categories of this spot'}>
+      <h2 className={sectionStyles.heading}>{heading}</h2>
       <ul className={styles.packs}>
         {categories.map(category => {
           const art = categoryArt(category.slug);
@@ -35,10 +36,10 @@ export function RestaurantCategories({ categories, locale }: {
             <li key={category.slug}>
               <CategoryPackLink slug={category.slug}>
                 {art ? (
-                  <RestaurantArtwork>
+                  <InViewArtwork>
                     <Image src={art} alt={name} width={550} height={813}
-                      sizes={single ? '160px' : '(max-width: 600px) 25vw, 144px'} />
-                  </RestaurantArtwork>
+                      sizes="(max-width: 424px) 40vw, (max-width: 767px) 170px, 148px" />
+                  </InViewArtwork>
                 ) : name}
               </CategoryPackLink>
             </li>
@@ -56,7 +57,7 @@ export default function RestaurantDiscovery({
   origin,
   locale,
 }: {
-  siblings: RestaurantCard[];
+  siblings: RestaurantRecommendation[];
   district: string | null;
   districtSlug?: string;
   origin: LatLng;
@@ -64,68 +65,77 @@ export default function RestaurantDiscovery({
 }) {
   if (!district || (!siblings.length && !districtSlug)) return null;
   const de = locale === 'de';
+  const mapHeading = de ? 'Bezirk auf der Map' : 'District on the map';
   const heading = de ? `Mehr in ${district}` : `More in ${district}`;
-  const recommendations = siblings.map(spot => {
-    const { lat, lng } = spot;
-    const km = lat != null && lng != null && [lat, lng, origin.lat, origin.lng].every(Number.isFinite)
-      ? distanceKm(origin, { lat, lng })
-      : null;
-    return { spot, km };
-  }).sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
   return (
-    <section className={styles.discovery} aria-labelledby="discovery-next">
-      <h2 id="discovery-next" className={styles.heading} aria-label={heading}>
-        {heading}
-      </h2>
-      {recommendations.length > 0 && (
-        <ul className={styles.spots}>
-          {recommendations.map(({ spot, km }) => {
-            const meta = [
-              spot.cuisineType && localizedCuisine(spot.cuisineType, locale),
-              formatPriceLabel(spot, locale),
-              km != null && distanceLabel(Math.round(km * 100) / 100, locale),
-            ].filter(Boolean).join(' · ');
-            return (
-              <li key={spot._id}>
-                <Link className={styles.spot} href={`/restaurant/${spot.slug}`}>
-                  <span>
-                    <span className={styles.name}>{normalizeName(spot.name)}</span>
-                    {meta && <span className={styles.meta}>{meta}</span>}
-                  </span>
-                  {spot.photo && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={spot.photo}
-                      srcSet={sanitySrcSet(spot.photo, [240, 320, 480, 560, 840])}
-                      sizes="(max-width: 437px) 64vw, 280px"
-                      style={{ objectPosition: sanityImagePosition(spot.photo) }}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+    <section aria-labelledby="discovery-next">
+      {siblings.length > 0 && (
+        <div className={sectionStyles.band}>
+          <h2 id="discovery-next" className={sectionStyles.heading}>{heading}</h2>
+          <ul className={styles.spots}>
+            {siblings.map(spot => {
+              const meta = [
+                spot.cuisineType && localizedCuisine(spot.cuisineType, locale),
+                formatMapPriceLabel(spot, locale),
+              ].filter(Boolean).join(' · ');
+              return (
+                <li key={spot._id}>
+                  <Link className={styles.spot} href={`/restaurant/${spot.slug}`}>
+                    {spot.photo && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        className={styles.photo}
+                        src={spot.photo}
+                        srcSet={sanitySrcSet(spot.photo, [320, 480, 640, 960, 1440])}
+                        sizes="(max-width: 520px) calc(100vw - 40px), 480px"
+                        style={{ objectPosition: sanityImagePosition(spot.photo) }}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                    <div className={styles.caption}>
+                      <h3 className={styles.name}>{normalizeName(spot.name)}</h3>
+                      {meta && <p className={styles.meta}>{meta}</p>}
+                      <span className={styles.cards}>
+                        {Array.from({ length: Math.min(spot.mustEatCount, 3) }, (_, index) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={index} src="/pics/card-back-360.webp?v=20261104"
+                            alt={index === 0 ? (de ? 'Must-Eat-Karte' : 'Must Eat card') : ''}
+                            loading="lazy" decoding="async" />
+                        ))}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       {districtSlug && (
-        <Link
-          className={styles.mapLink}
-          href={`/map?bezirk=${encodeURIComponent(districtSlug)}`}
-          rel="nofollow"
-        >
-          <RestaurantArtwork>
-            <svg viewBox="0 0 640 550" aria-hidden="true">
-              <BerlinDistrictMap activeSlug={districtSlug} location={origin} />
-            </svg>
-          </RestaurantArtwork>
-          <span className="et-btn et-btn-sm et-btn-square">
-            <PinIcon />
-            {de ? 'Bezirk auf der Map' : 'District on the map'}
-          </span>
-        </Link>
+        <div className={`${sectionStyles.band} ${styles.districtMap}`}>
+          {siblings.length ? (
+            <h3 className={sectionStyles.heading}>{mapHeading}</h3>
+          ) : (
+            <h2 id="discovery-next" className={sectionStyles.heading}>{mapHeading}</h2>
+          )}
+          <Link
+            className={styles.mapLink}
+            href={`/map?bezirk=${encodeURIComponent(districtSlug)}`}
+            rel="nofollow"
+          >
+            <InViewArtwork>
+              <svg viewBox="0 0 640 550" aria-hidden="true">
+                <BerlinDistrictMap activeSlug={districtSlug} location={origin} />
+              </svg>
+            </InViewArtwork>
+            <span className="et-btn et-btn-sm et-btn-square">
+              <PinIcon />
+              {de ? `${district} erkunden` : `Explore ${district}`}
+            </span>
+          </Link>
+        </div>
       )}
     </section>
   );

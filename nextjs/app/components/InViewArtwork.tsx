@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentPropsWithoutRef } from 'react';
 
-export default function RestaurantArtwork({ children }: { children: ReactNode }) {
+export default function InViewArtwork(props: ComponentPropsWithoutRef<'span'>) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -16,5 +16,5 @@ export default function RestaurantArtwork({ children }: { children: ReactNode })
     return () => observer.disconnect();
   }, []);
 
-  return <span ref={ref}>{children}</span>;
+  return <span ref={ref} {...props} />;
 }

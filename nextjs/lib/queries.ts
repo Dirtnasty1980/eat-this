@@ -18,6 +18,11 @@ const CATEGORY_PROJECTION = `categories[defined(@->_id)]->{
   descriptionEn
 }`;
 
+// Für „Mehr in …“ zählt der ganze Bezirk bzw. die ganze Kategorie vor dem
+// Begrenzen der Treffer. Mehrere Karten desselben Spots ergeben einen Treffer.
+const withMustEat = `_type == "restaurant" && ${liveRestaurant()} && defined(slug.current)
+      && _id in *[_type == "mustEat"].restaurantRef._ref`;
+
 /* Shared so the restaurant page and the OG-image route cannot drift apart. */
 const RESTAURANT_DETAIL_FIELDS = `
     _id,
@@ -31,7 +36,9 @@ const RESTAURANT_DETAIL_FIELDS = `
     district,
     "bezirk": bezirkRef->{ _id, name, "slug": slug.current },
     address,
-    ${CATEGORY_PROJECTION},
+    "categories": categories[defined(@->_id) && _ref in *[
+      ${withMustEat} && _id != ^.^._id
+    ].categories[]._ref]->{ "slug": slug.current, name, nameEn },
     priceRange,
     lat,
     lng,
@@ -208,13 +215,11 @@ export const restaurantsByCategoryQuery = `
 
 const RESTAURANT_SIBLING_CARD_PROJECTION = `{
   _id,
-  lat,
-  lng,
+  "mustEatCount": count(*[_type == "mustEat" && restaurantRef._ref == ^._id]),
   name,
   "slug": slug.current,
   cuisineType,
   priceRange,
-  "bezirk": bezirkRef->{name},
   "photo": ${publishableRestaurantImageUrl('image', 'card')}
 }`;
 
@@ -224,7 +229,7 @@ const RESTAURANT_SIBLING_CARD_PROJECTION = `{
  * Fenster in genau einem Zeichen unterscheiden.
  */
 const siblingWindow = (cmp: '>' | '<') => `*[
-      _type == "restaurant" && ${liveRestaurant()}
+      ${withMustEat}
       && defined(^.bezirkRef._ref) && bezirkRef._ref == ^.bezirkRef._ref
       && slug.current != ^.slug.current
       && (name ${cmp} ^.name || (name == ^.name && slug.current ${cmp} ^.slug.current))

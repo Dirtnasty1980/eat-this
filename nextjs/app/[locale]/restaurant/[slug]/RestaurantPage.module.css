@@ -6,7 +6,7 @@
   --gut: var(--et-gutter);
   --nav-offset: var(--site-nav-h);
   --restaurant-content-width: 640px;
-  --restaurant-section-size: var(--et-type-heading);
+  --restaurant-section-gap: clamp(64px, 7vw, 104px);
   --rhythm: clamp(40px, 4.4vw, 64px);
 
   display: flow-root;
@@ -14,7 +14,7 @@
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 0 var(--gut) clamp(80px, 9vw, 120px);
+  padding-inline: var(--gut);
   overflow-x: clip;
   color: var(--et-fg);
   text-align: center;
@@ -23,13 +23,11 @@
 
 /* ---------------------------------------------------------------- kopf --- */
 
-.head,
-.column {
-  max-width: var(--restaurant-content-width);
-  margin-inline: auto;
-}
+.page > article { padding-bottom: var(--restaurant-section-gap); }
 
 .head {
+  max-width: var(--restaurant-content-width);
+  margin-inline: auto;
   padding-top: calc(var(--nav-offset) + clamp(30px, 3.6vw, 54px));
   container-type: inline-size;
 }
@@ -63,16 +61,21 @@
 
 .cover { margin-top: clamp(26px, 3vw, 44px); }
 
-.photo img {
-  display: block;
+.photo,
+.caption {
   max-width: var(--native-width, 100%);
-  width: 100%;
-  height: auto;
   margin-inline: auto;
 }
 
+.photo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 @media (min-width: 768px) {
-  .photo img { max-width: var(--desktop-limit); }
+  .photo,
+  .caption { max-width: var(--desktop-limit); }
 
   .pair {
     display: grid;
@@ -107,9 +110,14 @@
 }
 
 .caption {
-  margin: 8px var(--gut) 0;
+  margin-top: 8px;
+  text-align: right;
   overflow-wrap: anywhere;
   font: 400 var(--et-type-caption) / 1.4 var(--et-font-body);
+}
+
+@media (max-width: 767.98px) {
+  .caption { padding-inline: var(--gut); }
 }
 
 .credit,
@@ -141,10 +149,9 @@
   margin-top: clamp(48px, 5vw, 72px);
 }
 
-.sub {
-  margin: 0 0 14px;
-  font-size: 20px;
-  line-height: 1.1;
+.mustEats {
+  max-width: 740px;
+  margin: var(--restaurant-section-gap) auto;
 }
 
 .eyebrow {
@@ -286,9 +293,25 @@
   .buttons { grid-template-columns: minmax(0, 1fr); }
 }
 
-.magazineHeading {
-  margin: 0 0 24px;
-  font-size: var(--restaurant-section-size);
-  line-height: 1.05;
-  letter-spacing: -0.045em;
+.magazine {
+  position: relative;
+  isolation: isolate;
+}
+
+.magazine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--et-quiet) url('/pics/magazine-paper.webp') center / cover;
+  background-blend-mode: multiply;
+}
+
+@media (max-width: 767.98px) {
+  .magazine::before { background-image: url('/pics/magazine-paper-phone.webp'); }
+}
+
+:global(html[data-theme='dark']) .magazine::before {
+  background-color: var(--et-fg);
+  filter: invert(1) brightness(.8);
 }

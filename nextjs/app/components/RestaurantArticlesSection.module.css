@@ -1,9 +1,16 @@
 .issues {
-  display: grid;
-  gap: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 48px 32px;
+  max-width: 1000px;
+  margin: clamp(32px, 4vw, 48px) auto 0;
 }
 
 .issue {
+  flex: 0 0 min(100%, 360px);
+  min-width: 0;
+  align-content: start;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -35,12 +42,19 @@
 
 .title {
   font-family: var(--et-font-display);
-  font-size: clamp(22px, 2.2vw, 28px);
+  font-size: clamp(18px, 1.8vw, 24px);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.05;
   text-transform: uppercase;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .issue { flex-basis: calc((100% - 64px) / 3); }
+  .issue:nth-child(2) { --curl-delay: 440ms; }
+  .issue:nth-child(3) { --curl-delay: 720ms; }
 }
 
 @media (hover: hover) {
