@@ -93,12 +93,12 @@ describe('getRestaurantPageData', () => {
     name: 'Ramen Place',
     slug: 'ramen-place',
     mustEats: [{ _id: 'm1', order: 1 }],
-    siblingsAfter: [{ _id: 'b1', name: 'B1', slug: 'b1' }],
+    siblingsAfter: [{ _id: 'b1', name: 'B1', slug: 'b1', mustEatCount: 2 }],
     siblingsWrap: [
-      { _id: 'b2', name: 'B2', slug: 'b2' },
-      { _id: 'b3', name: 'B3', slug: 'b3' },
-      { _id: 'b4', name: 'B4', slug: 'b4' },
-      { _id: 'b5', name: 'B5', slug: 'b5' },
+      { _id: 'b2', name: 'B2', slug: 'b2', mustEatCount: 1 },
+      { _id: 'b3', name: 'B3', slug: 'b3', mustEatCount: 1 },
+      { _id: 'b4', name: 'B4', slug: 'b4', mustEatCount: 1 },
+      { _id: 'b5', name: 'B5', slug: 'b5', mustEatCount: 1 },
     ],
   };
 
@@ -111,6 +111,7 @@ describe('getRestaurantPageData', () => {
     expect(result?.mustEats).toEqual([{ _id: 'm1', order: 1 }]);
     // tail + wrap, gekappt auf vier
     expect(result?.siblings.map((r) => r.slug)).toEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(result?.siblings[0].mustEatCount).toBe(2);
   });
 
   // Der eigentliche Zweck der Zusammenlegung: bricht dieser Test, kostet jede
@@ -171,18 +172,19 @@ describe('getRestaurantPageData', () => {
     expect(result?.articles).toEqual([]);
   });
 
-  // Die Sibling-Abfrage holt kein Kategorie-Fenster: Es kostete auf jeder Seite
-  // zwei weitere GROQ-Fenster.
-  it('no longer fetches a category window', async () => {
+  it('requires other Must Eat spots for packs and both district windows before limiting', async () => {
     mockFetch.mockResolvedValue(row as never);
 
     await getRestaurantPageData('ramen-place');
 
-    const [query, params] = mockFetch.mock.calls[0];
-    expect(query).not.toContain('categoryAfter');
-    expect(query).not.toContain('categoryWrap');
-    expect(params).not.toHaveProperty('categorySlug');
-    expect(params).not.toHaveProperty('categoryLimit');
+    const [query] = mockFetch.mock.calls[0];
+    const filter = '_id in *[_type == "mustEat"].restaurantRef._ref';
+    expect(query).toContain(`${filter} && _id != ^.^._id`);
+    for (const key of ['siblingsAfter', 'siblingsWrap']) {
+      const beforeLimit = query.split(`"${key}":`)[1].split('[0...$siblingLimit]')[0];
+      expect(beforeLimit).toContain(filter);
+      expect(beforeLimit).toContain('slug.current != ^.slug.current');
+    }
   });
 
   it('returns null when the slug does not resolve', async () => {

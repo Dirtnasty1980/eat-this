@@ -269,7 +269,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
         {list.map((a, index) => (
           <li key={a.slug} data-selected={index === selected} onFocus={() => setSelected(index)}>
             <MagazineLink href={`/news/${a.slug}`} className={styles.cover}>
-              <MagazineCover title={a.title} image={a.image} issue={a.issue} date={a.date} locale={locale} cover={a.cover}
+              <MagazineCover pageCurl title={a.title} image={a.image} issue={a.issue} date={a.date} locale={locale} cover={a.cover}
                 sizes="(orientation: landscape) and (max-height: 500px) 31vw, (max-width: 599px) 80vw, 31vw" widths={[480, 800, 1200]} />
             </MagazineLink>
             <div className={styles.desktopMeta}><ArticleMeta article={a} locale={locale} /></div>
@@ -292,7 +292,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
           {more.map((a, index) => (
             <li key={a.slug} data-extra-index={index}>
               <MagazineLink href={`/news/${a.slug}`} className={styles.cover}>
-                <MagazineCover title={a.title} image={a.image} issue={a.issue} date={a.date} locale={locale} cover={a.cover}
+                <MagazineCover pageCurl title={a.title} image={a.image} issue={a.issue} date={a.date} locale={locale} cover={a.cover}
                   sizes="(orientation: landscape) and (max-height: 500px) 23vw, (max-width: 1023px) 42vw, 23vw" widths={[240, 480, 800]} />
               </MagazineLink>
               <ArticleMeta article={a} locale={locale} />

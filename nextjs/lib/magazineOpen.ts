@@ -341,6 +341,7 @@ async function run({ link, cover, slug, navigate, classes }: Options) {
   const skin = () => {
     const el = div(classes.skin);
     const clone = cover.cloneNode(true) as HTMLElement;
+    clone.querySelector('[data-page-curl]')?.remove();
     clone.querySelectorAll('img').forEach((img) => {
       img.loading = 'eager';
     });

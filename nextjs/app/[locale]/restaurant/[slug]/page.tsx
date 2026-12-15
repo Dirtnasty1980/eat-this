@@ -40,6 +40,7 @@ import RestaurantArticlesSection from '@/app/components/RestaurantArticlesSectio
 import MapIntentLink from '@/app/components/MapIntentLink';
 import { safeHttpUrl } from '@/lib/safeHttpUrl';
 import { PhotoCredit, shownPhotoCredit } from '@/app/components/PhotoCredit';
+import sectionStyles from '@/app/components/RestaurantSection.module.css';
 import styles from './RestaurantPage.module.css';
 
 interface PageProps {
@@ -161,11 +162,15 @@ const PAIR_WIDTH = 960;
 function SpotPhoto({
   src,
   alt,
+  credit,
+  creditHref,
   priority = false,
   desktopWidth = 100,
 }: {
   src: string;
   alt: string;
+  credit: string | null | undefined;
+  creditHref: string | null;
   priority?: boolean;
   desktopWidth?: number;
 }) {
@@ -176,15 +181,18 @@ function SpotPhoto({
     : Math.ceil(PAIR_WIDTH * desktopWidth / 100);
   const desktopLimit = size ? Math.min(limit, Math.round(size.width * 1.2)) : limit;
   return (
-    <div className={styles.photo}>
+    <figure
+      className={priority ? styles.cover : styles.figure}
+      style={{ '--desktop-limit': `${desktopLimit}px`, '--native-width': size && `${size.width}px` } as CSSProperties}
+    >
       {/* Sanity liefert die Grössen selbst (srcSet); ein zweites Umrechnen
           über den Bild-Proxy brächte nichts. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        className={styles.photo}
         data-spot-hero={priority ? '' : undefined}
         src={src}
         srcSet={sanitySrcSet(src, [480, 640, 720, 768, 960, 1280, 1440, 1600, 1920, 2400], 88)}
-        style={{ '--desktop-limit': `${desktopLimit}px`, '--native-width': size && `${size.width}px` } as CSSProperties}
         sizes={`(min-width: 768px) min(${desktopLimit}px, ${desktopWidth}vw), 100vw`}
         width={size?.width}
         height={size?.height}
@@ -193,7 +201,12 @@ function SpotPhoto({
         fetchPriority={priority ? 'high' : undefined}
         decoding="async"
       />
-    </div>
+      {credit && (
+        <figcaption className={styles.caption}>
+          <PhotoCredit text={credit} href={creditHref} className={styles.credit} />
+        </figcaption>
+      )}
+    </figure>
   );
 }
 
@@ -287,19 +300,19 @@ export default async function RestaurantPage({ params }: PageProps) {
     : sharedCredit
       ? `${de ? 'Fotos' : 'Photos'}: ${photoCredit!.replace(/^(fotos?|photos?):\s*/i, '')}`
       : photoCredit;
-  const galleryCredit = (i: number) => {
-    const img = galleryImages[i];
-    const credit = shownPhotoCredit(img.credit);
-    if (sharedCredit || !credit) return null;
-    return <figcaption className={styles.caption}><PhotoCredit text={credit} href={safeHttpUrl(img.creditUrl)} className={styles.credit} /></figcaption>;
+  const renderPhoto = (index: number, desktopWidth = 100) => {
+    const img = galleryImages[index];
+    return (
+      <SpotPhoto
+        key={img._key}
+        src={img.full}
+        alt={galleryAlt(index)}
+        desktopWidth={desktopWidth}
+        credit={sharedCredit ? null : shownPhotoCredit(img.credit)}
+        creditHref={safeHttpUrl(img.creditUrl)}
+      />
+    );
   };
-
-  const renderPhoto = (index: number, desktopWidth = 100) => (
-    <figure key={galleryImages[index]._key} className={styles.figure}>
-      <SpotPhoto src={galleryImages[index].full} alt={galleryAlt(index)} desktopWidth={desktopWidth} />
-      {galleryCredit(index)}
-    </figure>
-  );
 
   const renderSection = (block: SpotSection, i: number) => {
     switch (block.kind) {
@@ -329,8 +342,8 @@ export default async function RestaurantPage({ params }: PageProps) {
             name={displayName}
             locale={loc}
             classNames={{
-              section: styles.section,
-              heading: styles.sub,
+              section: styles.mustEats,
+              heading: sectionStyles.heading,
             }}
           />
         );
@@ -377,14 +390,13 @@ export default async function RestaurantPage({ params }: PageProps) {
 
           <div>
             {hero && (
-              <figure className={styles.cover}>
-                <SpotPhoto src={hero} alt={first?.alt || heroAlt} priority />
-                {heroCredit && (
-                  <figcaption className={styles.caption}>
-                    <PhotoCredit text={heroCredit} href={heroCreditHref} className={styles.credit} />
-                  </figcaption>
-                )}
-              </figure>
+              <SpotPhoto
+                src={hero}
+                alt={first?.alt || heroAlt}
+                credit={heroCredit}
+                creditHref={heroCreditHref}
+                priority
+              />
             )}
 
             {flow.blocks.map((block, i) => {
@@ -494,13 +506,11 @@ export default async function RestaurantPage({ params }: PageProps) {
         </article>
 
         <RestaurantCategories categories={categoryLinks} locale={loc} />
-        <div className={styles.column}>
-          <RestaurantArticlesSection
-            articles={articles}
-            locale={loc}
-            classNames={{ section: styles.section, heading: styles.magazineHeading }}
-          />
-        </div>
+        <RestaurantArticlesSection
+          articles={articles}
+          locale={loc}
+          classNames={{ section: `${sectionStyles.band} ${styles.magazine}`, heading: sectionStyles.heading }}
+        />
         <RestaurantDiscovery
           siblings={siblings}
           district={districtName}
