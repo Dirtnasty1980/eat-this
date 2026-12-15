@@ -69,6 +69,7 @@
   z-index: 3;
   flex: none;
   width: max(var(--card-width), 94px);
+  margin-right: 7px;
   text-align: center;
 }
 .rdMustGrid {
@@ -82,7 +83,12 @@
   margin: 0;
 }
 .rdMustGrid:has(li:nth-child(3)) {
-  padding-inline: clamp(6px, 2cqi, 10px);
+  padding-inline: clamp(10px, 3.5cqi, 18px);
+}
+@media (max-width: 767.98px) and (orientation: portrait) {
+  .rdMustSection { bottom: 15px; }
+  .rdMustGrid { bottom: 8px; }
+  .rdMustSection:has(li:nth-child(2)) .rdMustTitle { bottom: 7px; }
 }
 .rdMustGrid li {
   --medish-tilt: 6deg;
@@ -101,7 +107,6 @@
 .rdMustSection:has(li:nth-child(2)) {
   width: clamp(132px, 40cqi, 190px);
   --card-width: clamp(62px, 19cqi, 96px);
-  margin-right: 7px;
 }
 .rdMustSection:has(li:nth-child(4)) {
   width: clamp(176px, 47cqi, 236px);
@@ -123,7 +128,7 @@
 }
 .medishPh {
   /* Die Karte wächst über ihren Platz hinaus, die Namensspalte bleibt gleich. */
-  --image-width: calc(var(--card-width) * 1.05);
+  --image-width: calc(var(--card-width) * 1.13);
   width: var(--image-width);
   margin-left: calc((100% - var(--image-width)) / 2);
   aspect-ratio: 1539 / 2115;
@@ -161,6 +166,19 @@
 }
 .medish:active .medishPh img {
   transform: rotate(0deg) scale(0.98);
+}
+/* Zwei kurze Hinweise am Motiv. Die Tippfläche und das Etikett stehen still. */
+@media (prefers-reduced-motion: no-preference) {
+  .medish:not(.medishReady) .medishPh {
+    animation: medishWobble 2.4s ease-in-out 0.8s 2;
+  }
+  .rdMustGrid li:nth-child(even) .medishPh { animation-delay: 0.94s; }
+}
+@keyframes medishWobble {
+  0%, 24%, 100% { transform: none; }
+  5% { transform: rotate(-3deg); }
+  11% { transform: rotate(3deg); }
+  17% { transform: rotate(-1.5deg); }
 }
 /* In Reichweite zittert die verdeckte Karte schon im Restaurant-Detail —
    dasselbe Zittern wie im Must-Eat-Detail (fdRevealReadyShake), damit es
@@ -590,7 +608,6 @@
   .rdBar { top: 0; }
   .rdMustSection:has(li:nth-child(2)):not(:has(li:nth-child(4))) {
     width: clamp(112px, 38cqi, 145px);
-    margin-right: 4px;
   }
 }
 .rdRetry { margin: 12px var(--rd-gut); }

@@ -8,8 +8,8 @@
   height: clamp(240px, min(100cqi, 44svh), 480px);
 }
 @media (max-width: 767.98px) and (orientation: portrait) {
-  /* Nach dem Kartenstreifen bleiben 66svh für Foto und Besuchsdaten. */
-  .cover { height: clamp(170px, min(86cqi, 66svh - 260px), 480px); }
+  /* Unter der Map bleiben 66svh. Davon 200px für Griff, Name, Adresse und Öffnungszeiten. */
+  .cover { height: clamp(200px, min(100cqi, 66svh - 200px), 480px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .cover { height: clamp(164px, 48svh, 220px); }
