@@ -121,11 +121,13 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   const center = medianPoint(initialMapData.restaurants);
   const compact = !initialRestaurantSlug && center && centralOpening(openingPosition(center));
   if (compact) {
+    // The compact preview paints this tile over the artwork before Leaflet loads.
+    preload(overviewAsset(palette, '2200-1343.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high' });
     preload(overviewAsset(palette, 'opening-compact.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high' });
   }
   preload(overviewAsset(palette, 'opening-phone.webp'), {
     as: 'image', fetchPriority: 'high',
-    media: compact ? '(430px < width <= 599px), (max-width: 599px) and (height > 900px)' : '(max-width: 599px)',
+    media: compact ? '(430px < width <= 599px)' : '(max-width: 599px)',
   });
 
   const loc = locale === 'en' ? 'en' : 'de';
