@@ -24,7 +24,7 @@ function article() {
       <div data-article-content>
         <p>Einstieg</p>
         <h2 id="goldies">goldies</h2>
-        <a data-motion="slide">Must-Eat</a>
+        <a data-motion="toss"><span data-motion-part="pack">Pack</span></a>
         <span><span data-testid="photo"></span><a data-testid="map-link">Zur Map</a></span>
       </div>
     </div>`;
@@ -73,33 +73,33 @@ describe('armArticleMotion', () => {
   it('plays once and ignores boundary crossings caused by its own transform', async () => {
     const root = article();
     const cleanup = armArticleMotion(root);
-    const heading = root.querySelector<HTMLElement>('[data-motion="slide"]')!;
+    const pack = root.querySelector<HTMLElement>('[data-motion-part="pack"]')!;
     const { callback } = observed[0];
 
-    callback([entry(heading, false, 1400)]);
-    expect(heading.style.visibility).toBe('hidden');
+    callback([entry(pack.closest('[data-motion="toss"]')!, false, 1400)]);
+    expect(pack.style.transform).not.toBe('');
 
-    callback([entry(heading, true, 600)]);
-    callback([entry(heading, false, 1200)]);
+    callback([entry(pack.closest('[data-motion="toss"]')!, true, 600)]);
+    callback([entry(pack.closest('[data-motion="toss"]')!, false, 1200)]);
     await frames();
-    expect(heading.style.visibility).toBe('visible');
-    expect(heading.style.transform).toBe('');
+    expect(pack.style.visibility).toBe('');
+    expect(pack.style.transform).toBe('');
 
-    callback([entry(heading, false, 1200)]);
+    callback([entry(pack.closest('[data-motion="toss"]')!, false, 1200)]);
     await frames();
-    expect(heading.style.visibility).toBe('visible');
+    expect(pack.style.visibility).toBe('');
 
     cleanup();
-    expect(heading.style.visibility).toBe('');
-    expect(heading.style.transform).toBe('');
+    expect(pack.style.visibility).toBe('');
+    expect(pack.style.transform).toBe('');
   });
 
   it('shows at once what the reader has already scrolled past', () => {
     const root = article();
     armArticleMotion(root);
-    const heading = root.querySelector<HTMLElement>('[data-motion="slide"]')!;
-    observed[0].callback([entry(heading, false, -900)]);
-    expect(heading.style.visibility).toBe('visible');
+    const pack = root.querySelector<HTMLElement>('[data-motion-part="pack"]')!;
+    observed[0].callback([entry(pack.closest('[data-motion="toss"]')!, false, -900)]);
+    expect(pack.style.visibility).toBe('');
   });
 
   // Die Vorschau der Desktop-App und Tabs im Hintergrund lassen keine
@@ -109,40 +109,15 @@ describe('armArticleMotion', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     const root = article();
     const cleanup = armArticleMotion(root);
-    const heading = root.querySelector<HTMLElement>('[data-motion="slide"]')!;
+    const pack = root.querySelector<HTMLElement>('[data-motion-part="pack"]')!;
     expect(observed).toHaveLength(0);
-    expect(heading.style.visibility).toBe('');
+    expect(pack.style.visibility).toBe('');
 
     visibility.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));
     expect(observed).toHaveLength(1);
-    expect(heading.style.visibility).toBe('hidden');
+    expect(pack.style.transform).not.toBe('');
     cleanup();
     visibility.mockRestore();
-  });
-
-  // Am Telefon ist „Weitere Ausgaben" ein Querscroller mit Einrasten: Er
-  // rastete sonst auf das noch versetzte Heft ein und liefe beim Austeilen mit.
-  // Solange die Hefte unterwegs sind, rastet nichts ein.
-  it('keeps the dealt rail from snapping until the issues have landed', async () => {
-    document.body.innerHTML = `
-      <div data-page="news-article">
-        <ul data-motion="deal"><li>27</li><li>26</li></ul>
-      </div>`;
-    const root = document.querySelector<HTMLElement>('[data-page="news-article"]')!;
-    const rail = root.querySelector<HTMLElement>('[data-motion="deal"]')!;
-    const cleanup = armArticleMotion(root);
-    expect(rail.style.scrollSnapType).toBe('none');
-
-    observed[0].callback([entry(rail, true, 600)]);
-    await frames();
-    expect(rail.style.scrollSnapType).toBe('');
-
-    observed[0].callback([entry(rail, false, 1200)]);
-    await frames();
-    expect(rail.style.scrollSnapType).toBe('');
-
-    cleanup();
-    expect(rail.style.scrollSnapType).toBe('');
   });
 });

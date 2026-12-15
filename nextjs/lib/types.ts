@@ -112,6 +112,7 @@ export interface MustEatCardBlock {
 // renders an image card and feeds the "Spots im Artikel" grid / spotrail.
 export interface SpotCardBlock {
   _type: 'spotCard';
+  priceRange?: PriceRange;
   _key?: string;
   restaurantName?: string;
   restaurantSlug?: string;

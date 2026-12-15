@@ -35,11 +35,17 @@ export function addArticleMustEats(content: PortableTextBlock[], cards: ArticleM
     return { card, pattern, contextual, distinctive: /\s|\d/.test(name) || topic };
   });
   const output: PortableTextBlock[] = [];
-  for (const block of content) {
+  let spotChapter = false;
+  for (const [index, block] of content.entries()) {
+    // In einem Guide zählt der vorgestellte Spot. Nebenbei genannte
+    // Lieferanten und andere Filialen brauchen einen eigenen Link.
+    if (block._type === 'block' && (block.style === 'h2' || block.style === 'conclusion')) {
+      spotChapter = block.style === 'h2' && content[index + 1]?._type === 'spotCard';
+    }
     output.push(block);
     if (block._type === 'mustEatCard' || block._type === 'articleCard') continue;
     const slugs = linkedSlugs(block);
-    const prose = block._type === 'block' && (!block.style || block.style === 'normal') && !block.listItem;
+    const prose = !spotChapter && block._type === 'block' && (!block.style || block.style === 'normal') && !block.listItem;
     const text = prose && Array.isArray(block.children)
       ? normalizeName(block.children.map(c => typeof c.text === 'string' ? c.text : '').join(''))
       : '';
@@ -55,24 +61,45 @@ export function addArticleMustEats(content: PortableTextBlock[], cards: ArticleM
       placed.add(card._id);
     }
   }
-  return moveTrailingCardsToMiddle(output);
+  return placePortraitCards(output);
 }
 
-/**
- * Steht der Spot erst am Schluss (Einzelporträts), landeten seine Karten
- * direkt über „Teilen“. Sie rücken dann an den Abschnittswechsel, der der
- * Mitte am nächsten liegt — gesucht wird nur in der mittleren Hälfte; ohne
- * Abschnittswechsel dort bleiben sie stehen.
- */
-function moveTrailingCardsToMiddle(blocks: PortableTextBlock[]): PortableTextBlock[] {
+// Im Porträt teilen sich die Empfehlungen die Textpausen. Ein Guide behält
+// die Karten beim jeweiligen Spot, auch im letzten Kapitel.
+function placePortraitCards(blocks: PortableTextBlock[]): PortableTextBlock[] {
   let tail = blocks.length;
   while (tail > 0 && blocks[tail - 1]._type === 'mustEatCard' && blocks[tail - 1]._key?.startsWith('auto-must-eat-')) tail--;
-  if (tail === blocks.length) return blocks;
+  const spot = blocks[tail - 1];
+  if (tail === blocks.length || spot?._type !== 'spotCard'
+    || blocks.filter(b => b._type === 'spotCard').length !== 1) return blocks;
+
+  const cards = blocks.slice(tail);
   const rest = blocks.slice(0, tail);
-  const middle = rest.length / 2;
-  const breaks = rest.flatMap((block, i) => block._type === 'block' && block.style === 'h2'
-    && i >= rest.length / 4 && i <= (rest.length * 3) / 4 ? [i] : []);
-  if (!breaks.length) return blocks;
-  const at = breaks.reduce((best, i) => (Math.abs(i - middle) < Math.abs(best - middle) ? i : best));
-  return [...rest.slice(0, at), ...blocks.slice(tail), ...rest.slice(at)];
+  const breaks = rest.flatMap((block, i) => {
+    const before = rest[i - 1];
+    if (before?._type !== 'block' || (before.style && before.style !== 'normal') || before.listItem
+      || block._type !== 'block' || block.listItem) return [];
+    return [i];
+  });
+  const betweenParagraphs = breaks.filter(i => !rest[i].style || rest[i].style === 'normal');
+  const sections = breaks.filter(i => rest[i].style === 'h2' && i >= tail / 4 && i <= tail * 3 / 4);
+  const slots = cards.length === 1 && sections.length ? sections
+    : betweenParagraphs.length >= cards.length ? betweenParagraphs : breaks;
+  if (slots.length < cards.length) return blocks;
+
+  // Die erste Empfehlung hat ihren Platz in der Mitte. Weitere Karten
+  // bekommen jeweils die größte freie Textstrecke zwischen zwei Karten
+  // oder zwischen Karte und Artikelanfang bzw. -ende.
+  const positions = [0, tail];
+  const distance = (slot: number) => Math.min(...positions.map(at => Math.abs(slot - at)));
+  const placements = new Map<number, PortableTextBlock>();
+  for (const card of cards) {
+    const at = slots.reduce((best, slot) => distance(slot) > distance(best) ? slot : best);
+    placements.set(at, card);
+    positions.push(at);
+  }
+  return rest.flatMap((block, i) => {
+    const card = placements.get(i);
+    return card ? [card, block] : [block];
+  });
 }

@@ -10,7 +10,7 @@ for (const locale of ['de', 'en']) {
     const facts = article.locator('section[aria-labelledby="spot-facts"]');
     await expect(hero).toBeVisible();
     const viewport = await page.evaluate(() => document.documentElement.clientWidth);
-    expect(await hero.evaluate(node => node.clientWidth)).toBe(isMobile ? viewport : 720);
+    expect(await hero.evaluate(node => node.clientWidth)).toBe(isMobile ? viewport : 960);
     await expect(facts.locator('dl')).toBeVisible();
     await expect(facts.locator('details, button[aria-pressed], .et-btn-text')).toHaveCount(0);
     await expect(article.locator('header .et-btn')).toHaveCount(1);
@@ -48,7 +48,7 @@ test('restaurant article centers the full profile and keeps the first photo on i
     if (isMobile) expect(photo.width).toBeCloseTo(width);
   }
   if (!isMobile) {
-    expect(first.width).toBe(720);
+    expect(first.width).toBe(960);
     expect(second.width).toBe(660);
   }
   const text = await page.locator('article > div > p').first().boundingBox();
@@ -191,8 +191,23 @@ test('restaurant article pairs later photos on desktop with text between them on
     expect(box.y + box.height).toBeLessThanOrEqual(second.top);
   } else {
     expect(first.top).toBeCloseTo(second.top);
-    expect(first.width + second.width).toBeLessThanOrEqual(960);
+    expect(first.width + second.width).toBeLessThanOrEqual(1120);
     expect(first.right).toBeCloseTo(second.left);
     expect(box.y).toBeGreaterThanOrEqual(second.bottom);
+  }
+});
+
+test('restaurant article keeps short Kolo sentences at reading size and opens up on desktop', async ({ page, isMobile }) => {
+  await page.goto('/restaurant/kolo-coffee');
+  const text = page.locator('article > div > p');
+  const last = text.filter({ hasText: 'orangefarbenen Stühlen' });
+  await expect(last).toBeVisible();
+  const first = await text.first().evaluate(node => getComputedStyle(node).fontSize);
+  await expect(last).toHaveCSS('font-size', first);
+  await expect(last).toHaveCSS('font-weight', '400');
+  if (!isMobile) {
+    await expect(last).toHaveCSS('width', '740px');
+    await expect(page.locator('[data-spot-hero]')).toHaveCSS('width', '630px');
+    await expect(page.locator('[aria-labelledby="spot-facts"]')).toHaveCSS('width', '680px');
   }
 });

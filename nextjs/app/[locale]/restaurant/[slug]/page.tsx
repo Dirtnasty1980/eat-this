@@ -155,7 +155,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-const PAIR_WIDTH = 960;
+const PAIR_WIDTH = 1120;
 
 /** Einzelbilder bleiben auch im Hochformat überschaubar. Kleine Vorlagen
  * dürfen auf großen Bildschirmen höchstens um ein Fünftel wachsen. */
@@ -177,7 +177,7 @@ function SpotPhoto({
   const size = sanityImageSize(src);
   const single = desktopWidth === 100;
   const limit = single
-    ? Math.min(720, size ? Math.round(800 * size.width / size.height) : 720)
+    ? Math.min(960, size ? Math.round(1120 * size.width / size.height) : 960)
     : Math.ceil(PAIR_WIDTH * desktopWidth / 100);
   const desktopLimit = size ? Math.min(limit, Math.round(size.width * 1.2)) : limit;
   return (
@@ -318,7 +318,7 @@ export default async function RestaurantPage({ params }: PageProps) {
     switch (block.kind) {
       case 'text':
         return (
-          <p key={i} className={block.short ? styles.short : styles.text}>
+          <p key={i} className={styles.text}>
             {block.text}
           </p>
         );
@@ -509,7 +509,7 @@ export default async function RestaurantPage({ params }: PageProps) {
         <RestaurantArticlesSection
           articles={articles}
           locale={loc}
-          classNames={{ section: `${sectionStyles.band} ${styles.magazine}`, heading: sectionStyles.heading }}
+          classNames={{ section: `${sectionStyles.band} ${sectionStyles.magazine}`, heading: sectionStyles.heading }}
         />
         <RestaurantDiscovery
           siblings={siblings}

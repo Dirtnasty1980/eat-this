@@ -2,8 +2,8 @@ import type { LatLng } from '@/lib/buddy/geo';
 import geography from '@/lib/berlin-discovery-map.json';
 import styles from './BerlinDistrictMap.module.css';
 
-export default function BerlinDistrictMap({ activeSlug, location }: { activeSlug: string; location?: LatLng }) {
-  const active = geography.regions.find(area => area.spotSlugs.includes(activeSlug));
+export default function BerlinDistrictMap({ activeSlug, location }: { activeSlug?: string; location?: LatLng }) {
+  const active = activeSlug && geography.regions.find(area => area.spotSlugs.includes(activeSlug));
   const { west, north, xScale, yScale } = geography.projection;
   return (
     <>

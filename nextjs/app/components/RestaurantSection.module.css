@@ -12,3 +12,86 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+
+.magazine {
+  position: relative;
+  isolation: isolate;
+}
+
+.magazine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--et-quiet) url('/pics/magazine-paper.webp') center / cover;
+  background-blend-mode: multiply;
+}
+
+@media (max-width: 767.98px) {
+  .magazine::before { background-image: url('/pics/magazine-paper-phone.webp'); }
+}
+
+:global(html[data-theme='dark']) .magazine::before {
+  background-color: var(--et-fg);
+  filter: invert(1) brightness(.8);
+}
+
+.districtMap {
+  --et-ground: var(--et-ink);
+  --et-fg: var(--et-white);
+  --et-solid: var(--et-fg);
+  --et-on-solid: var(--et-ground);
+  background-image: var(--et-grain);
+  background-size: 192px;
+}
+
+:global(html[data-theme='dark']) .districtMap {
+  --et-ground: var(--et-ink-raised);
+}
+
+.mapLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: min(100%, 360px);
+  margin: 24px auto 0;
+  text-decoration: none;
+}
+
+.mapLink > span:first-child { width: 100%; }
+
+.mapLink > span:first-child svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.mapLink:focus-visible {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mapLink [data-in-view] [data-active] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: districtPulse 900ms ease-in-out;
+  }
+
+  .mapLink > span:first-child {
+    transition: transform 320ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  @media (hover: hover) {
+    .mapLink:hover > span:first-child { transform: scale(1.035); }
+  }
+}
+
+@keyframes districtPulse {
+  0%, 100% { transform: scale(1); }
+  32% { transform: scale(1.24); }
+  60% { transform: scale(.96); }
+  80% { transform: scale(1.06); }
+}

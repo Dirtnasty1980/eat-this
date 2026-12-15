@@ -12,15 +12,15 @@ describe('spot photo rhythm', () => {
   it('keeps paragraphs intact whenever the story supplies enough sections', () => {
     const text = 'Die Karte deckt den Tag ab. Preislich mittel. Noch ein Satz.';
     expect(build([text], 2, true).blocks).toEqual([
-      { kind: 'text', text, short: false },
+      { kind: 'text', text },
       { kind: 'pair', index: 0, ratio: 1, between: [{ kind: 'tip' }] },
     ]);
   });
   it('separates shots with intact sentences when paragraphs run short', () => {
     const { blocks, rest } = build(['Ein Satz. Noch ein Satz.'], 2);
     expect(blocks).toEqual([
-      { kind: 'text', text: 'Ein Satz.', short: true },
-      { kind: 'pair', index: 0, ratio: 1, between: [{ kind: 'text', text: 'Noch ein Satz.', short: true }] },
+      { kind: 'text', text: 'Ein Satz.' },
+      { kind: 'pair', index: 0, ratio: 1, between: [{ kind: 'text', text: 'Noch ein Satz.' }] },
     ]);
     expect(rest).toEqual([]);
   });
@@ -38,10 +38,10 @@ describe('spot photo rhythm', () => {
     expect(blocks[1]).toMatchObject({ kind: 'pair', index: 0, ratio: 0.75 });
     expect(blocks.filter(b => b.kind === 'photo').map(b => b.index)).toEqual([2, 3, 4]);
   });
-  it('renders short single sentences large, but keeps several sentences as prose', () => {
+  it('keeps single and multi-sentence paragraphs in the same body style', () => {
     expect(build(['Kurz.', 'Noch ein Satz. Und ein zweiter.'], 0).blocks).toEqual([
-      { kind: 'text', text: 'Kurz.', short: true },
-      { kind: 'text', text: 'Noch ein Satz. Und ein zweiter.', short: false },
+      { kind: 'text', text: 'Kurz.' },
+      { kind: 'text', text: 'Noch ein Satz. Und ein zweiter.' },
     ]);
   });
   it('preserves every photo exactly once, in order, with or without text and special sections', () => {

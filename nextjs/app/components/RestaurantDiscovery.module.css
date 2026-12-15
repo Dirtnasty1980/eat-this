@@ -12,19 +12,6 @@
   margin-inline: auto;
 }
 
-.districtMap {
-  --et-ground: var(--et-ink);
-  --et-fg: var(--et-white);
-  --et-solid: var(--et-fg);
-  --et-on-solid: var(--et-ground);
-  background-image: var(--et-grain);
-  background-size: 192px;
-}
-
-:global(html[data-theme='dark']) .districtMap {
-  --et-ground: var(--et-ink-raised);
-}
-
 .packs {
   display: flex;
   justify-content: center;
@@ -60,25 +47,6 @@
 .packs li:nth-child(even) img { rotate: 5deg; }
 .packs li:nth-child(3n) img { rotate: -3deg; }
 
-.mapLink {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  width: min(100%, 360px);
-  margin: 24px auto 0;
-  text-decoration: none;
-}
-
-.mapLink > span:first-child { width: 100%; }
-
-.mapLink > span:first-child svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
 .spots {
   max-width: 480px;
   margin: 32px auto 0;
@@ -88,84 +56,13 @@
   gap: clamp(24px, 4vw, 36px);
 }
 
-.spots li {
-  container-type: inline-size;
+@media (min-width: 900px) {
+  .spots:has(li + li) {
+    max-width: 1000px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.spot {
-  display: block;
-  background: var(--et-quiet);
-  color: var(--et-fg);
-  text-align: left;
-  text-decoration: none;
-}
-
-.photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
-}
-
-.caption {
-  position: relative;
-  padding: 6cqi 38cqi 6cqi 5cqi;
-  min-height: 48cqi;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-}
-
-.photo + .caption {
-  min-height: 20cqi;
-  padding-block: 4cqi 5cqi;
-}
-
-.caption:has(.cards img:nth-child(3)) {
-  padding-right: 43cqi;
-}
-
-.name {
-  margin: 0;
-  font: 700 clamp(23px, 7.5cqi, 36px) / 1.02 var(--et-font-display);
-  letter-spacing: -0.048em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
-.meta {
-  margin: 1.6cqi 0 0;
-  font: var(--et-spot-meta-font);
-  -webkit-text-stroke: var(--et-spot-meta-stroke);
-  overflow-wrap: anywhere;
-}
-
-.cards {
-  position: absolute;
-  right: 6cqi;
-  width: 24cqi;
-  aspect-ratio: 1539 / 2115;
-  display: grid;
-}
-
-.photo + .caption .cards {
-  top: -19cqi;
-}
-
-.cards img {
-  grid-area: 1 / 1;
-  width: 100%;
-  display: block;
-  rotate: 8deg;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 24%));
-}
-
-.cards img:nth-last-child(2) { rotate: -8deg; translate: -4cqi 0; }
-.cards img:nth-last-child(3) { rotate: -16deg; translate: -6cqi -1cqi; }
-
-.spot:focus-visible,
-.mapLink:focus-visible,
 .packs a:focus-visible {
   outline: 2px solid var(--et-fg);
   outline-offset: 4px;
@@ -179,14 +76,7 @@
   .packs li:nth-child(even) img { animation-delay: 120ms; }
   .packs li:nth-child(3n) img { animation-delay: 240ms; }
 
-  .mapLink [data-in-view] [data-active] {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: districtPulse 900ms ease-in-out;
-  }
-
-  .packs a > span,
-  .mapLink > span:first-child {
+  .packs a > span {
     transition: transform 320ms cubic-bezier(.2, .8, .2, 1);
   }
 
@@ -194,7 +84,6 @@
 
   @media (hover: hover) {
     .packs a:hover > span { transform: translateY(-2px) scale(1.015); }
-    .mapLink:hover > span:first-child { transform: scale(1.035); }
   }
 }
 
@@ -202,11 +91,4 @@
   0%, 100% { transform: none; }
   36% { transform: translateY(-2px) rotate(2deg); }
   72% { transform: rotate(-1deg); }
-}
-
-@keyframes districtPulse {
-  0%, 100% { transform: scale(1); }
-  32% { transform: scale(1.24); }
-  60% { transform: scale(.96); }
-  80% { transform: scale(1.06); }
 }
