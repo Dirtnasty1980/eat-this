@@ -1,6 +1,35 @@
 import { expect, test } from './test';
 import AxeBuilder from '@axe-core/playwright';
 
+test('spot cover and Must Eat cards stay visible and tappable', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(isMobile ? '/map?r=bar-basta' : '/map?r=gazzo', { waitUntil: 'domcontentloaded' });
+  const hero = page.locator('[data-detail-root="restaurant"] [data-detail-hero]');
+  const cards = hero.locator('li button');
+  await expect(cards.first()).toBeInViewport({ ratio: 1 });
+  const photo = hero.locator('[data-h-scroll]');
+  await expect(photo).toBeVisible();
+  const box = (await photo.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(box.width * (isMobile ? 0.85 : 0.95));
+  if (isMobile) {
+    const label = (await hero.locator('.et-label-must-eat').boundingBox())!;
+    // Measure the fan at its straight button edge, independent of the tilted corners.
+    const edge = (await cards.first().boundingBox())!;
+    const overlap = edge.y + edge.height - label.y;
+    expect(overlap).toBeGreaterThanOrEqual(1);
+    expect(overlap).toBeLessThanOrEqual(3);
+  }
+  const animations = () => cards.first().evaluate(button =>
+    button.getAnimations({ subtree: true }).map(animation => animation.effect?.getTiming().iterations)
+  );
+  expect(await animations()).toEqual([]);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(animations).toEqual([2]);
+  await cards.first().click();
+  await expect(page.locator('[data-detail-root="must-eat"]')).toBeVisible();
+});
+
 test('spot cover loads before the detail response', async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });

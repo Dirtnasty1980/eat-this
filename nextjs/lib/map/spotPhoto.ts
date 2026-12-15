@@ -13,7 +13,7 @@ export function detailPhotoSources(src: string) {
   const ratio = size?.height ? (size.width / size.height).toFixed(3) : '1';
   const sizes = [
     `(orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) max(min(42vw, 360px), clamp(144px, 42svh, 176px) * ${ratio})`,
-    `(orientation: portrait) and (max-width: 767.98px) max(100vw, clamp(170px, min(86vw, 66svh - 260px), 480px) * ${ratio})`,
+    `(orientation: portrait) and (max-width: 767.98px) max(100vw, clamp(200px, min(100vw, 66svh - 200px), 480px) * ${ratio})`,
     `(max-width: 1023.98px) max(100vw, clamp(240px, min(100vw, 44svh), 480px) * ${ratio})`,
     `max(420px, clamp(240px, min(420px, 44svh), 480px) * ${ratio})`,
   ].join(', ');
