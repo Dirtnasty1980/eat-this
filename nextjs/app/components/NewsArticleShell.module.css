@@ -941,11 +941,21 @@ div.page {
 }
 @media (min-width: 1024px) {
   .page {
-    /* Text, Fotos, Aufmacher und Spot-Karten teilen eine Breite: Die Fotos
-       gehen auf das Maß der Spalte, die Spot-Karte ist nie breiter als sie. */
+    /* Lesespalte für Text, Einzelfotos, Aufmacher und Spot-Karten. */
     --article-measure: 768px;
   }
   .imageSpread { width: calc(100vw - 36px); margin-inline: calc(50% - 50vw + 18px); }
+}
+@media (min-width: 768px) {
+  /* Nur Paare reichen bis an beide Außenkanten, auch in gemischten Bildfolgen. */
+  .imageRow:has(> figure:nth-child(2):last-child) {
+    margin-inline: calc(50% - 50vw);
+    column-gap: clamp(24px, 2.5vw, 48px);
+  }
+
+  .imageRow:has(> figure:nth-child(2):last-child) figcaption {
+    padding-inline: 18px;
+  }
 }
 @media (max-width: 767.98px) {
   .imageRow { flex-direction: column; gap: 24px; }
