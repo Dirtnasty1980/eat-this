@@ -56,22 +56,24 @@
 .notice {
   position: absolute;
   z-index: 4;
-  top: 72px;
+  top: 66px;
   left: 14px;
-  max-width: calc(100% - 28px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--et-ground);
-  color: var(--et-fg);
-  padding: 6px 10px;
-  border-radius: 12px;
-  font-size: 13px;
+}
+
+.noticeText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .opening { position: absolute; inset: 0; overflow: hidden; background: var(--map-basemap-ground); }
 .openingPlane {
   position: absolute;
+  /* Apply Leaflet's bounds immediately, including with the global reduced-motion duration. */
+  transition-property: none;
   --plane-size: 2560px;
   --anchor-x: 50%;
   --anchor-y: calc(50% + 45px - 14dvh);

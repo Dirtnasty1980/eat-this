@@ -49,9 +49,11 @@ const nextConfig: NextConfig = {
   // `.next-verify` for the isolated pre-push build, so it can run beside `next
   // dev`.
   distDir: process.env.NEXT_DIST_DIR || '.next',
-  // Beide Pakete liefern `static {}`-Blöcke aus, die Safari vor 16.4 nicht
-  // kennt; unübersetzt bricht das Skript auf iOS 15–16.3 ab.
-  transpilePackages: ['intl-messageformat', 'maplibre-gl'],
+  // Für Safari vor 16.4 im Build auch die static-Blöcke von MapLibre übersetzen.
+  // Im Dev-Server würde Fast Refresh React-Aufrufe in den separaten Worker schreiben.
+  transpilePackages: process.env.NODE_ENV === 'development'
+    ? ['intl-messageformat']
+    : ['intl-messageformat', 'maplibre-gl'],
   // One tsconfig per dist dir: Next appends `<distDir>/types` to whichever
   // config it gets, and a shared one breaks the isolated build on the other
   // dir's stale route types.

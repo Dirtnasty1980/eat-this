@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
@@ -27,7 +27,8 @@ export default function MapOverview(props: OverviewProps & {
   const fallback = useRef<NavigationMap | null>(null);
   const leaflet = useRef<L.Map | null>(null);
   const refresh = useRef<() => void>(() => {});
-  useEffect(() => {
+  // Align the preview with the saved camera before the fallback's first frame.
+  useLayoutEffect(() => {
     const target = host.current!;
     const { detailMap } = latest.current;
     const savedCamera = detailMap.overviewCamera.current;

@@ -44,7 +44,8 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
   const compact = central && !selected;
   return <div className={styles.opening} data-opening-map="">
     <div className={styles.openingPlane} data-opening-plane="" data-raster-theme={theme} data-phone-covered={interactive && central || undefined} data-compact={compact || undefined} style={{
-      '--camera-x': opening.center.x / 100, '--camera-y': opening.center.y / 100,
+      // Keep projected CSS coordinates identical across server and browser math libraries.
+      '--camera-x': (opening.center.x / 100).toFixed(6), '--camera-y': (opening.center.y / 100).toFixed(6),
     } as CSSProperties}>
       <div className={styles.openingCity} aria-hidden="true" />
       <picture>
@@ -57,7 +58,7 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
         <Link key={spot._id} href={{ pathname: '/map', query: { r: spot.slug } }} prefetch={false}
           aria-label={spot.name} data-opening-pin="" aria-current={spot._id === selected?._id ? 'location' : undefined}
           className={pins.pinLogo + (spot._id === selected?._id ? ' ' + pins.pinLogoActive : '') + (spot.mustEatCount ? ' ' + pins.pinLogoHasMust : '')}
-          style={{ left: x + '%', top: y + '%' }} onClick={event => {
+          style={{ left: Number(x.toFixed(4)) + '%', top: Number(y.toFixed(4)) + '%' }} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             onSelect(spot);

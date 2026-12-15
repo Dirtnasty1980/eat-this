@@ -35,7 +35,7 @@ for (const route of [
   });
 }
 
-test('restaurant links its categories and stacks four district recommendations', async ({ page, isMobile }) => {
+test('restaurant links categories and lays out district recommendations by viewport', async ({ page, isMobile }) => {
   await page.goto('/restaurant/bar-basta');
   const end = page.getByRole('region', { name: /^Mehr in / });
   await end.scrollIntoViewIfNeeded();
@@ -54,10 +54,14 @@ test('restaurant links its categories and stacks four district recommendations',
       && (!photo || Math.abs(photo.clientWidth - card.clientWidth) <= 1);
   }))).toBe(true);
   const rows = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
-  for (let i = 1; i < rows.length; i++) {
-    expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
+  const columns = isMobile ? 1 : 2;
+  for (let i = columns; i < rows.length; i++) {
+    expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - columns].bottom);
   }
-  expect(await end.locator('ul').evaluate(node => node.clientWidth)).toBeLessThanOrEqual(480);
+  if (!isMobile) {
+    expect(rows[1].top).toBeCloseTo(rows[0].top);
+    expect(rows[1].left).toBeGreaterThan(rows[0].right);
+  }
   if (!isMobile) {
     const spot = end.locator('a[href^="/restaurant/"]').first();
     await spot.hover();
@@ -70,6 +74,24 @@ test('restaurant links its categories and stacks four district recommendations',
   await page.screenshot({
     path: `/tmp/eat-this-kiez-qa/${test.info().project.name}-restaurant-end.png`,
   });
+});
+
+test('district recommendations keep long words clear of the card', async ({ page, isMobile }) => {
+  await page.goto('/restaurant/kitten-deli');
+  const title = page.getByRole('heading', { name: 'Knödelwirtschaft SÜD', exact: true });
+  await title.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of isMobile ? [320, 390, 594] : [1440]) {
+    await page.setViewportSize({ width, height: 804 });
+    expect(await title.evaluate(node => {
+      const word = document.createRange();
+      word.setStart(node.firstChild!, 0);
+      word.setEnd(node.firstChild!, 'Knödelwirtschaft'.length);
+      const card = node.closest('a')!.querySelector('img[src*="card-back"]')!;
+      return word.getClientRects().length === 1 &&
+        word.getBoundingClientRect().right < card.getBoundingClientRect().left;
+    }), `Name at ${width}px`).toBe(true);
+  }
 });
 
 test('320px phone keeps district labels and restaurant recommendations within their space', async ({ page, isMobile }) => {

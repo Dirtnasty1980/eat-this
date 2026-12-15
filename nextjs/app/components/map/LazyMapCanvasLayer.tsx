@@ -190,11 +190,12 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       </details>
     </div>
     {(failure && !painted || props.stylesUnavailable) && <div role="status" className={styles.notice}>
-      {failure ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
-        : (props.locale === 'en' ? 'Map styling could not be loaded.' : 'Die Kartendarstellung konnte nicht geladen werden.')}
-      <button type="button" className="et-btn et-btn-sm" onClick={props.onRetry}>
-        {failure ? (props.locale === 'en' ? 'Retry street map' : 'Straßenkarte erneut laden')
-          : (props.locale === 'en' ? 'Retry map display' : 'Kartendarstellung erneut laden')}
+      <span className={styles.noticeText}>
+        {failure ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
+          : (props.locale === 'en' ? 'Map styling could not be loaded.' : 'Die Kartendarstellung konnte nicht geladen werden.')}
+      </span>
+      <button type="button" className="et-btn et-btn-paper et-btn-map-control" onClick={props.onRetry}>
+        {props.locale === 'en' ? 'Reload map' : 'Karte neu laden'}
       </button>
     </div>}
     {Detail && <div inert={!painted && !!Overview} className={styles.detail + (!painted && Overview ? ' ' + styles.pending : '')}>

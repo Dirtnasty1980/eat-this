@@ -5,7 +5,7 @@
 
   --gut: var(--et-gutter);
   --nav-offset: var(--site-nav-h);
-  --restaurant-content-width: 640px;
+  --restaurant-content-width: 960px;
   --restaurant-section-gap: clamp(64px, 7vw, 104px);
   --rhythm: clamp(40px, 4.4vw, 64px);
 
@@ -43,7 +43,7 @@
 }
 
 .lede {
-  max-width: 560px;
+  max-width: 720px;
   margin: clamp(20px, 2vw, 26px) auto 0;
   font: 400 clamp(18px, 3.6cqi, 23px) / 1.22 var(--et-font-body);
   letter-spacing: -0.03em;
@@ -126,9 +126,8 @@
   text-decoration: none;
 }
 
-.text,
-.short {
-  max-width: 570px;
+.text {
+  max-width: 740px;
   margin: clamp(28px, 3.6vw, 48px) auto 0;
   font: 400 clamp(17px, 2.1vw, 20px) / 1.48 var(--et-font-body);
   letter-spacing: -0.012em;
@@ -137,11 +136,6 @@
 }
 
 .text + .text { margin-top: 1.15em; }
-
-.short {
-  font-size: clamp(22px, 2.3vw, 29px);
-  line-height: 1.24;
-}
 
 .section {
   max-width: var(--restaurant-content-width);
@@ -182,7 +176,7 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   box-sizing: border-box;
-  max-width: 528px;
+  max-width: 680px;
   margin: clamp(48px, 6vw, 80px) auto 0;
   padding: clamp(28px, 4vw, 48px) clamp(20px, 4vw, 44px);
 }
@@ -291,27 +285,4 @@
 
 @media (max-width: 303px) {
   .buttons { grid-template-columns: minmax(0, 1fr); }
-}
-
-.magazine {
-  position: relative;
-  isolation: isolate;
-}
-
-.magazine::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--et-quiet) url('/pics/magazine-paper.webp') center / cover;
-  background-blend-mode: multiply;
-}
-
-@media (max-width: 767.98px) {
-  .magazine::before { background-image: url('/pics/magazine-paper-phone.webp'); }
-}
-
-:global(html[data-theme='dark']) .magazine::before {
-  background-color: var(--et-fg);
-  filter: invert(1) brightness(.8);
 }

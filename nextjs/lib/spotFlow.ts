@@ -1,5 +1,5 @@
 export type SpotSection =
-  | { kind: 'text'; text: string; short: boolean }
+  | { kind: 'text'; text: string }
   | { kind: 'tip' }
   | { kind: 'mustEats' };
 
@@ -7,14 +7,6 @@ type Size = { width: number; height: number } | null;
 type SpotBlock = SpotSection
   | { kind: 'photo'; index: number }
   | { kind: 'pair'; index: number; ratio: number; between: SpotSection[] };
-
-/**
- * Ein einzelner Satz unter dieser Länge wirkt zwischen großen Bildern wie eine
- * Bildunterschrift; die Seite setzt ihn dann groß in der Markenschrift. Mehrere
- * Sätze bleiben Lesetext, auch wenn sie kurz sind: Groß gesetzt sähen sie aus
- * wie der Insider-Tipp.
- */
-const SHORT_TEXT = 170;
 
 /** Abkürzungen, nach deren Punkt kein Satz endet („Nr. 12", „St. Oberholz"). */
 const ABBREVIATIONS = new Set([
@@ -97,10 +89,7 @@ export function buildSpotFlow({
   imageSizes: Size[];
 }): { blocks: SpotBlock[]; rest: number[] } {
   const texts = distributeParagraphs(paragraphs, imageSizes.length - Number(hasTip));
-  const sections: SpotSection[] = texts.map(text => ({
-    kind: 'text', text,
-    short: text.length < SHORT_TEXT && splitSentences(text).length === 1,
-  }));
+  const sections: SpotSection[] = texts.map(text => ({ kind: 'text', text }));
   if (hasTip) sections.splice(1, 0, { kind: 'tip' });
   if (hasMustEats) sections.splice(2 + Number(hasTip), 0, { kind: 'mustEats' });
 
