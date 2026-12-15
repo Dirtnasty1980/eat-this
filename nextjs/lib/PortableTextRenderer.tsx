@@ -225,6 +225,7 @@ export function PortableTextRenderer({
     }
     if (raw._type === 'spotCard') {
       flushList();
+      flushConclusion();
       const card = renderSpotCard?.(raw as unknown as SpotCardBlock);
       if (card) sink().push(<Fragment key={raw._key ?? sink().length}>{card}</Fragment>);
       continue;

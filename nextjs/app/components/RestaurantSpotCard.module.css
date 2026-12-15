@@ -1,0 +1,88 @@
+.spot {
+  container-type: inline-size;
+  display: block;
+  background: var(--et-quiet);
+  color: var(--et-fg);
+  text-align: left;
+  text-decoration: none;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+.caption {
+  position: relative;
+  padding: 6cqi 38cqi 6cqi 5cqi;
+  min-height: 48cqi;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.photo + .caption {
+  min-height: 20cqi;
+  padding-block: 4cqi 5cqi;
+}
+
+.caption:not(:has(.cards)) {
+  padding-right: 5cqi;
+  min-height: 0;
+}
+
+.caption:has(.cards img:only-child) {
+  padding-right: 34cqi;
+}
+
+.caption:has(.cards img:nth-child(3)) {
+  padding-right: 43cqi;
+}
+
+.name {
+  margin: 0;
+  font: 700 clamp(20px, 7.5cqi, 36px) / 1.02 var(--et-font-display);
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 1.6cqi 0 0;
+  font: var(--et-spot-meta-font);
+  -webkit-text-stroke: var(--et-spot-meta-stroke);
+  overflow-wrap: anywhere;
+}
+
+.price { white-space: nowrap; }
+
+.cards {
+  position: absolute;
+  right: 6cqi;
+  width: 24cqi;
+  aspect-ratio: 1539 / 2115;
+  display: grid;
+}
+
+.photo + .caption .cards {
+  top: -19cqi;
+}
+
+.cards img {
+  grid-area: 1 / 1;
+  width: 100%;
+  display: block;
+  rotate: 8deg;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 24%));
+}
+
+.cards img:nth-last-child(2) { rotate: -8deg; translate: -4cqi 0; }
+.cards img:nth-last-child(3) { rotate: -16deg; translate: -6cqi -1cqi; }
+
+.spot:focus-visible {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 4px;
+}

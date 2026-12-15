@@ -107,6 +107,7 @@ const articleContentProjection = `{
       "restaurantSlug": restaurantRef->slug.current,
       "district": coalesce(restaurantRef->district, restaurantRef->bezirkRef->name),
       "cuisineType": restaurantRef->cuisineType,
+      "priceRange": restaurantRef->priceRange,
       "restaurantPhoto": ${publishableRestaurantImageUrl('restaurantRef->image', 'card', 'restaurantRef->slug.current', 'restaurantRef->instagramHandle')}
     },
     _type == "articleCard" => {

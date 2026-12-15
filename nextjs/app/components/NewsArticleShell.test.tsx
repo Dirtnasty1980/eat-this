@@ -239,14 +239,101 @@ describe('NewsArticleShell', () => {
   });
 
   it('sends the spot name, photo and metadata to the spot page', () => {
-    const html = render([spot('Spumante', 'spumante')]);
-    expect(html.match(/href="\/restaurant\/spumante"/g)).toHaveLength(3);
+    const html = render([{ ...spot('Spumante', 'spumante'), restaurantPhoto: '/foto.jpg' }]);
+    expect(html.match(/href="\/restaurant\/spumante"/g)).toHaveLength(1);
     expect(html).not.toContain('/map?r=spumante');
     const body = document.createElement('div');
     body.innerHTML = html;
     const links = [...body.querySelectorAll('a[href="/restaurant/spumante"]')];
-    expect(links.some(link => link.getAttribute('aria-hidden') === 'true' && link.getAttribute('tabindex') === '-1')).toBe(true);
+    expect(links[0].textContent).toContain('Spumante');
+    expect(links[0].querySelector('img')).not.toBeNull();
     for (const link of links) expect(link.getAttribute('rel') ?? '').not.toContain('nofollow');
+  });
+
+  it('keeps editorial images and credits in either order and links the spot only once', () => {
+    const photo = { _type: 'image', imageUrl: '/ottenthal.jpg?w=1400', credit: 'Foto: Ottenthal' };
+    const link = { ...spot('Ottenthal', 'ottenthal'), restaurantPhoto: '/ottenthal.jpg?w=600&fit=crop' };
+    for (const blocks of [[photo, para('Schnitzel'), link], [link, para('Schnitzel'), photo]]) {
+      const body = document.createElement('div');
+      body.innerHTML = render(blocks);
+      expect(body.querySelectorAll('[data-article-content] img')).toHaveLength(1);
+      expect(body.querySelector('figcaption')?.textContent).toBe(photo.credit);
+      expect(body.querySelectorAll('a[href="/restaurant/ottenthal"]')).toHaveLength(1);
+    }
+  });
+
+  it('keeps alt text and credit but omits the editorial caption on a spot photo', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      para('Brot.'),
+      { _type: 'image', imageUrl: '/deli.jpg?w=1400', alt: 'Tisch im Deli', caption: 'Sabich.', credit: 'Foto: Anna' },
+      { ...para('Fazit.'), style: 'conclusion' },
+      { ...spot('Kitten Deli', 'kitten-deli'), restaurantPhoto: '/deli.jpg?w=600' },
+    ]);
+    const link = body.querySelector('[data-article-spot] a')!;
+    expect(link.getAttribute('href')).toBe('/restaurant/kitten-deli');
+    expect(link.querySelector('img')?.alt).toBe('Tisch im Deli');
+    expect(link.hasAttribute('data-spot-card')).toBe(true);
+    expect(link.textContent).toContain('Kitten Deli');
+    expect(link.textContent).toContain('Kreuzberg');
+    expect(link.querySelector('img[src*="card-back"]')).toBeNull();
+    expect(link.querySelector('svg')).toBeNull();
+    expect(link.closest('aside')).toBeNull();
+    expect(link.nextElementSibling?.textContent).toBe('Foto: Anna');
+    expect(body.querySelector('[data-article-spot]')?.textContent).not.toContain('Sabich.');
+    expect(body.querySelectorAll('[data-article-content] img')).toHaveLength(1);
+  });
+
+  it('keeps an image pair together and puts the card next to prose', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      para('Hier gibt es Kaffee.'),
+      { _type: 'image', imageUrl: '/one.jpg' },
+      { _type: 'image', imageUrl: '/two.jpg' },
+      mustEat('Kolo', 'kolo'),
+    ]);
+    expect(body.querySelector('[data-article-image-row]')?.querySelectorAll('img')).toHaveLength(2);
+    expect(body.querySelector('a[href="/map?me=id-Kolo"]')?.previousElementSibling?.tagName).toBe('P');
+  });
+
+  it('keeps the caption on a repeated hero and shows a distinct spot photo', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      { _type: 'image', imageUrl: '/room.jpg?w=700', caption: 'Der Gastraum.' },
+      { ...spot('Kolo', 'kolo'), restaurantPhoto: '/coffee.jpg' },
+    ], { imageUrl: '/room.jpg?w=900' });
+    expect(body.querySelector('header')?.textContent).toContain('Der Gastraum.');
+    expect(body.querySelectorAll('[data-article-content] img')).toHaveLength(1);
+    expect(body.querySelector('[data-article-spot] img')?.getAttribute('src')).toBe('/coffee.jpg');
+  });
+
+  it('shows the price and counts distinct Must Eats from earlier paragraphs on the spot', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      para('Kaffee.'), mustEat('Kolo', 'kolo'), para('Noch mehr Kaffee.'),
+      { ...mustEat('Kolo', 'kolo'), _key: 'repeat' },
+      { ...spot('Kolo', 'kolo'), priceRange: { min: 10, max: 20 } },
+    ]);
+    const link = body.querySelector('[data-spot-card]')!;
+    expect(link.querySelectorAll('img[src*="card-back"]')).toHaveLength(1);
+    expect(link.textContent).toMatch(/10\s+–\s+20\s+€/);
+  });
+
+  it('groups matching cards as separate links and leaves unrelated Must Eats independent', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      spot('Comedor', 'comedor'), mustEat('Comedor', 'comedor'),
+      { ...mustEat('Comedor', 'comedor'), _key: 'second', mustEatId: 'second' },
+      mustEat('Kolo', 'kolo'),
+    ]);
+    const group = body.querySelector('[data-article-spot="comedor"]')!;
+    expect(group.querySelectorAll('a')).toHaveLength(3);
+    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(2);
+    expect(group.querySelectorAll('[data-article-card-state]')).toHaveLength(2);
+    expect(group.textContent).not.toContain('Zum Must Eat');
+    expect(group.querySelector('a[href="/map?me=id-Kolo"]')).toBeNull();
+    expect(body.querySelector('a[href="/map?me=id-Kolo"]')).not.toBeNull();
+    expect(body.querySelector('[data-article-map] a')?.getAttribute('href')).toBe('/map');
   });
 
   it('nofollows the must-eat map link with its card query', () => {
@@ -291,8 +378,8 @@ describe('NewsArticleShell', () => {
     const description = [...reading.querySelectorAll('p')].find(p => p.textContent === 'Die Beschreibung des Spots.')!;
     const spotLink = reading.querySelector('a[href="/restaurant/bonvivant"]')!;
     const mustEat = reading.querySelector('[aria-label="Must Eat bei Bonvivant ansehen"]')!;
-    expect(description.compareDocumentPosition(spotLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(spotLink.compareDocumentPosition(mustEat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(description.compareDocumentPosition(mustEat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mustEat.compareDocumentPosition(spotLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(body.querySelector('a[href="#bonvivant"]')).not.toBeNull();
   });
 

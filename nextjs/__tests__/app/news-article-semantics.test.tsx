@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => ({ prefetch: vi.fn() }),
   Link: ({
     href,
     children,
@@ -27,6 +28,7 @@ vi.mock('@/lib/PortableTextRenderer', () => ({
       restaurantName: string;
       restaurantSlug: string;
       district: string;
+      restaurantPhoto: string;
       cuisineType: string;
     }) => ReactNode;
   }) =>
@@ -35,6 +37,7 @@ vi.mock('@/lib/PortableTextRenderer', () => ({
       restaurantName: 'Sofi',
       restaurantSlug: 'sofi',
       district: 'Mitte',
+      restaurantPhoto: '/sofi.webp',
       cuisineType: 'Bakery',
     }) ?? null,
 }));
@@ -65,7 +68,11 @@ describe('NewsArticleShell semantics', () => {
     expect(html.match(/<main\b/g)).toHaveLength(1);
     expect(html).toMatch(/<main\b[^>]*><article>/);
     expect(html).toContain('<h1');
-    // Foto, Name und Metadaten führen zur Spot-Seite.
-    expect(html.match(/href="\/restaurant\/sofi"/g)).toHaveLength(3);
+    // Das ganze Spotlabel ist ein einziges Linkziel für die Tastatur.
+    const spots = html.match(/<a [^>]*href="\/restaurant\/sofi"[^>]*>[\s\S]*?<\/a>/g);
+    expect(spots).toHaveLength(1);
+    expect(spots?.[0]).toContain('src="/sofi.webp"');
+    expect(spots?.[0]).toContain('Sofi');
+    expect(spots?.[0]).toContain('Mitte');
   });
 });

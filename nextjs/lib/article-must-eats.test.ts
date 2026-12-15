@@ -62,6 +62,28 @@ describe('automatic article must eats', () => {
     expect(result[5]).toMatchObject({ style: 'h2', children: [{ text: 'Zwei' }] });
     expect(result.at(-1)?._type).toBe('spotCard');
   });
+  it('spaces multiple portrait cards out between paragraphs, clear of the photos', () => {
+    const photo = { _type: 'image', imageUrl: '/menu.jpg' };
+    const source = [paragraph('a'), paragraph('b'), photo, { ...paragraph('c'), style: 'h2' },
+      paragraph('d'), paragraph('e'), paragraph('f'), photo, { _type: 'spotCard', restaurantSlug: 'gazzo' }];
+    const result = addArticleMustEats(source, [card, { ...card, _id: 'second' }]);
+    expect(teasers(result).map(b => b.mustEatId)).toEqual(['second', card._id]);
+    expect(result[result.indexOf(source[4]) + 1].mustEatId).toBe(card._id);
+    for (const [i, block] of result.entries()) {
+      if (block._type !== 'mustEatCard') continue;
+      expect(result[i - 1].style).toBe('normal');
+      expect(result[i + 1].style).toBe('normal');
+    }
+    expect(result.filter(b => b._type !== 'mustEatCard')).toEqual(source);
+  });
+  it('requires an explicit reference for another restaurant mentioned in a guide chapter', () => {
+    const intro = [{ ...paragraph('Bar'), style: 'h2' }, { _type: 'spotCard', restaurantSlug: 'bar' }];
+    const mention = paragraph('Dazu gibt es Pizza von Gazzo.');
+    const linked = { ...mention, markDefs: [{ href: '/restaurant/gazzo' }] };
+    expect(teasers(addArticleMustEats([...intro, mention], [card]))).toHaveLength(0);
+    expect(teasers(addArticleMustEats([...intro, linked], [card]))).toHaveLength(1);
+    expect(teasers(addArticleMustEats([...intro, { ...paragraph('Weiter'), style: 'h2' }, mention], [card]))).toHaveLength(1);
+  });
   it('recognizes a primary restaurant named in the article title', () => {
     expect(teasers(addArticleMustEats([paragraph('Gazzo nennt es Sin Win.')], [card], 'Gazzo: Pizza in Neukölln'))).toHaveLength(1);
   });

@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`article labels and clean catalogue surface (${theme})`, async ({ page }, info) => {
+  test(`article spot links and clean catalogue surface (${theme})`, async ({ page }, info) => {
     const english = theme === 'dark';
     const prefix = english ? '/en' : '';
     const errors: string[] = [];
@@ -34,32 +34,31 @@ for (const theme of ['light', 'dark'] as const) {
     // A neutral grey rather than the red accent, in either theme.
     expect(Math.max(...fill.slice(0, 3)) - Math.min(...fill.slice(0, 3))).toBeLessThan(10);
 
-    const name = page.locator('.et-label-title[href*="/restaurant/"]').first();
-    await name.scrollIntoViewIfNeeded();
-    await expect(name).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(name).toHaveCSS('color', 'rgb(21, 18, 14)');
-    await expect(name.locator('..')).toHaveCSS('rotate', 'none');
-    const card = name.locator('xpath=ancestor::span[contains(@class,"inlineSpot_")]');
-    const meta = card.locator('.et-label-paper');
-    await expect(meta).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(meta).toHaveCSS('color', 'rgb(21, 18, 14)');
-    await expect(meta.locator('..')).toHaveCSS('rotate', 'none');
-    await expect(meta).toHaveAttribute('href', /\/restaurant\//);
-    await expect.poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await page.goto(`${prefix}/news/restaurants-kantstrasse`);
+    const card = page.locator('[data-article-spot]').filter({ has: page.locator('a[href*="/restaurant/"] > img') }).first();
+    const spot = card.locator('a[href*="/restaurant/"]');
+    await expect(spot).toHaveCount(1);
+    await spot.scrollIntoViewIfNeeded();
+    await expect(spot).toHaveAccessibleName(/.+/);
+    await expect(spot).toHaveAttribute('data-spot-card', '');
+    await expect(spot.locator('.et-label-title, .et-label-paper, svg')).toHaveCount(0);
+    await expect(spot).toHaveCSS('text-decoration-line', 'none');
+    await expect.poll(() => spot.locator(':scope > img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect.poll(() => progress.evaluate(element => getComputedStyle(element).clipPath)).not.toBe('inset(0px 100% 0px 0px)');
     expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: `/tmp/eat-this-article-paper/spot-${info.project.name}-${theme}.png` });
-    await name.focus();
-    await expect(name).toHaveCSS('outline-style', 'none');
-    await meta.focus();
-    await expect(meta).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    await spot.focus();
+    await expect(spot).toHaveCSS('outline-style', 'solid');
 
-    const share = page.locator('button.et-btn-tape-quiet');
+    await page.goto(`${prefix}/news/essen-trinken-schoeneberg`);
+    const share = page.locator('article button.et-btn');
     await expect(share).toHaveAccessibleName(english ? 'Share' : 'Teilen');
     await share.scrollIntoViewIfNeeded();
-    await expect(share).toHaveCSS('border-image-source', /gaffer-2-(black|white)/);
-    await expect(share).toHaveCSS('border-radius', '0px');
-    await expect(share).toHaveCSS('color', english ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)');
+    await expect(share).toHaveClass('et-btn');
+    await expect(share).toHaveCSS('border-image-source', 'none');
+    const box = await share.boundingBox();
+    expect(box!.x + box!.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
     await share.click();
     await expect(share).toHaveText(english ? 'Copied' : 'Kopiert');
     await expect(page.locator('html')).toHaveAttribute('data-copied-url', page.url());
@@ -81,3 +80,100 @@ for (const theme of ['light', 'dark'] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Kantstraße keeps one photo per asset, separates actions and opens Berlin', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/news/restaurants-kantstrasse');
+  const reading = page.locator('[data-article-content]');
+  const photos = await reading.locator('img[src*="cdn.sanity.io"]').evaluateAll(nodes =>
+    nodes.map(img => new URL((img as HTMLImageElement).src).pathname)
+  );
+  expect(photos.length).toBeGreaterThan(2);
+  expect(new Set(photos).size).toBe(photos.length);
+  const ottenthal = reading.locator('[data-article-spot^="ottenthal"]');
+  await expect(ottenthal.locator('img')).toHaveCount(0);
+  await expect(ottenthal.locator('a')).toHaveAttribute('href', /^\/restaurant\/ottenthal/);
+  await expect(reading.locator('figcaption').filter({ hasText: 'Ottenthal' })).toHaveCount(1);
+
+  const comedor = reading.locator('[data-article-spot^="comedor"]');
+  const card = comedor.locator('a[href^="/map?me="]');
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toHaveAccessibleName('Must Eat bei Comedor ansehen');
+  await expect(card.locator('em.et-label-must-eat')).toHaveText('Must Eat.');
+  await expect(card.locator('em')).toHaveCSS('font-style', 'italic');
+  const front = card.locator('[data-article-card-state] img');
+  await expect(front).toHaveCSS('animation-name', /liftCard/);
+  const name = comedor.getByText('Comedor', { exact: true });
+  const title = await name.boundingBox();
+  const fan = await card.boundingBox();
+  expect(title!.y).toBeGreaterThan(fan!.y + fan!.height);
+  const art = await front.boundingBox();
+  expect(art!.width).toBeGreaterThan(isMobile ? 144 : 200);
+  expect(fan!.x + fan!.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
+  await expect(comedor.locator('a[href^="/restaurant/"]')).toHaveCount(1);
+
+  const issues = page.getByRole('heading', { name: 'Weitere Ausgaben' }).locator('..');
+  const corners = issues.locator('[data-page-curl]');
+  await expect(corners).toHaveCount(3);
+  await corners.first().evaluate(el => el.closest('a')!.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(corners.first()).toHaveCSS('animation-name', /liftCorner/);
+  const boxes = await issues.locator('li').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+  if (isMobile) expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
+  else expect(boxes[1].left).toBeGreaterThan(boxes[0].right);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(front).toHaveCSS('animation-name', 'none');
+  await expect(corners.first()).toHaveCSS('animation-name', 'none');
+  const map = page.locator('[data-article-map]');
+  await expect(map.locator('[data-active]')).toHaveAttribute('data-map-area', 'charlottenburg');
+  await map.getByRole('link', { name: 'Map öffnen' }).click();
+  await expect(page).toHaveURL(/\/map$/);
+});
+
+test('Donuts shows the pack as the link and centres the Must Eat with space before the spot', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/news/donuts-berlin');
+  const group = page.locator('[data-article-spot]').filter({ has: page.locator('.et-label-must-eat') }).first();
+  const cover = group.locator('[data-article-card-state]');
+  await cover.scrollIntoViewIfNeeded();
+  const card = (await cover.boundingBox())!;
+  const photo = (await group.locator('a[href^="/restaurant/"] > img').boundingBox())!;
+  expect(photo.y - card.y - card.height).toBeGreaterThan(50);
+  expect(card.x + card.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
+  await expect(cover.locator('img')).toHaveCSS('animation-name', 'none');
+  const hub = page.getByRole('link', { name: 'Alle Spots für Süßes in Berlin' });
+  await expect(hub).toHaveAttribute('href', '/kategorie/sweets');
+  await expect(hub.locator('.et-btn')).toHaveCount(0);
+  const pack = hub.locator('img');
+  await pack.scrollIntoViewIfNeeded();
+  expect((await pack.boundingBox())!.width).toBeGreaterThan(isMobile ? 175 : 230);
+  await pack.click();
+  await expect(page).toHaveURL(/\/kategorie\/sweets$/);
+});
+
+test('article portrait places Kitten Deli between paragraphs and keeps its closing photo', async ({ page }) => {
+  await page.goto('/news/kitten-deli-berlin-hummus-sabich');
+  const reading = page.locator('[data-article-content]');
+  const cards = reading.locator('a[href^="/map?me="]');
+  await expect(cards).toHaveCount(2);
+  for (const card of await cards.all()) {
+    expect(await card.evaluate(node => [node.previousElementSibling?.tagName, node.nextElementSibling?.tagName])).toEqual(['P', 'P']);
+  }
+  const spot = reading.locator('[data-article-spot="kitten-deli"]');
+  const photo = spot.locator('a[href="/restaurant/kitten-deli"] > img');
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toBeVisible();
+  await expect(spot.locator('figcaption')).toHaveCount(0);
+  const backs = spot.locator('[data-spot-card] img[src*="card-back"]');
+  await expect(backs).toHaveCount(2);
+  const [frame, back] = await spot.evaluate(node => {
+    const rect = (selector: string) => node.querySelector(selector)!.getBoundingClientRect().toJSON();
+    return [rect('[data-spot-card] > img'), rect('img[src*="card-back"]:last-child')];
+  });
+  expect(back.x).toBeGreaterThan(frame.x + frame.width / 2);
+  expect(back.y).toBeLessThan(frame.y + frame.height);
+  expect(back.y + back.height).toBeGreaterThan(frame.y + frame.height);
+  await expect(reading.locator('figcaption').filter({ hasText: 'Sabich im Kitten Deli.' })).toHaveCount(1);
+  const src = (await photo.getAttribute('src'))!.split('?')[0];
+  await expect(reading.locator(`img[src^="${src}"]`)).toHaveCount(1);
+});

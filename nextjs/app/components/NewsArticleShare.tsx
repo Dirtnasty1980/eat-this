@@ -8,24 +8,24 @@ interface Props {
   excerpt?: string;
   label: string;
   copiedLabel?: string;
-  className?: string;
 }
 
-export default function NewsArticleShare({ title, excerpt, label, copiedLabel, className }: Props) {
+export default function NewsArticleShare({ title, excerpt, label, copiedLabel }: Props) {
   const { copied, errorUrl, share } = useShareLink();
   const onShare = () => share({ title, text: excerpt || title, url: window.location.href });
 
   return (
     <>
-    <button type="button" className={className} onClick={onShare}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7" />
-        <path d="M12 16V4" />
-        <path d="m7 9 5-5 5 5" />
-      </svg>
-      <span>{copied ? copiedLabel || label : label}</span>
-    </button>
-    {errorUrl && <ShareFallback url={errorUrl} />}
+      <button type="button" className="et-btn" onClick={onShare}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="5" cy="12" r="3" />
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <path d="m7.6 10.6 7.8-4.2M7.6 13.4l7.8 4.2" />
+        </svg>
+        <span>{copied ? copiedLabel || label : label}</span>
+      </button>
+      {errorUrl && <ShareFallback url={errorUrl} />}
     </>
   );
 }

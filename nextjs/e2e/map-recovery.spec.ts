@@ -34,7 +34,7 @@ test('recovers the detail and streets with one retry after a completely offline 
   await pin.press('Enter');
   const retry = page.getByRole('button', { name: 'Spotdetails erneut laden' });
   await expect(retry).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Straßenkarte erneut laden' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Karte neu laden' })).toBeVisible();
   await context.setOffline(false);
   await retry.click();
   await expect(page.locator('[data-detail-root=restaurant] h2')).toHaveText('OKA Onigiri');
@@ -60,7 +60,7 @@ test('reloads a failed stylesheet without reopening the spot', async ({ page }) 
   const css = '**/_next/static/css/**';
   await page.route(css, route => route.abort());
   await pin.press('Enter');
-  const retry = page.getByRole('button', { name: 'Kartendarstellung erneut laden' });
+  const retry = page.getByRole('button', { name: 'Karte neu laden' });
   await expect(retry).toBeVisible();
   await page.unroute(css);
   await retry.click();
@@ -72,8 +72,9 @@ test('reloads a failed stylesheet without reopening the spot', async ({ page }) 
 test('retries the vector source while keeping the open spot', async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/planet**', route => route.abort());
   await page.goto('/map?r=oka-onigiri');
-  const retry = page.getByRole('button', { name: 'Straßenkarte erneut laden' });
-  await expect(retry).toBeVisible();
+  const retry = page.getByRole('button', { name: 'Karte neu laden' });
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('status').filter({ has: retry })).toContainText('Straßendetails nicht verfügbar.');
   await expect(page.locator('[data-detail-root] h2')).toHaveText('OKA Onigiri');
   await page.unroute('https://tiles.openfreemap.org/planet**');
   const streets = page.waitForResponse(response => response.url().includes('/planet/') && response.ok());
