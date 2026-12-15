@@ -44,11 +44,20 @@ test('restaurant links its categories and stacks four district recommendations',
   await expect(categories.locator('a[href^="/kategorie/"]')).toHaveCount(3);
   const links = end.locator('a[href^="/restaurant/"]');
   await expect(links).toHaveCount(4);
+  await expect(links.locator('h3')).toHaveCount(4);
+  await expect(links.locator('h3').first()).toHaveCSS('text-align', 'left');
+  expect(await links.evaluateAll(cards => cards.every(card => {
+    const photo = card.querySelector(':scope > img');
+    return card.querySelector('img[src*="card-back"]') !== null
+      && !card.querySelector('.et-label')
+      && card.scrollWidth <= card.clientWidth + 1
+      && (!photo || Math.abs(photo.clientWidth - card.clientWidth) <= 1);
+  }))).toBe(true);
   const rows = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
   for (let i = 1; i < rows.length; i++) {
     expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - 1].bottom);
   }
-  expect(await end.evaluate(node => node.clientWidth)).toBeLessThanOrEqual(768);
+  expect(await end.locator('ul').evaluate(node => node.clientWidth)).toBeLessThanOrEqual(480);
   if (!isMobile) {
     const spot = end.locator('a[href^="/restaurant/"]').first();
     await spot.hover();

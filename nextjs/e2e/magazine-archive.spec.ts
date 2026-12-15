@@ -8,6 +8,7 @@ for (const [theme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(21
     await page.goto('/news');
     const link = page.locator('[data-current-issue]');
     const href = await link.getAttribute('href');
+    await expect(link.locator('[data-page-curl]')).toHaveCSS('animation-name', /liftCorner/);
     await expect(page.locator('html')).toHaveCSS('background-color', ground);
 
     if (isMobile) await link.tap();
@@ -64,6 +65,7 @@ for (const locale of ['de', 'en'] as const) {
       await page.screenshot({ path: `/tmp/eat-this-magazine-${locale}-${width}.png` });
       const link = archive.getByRole('link').first();
       await link.scrollIntoViewIfNeeded();
+      await expect(link.locator('[data-page-curl]')).toHaveCSS('animation-name', reduced ? 'none' : /liftCorner/);
       if (width > height) {
         const cover = link.locator('[data-magazine-cover]');
         expect((await cover.boundingBox())!.width).toBeGreaterThanOrEqual(140);

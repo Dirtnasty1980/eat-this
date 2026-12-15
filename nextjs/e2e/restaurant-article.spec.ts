@@ -58,7 +58,8 @@ test('restaurant article centers the full profile and keeps the first photo on i
     await expect(el).toHaveCSS('text-align', 'center');
   }
   const discovery = page.locator('section[aria-labelledby="discovery-next"]');
-  const district = discovery.getByRole('link', { name: 'Bezirk auf der Map' });
+  await expect(discovery.getByRole('heading', { name: 'Bezirk auf der Map' })).toBeVisible();
+  const district = discovery.getByRole('link', { name: 'Friedrichshain erkunden' });
   await expect(district).toHaveAttribute('href', '/map?bezirk=friedrichshain');
   await expect(district.locator('svg [data-active]')).toHaveAttribute('data-map-area', 'friedrichshain');
   await expect(facts.locator('h2:first-child')).toHaveText('Restaurant Schneeweiß');
@@ -66,14 +67,14 @@ test('restaurant article centers the full profile and keeps the first photo on i
   const pack = categories.getByRole('link', { name: 'Dinner' });
   await expect(pack).toHaveAttribute('href', '/kategorie/dinner');
   await expect(pack.locator('img')).toBeVisible();
-  await expect(discovery.locator('#discovery-next')).toHaveCSS('text-transform', 'uppercase');
-  const labels = await discovery.locator('li a').allTextContents();
-  const meters = labels.map(text => {
-    const match = text.match(/([\d,]+) (km|m)$/);
-    if (!match) throw new Error(`Missing distance: ${text}`);
-    return Number(match[1].replace(',', '.')) * (match[2] === 'km' ? 1000 : 1);
-  });
-  expect(meters).toEqual([...meters].sort((a, b) => a - b));
+  const recommendations = discovery.locator('li a');
+  await expect(recommendations.first()).toBeVisible();
+  for (const link of await recommendations.all()) {
+    await expect(link.locator('.et-label')).toHaveCount(0);
+    await expect(link).not.toContainText(/\d+\s+Must Eats?\b/i);
+    await expect(link).not.toContainText(/\d+\s*(km|m)\b/i);
+    await expect(link.getByRole('img', { name: 'Must-Eat-Karte' })).toBeVisible();
+  }
   const ruled = page.locator('section[aria-labelledby="spot-facts"], article dl > div, section[aria-labelledby="discovery-next"] :is(ul, a)');
   expect(await ruled.evaluateAll(nodes => nodes.every(node => {
     const style = getComputedStyle(node);
@@ -83,9 +84,96 @@ test('restaurant article centers the full profile and keeps the first photo on i
   await pack.scrollIntoViewIfNeeded();
   await expect(pack.locator('img')).toHaveCSS('rotate', '-6deg');
   await expect(pack.locator('img')).toHaveCSS('animation-name', isMobile ? 'none' : /packWiggle/);
+  await expect(pack.locator('img')).toHaveCSS('animation-iteration-count', '1');
   await pack.click();
   await expect(page).toHaveURL(/\/kategorie\/dinner$/);
   await expect(page.locator('[data-category-pack="dinner"] img')).toBeVisible();
+});
+
+test('restaurant article aligns visit hours, credits and sections across viewports', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/restaurant/bar-basta');
+  const facts = page.locator('section[aria-labelledby="spot-facts"]');
+  await expect(facts.locator('dd span').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const selector of ['dt', 'dd span']) {
+    const starts = await facts.locator(selector).evaluateAll(cells =>
+      cells.map(cell => Math.round(cell.getBoundingClientRect().left))
+    );
+    expect(starts.length).toBeGreaterThan(1);
+    expect(new Set(starts).size).toBe(1);
+  }
+
+  const caption = page.locator('article figcaption').first();
+  await expect(caption).toHaveCSS('text-align', 'right');
+  expect(await caption.evaluate(node => {
+    const photo = node.closest('figure')!.querySelector('img')!;
+    return Math.abs(photo.getBoundingClientRect().right - node.getBoundingClientRect().right);
+  })).toBeLessThan(1);
+
+  const categories = page.getByRole('navigation', { name: 'Kategorien dieses Spots' });
+  const magazines = page.locator('section[aria-labelledby="spot-articles"]');
+  await expect(categories.locator('img').first()).toHaveCSS('width', isMobile ? '128px' : '148px');
+  const sections = page.locator('main nav, section[aria-labelledby="spot-articles"], section[aria-labelledby="discovery-next"] > div');
+  const surfaces = await sections.evaluateAll(nodes => nodes.map(node => {
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return { left, right, top, bottom, ground: style.backgroundColor, paper: getComputedStyle(node, '::before').backgroundImage };
+  }));
+  expect(surfaces).toHaveLength(4);
+  expect(surfaces[1].paper).toContain('magazine-paper');
+  expect(surfaces[0].ground).not.toBe(surfaces[1].ground);
+  expect(surfaces[2].ground).not.toBe(surfaces[3].ground);
+  for (const [i, surface] of surfaces.entries()) {
+    expect(surface.left).toBeCloseTo(0, 0);
+    expect(surface.right).toBeCloseTo(page.viewportSize()!.width, 0);
+    if (i) expect(surface.top).toBeCloseTo(surfaces[i - 1].bottom, 0);
+  }
+  for (const links of [categories.locator('li'), magazines.locator('a')]) {
+    const boxes = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+    expect(boxes.length).toBeGreaterThan(1);
+    if (isMobile) {
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThan(boxes[i - 1].bottom);
+    } else {
+      expect(boxes[1].top).toBeCloseTo(boxes[0].top);
+      expect(boxes[1].left).toBeGreaterThan(boxes[0].right);
+    }
+  }
+  const sectionSize = await page.locator('#spot-must-eats').evaluate(el => getComputedStyle(el).fontSize);
+  expect(parseFloat(sectionSize)).toBeGreaterThanOrEqual(32);
+  for (const title of [
+    categories.getByRole('heading'),
+    page.locator('#spot-articles'),
+    page.locator('#discovery-next'),
+    page.getByRole('heading', { name: 'Bezirk auf der Map' }),
+  ]) {
+    await expect(title).toHaveCSS('font-size', sectionSize);
+  }
+});
+
+test('restaurant article lifts the magazine corner and opens the issue from that corner', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/restaurant/bar-basta');
+  const link = page.getByRole('region', { name: 'Im Magazin' }).getByRole('link').first();
+  const cover = link.locator('[data-magazine-cover]');
+  const corner = link.locator('[data-page-curl]');
+  await cover.scrollIntoViewIfNeeded();
+  await expect(corner).toHaveCSS('animation-name', /liftCorner/);
+  await expect(corner).toHaveCSS('pointer-events', 'none');
+  const bounds = (await cover.boundingBox())!;
+  const fold = (await corner.boundingBox())!;
+  expect(fold.y).toBeCloseTo(bounds.y, 0);
+  expect(fold.x + fold.width).toBeCloseTo(bounds.x + bounds.width, 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(corner).toHaveCSS('animation-name', 'none');
+  expect(await corner.evaluate(el => el.getAnimations().length)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const href = await link.getAttribute('href');
+  const position = { x: bounds.width - 8, y: 8 };
+  if (isMobile) await cover.tap({ position });
+  else await cover.click({ position });
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await expect(page.locator('[data-page="news-article"] h1')).toBeVisible();
 });
 
 test('restaurant article pairs later photos on desktop with text between them on mobile', async ({ page, isMobile }) => {

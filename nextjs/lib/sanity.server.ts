@@ -28,6 +28,7 @@ import type {
   BezirkDoc,
   BezirkWithStats,
   RestaurantCard,
+  RestaurantRecommendation,
   RestaurantArticleCard,
 } from './types';
 import type { CoverData } from './magazineCover';
@@ -102,9 +103,7 @@ export interface MustEatPreview {
 }
 
 /**
- * Vier, nicht drei: das Raster ist auf Mobil zweispaltig und auf Desktop
- * vierspaltig — eine Dreiergruppe lässt in beiden Fällen eine Karte allein in
- * der letzten Zeile stehen. Gleiche Regel wie im Bezirks-Regal.
+ * Bis zu vier weitere Spots mit Must Eat im selben Bezirk.
  *
  * Bewusst KEIN Parameter: der Wert geht als GROQ-Variable in die Query und ist
  * damit Teil des Cache-Keys. Könnten Aufrufer ihn setzen, ergäben
@@ -116,15 +115,15 @@ const RESTAURANT_SIBLING_LIMIT = 4;
 interface RestaurantPageRow extends Restaurant {
   mustEats?: MustEatPreview[];
   articles?: RestaurantArticleCard[];
-  siblingsAfter?: RestaurantCard[];
-  siblingsWrap?: RestaurantCard[];
+  siblingsAfter?: RestaurantRecommendation[];
+  siblingsWrap?: RestaurantRecommendation[];
 }
 
 interface RestaurantPageData {
   restaurant: Restaurant;
   mustEats: MustEatPreview[];
   articles: RestaurantArticleCard[];
-  siblings: RestaurantCard[];
+  siblings: RestaurantRecommendation[];
 }
 
 /**

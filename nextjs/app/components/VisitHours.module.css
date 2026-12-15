@@ -59,15 +59,19 @@
 }
 .schedule dl {
   display: grid;
-  gap: 10px;
-  margin: 14px 0 0;
+  grid-template-columns: fit-content(45%) minmax(0, auto);
+  gap: 10px 24px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px auto 0;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .schedule dl > div {
-  display: flex;
-  justify-content: center;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
 }
 .schedule dd { margin: 0; }
 .schedule [aria-current] { color: var(--et-link); }

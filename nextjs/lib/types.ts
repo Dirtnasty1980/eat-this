@@ -243,6 +243,10 @@ export interface RestaurantCard {
   _updatedAt?: string;
 }
 
+export type RestaurantRecommendation = Pick<
+  RestaurantCard, '_id' | 'name' | 'slug' | 'cuisineType' | 'priceRange' | 'photo'
+> & { mustEatCount: number };
+
 export interface MapRestaurant {
   _id: string;
   _createdAt: string;

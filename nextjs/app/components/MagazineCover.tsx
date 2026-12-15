@@ -25,6 +25,7 @@ import sanityImageLoader from '@/lib/sanityImageLoader';
 import { optimizedImageSrc, optimizedImageSrcSet } from '@/lib/optimizedImage';
 import styles from './MagazineCover.module.css';
 import PreviewImage from './PreviewImage';
+import InViewArtwork from './InViewArtwork';
 
 const LOGO = BRAND_WORDMARK.src;
 /** Stufen des Logos aus Nexts Optimierer (alle in next.config.ts). */
@@ -62,6 +63,7 @@ interface Props {
   widths?: number[];
   /** The page's LCP image: load at once and ahead of the rest. */
   priority?: boolean;
+  pageCurl?: boolean;
 }
 
 const q = (n: number) => `${Math.round(n * 1000) / 1000}cqw`;
@@ -80,8 +82,7 @@ const size = (n: number) => ({ '--size': q(n) }) as CSSProperties;
  * reihum durch die zehn Foto-Looks.
  *
  * Das Logo liegt vorne, außer bei „Vor dem Logo“, wo genau das der Witz ist. Im
- * Heft bewegt sich nichts; Stapel, Neigung und Wurf legt die Seite außen herum:
- * Das Magazin ist animiert, nicht der Inhalt.
+ * Heft bleibt der Satz fest. Die rechte Ecke kann sich zum Blättern anheben.
  *
  * Alles in `cqw` der Titelseite, damit sie in jeder Größe gleich gesetzt ist.
  * Dasselbe Objekt auf der Startseite („Auf dem Teller"), im Magazin-Index und
@@ -98,6 +99,7 @@ export default function MagazineCover({
   sizes,
   widths = [480, 800, 1200],
   priority = false,
+  pageCurl = false,
 }: Props) {
   const PhotoImage = priority ? 'img' : PreviewImage;
   const look = coverLook(issue, cover);
@@ -701,11 +703,12 @@ export default function MagazineCover({
 
   // Der Look steht nur im Datenattribut, nicht als Klasse: Klassennamen
   // wie `band` gehören hier den Bauteilen.
+  const Cover = pageCurl ? InViewArtwork : 'span';
   const className = tone ? `${styles.cover} ${TONES[tone]}` : styles.cover;
 
   return (
     // `data-magazine-cover`: MagazineLink opens exactly this cover.
-    <span
+    <Cover
       className={className}
       data-magazine-cover=""
       data-cover-look={look}
@@ -714,6 +717,7 @@ export default function MagazineCover({
       {body}
       <span className={styles.sheen} aria-hidden="true" />
       <span className={`${styles.wear} ${issue && issue % 2 ? styles.wearB : ''}`} aria-hidden="true" />
-    </span>
+      {pageCurl && <span className={styles.curl} data-page-curl="" aria-hidden="true" />}
+    </Cover>
   );
 }

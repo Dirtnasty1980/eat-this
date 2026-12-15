@@ -6,9 +6,12 @@ for (const reduced of [false, true]) {
     await page.goto('/');
     const magazine = page.locator('[data-hub-magazine]');
     const cover = magazine.locator("ol > li[data-selected='true'] > a");
+    await cover.scrollIntoViewIfNeeded();
+    const corner = cover.locator('[data-page-curl]');
+    await expect(corner).toHaveCSS('animation-name', reduced ? 'none' : /liftCorner/);
     if (page.viewportSize()!.width < 768) {
       // Am Telefon ein Stapel: das oberste Heft zur Seite wischen.
-      await cover.scrollIntoViewIfNeeded();
+      await expect(magazine.locator('li[data-selected="false"] [data-page-curl]:visible')).toHaveCount(0);
       const first = await cover.getAttribute('href');
       const box = (await cover.boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
@@ -16,6 +19,7 @@ for (const reduced of [false, true]) {
       await page.mouse.move(box.x + box.width * 0.05, box.y + box.height / 2, { steps: 8 });
       await page.mouse.up();
       await expect(cover).not.toHaveAttribute('href', first!);
+      await expect(corner).toBeVisible();
       await expect(page).toHaveURL(/\/$/);
     }
     const href = await cover.getAttribute('href');

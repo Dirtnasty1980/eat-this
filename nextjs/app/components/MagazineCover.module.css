@@ -1,8 +1,7 @@
 /* Die Titelseite des Hefts (MagazineCover.tsx) in fünfzehn Looks nach
    Mode-Magazinen. Alles in `cqw` der Titelseite, damit sie am Telefon und am
    Desktop gleich gesetzt ist; wo was liegt und welcher Look, rechnet
-   lib/magazineCover.ts. Im Heft bewegt sich nichts — Stapel, Neigung und Wurf
-   legt die Seite außen herum. */
+   lib/magazineCover.ts. Stapel, Neigung und Wurf legt die Seite außen herum. */
 .cover {
   --ground: #fff;
   --type: var(--et-ink);
@@ -33,6 +32,58 @@
 .cover > * {
   position: absolute;
 }
+.curl {
+  display: var(--curl-display, block);
+  top: 0;
+  right: 0;
+  width: min(23cqw, 68px);
+  aspect-ratio: 46 / 52;
+  pointer-events: none;
+  transform-origin: top right;
+  transform: scale(.22);
+  filter: drop-shadow(-2px 3px 2px rgb(21 18 14 / 35%));
+}
+
+.curl::before,
+.curl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* Erste Seite und die im Licht gewölbte Rückseite des Umschlags. */
+.curl::before {
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  border-top-right-radius: 2px;
+  background: linear-gradient(to bottom left, #f8f6f1, #e4e0d8 28%, #938c80 49%);
+}
+
+.curl::after {
+  clip-path: polygon(0 0, 7% 9%, 12% 21%, 15% 36%, 14% 54%, 11% 74%,
+    12% 78%, 17% 79%, 44% 78%, 68% 80%, 85% 87%, 100% 100%, 80% 75%, 57% 49%, 30% 23%);
+  background: linear-gradient(to bottom left, #bbb6ad 42%, #fffefb 55%, #f5f2eb 65%, #b1aa9e 88%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .curl {
+    transition: transform 420ms cubic-bezier(.2, .65, .25, 1);
+  }
+
+  .cover[data-in-view] .curl {
+    animation: liftCorner 1.65s var(--curl-delay, 160ms) ease-in-out;
+  }
+
+  a:focus-visible .curl { transform: scale(1); }
+
+  @media (hover: hover) {
+    a:hover .curl { transform: scale(1); }
+  }
+}
+
+@keyframes liftCorner {
+  40%, 51% { transform: scale(.88, .81); }
+}
+
 /* Gelb und Rot der Marke, Ink. Auf Gelb und Rot steht die Schrift in Ink,
    auf Ink in Weiss. */
 .yellow {

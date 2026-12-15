@@ -1,11 +1,10 @@
 /* Antippbare Karten auf der Spot-Seite; den Abschnittsabstand setzt die Seite. */
 
 .sentence {
-  max-width: 46ch;
-  margin: 0 auto clamp(18px, 2vw, 26px);
-  font-family: var(--et-font-text);
-  font-size: 18px;
-  line-height: 1.4;
+  max-width: 38ch;
+  margin: 16px auto clamp(18px, 2vw, 26px);
+  font: 400 clamp(17px, 2vw, 20px) / 1.35 var(--et-font-body);
+  text-wrap: balance;
 }
 
 
@@ -33,7 +32,7 @@
 
 @media (min-width: 720px) {
   .grid { gap: 28px 24px; padding: 12px 0 14px; }
-  .grid > li { flex-basis: 220px; }
+  .grid > li { flex-basis: min(220px, calc((100% - 48px) / 3)); }
 }
 
 /* Wrapper carries the tilt + breathing-room. The card-back is shown in

@@ -37,6 +37,7 @@ export default function RestaurantArticlesSection({ articles, locale, classNames
             <MagazineLink key={a._id} href={`/news/${a.slug}`} className={styles.issue}>
               <span className={styles.cover}>
                 <MagazineCover
+                  pageCurl
                   title={title}
                   image={a.imageUrl}
                   issue={a.issue}
