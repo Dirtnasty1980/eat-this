@@ -6,7 +6,7 @@ import StarterPack3D from './StarterPack3D';
 import styles from './StarterPackSignup.module.css';
 
 /**
- * Die Starter-Pack-Anmeldung am Ende der Startseite nutzt dasselbe Formular
+ * Die Starter-Pack-Anmeldung auf der Startseite nutzt dasselbe Formular
  * wie das Anmelde-Modal (LoginBoard).
  *
  * Nach der Anmeldung versteckt `data-guest-only` diese Tafel (globals.css); der

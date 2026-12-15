@@ -1,5 +1,8 @@
 .section:global(.hv-wrap) { max-width: none; padding: 64px var(--home-gutter); color: var(--et-fg); background: var(--et-ground); border-bottom: 0; }
 .board { display: grid; grid-template-columns: .8fr 1.5fr; gap: 64px; max-width: 1400px; margin: auto; }
+.intro { min-width: 0; }
+.intro :global(.hv-head) { margin-bottom: clamp(28px, 3vw, 44px); }
+.photo { display: block; width: 100%; height: auto; }
 .board :global(.hv-title) { max-width: 6ch; margin: 0; }
 .item { border-top: 0; padding-block: 4px; }
 .question { position: relative; display: block; padding: 21px 36px 21px 0; cursor: pointer; list-style: none; font-size: 18px; font-weight: 700; line-height: 1.25; -webkit-tap-highlight-color: transparent; transition: color 160ms ease; }
@@ -12,7 +15,7 @@
 .question:focus-visible { outline: 0; background: var(--et-subtle); box-shadow: -4px 0 0 var(--et-fg); }
 @media (hover: hover) { .question:hover { color: var(--et-link); } }
 .answer { margin: 0; padding: 0 32px 24px 0; font-size: 16px; line-height: 1.5; }
-@media(max-width:767.98px) { .section:global(.hv-wrap) { padding-block: 48px; } .board { grid-template-columns: 1fr; gap: 32px; } .board :global(.hv-title) { max-width: none; } .question { font-size: 16px; } .answer { font-size: 15px; } }
+@media(max-width:767.98px) { .section:global(.hv-wrap) { padding-block: 48px; } .board { grid-template-columns: 1fr; gap: 12px; } .board :global(.hv-title) { max-width: none; } .question { font-size: 16px; } .answer { font-size: 15px; } }
 /* Native details keeps its keyboard semantics and SSR content. Only the
    content height animates; no clipping mask flashes over the answer. */
 .item { interpolate-size: allow-keywords; }

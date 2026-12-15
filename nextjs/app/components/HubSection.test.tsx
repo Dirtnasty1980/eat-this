@@ -6,12 +6,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { HomeData } from '@/lib/home/getHomeData';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 
-vi.mock('./HomeDistricts', () => ({ default: () => '<div data-testid="districts"></div>' }));
-vi.mock('./HubMustEatsTeaser', () => ({ default: () => '<div data-testid="musteats"></div>' }));
-vi.mock('./HubFragRemy', () => ({
-  default: () => <div data-testid="remy" />,
-}));
-vi.mock('./HubFaq', () => ({ default: () => <div data-testid="faq" /> }));
+vi.mock('./HomeDistricts', () => ({ default: () => <section data-hub-districts="" /> }));
+vi.mock('./HubMustEatsTeaser', () => ({ default: () => <section data-hub-musteats="" /> }));
+vi.mock('./HubFragRemy', () => ({ default: () => <section data-hub-fragremy="" /> }));
+vi.mock('./HubFaq', () => ({ default: () => <section data-hub-faq="" /> }));
 vi.mock('./SiteFooter', () => ({ default: () => '<footer data-testid="footer"></footer>' }));
 vi.mock('./HubHashScroll', () => ({ default: () => null }));
 /* Das Starter-Pack-Formular bietet auch Google an und liest dafür den
@@ -92,25 +90,17 @@ describe('HubSection home', () => {
     expect(hero).not.toContain('Deine Map wartet');
   });
 
-  it('carries exactly one signup after the FAQ', () => {
-    const html = renderHome();
-    // Only one: a second copy lower down would read as repetition once it
-    // carries the pack and panel.
-    expect(html.match(/data-hub-starter/g)).toHaveLength(1);
-    expect(html.indexOf('data-hub-starter')).toBeGreaterThan(html.indexOf('data-testid="faq"'));
-  });
-
-  it('orders the map, Must Eats, magazine, districts, Remy, FAQ and signup', () => {
-    const html = renderHome();
-    expect(html.indexOf('data-hub-hero')).toBeLessThan(html.indexOf('data-hub-map-intro'));
-    expect(html.indexOf('data-hub-map-intro')).toBeLessThan(html.indexOf('musteats'));
-    expect(html.indexOf('musteats')).toBeLessThan(html.indexOf('data-hub-magazine'));
-    expect(html.indexOf('data-hub-magazine')).toBeLessThan(html.indexOf('districts'));
-    expect(html.indexOf('musteats')).toBeLessThan(html.indexOf('data-hub-starter'));
-    expect(html.indexOf('musteats')).toBeLessThan(html.indexOf('data-testid="remy"'));
-    expect(html.indexOf('data-testid="remy"')).toBeLessThan(html.indexOf('data-testid="faq"'));
-    expect(html.indexOf('data-testid="faq"')).toBeLessThan(html.indexOf('data-hub-starter'));
-
+  it.each(['de', 'en'] as const)('renders each home section once in order (%s)', (locale) => {
+    expect(renderHome(locale).match(/data-hub-[a-z-]+/g)).toEqual([
+      'data-hub-hero',
+      'data-hub-map-intro',
+      'data-hub-musteats',
+      'data-hub-magazine',
+      'data-hub-fragremy',
+      'data-hub-districts',
+      'data-hub-starter',
+      'data-hub-faq',
+    ]);
   });
 
   it('sells no packs on the home page', () => {
