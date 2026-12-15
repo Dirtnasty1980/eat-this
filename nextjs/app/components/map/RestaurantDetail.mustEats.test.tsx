@@ -94,7 +94,7 @@ describe('RestaurantDetail must-eat cards within reach', () => {
     ).toBe(false);
   });
 
-  it('stays still from afar and without a fix', () => {
+  it('does not signal reveal readiness from afar or without a fix', () => {
     renderAt({ lat: 52.53, lng: 13.405 }); // gut 1 km nördlich
     expect(screen.getByRole('button', { name: 'map.hiddenMustEatAria' })).toBeTruthy();
     cleanup();
