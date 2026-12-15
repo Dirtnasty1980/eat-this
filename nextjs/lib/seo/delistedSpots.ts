@@ -253,7 +253,6 @@ export const DELISTED_RESTAURANT_REDIRECTS: Readonly<Record<string, string>> = {
   'pavillon-am-ufer': '/bezirk/kreuzberg',
   'pearlossol-kaviarbar': '/bezirk/schoeneberg',
   'peking-ente-berlin': '/bezirk/mitte',
-  'peter-schlemihl': '/bezirk/kreuzberg',
   'piazza-bra': '/kategorie/lunch',
   'ponte-2-0-ristorante-italiano': '/bezirk/schoeneberg',
   'prater-gaststaette': '/bezirk/prenzlauer-berg',
