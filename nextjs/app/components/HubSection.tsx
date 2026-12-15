@@ -51,14 +51,14 @@ export default function HubSection({ initialData, initialMapData, locale }: Prop
       <HomeMapDataProvider initialMapData={initialMapData}>
         <HubMustEatsTeaser />
         <MagazineGrid articles={initialData.magazine} locale={locale} />
+        <HubFragRemy />
         <HomeDistricts locale={locale} />
       </HomeMapDataProvider>
-      <HubFragRemy />
-      <HubFaq locale={locale} />
       <div className={styles.paperEnd}>
         <PaperPhoto mirrored />
         <StarterPackSignup />
       </div>
+      <HubFaq locale={locale} />
       <SiteFooter />
     </main>
   );

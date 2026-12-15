@@ -17,12 +17,12 @@ export const HOME_SECTIONS = [
   { key: 'nav', label: 'Kopfleiste', selector: '#navbar' },
   { key: 'hero', label: 'Einstieg', selector: '[data-hub-hero]' },
   { key: 'map', label: 'Map', selector: '[data-hub-map-intro]' },
-  { key: 'magazine', label: 'Magazin', selector: '[data-hub-magazine]' },
   { key: 'musteats', label: 'Must Eats', selector: '[data-hub-musteats]' },
-  { key: 'districts', label: 'Bezirke', selector: '[data-hub-districts]' },
+  { key: 'magazine', label: 'Magazin', selector: '[data-hub-magazine]' },
   { key: 'remy', label: 'Frag Remy', selector: '[data-hub-fragremy]' },
-  { key: 'faq', label: 'FAQ', selector: '[data-hub-faq]' },
+  { key: 'districts', label: 'Bezirke', selector: '[data-hub-districts]' },
   { key: 'starter', label: 'Starter Pack', selector: '[data-hub-starter]' },
+  { key: 'faq', label: 'FAQ', selector: '[data-hub-faq]' },
   { key: 'footer', label: 'Footer', selector: '[data-hub] [data-site-footer]' },
 ] as const;
 
