@@ -19,7 +19,9 @@ export function openingPosition({ lng, lat }: { lng: number; lat: number }) {
   return { x: (x - OVERVIEW_GRID.x) / OVERVIEW_GRID.columns * 100, y: (y - OVERVIEW_GRID.y) / OVERVIEW_GRID.rows * 100 };
 }
 
-export const COMPACT_OPENING_MEDIA = '(max-width: 430px) and (max-height: 900px)';
+// The preload scanner can see the full screen height before browser bars settle.
+// Choose the same crop in the header, picture, CSS and Leaflet by width alone.
+export const COMPACT_OPENING_MEDIA = '(max-width: 430px)';
 
 export function centralOpening(center: { x: number; y: number }) {
   const size = OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize;

@@ -1,5 +1,40 @@
 import { expect, test } from './test';
 
+test('keeps the preview anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Only the phone reserves the full screen height.');
+  await page.setViewportSize({ width: 360, height: 916 });
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/**', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  const previews: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/basemap/overview/light/opening')) previews.push(path);
+  });
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    const image = page.locator('[data-opening-plane] picture img');
+    await expect(image).toBeVisible();
+    // Both the full screen and the visible viewport must select the same crop.
+    await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).currentSrc)).toContain('opening-compact.webp');
+    await page.setViewportSize({ width: 360, height: 740 });
+    // Model useMapViewportVars reserving the screen height before Leaflet starts.
+    const delta = await image.evaluate(el => {
+      const top = el.getBoundingClientRect().top;
+      document.documentElement.style.setProperty('--map-canvas-height', '916px');
+      return el.getBoundingClientRect().top - top;
+    });
+    await expect(page.locator('[data-map-canvas]')).toHaveCSS('height', '916px');
+    expect(Math.abs(delta)).toBeLessThan(1);
+    expect(previews).toEqual(['/basemap/overview/light/opening-compact.webp']);
+  } finally {
+    held.resolve();
+  }
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+});
+
 test('shows the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Only the compact phone view shows the sharp centre before Leaflet.');
   await page.setViewportSize({ width: 390, height: 844 });
