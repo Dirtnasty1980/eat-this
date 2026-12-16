@@ -113,7 +113,7 @@ function Photo({
       alt=""
       loading={eager ? 'eager' : 'lazy'}
       fetchPriority={eager ? 'high' : 'low'}
-      decoding="async"
+      decoding={eager ? 'auto' : 'async'}
     />
   );
   if (!phone) return image;
