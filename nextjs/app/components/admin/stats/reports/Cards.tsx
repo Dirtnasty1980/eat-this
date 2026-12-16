@@ -1,6 +1,6 @@
 import type { StatsSummary } from '@/lib/admin/stats.server';
 import { BarRows, Card, Kpi, LineChart, Tile } from '../charts';
-import { NUMBER, percent } from '../format';
+import { NUMBER, decimal, percent } from '../format';
 import styles from '../../StatsDashboard.module.css';
 
 /**
@@ -49,14 +49,13 @@ export default function Cards({ data }: { data: StatsSummary }) {
       <Card
         title="Konten und Karten je Tag"
         span={2}
-        sub="Neue Konten, eingelöste Starter Packs und vor Ort aufgedeckte Karten — aus Firestore, je Kalendertag."
+        sub="Neue Konten, zugeteilte Starter Packs und erste Aufdeckungen je Konto und Karte. Bei älteren Einträgen gilt das gespeicherte Aufdeckungsdatum."
       >
-        {/* Zwei Reihen auf einer Skala: beides einstellige Tageszahlen, das
-            passt. Umsatz oder Aufrufe gehören hier NICHT dazu (siehe LineChart). */}
         <LineChart
           days={days}
           series={[
             { label: 'Neue Konten', values: accounts.byDay.map((d) => d.newAccounts) },
+            { label: 'Starter Packs', values: accounts.byDay.map((d) => d.starterPacks) },
             { label: 'Vor Ort aufgedeckt', values: accounts.byDay.map((d) => d.reveals) },
           ]}
           openIndex={openIndex >= 0 ? openIndex : null}
@@ -129,7 +128,7 @@ export default function Cards({ data }: { data: StatsSummary }) {
                       <td className={styles.cellNum}>{NUMBER.format(c.cards)}</td>
                       <td className={styles.cellNum}>{NUMBER.format(c.spots)}</td>
                       <td className={styles.cellNum}>
-                        {c.spots > 0 ? percent(c.cards / c.spots, 0) : '—'}
+                        {c.spots > 0 ? decimal(c.cards / c.spots) : '—'}
                       </td>
                       <td className={styles.cellNum}>
                         {c.packId === null ? (

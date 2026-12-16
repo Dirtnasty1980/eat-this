@@ -12,8 +12,8 @@ export function percent(value: number, digits = 1): string {
   return `${(value * 100).toFixed(digits).replace('.', ',')} %`;
 }
 
-export function euro(cents: number): string {
-  return EURO.format(cents / 100);
+export function euro(cents: number | null): string {
+  return cents === null ? 'Unbekannt' : EURO.format(cents / 100);
 }
 
 /** Position mit einer Stelle, „—" ohne Daten. */
@@ -77,7 +77,8 @@ const EVENT_LABELS: Record<string, string> = {
   login_view_pack: 'Anmeldeformular: Starter Pack',
   login_view_card: 'Anmeldeformular: verdeckte Karte',
   login_view_heart: 'Anmeldeformular: Herz auf Spot',
-  login_start: 'Anmeldung begonnen',
+  login_start: 'Anmeldeaktionen inkl. Banner',
+  login_methods: 'Google oder E-Mail gestartet',
   login_start_google: 'Anmeldung: Google',
   login_start_email_link: 'Anmeldung: Magic Link',
   login_start_home_covered_card: 'Historisch: Anmeldung von Startseiten-Karte',
@@ -92,10 +93,10 @@ const EVENT_LABELS: Record<string, string> = {
   pack_visits: 'Pack-Übersicht und Pack-Seiten',
   // GA-Ecommerce-Name: feuert je Pack-Angebot, sobald es im Bild ist.
   view_item: 'Pack-Angebot gesehen',
-  begin_checkout: 'Kauf begonnen',
+  begin_checkout: 'Checkout angeklickt',
   checkout_already_owned: 'Kauf: schon im Besitz',
   checkout_error: 'Kauf: Fehler',
-  purchase: 'Gekauft',
+  purchase: 'Kaufereignis im Browser',
   share: 'Geteilt',
   // Die Spot-Paywall fiel am 06.09.2026 — diese Ereignisse feuert kein Code
   // mehr, aber die Tage davor tragen sie noch. Beschriftet, nicht verschwiegen.

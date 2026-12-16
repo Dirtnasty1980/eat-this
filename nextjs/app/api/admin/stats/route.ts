@@ -137,6 +137,9 @@ async function loadAccounts(
 
   for (const { account } of owned(favorites.docs)) account.favorites += 1;
 
+  // Die Versuche behalten auch nach Zahlung den Status „open“. Nur eine
+  // Freischaltung für dasselbe Konto, Pack und dieselbe Sitzung belegt den Kauf.
+  const receipts = new Map<AccountRecord, Map<string, string>>();
   const purchases: PurchaseRecord[] = owned(entitlements.docs).map(({ doc, account }) => {
     const data = doc.data() as {
       purchasedAt?: Timestamp;
@@ -149,19 +152,31 @@ async function loadAccounts(
     const source = data.stripeSessionId ? 'stripe' : (data.source ?? 'manual');
     const starter = data.type === 'starter';
     if (starter) account.starterPack = true;
-    else if (source === 'stripe') account.purchases += 1;
+    else if (source === 'stripe') {
+      account.purchases += 1;
+      if (typeof data.stripeSessionId === 'string' && data.stripeSessionId) {
+        const packs = receipts.get(account) ?? new Map<string, string>();
+        packs.set(doc.id, data.stripeSessionId);
+        receipts.set(account, packs);
+      }
+    }
     return { day: dayOf(data.purchasedAt) ?? '', source, starter, packId: doc.id };
   });
 
-  const checkouts: CheckoutRecord[] = owned(attempts.docs).map(({ doc }) => {
-    const data = doc.data() as { createdAt?: Timestamp; status?: string };
-    return { day: dayOf(data.createdAt) ?? '', status: data.status ?? 'open', packId: doc.id };
+  const checkouts: CheckoutRecord[] = owned(attempts.docs).map(({ doc, account }) => {
+    const data = doc.data() as { createdAt?: Timestamp; sessionId?: string };
+    const matched = data.sessionId && receipts.get(account)?.get(doc.id) === data.sessionId;
+    return {
+      day: dayOf(data.createdAt) ?? '',
+      status: matched ? 'completed' : 'open',
+      packId: doc.id,
+    };
   });
 
   const reveals: RevealRecord[] = owned(unlocked.docs).map(({ doc, account }) => {
-    const data = doc.data() as { unlockedAt?: Timestamp };
+    const data = doc.data() as { firstUnlockedAt?: Timestamp; unlockedAt?: Timestamp };
     account.reveals += 1;
-    return { day: dayOf(data.unlockedAt) ?? '' };
+    return { day: dayOf(data.firstUnlockedAt ?? data.unlockedAt) ?? '' };
   });
 
   const referrals: ReferralRecord[] = owned(bonuses.docs).map(({ doc, account }) => {
@@ -231,13 +246,22 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   if (params.get('only') === 'orders') {
     const [guest, withdrawals, unsent] = await Promise.all([
-      db.collectionGroup('packs').count().get(),
+      // Auch Altbestände unter users/*/packs haben diesen Sammlungsnamen.
+      // Für die Zuordnung reicht der Pfad, es werden keine Felder gelesen.
+      db.collectionGroup('packs').select().get(),
       db.collection('_withdrawals').where('state', '==', 'open').count().get(),
       db.collection('_withdrawals').where('mailed', '==', false).count().get(),
     ]);
-    return NextResponse.json({
-      pendingGuest: guest.data().count, open: withdrawals.data().count, unsent: unsent.data().count,
-    }, { headers: NO_STORE });
+    return NextResponse.json(
+      {
+        pendingGuest: guest.docs.filter((doc) =>
+          /^_pendingGuestPacks\/[^/]+\/packs\/[^/]+$/.test(doc.ref.path)
+        ).length,
+        open: withdrawals.data().count,
+        unsent: unsent.data().count,
+      },
+      { headers: NO_STORE }
+    );
   }
   // Nur die Live-Zahl — das Brett fragt sie jede Minute nach, ohne das ganze
   // Fenster neu zu rechnen.
@@ -309,7 +333,7 @@ export async function GET(request: Request) {
       .where(FieldPath.documentId(), '>=', sinceDay(range.days * 2, range.end))
       .where(FieldPath.documentId(), '<=', range.end)
       .get(),
-    loadAccounts(getAdminAuth(), db, range, today),
+    loadAccounts(getAdminAuth(), db, range, today).catch(() => null),
     loadSearch(range),
     loadDeck(),
     loadLive(db),

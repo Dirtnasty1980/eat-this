@@ -21,15 +21,15 @@ export default function Days({ data }: { data: StatsSummary }) {
 
   return (
     <>
-      {!today && !latest && <p className={styles.notice}>Keine Tage im Zeitraum.</p>}
+      {!today && !latest && <p className={styles.notice}>Keine Besuchsmessung im Zeitraum.</p>}
       <div className={styles.dayCols}>
         {today && <DayColumn day={today} open />}
         {latest && <DayColumn day={latest} open={false} />}
       </div>
-      {!today && data.range.includesToday === false && (
+      {latest && !today && data.range.includesToday === false && (
         <p className={styles.notice}>
           Der Zeitraum endet am {longDay(data.range.end)} — „heute“ liegt außerhalb. Gezeigt wird
-          der letzte Tag des Zeitraums.
+          der jüngste gemessene Tag im Zeitraum.
         </p>
       )}
       {latestIsNotYesterday && data.range.includesToday && latest && (
@@ -98,16 +98,12 @@ function DayColumn({ day, open }: { day: DaySummary; open: boolean }) {
           {day.visitors > 0 && `, ${decimal(day.pageviews / day.visitors)} je Besucher`}.
         </p>
         <div className={styles.changes}>
-          {day.vsPrevDay && <Change delta={day.vsPrevDay.visitors} label="zum Vortag" />}
-          {day.vsSameWeekday && (
+          {!open && day.vsPrevDay && <Change delta={day.vsPrevDay.visitors} label="zum Vortag" />}
+          {!open && day.vsSameWeekday && (
             <Change delta={day.vsSameWeekday.visitors} label="zum selben Wochentag" />
           )}
         </div>
-        {open && (
-          <p className={styles.note}>
-            Ein laufender Tag gegen ganze Tage — die Pfeile werden im Lauf des Tages ehrlicher.
-          </p>
-        )}
+        {open && <p className={styles.note}>Vergleiche stehen nach Tagesende zur Verfügung.</p>}
       </div>
 
       <div>

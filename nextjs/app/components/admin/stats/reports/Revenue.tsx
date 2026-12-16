@@ -16,22 +16,25 @@ export default function Revenue({ data }: { data: StatsSummary }) {
   const checkoutRate = data.funnel.rates.find((r) => r.key === 'checkout_purchase');
   const visitRate = data.funnel.rates.find((r) => r.key === 'visit_purchase');
   const perPurchase =
-    accounts.purchases.total > 0 ? accounts.revenue.totalCents / accounts.purchases.total : 0;
+    accounts.purchases.total > 0 && accounts.revenue.totalCents !== null
+      ? accounts.revenue.totalCents / accounts.purchases.total
+      : null;
+  const values = accounts.byDay.map((d) => d.revenueCents);
   const days = accounts.byDay.map((d) => d.day);
   const openIndex = data.today ? days.indexOf(data.today.day) : -1;
 
   return (
     <>
       <p className={styles.notice}>
-        Käufe sind gespeicherte Freischaltungen mit Stripe-Beleg. Geldbeträge sind zum aktuellen
-        Katalogpreis berechnet; Rabatte, Preisänderungen und Erstattungen sind darin nicht
-        berücksichtigt.
+        Käufe zählen aktuell zugeordnete Stripe-Freischaltungen. Offene Gastkäufe und entfernte
+        Freischaltungen fehlen. Der heutige Listenpreis berücksichtigt keine Rabatte oder früheren
+        Preise. Browser-Ereignisse zählen separat und können sich wiederholen.
       </p>
       <div className={styles.kpis}>
         <Kpi
           label="Katalogwert im Zeitraum"
           value={euro(accounts.revenue.inWindowCents)}
-          spark={accounts.byDay.map((d) => d.revenueCents)}
+          spark={values.every((v) => v !== null) ? values : undefined}
         />
         <Kpi
           label="Katalogwert insgesamt"
@@ -51,7 +54,7 @@ export default function Revenue({ data }: { data: StatsSummary }) {
         />
         <Kpi label="Ø Katalogwert je Kauf" value={euro(perPurchase)} hint="Seit Bestehen" />
         <Kpi
-          label="Käufe je 100 Tagesbesucher"
+          label="Kaufereignisse je 100 Tagesbesucher"
           value={
             visitRate?.rate === null || visitRate === undefined
               ? '—'
@@ -60,7 +63,7 @@ export default function Revenue({ data }: { data: StatsSummary }) {
           hint="Ereignisse im Zeitraum"
         />
         <Kpi
-          label="Käufe je 100 Checkout-Starts"
+          label="Kaufereignisse je 100 Checkout-Klicks"
           value={
             checkoutRate?.rate === null || checkoutRate === undefined
               ? '—'
@@ -75,12 +78,16 @@ export default function Revenue({ data }: { data: StatsSummary }) {
         span={2}
         sub="Aus den Entitlements mit Stripe-Sitzung, bewertet zum Katalogpreis."
       >
-        {accounts.revenue.inWindowCents === 0 ? (
+        {accounts.purchases.inWindow === 0 ? (
           <p className={styles.empty}>Kein Kauf im Zeitraum.</p>
+        ) : accounts.revenue.inWindowCents === null ? (
+          <p className={styles.empty}>
+            Mindestens ein Katalogpreis fehlt. Der Gesamtwert ist unbekannt.
+          </p>
         ) : (
           <LineChart
             days={days}
-            series={[{ label: 'Katalogwert', values: accounts.byDay.map((d) => d.revenueCents) }]}
+            series={[{ label: 'Katalogwert', values }]}
             openIndex={openIndex >= 0 ? openIndex : null}
             format={(v) => euro(v)}
           />
@@ -121,13 +128,13 @@ export default function Revenue({ data }: { data: StatsSummary }) {
 
       <Card
         title="Gespeicherte Checkout-Versuche"
-        sub="Je Konto und Pack bleibt nur der letzte Versuch gespeichert. Angezeigt werden Datensätze mit Anlagedatum im Zeitraum; frühere Versuche können überschrieben sein. Gast-Checkouts fehlen hier."
+        sub="Je Konto und Pack bleibt nur der letzte Versuch gespeichert. Angezeigt werden Datensätze mit Anlagedatum im Zeitraum; frühere Versuche können überschrieben sein. Ein passender Beleg verbindet Konto, Pack und Stripe-Sitzung. Ein fehlender Beleg beweist keinen Abbruch. Gast-Checkouts fehlen hier."
       >
         <BarRows
           rows={[
             { key: 'all', label: 'gespeichert', count: accounts.checkouts.inWindow },
-            { key: 'completed', label: 'abgeschlossen', count: accounts.checkouts.completed },
-            { key: 'open', label: 'ohne gemeldeten Abschluss', count: accounts.checkouts.open },
+            { key: 'completed', label: 'mit passendem Beleg', count: accounts.checkouts.completed },
+            { key: 'open', label: 'ohne passenden Beleg', count: accounts.checkouts.open },
           ]}
           empty="Keine gespeicherten Versuche im Zeitraum."
         />

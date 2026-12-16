@@ -86,7 +86,11 @@ export default function FunnelReport({ data }: { data: StatsSummary }) {
         span={3}
         sub="Welche Ereignisse gegenüber der gleich langen Periode davor am stärksten zu- oder abgenommen haben."
       >
-        <MoverList rows={data.movers.events} head="Ereignis" label={labelFor} />
+        {data.period ? (
+          <MoverList rows={data.movers.events} head="Ereignis" label={labelFor} />
+        ) : (
+          <p>Kein vollständiger Vergleich verfügbar.</p>
+        )}
       </Card>
     </>
   );

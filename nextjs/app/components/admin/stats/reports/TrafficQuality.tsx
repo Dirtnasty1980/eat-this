@@ -4,21 +4,9 @@ import { NUMBER, longDay } from '../format';
 import styles from '../../StatsDashboard.module.css';
 
 /** Quellen bleiben getrennt: Keine Differenz wird als Botzahl ausgegeben. */
-export default function TrafficQuality({
-  data,
-  compact = false,
-}: {
-  data: StatsSummary;
-  compact?: boolean;
-}) {
+export default function TrafficQuality({ data }: { data: StatsSummary }) {
+  const missing = new Set(data.measurement.filter((day) => !day.recorded).map((day) => day.day));
   const search = data.search?.ok ? data.search.data : null;
-  if (compact)
-    return (
-      <p className={styles.notice}>
-        Datenbasis: Tagesbesucher sind geschätzte Browser, keine verifizierten Menschen. Botanteil
-        unbekannt. Quellenvergleich unter „Messung“.
-      </p>
-    );
   return (
     <Card
       title="Wie belastbar sind die Besucherzahlen?"
@@ -65,8 +53,12 @@ export default function TrafficQuality({
                       {longDay(day.day)}
                       {day.day === data.range.today ? ' · läuft noch' : ''}
                     </th>
-                    <td className={styles.cellNum}>{NUMBER.format(day.visitors)}</td>
-                    <td className={styles.cellNum}>{NUMBER.format(day.pageviews)}</td>
+                    <td className={styles.cellNum}>
+                      {missing.has(day.day) ? '—' : NUMBER.format(day.visitors)}
+                    </td>
+                    <td className={styles.cellNum}>
+                      {missing.has(day.day) ? '—' : NUMBER.format(day.pageviews)}
+                    </td>
                     <td className={styles.cellNum}>
                       {searchDay ? NUMBER.format(searchDay.clicks) : '—'}
                     </td>

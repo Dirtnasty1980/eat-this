@@ -664,7 +664,7 @@ describe('summarizeAccounts', () => {
   it('kennt den Preis jedes Packs — und null für Unbekanntes', () => {
     expect(packPriceCents('category-pizza')).toBe(299);
     expect(packPriceCents('all-berlin')).toBe(999);
-    expect(packPriceCents('starter')).toBe(0);
+    expect(packPriceCents('nicht-mehr-im-katalog')).toBeNull();
   });
 });
 
@@ -682,8 +682,13 @@ describe('summarizeDeck', () => {
 
   it('füllt fehlende Vorschauen mit höchstens einer Karte je Spot auf', () => {
     const restaurant = { _id: 'r1' };
-    const mustEats = [{ _id: 'm1', restaurant }, { _id: 'm2', restaurant }];
-    expect(summarizeDeck({ restaurants: [restaurant], mustEats, categories: [] }).publicCards).toBe(1);
+    const mustEats = [
+      { _id: 'm1', restaurant },
+      { _id: 'm2', restaurant },
+    ];
+    expect(summarizeDeck({ restaurants: [restaurant], mustEats, categories: [] }).publicCards).toBe(
+      1
+    );
   });
 
   it('zählt Karten je Kategorie und weiß, welches Pack käuflich ist', () => {
@@ -745,7 +750,7 @@ describe('summarizeDeck', () => {
 });
 
 describe('abgeschlossene Kalenderfenster', () => {
-  it('hält Nulltage und Wochentage im Vergleich an derselben Position', () => {
+  it('behält Kalenderpositionen bei, ohne fehlende Tage als gemessene Nullen zu vergleichen', () => {
     const result = summarize(
       [{ day: '2026-10-28', visitors: 70 }],
       [{ day: '2026-10-21', visitors: 35 }],
@@ -753,9 +758,9 @@ describe('abgeschlossene Kalenderfenster', () => {
     );
     expect(result.days).toHaveLength(7);
     expect(result.previousDays).toHaveLength(7);
-    expect(result.latest.day?.day).toBe('2026-10-29');
-    expect(result.latest.day?.visitors).toBe(0);
-    expect(result.period?.visitors).toEqual({ now: 10, before: 5, change: 1 });
+    expect(result.latest.day?.day).toBe('2026-10-28');
+    expect(result.latest.vsPrevDay).toBeNull();
+    expect(result.period).toBeNull();
   });
   it('berücksichtigt Käufe direkt von der Pack-Übersicht', () => {
     const funnel = buildFunnel(
@@ -805,4 +810,14 @@ it('trennt Heute bewusst von abgeschlossenen Standardzeiträumen', () => {
     end: '2026-11-02',
     days: 1,
   });
+});
+
+it('unterdrückt Bewegungen am laufenden Tag und vergleicht gemessene Nullen', () => {
+  const day = { day: '2026-12-15', visitors: 0, pageviews: 0 };
+  const previous = { day: '2026-12-14', visitors: 10, pageviews: 15, events: { login: 2 } };
+  const range = { start: day.day, end: day.day };
+  expect(summarize([day], [previous], { today: day.day, range }).movers.events).toEqual([]);
+  const closed = summarize([day], [previous], { today: '2026-12-16', range });
+  expect(closed.period?.visitors.change).toBe(-1);
+  expect(closed.movers.events).toEqual([{ key: 'login', before: 2, now: 0, diff: -2 }]);
 });
