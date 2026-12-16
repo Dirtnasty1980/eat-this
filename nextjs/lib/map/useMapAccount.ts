@@ -20,7 +20,7 @@ export function useMapAccount(initialMapData?: InitialMapData) {
 
   const data = useMapData({ uid, authLoading, firebaseUid, initialMapData });
   const { unlockedIds: storedUnlockedIds, unlock } = useUnlockedMustEats(authLoading ? null : uid);
-  const { favoriteIds, toggle: toggleFavorite } = useFavorites(uid);
+  const { favoriteIds, loading: favoritesLoading, toggle: toggleFavorite } = useFavorites(uid);
   const userTier = useUserTier(uid, {
     fullCatalog: data.fullCatalog,
     dataUid: data.dataUid,
@@ -69,6 +69,7 @@ export function useMapAccount(initialMapData?: InitialMapData) {
     refetch: data.refetch,
     unlockedIds,
     favoriteIds,
+    favoritesLoading: authLoading || favoritesLoading,
     toggleFavorite,
     userTier,
     reveal,

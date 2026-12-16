@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import SiteImage from '../SiteImage';
 import styles from './Profile.module.css';
 
 export const PROFILE_TABS = ['deck', 'spots', 'packs', 'account'] as const;
@@ -9,12 +10,11 @@ export type ProfileTab = (typeof PROFILE_TABS)[number];
 export default function ProfileNavigation({
   tab,
   onChange,
-  counts = {},
+  avatar,
 }: {
   tab: ProfileTab;
   onChange: (tab: ProfileTab) => void;
-  /** Was hinter einem Reiter liegt, wenn es etwas zu zählen gibt. */
-  counts?: Partial<Record<ProfileTab, number>>;
+  avatar: number;
 }) {
   const t = useTranslations('profile');
   return (
@@ -43,12 +43,34 @@ export default function ProfileNavigation({
             document.getElementById(`profile-tab-${PROFILE_TABS[next]}`)?.focus();
           }}
         >
-          <span className={styles.tabInner}>
-            <span>{t(`tab_${id}`)}</span>
-            {(counts[id] ?? 0) > 0 && <span className={styles.tabCount}>{counts[id]}</span>}
+          <span className={styles.tabArt} aria-hidden="true">
+            <TabArt id={id} avatar={avatar} />
           </span>
+          <span className={styles.tabInner}>{t(`tab_${id}`)}</span>
         </button>
       ))}
     </div>
+  );
+}
+
+function TabArt({ id, avatar }: { id: ProfileTab; avatar: number }) {
+  if (id === 'spots') return <span className={styles.heart} />;
+  if (id === 'account')
+    return (
+      <span className={styles.face} data-avatar={avatar}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img width={128} height={128} src={`/pics/avatar/${avatar}.webp?v=4`} alt="" />
+      </span>
+    );
+  const deck = id === 'deck';
+  const images = deck
+    ? ['012', '008', '011'].map((no) => '/pics/home/must-eat-' + no + '.webp?v=20261103')
+    : ['/pics/booster/booster_coffee.webp', '/pics/booster/booster_pizza.webp'];
+  return (
+    <span className={deck ? styles.cards : styles.boosters}>
+      {images.map((src) => (
+        <SiteImage key={src} src={src} width={22} height={31} sizes="22px" alt="" />
+      ))}
+    </span>
   );
 }

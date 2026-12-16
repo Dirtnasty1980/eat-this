@@ -73,46 +73,11 @@ describeRules('firestore.rules', () => {
     await assertSucceeds(updateDoc(favoriteRef, {note: 'x'.repeat(180)}));
     await assertFails(updateDoc(favoriteRef, {note: 'x'.repeat(181)}));
     await assertFails(updateDoc(favoriteRef, {note: 42}));
+    await assertFails(updateDoc(favoriteRef, {extra: true}));
     await assertFails(updateDoc(favoriteRef, {name: 'Manipulated', note: 'Nope'}));
 
     const snapshot = await getDoc(favoriteRef);
     expect(snapshot.data()?.name).toBe('Restaurant');
-  });
-
-  /* „war da" / „will hin" — die zweite eigene Anmerkung neben der Notiz.
-     Alles andere am Dokument bleibt server-eigen. */
-  it('allows the owner to flip the visited flag, and nothing else', async () => {
-    const favoriteRef = doc(
-      testEnv.authenticatedContext('owner', {email_verified: true}).firestore(),
-      'users/owner/favorites/restaurant-1',
-    );
-
-    await assertSucceeds(updateDoc(favoriteRef, {visited: true}));
-    await assertSucceeds(updateDoc(favoriteRef, {visited: false}));
-    await assertSucceeds(updateDoc(favoriteRef, {visited: true, note: 'War super'}));
-    await assertFails(updateDoc(favoriteRef, {visited: 'ja'}));
-    await assertFails(updateDoc(favoriteRef, {visited: true, heartCount: 99}));
-  });
-
-  /* Ein gespeicherter Spot ohne Notiz ist der Normalfall — der Haken darf
-     dort nicht daran scheitern, dass die Regel eine Notiz sehen will, die es
-     nie gab. */
-  it('lets the visited flag through on a favorite that has no note', async () => {
-    await testEnv.withSecurityRulesDisabled(async (context) => {
-      await setDoc(doc(context.firestore(), 'users/owner/favorites/restaurant-3'), {
-        name: 'Ohne Notiz',
-      });
-    });
-
-    await assertSucceeds(
-      updateDoc(
-        doc(
-          testEnv.authenticatedContext('owner', {email_verified: true}).firestore(),
-          'users/owner/favorites/restaurant-3',
-        ),
-        {visited: true},
-      ),
-    );
   });
 
   it('denies premium Must-Eat reads and writes to every browser identity', async () => {
@@ -189,7 +154,26 @@ describeRules('firestore.rules', () => {
     await assertFails(setDoc(owner, {heartCount: 99}));
   });
 
-  it('limits the user profile to its owner, a valid avatar and onboardedAt', async () => {
+  it('denies profile colors and notes to an unverified owner', async () => {
+    const db = testEnv.authenticatedContext('owner', {email_verified: false}).firestore();
+    await assertFails(setDoc(doc(db, 'users/owner'), {profileColor: 'pink'}));
+    await assertFails(updateDoc(doc(db, 'users/owner/favorites/restaurant-1'), {note: 'Test'}));
+  });
+
+  it('allows only the owner to choose a profile color from the palette', async () => {
+    const owner = doc(testEnv.authenticatedContext('owner', {email_verified: true}).firestore(), 'users/owner');
+    const other = doc(testEnv.authenticatedContext('other', {email_verified: true}).firestore(), 'users/owner');
+    await assertSucceeds(setDoc(owner, {avatar: 2, onboardedAt: new Date()}));
+    for (const profileColor of ['lilac', 'pink', 'yellow', 'orange', 'blue']) {
+      await assertSucceeds(updateDoc(owner, {profileColor}));
+    }
+    await assertFails(updateDoc(owner, {profileColor: '#ffffff'}));
+    await assertFails(updateDoc(owner, {profileColor: null}));
+    await assertFails(updateDoc(other, {profileColor: 'pink'}));
+    expect((await getDoc(owner)).data()?.avatar).toBe(2);
+  });
+
+  it('limits profile access to its owner and validates avatar and onboardedAt', async () => {
     const owner = doc(testEnv.authenticatedContext('owner', {email_verified: true}).firestore(), 'users/owner');
     const other = doc(testEnv.authenticatedContext('other', {email_verified: true}).firestore(), 'users/owner');
     const anon = doc(testEnv.unauthenticatedContext().firestore(), 'users/owner');

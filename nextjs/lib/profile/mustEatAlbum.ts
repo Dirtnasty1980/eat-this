@@ -4,31 +4,15 @@
 import type { MapMustEat } from '@/lib/types';
 import { sortByCardNumber } from '@/lib/map/cardOrder';
 
-interface AlbumSlot {
-  /** Die Nummer, die unten rechts auf der Karte steht — `order` aus Sanity,
-   *  dreistellig wie im Druck. Ein leerer Platz mit erfundener Nummer wäre
-   *  schlimmer als einer ohne — er schickt einen mit der falschen Zahl auf die
-   *  Suche. Null, wo ein Dokument keine `order` trägt. */
+export interface AlbumSlot {
+  /** Gedruckte Nummer aus Sanity für die Reihenfolge der Bezirke im Heft. */
   no: string | null;
   id: string;
   collected: boolean;
   mustEat: MapMustEat | null;
-  /** Das Lokal, in dem diese Karte liegt — auch bei verdeckten Plaetzen.
-   *  `mustEat` ist dort bewusst null (kein Gericht, kein Bild), aber Name
-   *  und Slug des Spots sind keine bezahlten Angaben: beide stehen auf der
-   *  Map. Ohne sie waere ein leerer Album-Platz nur ein Loch statt einer
-   *  Aufgabe — und ohne Weg dorthin. */
-  where: string | null;
-  slug: string | null;
-  /** Der Bezirk des Lokals, wie ihn der Aufrufer zählt (`groupOf`). Wie `where`
-   *  keine bezahlte Angabe: er steht auf der Map. */
-  district: string;
-  /** Das Lokal selbst — der Schlüssel der gemerkten Spots. */
-  restaurantId: string | null;
 }
 
-/** Ein Bezirk: eine Seite im Album. Wer die Gruppen stellt, entscheidet der
- *  Aufrufer über `groupOf`. */
+/** Ein Bezirk bildet ein Kapitel mit einer oder mehreren Seiten. */
 interface AlbumGroup {
   group: string;
   slots: AlbumSlot[];
@@ -72,10 +56,6 @@ export function buildAlbum(
       id: m._id,
       collected,
       mustEat: collected ? m : null,
-      where: m.restaurant?.name ?? null,
-      slug: m.restaurant?.slug ?? null,
-      district: groupOf(m),
-      restaurantId: m.restaurant?._id ?? null,
     };
   });
 

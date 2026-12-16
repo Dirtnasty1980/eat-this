@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { DetailMap } from './useDetailMap';
 import type { MapRestaurant } from '@/lib/types';
-import { flyToSpots } from './cameraFit';
+import { flyToSpots, SAVED_SET_MAX_ZOOM } from './cameraFit';
 import { isPhoneViewport } from './viewport';
 import type { useMapCamera } from './useMapCamera';
 
@@ -16,6 +16,7 @@ type Camera = ReturnType<typeof useMapCamera>;
 interface Args {
   run: DetailMap['run'];
   navigationRef: DetailMap['navigationRef'];
+  savedOnly: boolean;
   getFlyPaddingRef: Camera['getFlyPaddingRef'];
   initialCamera: Camera['initialCamera'];
   /** The spots the map draws under the current filters. */
@@ -31,6 +32,7 @@ interface Args {
 export function useMapCameraRefit({
   run,
   navigationRef,
+  savedOnly,
   getFlyPaddingRef,
   initialCamera,
   displayedRestaurants,
@@ -51,9 +53,12 @@ export function useMapCameraRefit({
       // is restoring document scroll. Fit the result set for the stable phone
       // middle stop, not those transient/fully covered DOM coordinates.
       const padding = getFlyPaddingRef.current(isPhoneViewport() ? 'mid' : undefined);
-      flyToSpots(map, list, padding, { duration: 500 });
+      flyToSpots(map, list, padding, {
+        duration: 500,
+        maxZoom: savedOnly ? SAVED_SET_MAX_ZOOM : undefined,
+      });
     }),
-    [run, getFlyPaddingRef]
+    [run, getFlyPaddingRef, savedOnly]
   );
 
   /* Refit the map whenever a structured filter narrows or widens the visible

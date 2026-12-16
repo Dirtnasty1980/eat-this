@@ -77,6 +77,8 @@ interface MapBodyState {
 /* Filter values + their setters / change handlers. Bundled together because
    each value travels with its setter in the same render. */
 interface MapBodyFilterState extends MapSearchState {
+  savedOnly: boolean;
+  setSavedOnly: (v: boolean) => void;
   categories: CategoryDef[];
   category: MapCategory;
   setCategory: (c: MapCategory) => void;
@@ -163,6 +165,8 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     mapDataError,
     mapDataHasContent,
     categories,
+    savedOnly,
+    setSavedOnly,
     category,
     setCategory,
     search,
@@ -218,7 +222,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   );
 
   /* Every input that reorders or re-scopes the list, in one string. */
-  const listFilterKey = `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${search.trim()}`;
+  const listFilterKey = `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly}|${search.trim()}`;
 
   /* Wie viele Listenzeilen gerendert werden. Der Stand liegt hier und nicht in
      RestaurantList, weil ein Sprung ins Detail die Liste aushängt: beim
@@ -237,6 +241,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   const showMoreRows = useCallback(() => setListRows((n) => n + LIST_ROWS_PER_BATCH), []);
 
   const handleResetFilters = () => {
+    setSavedOnly(false);
     setCategory('All');
     onBezirkChange(null);
     setPrice(null);
@@ -359,7 +364,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   MapIntro). Steht in der Kartenhülle, damit sie im
                   Must-Eat-Takeover mit der Karte verschwindet. */}
               <MapIntro locale={locale} />
-              <div className={styles.liveMapLayer} data-live-map-layer="">
+              <div className={styles.liveMapLayer} data-live-map-layer="" data-saved-only={savedOnly || undefined}>
                 <MapCanvasLayer
                   stylesUnavailable={stylesUnavailable}
                   retryVersion={detailRetry} onRetry={retryDetails}
@@ -517,6 +522,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
             ) : (
               <>
                 <MapListHeader
+                  clearSaved={savedOnly ? () => setSavedOnly(false) : undefined}
                   headerRef={setHeaderRef}
                   grabber={sheetHandle}
                   categories={categories}
@@ -544,7 +550,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                     onResetFilters={handleResetFilters}
                     onClearSearch={handleClearSearch}
                     searchQuery={search}
-                    filtersActive={category !== 'All' || Boolean(bezirk || price) || openOnly}
+                    filtersActive={category !== 'All' || Boolean(bezirk || price) || openOnly || savedOnly}
                     visibleRows={listRows}
                     onNeedMoreRows={showMoreRows}
                   />

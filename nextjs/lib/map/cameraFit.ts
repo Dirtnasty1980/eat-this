@@ -8,8 +8,9 @@ export interface Insets {
   right: number;
 }
 
-/** Näher als das rückt eine Einpassung nicht heran — auch nicht für einen einzelnen Treffer. */
+/** Einzelne Treffer und der Katalog öffnen im Kiez, benachbarte Favoriten bis auf Straßenebene. */
 export const SPOT_SET_MAX_ZOOM = 14;
+export const SAVED_SET_MAX_ZOOM = 17;
 
 /**
  * Unter dieser Höhe (oder Breite) wird gar nicht erst eingepasst: darunter
@@ -48,7 +49,7 @@ export function flyToSpots(
   map: FittableMap,
   spots: LngLat[],
   padding: Insets,
-  { duration }: { duration: number }
+  { duration, maxZoom = SPOT_SET_MAX_ZOOM }: { duration: number; maxZoom?: number }
 ): void {
   if (!spots.length) return;
   if (spots.length === 1) {
@@ -64,7 +65,7 @@ export function flyToSpots(
     padding,
     pitch: map.getPitch(),
     bearing: map.getBearing(),
-    maxZoom: SPOT_SET_MAX_ZOOM,
+    maxZoom,
   });
   if (!camera) return;
   map.flyTo({

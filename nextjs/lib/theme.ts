@@ -1,8 +1,10 @@
-/** One explicit light/dark preference for every page and the map. */
 export type Theme = 'light' | 'dark';
+export type ThemePreference = Theme | 'system';
 
 export const THEME_KEY = 'et-theme';
 const ATTR = 'data-theme';
+const SYSTEM = 'data-theme-system';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 export function currentTheme(): Theme {
   return document.documentElement.getAttribute(ATTR) === 'dark' ? 'dark' : 'light';
@@ -19,25 +21,45 @@ export function syncThemeHint(theme: Theme): void {
   } catch {}
 }
 
-export function setTheme(theme: Theme): void {
-  const html = document.documentElement;
-  html.setAttribute(ATTR, theme);
-  // Ohne Speicher (privates Fenster, gesperrte Website-Daten) gilt die Wahl
-  // eben nur bis zum Neuladen.
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-    syncThemeHint(theme);
-  } catch {}
+export function themePreference(): ThemePreference {
+  return document.documentElement.hasAttribute(SYSTEM) ? 'system' : currentTheme();
 }
 
-/** Meldet jeden Wechsel am Attribut — auch den, den der Bootstrap vor dem
- *  Hydrieren gesetzt hat, damit die Knöpfe im Menü dieselbe Wahl zeigen. */
+export function applyTheme(preference: ThemePreference): void {
+  const html = document.documentElement;
+  const system = preference === 'system';
+  html.toggleAttribute(SYSTEM, system);
+  const dark = system ? window.matchMedia?.(DARK_QUERY).matches : preference === 'dark';
+  html.setAttribute(ATTR, dark ? 'dark' : 'light');
+}
+
+export function setTheme(preference: ThemePreference): void {
+  applyTheme(preference);
+  try {
+    syncThemeHint(currentTheme());
+    localStorage.setItem(THEME_KEY, preference);
+  } catch {
+    // Ohne Speicher gilt die Wahl bis zum Neuladen.
+  }
+}
+
 export function subscribeTheme(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: [ATTR] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: [ATTR, SYSTEM] });
   return () => observer.disconnect();
 }
 
-/** Standalone error documents have no locale layout to restore the preference. */
-export const ERROR_THEME_BOOTSTRAP =
-  "try{if(localStorage.getItem('et-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}";
+// Vor dem ersten Paint für alle Layouts. Die Map liest immer die aufgelöste Palette.
+export const THEME_BOOTSTRAP = `(function(){
+  var html=document.documentElement;
+  var media=window.matchMedia && window.matchMedia('${DARK_QUERY}');
+  function sync(){
+    if(html.hasAttribute('${SYSTEM}'))html.setAttribute('${ATTR}',media && media.matches?'dark':'light');
+  }
+  if(media && media.addEventListener)media.addEventListener('change',sync);
+  try{
+    var choice=localStorage.getItem('${THEME_KEY}');
+    if(choice==='system'){html.setAttribute('${SYSTEM}','');sync();}
+    else if(choice==='dark')html.setAttribute('${ATTR}','dark');
+  }catch(_){}
+})();`;

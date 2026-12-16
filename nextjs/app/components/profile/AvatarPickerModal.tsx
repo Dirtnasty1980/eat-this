@@ -4,27 +4,21 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
+import { PROFILE_COLORS, type ProfileColor } from '@/lib/profile/profileColors';
 import { useDialogFocus } from '@/lib/useDialogFocus';
-import styles from '../Tour.module.css';
-import own from './AvatarPickerModal.module.css';
+import { avatarSrc } from '../avatarChoices';
+import styles from './AvatarPickerModal.module.css';
 
 interface Props {
   current: AvatarChoice;
+  color: ProfileColor;
   onApply: (c: AvatarChoice) => Promise<void> | void;
   onClose: () => void;
 }
 
 const CHOICES: AvatarChoice[] = [1, 2, 3];
 
-/**
- * Charakter wechseln — ein Tipp auf die Figur im Konto-Reiter.
- *
- * Sitzt in der Hülle der Einführungs-Layer (Tour.module.css) und ist derselbe
- * Schritt wie „Wer bist du?" in der Tour nach der Anmeldung (SignInReward):
- * dieselben drei Figuren, dieselbe Kante für die Wahl, derselbe Knopf — aber
- * kompakt, so hoch wie der Inhalt, mit einem X statt „Schließen".
- */
-export default function AvatarPickerModal({ current, onApply, onClose }: Props) {
+export default function AvatarPickerModal({ current, color, onApply, onClose }: Props) {
   const t = useTranslations('profile');
   const [selected, setSelected] = useState<AvatarChoice>(current);
   const [saving, setSaving] = useState(false);
@@ -34,9 +28,6 @@ export default function AvatarPickerModal({ current, onApply, onClose }: Props) 
   const titleRef = useRef<HTMLHeadingElement>(null);
   useDialogFocus(true, panelRef, triggerRef);
 
-  /* Wie in der Tour: der Fokus liegt auf der Ueberschrift, damit Vorleser den
-     Layer ansagen — nicht auf „Schliessen", das sonst mit Fokusring oben in
-     der Ecke leuchtet. */
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true });
   }, []);
@@ -75,20 +66,22 @@ export default function AvatarPickerModal({ current, onApply, onClose }: Props) 
     >
       <div
         ref={panelRef}
-        className={`${styles.panel} ${own.picker}`}
+        className={`homeV2 ${styles.picker}`}
         role="dialog"
         aria-modal="true"
-        aria-label={t('avatarModalTitle')}
+        aria-labelledby="avatar-picker-title"
         tabIndex={-1}
         onKeyDown={(event) => {
           if (event.key === 'Escape') onClose();
         }}
       >
         <header className={styles.header}>
-          <span>{t('avatarModalTitle')}</span>
+          <h2 id="avatar-picker-title" ref={titleRef} tabIndex={-1}>
+            {t('avatarModalTitle')}
+          </h2>
           <button
             type="button"
-            className={own.close}
+            className={styles.close}
             aria-label={t('avatarModalClose')}
             onClick={onClose}
           >
@@ -102,68 +95,54 @@ export default function AvatarPickerModal({ current, onApply, onClose }: Props) 
             </svg>
           </button>
         </header>
-        <div className={own.intro}>
-          <p className={`et-label ${styles.kicker}`}>{t('avatarModalKicker')}</p>
-          <h2 ref={titleRef} tabIndex={-1} className={styles.headline}>
-            {t('avatarModalHeadline')}
-          </h2>
+        <div
+          className={styles.avatars}
+          style={{ backgroundColor: PROFILE_COLORS[color] }}
+          role="radiogroup"
+          aria-label={t('avatarModalTitle')}
+        >
+          {CHOICES.map((c) => {
+            const checked = selected === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                disabled={saving}
+                tabIndex={checked ? 0 : -1}
+                onKeyDown={(event) => {
+                  const index = CHOICES.indexOf(c);
+                  let next: number;
+                  if (event.key === 'Home') next = 0;
+                  else if (event.key === 'End') next = CHOICES.length - 1;
+                  else if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
+                    next = (index + 1) % CHOICES.length;
+                  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
+                    next = (index - 1 + CHOICES.length) % CHOICES.length;
+                  else return;
+                  event.preventDefault();
+                  setSelected(CHOICES[next]);
+                  setError(false);
+                  event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+                }}
+                className={styles.avatar}
+                onClick={() => {
+                  setSelected(c);
+                  setError(false);
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={avatarSrc(c)} width={196} height={226} alt="" />
+                <span>{t(`avatarChoice${c}`)}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className={own.choices}>
-          <div className={styles.avatars} role="radiogroup" aria-label={t('avatarModalTitle')}>
-            {CHOICES.map((c) => {
-              const checked = selected === c;
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={checked}
-                  disabled={saving}
-                  tabIndex={checked ? 0 : -1}
-                  onKeyDown={(event) => {
-                    const index = CHOICES.indexOf(c);
-                    let next: number;
-                    if (event.key === 'Home') next = 0;
-                    else if (event.key === 'End') next = CHOICES.length - 1;
-                    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
-                      next = (index + 1) % CHOICES.length;
-                    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
-                      next = (index - 1 + CHOICES.length) % CHOICES.length;
-                    else return;
-                    event.preventDefault();
-                    setSelected(CHOICES[next]);
-                    setError(false);
-                    event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
-                  }}
-                  className={checked ? `${styles.avatar} ${styles.avatarActive}` : styles.avatar}
-                  onClick={() => {
-                    setSelected(c);
-                    setError(false);
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className={styles.avatarImg} src={`/pics/avatar/${c}.webp?v=4`} alt="" />
-                  <span className={styles.avatarName}>{t(`avatarChoice${c}`)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {error && (
-          <p role="alert" className={styles.nameError}>
-            {t('avatarError')}
-          </p>
-        )}
-        <div className={`${styles.actions} ${own.actions}`}>
-          <button
-            type="button"
-            className={`et-btn ${styles.action}`}
-            disabled={saving}
-            onClick={() => void apply()}
-          >
-            {t('avatarApply')}
-          </button>
-        </div>
+        {error && <p role="alert">{t('avatarError')}</p>}
+        <button type="button" className="et-btn" disabled={saving} onClick={() => void apply()}>
+          {t('avatarApply')}
+        </button>
       </div>
     </div>,
     document.body
