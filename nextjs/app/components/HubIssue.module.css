@@ -431,6 +431,10 @@ html[data-theme='dark'] .filterReturn {
   text-decoration: none;
   break-inside: avoid;
 }
+/* Offscreen thumbnails keep their fixed frames while the browser skips the image work. */
+.compactSpots .spotPhotoCrop,
+.editorialSpots > .cardSlot:not(:first-child) .spotPhotoCrop,
+.entryPhoto { content-visibility: auto; }
 .entryPhoto { display: block; aspect-ratio: 1; overflow: hidden; background: var(--et-quiet); }
 .entryCopy { display: grid; gap: 6px; }
 

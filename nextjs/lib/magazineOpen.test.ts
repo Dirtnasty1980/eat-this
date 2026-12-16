@@ -10,23 +10,7 @@ import {
   openMagazine,
   pageRects,
 } from './magazineOpen';
-
-const classes = {
-  overlay: 'overlay',
-  table: 'table',
-  edge: 'edge',
-  book: 'book',
-  paper: 'paper',
-  shadow: 'shadow',
-  gutter: 'gutter',
-  strip: 'strip',
-  front: 'front',
-  back: 'back',
-  skin: 'skin',
-  inside: 'inside',
-  backFolio: 'backFolio',
-  backMark: 'backMark',
-};
+import classes from '@/app/components/MagazineOpen.module.css';
 
 function magazine() {
   const link = document.createElement('a');
@@ -175,37 +159,37 @@ describe('openMagazine', () => {
     Element.prototype.animate = function (_keyframes, timing) {
       if (this.className === classes.book && typeof timing === 'object' && timing.duration === 480) {
         coverAtZoom = {
-          strips: this.querySelectorAll('.strip').length,
-          inside: this.querySelectorAll(':scope > .inside').length,
+          strips: this.querySelectorAll(`.${classes.strip}`).length,
+          inside: this.querySelectorAll(`:scope > .${classes.inside}`).length,
         };
       }
       return animate();
     };
     const navigate = vi.fn(() => {
-      overlayHeldAtNavigation = document.querySelector('.overlay .table') !== null;
+      overlayHeldAtNavigation = document.querySelector(`.${classes.overlay} .${classes.table}`) !== null;
       return setTimeout(() => {
         article = land('doener');
       }, 20);
     });
 
-    expect(openMagazine({ link, cover, slug: 'doener', navigate, classes })).toBe(true);
-    expect(document.querySelector('.overlay')).not.toBeNull();
+    expect(openMagazine({ link, cover, slug: 'doener', navigate })).toBe(true);
+    expect(document.querySelector(`.${classes.overlay}`)).not.toBeNull();
     expect(link.style.visibility).toBe('hidden');
     // The inside of the cover carries the same issue line as the front.
-    expect(document.querySelector('.backFolio')?.textContent).toBe('Issue 3 · April 2026');
+    expect(document.querySelector(`.${classes.backFolio}`)?.textContent).toBe('Issue 3 · April 2026');
     // The route changes only once the table covers the page.
     expect(navigate).not.toHaveBeenCalled();
     // One magazine at a time.
-    expect(openMagazine({ link, cover, slug: 'doener', navigate, classes })).toBe(false);
+    expect(openMagazine({ link, cover, slug: 'doener', navigate })).toBe(false);
 
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(document.querySelector('.overlay')).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(`.${classes.overlay}`)).toBeNull());
     expect(link.style.visibility).toBe('');
     // Each of the six strips turns; its faces swap by backface visibility.
     // The spread and zoom also move the page, the four table edges and the
     // fold shadow.
     expect(animate).toHaveBeenCalledTimes(2 + 6 + 8 + 10);
-    expect(document.querySelector('.table')).toBeNull();
+    expect(document.querySelector(`.${classes.table}`)).toBeNull();
     expect(coverAtZoom).toEqual({ strips: 0, inside: 1 });
     // The article stands where it stands, without a transform left behind.
     expect(overlayHeldAtNavigation).toBe(true);
@@ -213,7 +197,7 @@ describe('openMagazine', () => {
     expect(article?.style.transformOrigin).toBe('');
     expect(article?.style.clipPath).toBe('');
     expect(article?.style.backgroundColor).toBe('');
-    expect(document.querySelector('.paper')).toBeNull();
+    expect(document.querySelector(`.${classes.paper}`)).toBeNull();
   });
 
   it('still leads to the article when the animation breaks', async () => {
@@ -222,9 +206,9 @@ describe('openMagazine', () => {
       throw new Error('no animation');
     });
     const navigate = vi.fn();
-    expect(openMagazine({ link, cover, slug: 'kaffee', navigate, classes })).toBe(true);
+    expect(openMagazine({ link, cover, slug: 'kaffee', navigate })).toBe(true);
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(document.querySelector('.overlay')).toBeNull());
+    await vi.waitFor(() => expect(document.querySelector(`.${classes.overlay}`)).toBeNull());
     expect(link.style.visibility).toBe('');
   });
 
@@ -241,11 +225,11 @@ describe('openMagazine', () => {
         throw new Error('turn interrupted');
       });
     const navigate = vi.fn();
-    expect(openMagazine({ link, cover, slug: 'pasta', navigate, classes })).toBe(true);
-    await vi.waitFor(() => expect(document.querySelector('.overlay')).toBeNull());
+    expect(openMagazine({ link, cover, slug: 'pasta', navigate })).toBe(true);
+    await vi.waitFor(() => expect(document.querySelector(`.${classes.overlay}`)).toBeNull());
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(article.style.backgroundColor).toBe('rgb(240, 240, 240)');
-    expect(document.querySelector('.paper')).toBeNull();
+    expect(document.querySelector(`.${classes.paper}`)).toBeNull();
     expect(article.style.transform).toBe('');
   });
 
@@ -253,9 +237,9 @@ describe('openMagazine', () => {
     const { link, cover } = magazine();
     land('eis');
     const navigate = vi.fn();
-    expect(openMagazine({ link, cover, slug: 'eis', navigate, classes })).toBe(true);
-    await vi.waitFor(() => expect(document.querySelector('.overlay')).toBeNull());
-    expect(openMagazine({ link, cover, slug: 'eis', navigate, classes })).toBe(true);
-    await vi.waitFor(() => expect(document.querySelector('.overlay')).toBeNull());
+    expect(openMagazine({ link, cover, slug: 'eis', navigate })).toBe(true);
+    await vi.waitFor(() => expect(document.querySelector(`.${classes.overlay}`)).toBeNull());
+    expect(openMagazine({ link, cover, slug: 'eis', navigate })).toBe(true);
+    await vi.waitFor(() => expect(document.querySelector(`.${classes.overlay}`)).toBeNull());
   });
 });

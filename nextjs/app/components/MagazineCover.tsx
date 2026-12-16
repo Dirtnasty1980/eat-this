@@ -63,6 +63,8 @@ interface Props {
   widths?: number[];
   /** The page's LCP image: load at once and ahead of the rest. */
   priority?: boolean;
+  /** Visible companion covers load immediately but yield to the lead photo. */
+  eager?: boolean;
   pageCurl?: boolean;
 }
 
@@ -99,9 +101,10 @@ export default function MagazineCover({
   sizes,
   widths = [480, 800, 1200],
   priority = false,
+  eager = false,
   pageCurl = false,
 }: Props) {
-  const PhotoImage = priority ? 'img' : PreviewImage;
+  const PhotoImage = priority || eager ? 'img' : PreviewImage;
   const look = coverLook(issue, cover);
   const month = formatMonth(date, locale);
   const issueLine = [issue ? `Issue ${issue}` : '', month].filter(Boolean).join(' · ');
@@ -116,8 +119,8 @@ export default function MagazineCover({
       {month}
     </>
   );
-  const loading = priority ? 'eager' : 'lazy';
-  const fetchPriority = priority ? ('high' as const) : ('low' as const);
+  const loading = priority || eager ? 'eager' : 'lazy';
+  const fetchPriority = priority ? 'high' : eager ? 'auto' : 'low';
   const [lead, rest] = splitHeadline(title);
   const cut = hasCutout(cover) ? cover : null;
 
@@ -147,7 +150,7 @@ export default function MagazineCover({
         alt=""
         loading={loading}
         fetchPriority={fetchPriority}
-        decoding="async"
+        decoding={priority ? 'auto' : 'async'}
       />
     ) : null;
   };
@@ -169,7 +172,7 @@ export default function MagazineCover({
         alt=""
         loading={loading}
         fetchPriority={fetchPriority}
-        decoding="async"
+        decoding={priority ? 'auto' : 'async'}
       />
     );
   };

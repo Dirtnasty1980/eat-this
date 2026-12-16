@@ -2,24 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type MouseEvent } from 'react';
 import { Link } from '@/i18n/navigation';
-import styles from './MagazineOpen.module.css';
-
-const CLASSES = {
-  overlay: styles.overlay,
-  table: styles.table,
-  edge: styles.edge,
-  book: styles.book,
-  paper: styles.paper,
-  shadow: styles.shadow,
-  gutter: styles.gutter,
-  strip: styles.strip,
-  front: styles.front,
-  back: styles.back,
-  skin: styles.skin,
-  inside: styles.inside,
-  backFolio: styles.backFolio,
-  backMark: styles.backMark,
-};
+import styles from './MagazineLink.module.css';
 
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onClick' | 'prefetch'> & {
   /** `/news/<slug>` — the article the magazine opens on. */
@@ -84,7 +67,7 @@ export default function MagazineLink({ href, coverFrom, children, className, onP
     const slug = href.split('/').filter(Boolean).pop() ?? '';
     void import('@/lib/magazineOpen').then(({ openMagazine }) => {
       if (!active.current || !anchor.isConnected) return;
-      const opened = openMagazine({ link, cover, slug, navigate, classes: CLASSES });
+      const opened = openMagazine({ link, cover, slug, navigate });
       if (!opened) navigate();
     }).catch(navigate);
   };
