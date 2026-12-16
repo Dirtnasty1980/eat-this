@@ -50,7 +50,7 @@ it('behält den Wunsch nach einem fehlgeschlagenen Abruf bis zur bestätigten Ve
   first.unmount();
   const retry = mount();
   retry.signIn('a');
-  await waitFor(() => expect(mocks.announce).toHaveBeenCalledWith(['m27', 'm10']));
+  await waitFor(() => expect(mocks.announce).toHaveBeenCalledWith(['m27', 'm10'], {}, expect.any(Function)));
   expect(request.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
     { mustEatId: 'm27' }, { mustEatId: 'm27' },
   ]);

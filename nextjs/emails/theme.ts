@@ -1,13 +1,12 @@
-// Die feste E-Mail-Palette folgt den hellen Papierfenstern der App.
+// Die feste E-Mail-Palette folgt den hellen Flächen der App.
 // Hex-Farben, Tabellen und vorgerenderte Schrift funktionieren auch in Outlook.
 
 export const COLOR = {
   surface: '#ffffff',
-  raised: '#f2f1ef',
   text: '#15120e',
   muted: '#45423e',
-  accent: '#ffc600',
-  onAccent: '#15120e',
+  accent: '#cf3f2f',
+  onAccent: '#ffffff',
 } as const;
 
 // Body copy only. Every brand-font surface is a pre-rendered image (see
@@ -17,13 +16,3 @@ export const COLOR = {
 // handwriting fallback, which reads worse than clean type.
 export const BODY_FONT =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-/**
- * Haengt als ?v= an den Bildern unter public/pics/email, die KEIN Generator
- * erzeugt (Logo, Starter-Pack-Artwork) und die daher keinen Inhalts-Hash im
- * Manifest tragen. Bei jeder Aenderung an einer dieser Dateien hochzaehlen.
- *
- * Ohne Version liefert Gmails Bild-Proxy eine einmal geholte URL dauerhaft aus
- * seinem Cache aus — eine ersetzte Datei erreicht den Empfaenger dann nie.
- */
-export const EMAIL_ASSET_VERSION = '20261121jpeg';

@@ -13,7 +13,7 @@ vi.mock('next-intl', () => ({
       proximityAway: 'Noch nicht aufgedeckt',
       proximityHint:
         'Ein Gericht, das du probieren musst. Am Spot deckst du die Karte auf — dann gehört sie dir.',
-      proximityFreeAtSpot: 'Am Spot kannst du diese Karte auch ohne Pack aufdecken.',
+      proximityAtSpot: 'Am Spot kannst du die Karte aufdecken.',
       proximityPacks: 'Packs ansehen',
       locationAllow: 'Standort freigeben',
       locationBlocked: 'Standort blockiert',
@@ -197,7 +197,24 @@ describe('MustEatDetailMobile guest pitch', () => {
 });
 
 describe('MustEatDetailMobile proximity states', () => {
-  it('shows the free reveal first and offers packs separately at a known distance', () => {
+  it('explains collecting only on the first covered card for signed-in visitors', () => {
+    localStorage.removeItem('et:me-collect-hint');
+    const props = { mustEat, onClose: vi.fn(), state: makeState(), showCollectHint: true };
+    const { rerender } = render(<MustEatDetailMobile {...props} isUnlocked={false} guest />);
+    expect(screen.queryByText('collectAtSpot')).toBeNull();
+    rerender(<MustEatDetailMobile {...props} isUnlocked />);
+    expect(screen.queryByText('collectAtSpot')).toBeNull();
+    rerender(<MustEatDetailMobile {...props} isUnlocked={false} />);
+    expect(screen.getByText('collectAtSpot')).toBeTruthy();
+    rerender(<MustEatDetailMobile {...props} isUnlocked={false} state={makeState({ canUnlock: true })} />);
+    expect(screen.getByText('collectHere')).toBeTruthy();
+    rerender(<MustEatDetailMobile {...props} isUnlocked={false} mustEat={{...mustEat, _id: 'second'}} />);
+    expect(screen.queryByText('collectAtSpot')).toBeNull();
+    expect(screen.getByText('Noch nicht aufgedeckt')).toBeTruthy();
+    localStorage.removeItem('et:me-collect-hint');
+  });
+
+  it('shows the on-site reveal first and offers packs separately at a known distance', () => {
     const { container } = render(
       <MustEatDetailMobile
         mustEat={mustEat}
@@ -208,10 +225,10 @@ describe('MustEatDetailMobile proximity states', () => {
     );
 
     expect(screen.getByText('Noch nicht aufgedeckt')).toBeTruthy();
-    const free = screen.getByText('Am Spot kannst du diese Karte auch ohne Pack aufdecken.');
+    const hint = screen.getByText('Am Spot kannst du die Karte aufdecken.');
     const packs = screen.getByRole('link', { name: 'Packs ansehen' });
     expect(packs.getAttribute('href')).toBe('/packs');
-    expect(free.compareDocumentPosition(packs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hint.compareDocumentPosition(packs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(packs.closest('[role="status"]')).toBeNull();
     // No figure anywhere in the block: the radius made it read as arithmetic,
     // and the remaining distance made the spot look far and like hard work.

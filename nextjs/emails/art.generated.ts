@@ -2,61 +2,77 @@
 export const BRAND_FACE_AVAILABLE = true;
 export interface ArtAsset { id:string; file:string; width:number; height:number; alt:string; version:string }
 export const ART = {
+  "pack": {
+    "id": "pack",
+    "file": "pack.jpg",
+    "width": 600,
+    "height": 397,
+    "alt": "Dein Starter Pack wartet.",
+    "version": "ce777be4"
+  },
   "introSignup": {
     "id": "intro-signup",
     "file": "intro-signup.jpg",
     "width": 600,
-    "height": 731,
-    "alt": "Eat This. We tell you what to eat. 20 ZUSÄTZLICHE MUST EATS. Mit deiner Anmeldung kommen 20 zusätzliche Must Eats in dein Deck.",
-    "version": "f2189647"
+    "height": 150,
+    "alt": "Dein Anmeldelink. 20 Must-Eat-Karten für deine Sammlung.",
+    "version": "f45af969"
   },
   "introLogin": {
     "id": "intro-login",
     "file": "intro-login.jpg",
     "width": 600,
-    "height": 487,
-    "alt": "Eat This. We tell you what to eat. Hier ist dein Login-Link. Hier geht’s zurück zu deinem Deck und den Berliner Spots.",
-    "version": "83699892"
+    "height": 201,
+    "alt": "Dein Login-Link.",
+    "version": "7444ace8"
   },
   "spotHeading": {
     "id": "spot-heading",
     "file": "spot-heading.jpg",
     "width": 536,
-    "height": 77,
+    "height": 92,
     "alt": "Wo wir essen gehen.",
-    "version": "4fc4684c"
+    "version": "96640166"
+  },
+  "packMobile": {
+    "id": "pack-mobile",
+    "file": "pack-mobile.jpg",
+    "width": 375,
+    "height": 305,
+    "alt": "Dein Starter Pack wartet.",
+    "version": "c4e968e0"
   },
   "introSignupMobile": {
     "id": "intro-signup-mobile",
     "file": "intro-signup-mobile.jpg",
     "width": 375,
-    "height": 517,
-    "alt": "Eat This. We tell you what to eat. 20 ZUSÄTZLICHE MUST EATS. Mit deiner Anmeldung kommen 20 zusätzliche Must Eats in dein Deck.",
-    "version": "22e81f62"
+    "height": 116,
+    "alt": "Dein Anmeldelink. 20 Must-Eat-Karten für deine Sammlung.",
+    "version": "a26f2dcf"
   },
   "introLoginMobile": {
     "id": "intro-login-mobile",
     "file": "intro-login-mobile.jpg",
     "width": 375,
-    "height": 346,
-    "alt": "Eat This. We tell you what to eat. Hier ist dein Login-Link. Hier geht’s zurück zu deinem Deck und den Berliner Spots.",
-    "version": "51301727"
+    "height": 148,
+    "alt": "Dein Login-Link.",
+    "version": "d22a4f75"
   },
   "spotHeadingMobile": {
     "id": "spot-heading-mobile",
     "file": "spot-heading-mobile.jpg",
     "width": 327,
-    "height": 58,
+    "height": 66,
     "alt": "Wo wir essen gehen.",
-    "version": "5d4aa808"
+    "version": "f039b021"
   },
   "cta": {
     "id": "cta",
     "file": "cta.png",
-    "width": 110,
+    "width": 186,
     "height": 25,
-    "alt": "Anmelden",
-    "version": "629d82e9"
+    "alt": "Anmeldelink öffnen",
+    "version": "656b9fad"
   },
   "footerAbout": {
     "id": "footer-about",
@@ -98,69 +114,77 @@ export const ART = {
     "alt": "AGB",
     "version": "dc891684"
   },
+  "packEn": {
+    "id": "pack-en",
+    "file": "pack-en.jpg",
+    "width": 600,
+    "height": 397,
+    "alt": "Your Starter Pack awaits.",
+    "version": "ce777be4"
+  },
   "introSignupEn": {
     "id": "intro-signup-en",
     "file": "intro-signup-en.jpg",
     "width": 600,
-    "height": 705,
-    "alt": "Eat This. We tell you what to eat. 20 ADDITIONAL MUST EATS. Sign up and add 20 additional Must Eats to your deck.",
-    "version": "ed69f5a4"
+    "height": 150,
+    "alt": "Your sign-up link. 20 Must Eat cards for your collection.",
+    "version": "bb564266"
   },
   "introLoginEn": {
     "id": "intro-login-en",
     "file": "intro-login-en.jpg",
     "width": 600,
-    "height": 461,
-    "alt": "Eat This. We tell you what to eat. Here’s your sign-in link. Back to your deck and Berlin’s food spots.",
-    "version": "4d9957a5"
+    "height": 201,
+    "alt": "Your sign-in link.",
+    "version": "36ff68f4"
   },
   "spotHeadingEn": {
     "id": "spot-heading-en",
     "file": "spot-heading-en.jpg",
     "width": 536,
-    "height": 77,
+    "height": 92,
     "alt": "Where we eat.",
-    "version": "89fddd8a"
+    "version": "c9672ab0"
+  },
+  "packEnMobile": {
+    "id": "pack-en-mobile",
+    "file": "pack-en-mobile.jpg",
+    "width": 375,
+    "height": 305,
+    "alt": "Your Starter Pack awaits.",
+    "version": "c4e968e0"
   },
   "introSignupEnMobile": {
     "id": "intro-signup-en-mobile",
     "file": "intro-signup-en-mobile.jpg",
     "width": 375,
-    "height": 517,
-    "alt": "Eat This. We tell you what to eat. 20 ADDITIONAL MUST EATS. Sign up and add 20 additional Must Eats to your deck.",
-    "version": "02bd4a75"
+    "height": 116,
+    "alt": "Your sign-up link. 20 Must Eat cards for your collection.",
+    "version": "94504dc0"
   },
   "introLoginEnMobile": {
     "id": "intro-login-en-mobile",
     "file": "intro-login-en-mobile.jpg",
     "width": 375,
-    "height": 346,
-    "alt": "Eat This. We tell you what to eat. Here’s your sign-in link. Back to your deck and Berlin’s food spots.",
-    "version": "f4267730"
+    "height": 148,
+    "alt": "Your sign-in link.",
+    "version": "df5e1af0"
   },
   "spotHeadingEnMobile": {
     "id": "spot-heading-en-mobile",
     "file": "spot-heading-en-mobile.jpg",
     "width": 327,
-    "height": 58,
+    "height": 66,
     "alt": "Where we eat.",
-    "version": "27cef978"
+    "version": "37687ff0"
   },
   "ctaEn": {
     "id": "cta-en",
     "file": "cta-en.png",
-    "width": 110,
+    "width": 186,
     "height": 25,
-    "alt": "Sign in",
-    "version": "3447fa51"
-  },
-  "ctaSignupEn": {
-    "id": "cta-signup-en",
-    "file": "cta-signup-en.png",
-    "width": 110,
-    "height": 25,
-    "alt": "Sign up",
-    "version": "c25d1c55"
+    "alt": "Open sign-in link",
+    "version": "3c694c04"
   },
   "footerAboutEn": {
     "id": "footer-about-en",

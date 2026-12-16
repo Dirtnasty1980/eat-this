@@ -144,7 +144,7 @@ describe('buildFunnel — die vier Stufen des Produkts', () => {
 
     expect(funnel.stages.map((s) => s.key)).toEqual(['free', 'account', 'onsite', 'packs']);
     expect(funnel.stages[0].steps[0]).toEqual({ key: 'visitors', count: 100, share: 1 });
-    expect(funnel.stages[1].offer).toBe('Starter Pack mit bis zu 20 Karten');
+    expect(funnel.stages[1].offer).toBe('Starter Pack mit 20 Karten');
     const onsite = funnel.stages[2].steps;
     expect(onsite.find((s) => s.key === 'must_eat_reveal_too_far')).toEqual({
       key: 'must_eat_reveal_too_far',

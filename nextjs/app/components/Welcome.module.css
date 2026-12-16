@@ -1,0 +1,386 @@
+.layer {
+  position: fixed;
+  inset: var(--dialog-viewport-top, 0px) 0 auto;
+  height: var(--dialog-viewport-height, 100dvh);
+  z-index: var(--et-z-tour);
+  visibility: visible;
+  overflow: auto;
+  overscroll-behavior: contain;
+  transition: background-color 0.42s ease;
+}
+.layer[data-step='pack'] {
+  --et-ground: #ffda33;
+  --et-fg: var(--et-ink);
+  --et-muted: var(--et-ink);
+  --et-solid: var(--et-ink);
+  --et-on-solid: var(--et-white);
+  --et-focus: var(--et-ink);
+}
+.frame {
+  box-sizing: border-box;
+  width: min(100%, 510px);
+  height: min(100%, 960px);
+  min-height: 490px;
+  margin: auto;
+  display: grid;
+  grid-template-rows: auto minmax(min-content, 1fr);
+  padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(clamp(16px, 4dvh, 38px), env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: clamp(48px, 7dvh, 68px);
+}
+.header img {
+  width: 92px;
+  height: auto;
+}
+:global(html[data-theme='dark']) .header img,
+:global([data-login-panel]) .header img {
+  filter: invert(1);
+}
+.dismiss {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  background: none;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.dismiss svg {
+  width: 28px;
+  height: 28px;
+}
+.dismiss:focus-visible {
+  outline: 2px solid currentColor;
+}
+.layer[data-step='pack'] .header img {
+  filter: none;
+}
+.identity,
+.reward,
+.email {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.identity {
+  align-content: space-evenly;
+  gap: clamp(16px, 4.4dvh, 56px);
+  grid-template-rows: auto auto auto auto;
+}
+.title,
+.choices h3,
+.email p,
+.continue p {
+  margin: 0;
+}
+.title {
+  outline: none;
+  font: 700 clamp(38px, min(16vw, 8.2dvh), 76px)/0.94 var(--et-font-display);
+  letter-spacing: -0.061em;
+  overflow-wrap: anywhere;
+}
+.identity .title {
+  font-size: min(13vw, 8.2dvh, 68px);
+  text-wrap: balance;
+}
+.field {
+  display: grid;
+  gap: 12px;
+  font: 700 16px/1.2 var(--et-font-body);
+  letter-spacing: -0.02em;
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: clamp(48px, 6.8dvh, 56px);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 2px;
+  font: 400 19px/1.2 var(--et-font-body);
+  background: color-mix(in srgb, var(--et-fg) 8%, var(--et-ground));
+  color: var(--et-fg);
+}
+.field input:focus-visible {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 2px;
+}
+.choices {
+  container-type: inline-size;
+}
+.choices h3 {
+  font: 700 clamp(22px, 7.7cqw, 32px)/1 var(--et-font-display);
+  letter-spacing: -0.045em;
+  margin-bottom: clamp(10px, 2.4dvh, 20px);
+}
+.continue,
+.emailCopy {
+  display: grid;
+  gap: 12px;
+}
+.continue p,
+.email [role='alert'] {
+  font-size: 15px;
+  font-weight: 700;
+}
+.reward,
+.email {
+  padding-top: clamp(12px, 4dvh, 52px);
+  grid-template-rows: auto minmax(185px, 1fr) auto;
+  gap: clamp(8px, 2.5dvh, 24px);
+}
+.email p {
+  font: 400 17px/1.32 var(--et-font-body);
+  letter-spacing: -0.018em;
+  text-wrap: pretty;
+}
+.outcome {
+  display: grid;
+  gap: 5px;
+}
+.saved {
+  grid-column: 1 / -1;
+  margin: 0 0 clamp(6px, 1.6dvh, 18px);
+  text-align: center;
+  font: 400 clamp(14px, 4.4vw, 18px)/1.3 var(--et-font-body);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.layer[data-step='cards'] .frame {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.emailCopy {
+  align-content: center;
+  overflow-wrap: anywhere;
+  gap: 16px;
+}
+.emailCopy strong {
+  font: 700 clamp(22px, 7vw, 34px)/1.08 var(--et-font-display);
+  letter-spacing: -0.045em;
+}
+.emailCopy :global(.et-btn) {
+  margin-top: clamp(6px, 3dvh, 28px);
+}
+.emailArt {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.emailArt img {
+  width: min(54cqw, 52cqh);
+  height: auto;
+  transform: rotate(-7deg);
+  filter: drop-shadow(0 10px 9px #15120e45);
+}
+.email[data-expired] {
+  grid-template-rows: auto auto;
+  align-content: start;
+  gap: 42px;
+}
+@media (min-width: 840px), (min-width: 600px) and (max-height: 510px) {
+  .frame {
+    width: min(100%, 1440px);
+    padding-inline: 5vw;
+    min-height: 320px;
+  }
+  .header img {
+    width: 112px;
+  }
+  .identity,
+  .reward,
+  .email {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-content: center;
+    column-gap: 7vw;
+    padding: 0 3vw;
+  }
+  .identity {
+    grid-template-areas: 'choices title' 'choices field' 'choices next';
+  }
+  .choices {
+    grid-area: choices;
+    align-self: center;
+  }
+  .identity .title {
+    grid-area: title;
+    font-size: min(5.3vw, 10dvh, 72px);
+  }
+  .field {
+    grid-area: field;
+  }
+  .continue {
+    grid-area: next;
+  }
+  .title {
+    font-size: clamp(38px, min(6.7vw, 11dvh), 100px);
+  }
+  .reward,
+  .email,
+  .email[data-expired] {
+    grid-template-rows: minmax(min-content, 1fr) minmax(min-content, 1fr);
+    grid-template-areas: 'art title' 'art actions';
+    row-gap: clamp(24px, 5dvh, 56px);
+  }
+  .reward .title,
+  .email .title {
+    grid-area: title;
+    align-self: end;
+  }
+  .outcome,
+  .emailCopy {
+    grid-area: actions;
+    align-self: start;
+    max-width: 460px;
+  }
+  .email p {
+    font-size: clamp(16px, 1.65vw, 23px);
+    text-align: left;
+    text-wrap: pretty;
+    margin: 0 0 16px;
+  }
+  .layer[data-step='cards'] .outcome {
+    grid-template-columns: 1fr 1fr;
+  }
+  .emailArt {
+    grid-area: art;
+  }
+  .email[data-expired] {
+    grid-template-columns: minmax(0, 560px);
+    grid-template-areas: 'title' 'actions';
+    justify-content: center;
+  }
+}
+@media (max-height: 680px) {
+  .saved {
+    font-size: 14px;
+  }
+  .frame {
+    padding-block: 4px 12px;
+  }
+  .identity {
+    gap: 14px;
+  }
+  .reward,
+  .email {
+    padding-top: 6px;
+    gap: 12px;
+  }
+  .emailCopy {
+    gap: 5px;
+  }
+  .email p {
+    font-size: 15px;
+    margin-bottom: 5px;
+  }
+  .choices {
+    width: min(100%, 48dvh);
+    justify-self: center;
+  }
+}
+.layer[data-keyboard] .frame {
+  height: auto;
+  min-height: 0;
+}
+.layer[data-keyboard] .header {
+  position: sticky;
+  top: 0;
+  background: var(--et-ground);
+  z-index: 2;
+}
+.layer[data-keyboard] .title {
+  font-size: 32px;
+}
+.layer[data-keyboard] .emailArt {
+  display: none;
+}
+.layer[data-keyboard] .email {
+  display: block;
+}
+.layer[data-keyboard] .email .title {
+  margin-bottom: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .identity,
+  .reward,
+  .email,
+  .reward .title,
+  .outcome {
+    animation: arrive 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (max-width: 599px), (min-height: 511px) and (max-width: 839px) {
+    .layer[data-step='cards'] .outcome {
+      animation: revealActions 320ms ease-out;
+    }
+  }
+  @keyframes revealActions {
+    from {
+      translate: 0 24px;
+      opacity: 0.65;
+    }
+  }
+  @keyframes arrive {
+    from {
+      translate: 0 10px;
+      opacity: 0.65;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    transition: none;
+  }
+}
+
+@media (max-width: 599px) and (min-height: 720px) {
+  .identity {
+    padding-top: 3dvh;
+  }
+}
+@media (min-width: 840px) {
+  .reward .title {
+    margin-bottom: 1vh;
+  }
+  .reward {
+    padding-bottom: 7vh;
+  }
+}
+
+.email,
+.email p,
+.emailCopy input,
+.reward .title {
+  text-align: center;
+}
+.email > .emailCopy,
+.outcome {
+  width: 100%;
+  justify-self: center;
+}
+
+.transfer {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: var(--et-z-tour);
+}
+.transfer img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  width: 360px;
+  height: 495px;
+  border-radius: 5.85% / 4.26%;
+  box-shadow: 0 8px 14px #15120e40;
+  transform-origin: center;
+}

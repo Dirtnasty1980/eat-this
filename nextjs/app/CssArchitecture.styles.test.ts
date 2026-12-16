@@ -12,7 +12,7 @@ const burgerPath = resolve(appDir, 'components/BurgerDrawer.module.css');
 const siteNavPath = resolve(appDir, 'components/SiteNav.module.css');
 const siteNavComponentPath = resolve(appDir, 'components/SiteNav.tsx');
 const siteFooterPath = resolve(appDir, 'components/SiteFooter.tsx');
-const loginPath = resolve(appDir, 'components/LoginPanel.module.css');
+const loginPath = resolve(appDir, 'components/LoginBoard.module.css');
 
 function cssFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

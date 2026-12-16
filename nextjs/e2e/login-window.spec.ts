@@ -14,19 +14,21 @@ for (const english of [false, true]) {
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog').filter({ has: page.getByRole('textbox') });
     await expect(dialog).toHaveAccessibleName(/.+/);
-    const close = dialog.getByRole('button', { name: english ? 'Back' : 'Zurück', exact: true });
+    const close = dialog.getByRole('button', { name: english ? 'Close' : 'Schließen', exact: true });
     await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(close).toBeFocused();
     await expect(dialog).toHaveCSS('background-color', 'rgb(207, 63, 47)');
-    await expect(dialog).toHaveCSS('background-image', /folded-white\.webp/);
+    await expect(dialog).toHaveCSS('background-image', 'none');
     await expect(dialog).toHaveCSS('border-width', '0px');
-    await expect(dialog).not.toHaveCSS('box-shadow', 'none');
+    await expect(dialog).toHaveCSS('box-shadow', 'none');
     const backdrop = dialog.locator('..');
     await expect(backdrop).toHaveCSS('background-image', 'none');
-    await expect(backdrop).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.28)');
-    await expect(backdrop).toHaveCSS('backdrop-filter', 'blur(12px)');
-    await expect(dialog.locator('img')).toHaveCount(1);
-    await expect(dialog.locator('img')).toHaveAttribute('src', /starter-pack-front\.webp/);
+    await expect(backdrop).toHaveCSS('background-color', 'rgb(207, 63, 47)');
+    await expect(backdrop).toHaveCSS('backdrop-filter', 'none');
+    await expect(dialog.locator('img[src*="starter-pack-front"]')).toHaveCount(1);
+    await expect(dialog.locator('img[src*="starter-pack-front"]')).toHaveAttribute('src', /starter-pack-front\.webp/);
     const sizes = isMobile ? [{ width: 390, height: 844 }, { width: 390, height: 710 }, { width: 375, height: 667 }, { width: 320, height: 568 }] : [{ width: 1440, height: 1000 }, { width: 1024, height: 600 }];
     for (const viewport of sizes) {
       await page.setViewportSize(viewport);
@@ -45,8 +47,11 @@ for (const english of [false, true]) {
         }, viewport)).toBe(true);
       }
       const submit = dialog.locator('button[type="submit"]');
-      await submit.scrollIntoViewIfNeeded();
-      await expect(submit).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => submit.evaluate((element, size) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.left >= 0 && rect.right <= size.width
+          && rect.top >= 0 && rect.bottom <= size.height;
+      }, viewport)).toBe(true);
       if (!isMobile) await expect(close).toBeInViewport({ ratio: 1 });
     }
     await page.setViewportSize(sizes[0]);
@@ -58,7 +63,7 @@ for (const english of [false, true]) {
     await expect(email).toBeFocused();
     await expect(email).toHaveCSS('mask-image', 'none');
     await expect(email).toHaveCSS('box-shadow', 'none');
-    await expect(email).toHaveCSS('outline-style', 'none');
+    await expect(email).toHaveCSS('outline-style', 'solid');
     await expect(email).not.toHaveCSS('background-color', idleBackground);
     await page.screenshot({ path: `/tmp/eat-this-login-field/focus-${info.project.name}-${english ? 'en' : 'de'}.png` });
     await close.focus();
@@ -79,7 +84,7 @@ for (const english of [false, true]) {
     await opener.focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
-    await page.mouse.click(2, 2);
+    if(isMobile) await close.click(); else await page.mouse.click(2, 2);
     await expect(dialog).toHaveCount(0);
     await expect(opener).toBeFocused();
   });

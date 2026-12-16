@@ -184,7 +184,7 @@ for (const retry of [false, true]) {
     await expect(page.getByRole('dialog').getByText(email, { exact: true })).toBeVisible();
     await expect(page.getByRole('dialog')).not.toContainText('untrusted@example.invalid');
     await expect(page).not.toHaveURL(/oobCode=/);
-    await page.getByRole('dialog', { name: 'Anmeldung bei Eat This' }).getByRole('button', { name: 'Anmelden', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Anmeldung bei Eat This' }).getByRole('button', { name: 'Anmeldung bestätigen', exact: true }).click();
     if (retry) {
       const failed = await granted;
       expect(failed.status()).toBe(503);

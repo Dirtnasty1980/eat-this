@@ -5,36 +5,44 @@ import { useTranslations } from 'next-intl';
 import { useLoginModal } from '@/lib/auth';
 import { trackEvent } from '@/lib/analytics';
 import { useDialogFocus } from '@/lib/useDialogFocus';
-import LoginBoard, { LoginSceneArt } from './LoginBoard';
+import WelcomeHeader from './WelcomeHeader';
+import LoginBoard, { LoginSceneArt, LoginForm, type LoginControls } from './LoginBoard';
 import styles from './LoginPanel.module.css';
 
 interface LoginPanelProps {
   onBack: () => void;
+  preview?: LoginControls;
+  firstPack?: boolean;
 }
 
 /**
- * Das Anmelde-Modal: LoginBoard in einem Rahmen mit Kreuz, ueber der Seite,
+ * Das Anmelde-Modal: LoginBoard über der Seite,
  * auf der die Anmeldung angefangen hat.
  *
  * Das Bild zeigt immer das Starter Pack. Anlass und Login-Intent bleiben
  * für Texte und die Aktion nach der Anmeldung erhalten.
  */
-export default function LoginPanel({ onBack }: LoginPanelProps) {
+export default function LoginPanel({ onBack, preview, firstPack = false }: LoginPanelProps) {
   const t = useTranslations('modals.login');
   const { reason, intent } = useLoginModal();
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
   useDialogFocus(true, panelRef, triggerRef);
 
+  useEffect(() => {
+    // Beim Öffnen bleibt die Bildschirmtastatur zu. Tab erreicht zuerst das X.
+    if (firstPack) panelRef.current?.focus({ preventScroll: true });
+  }, [firstPack]);
+
   const sceneKind = reason?.kind ?? 'pack';
   useEffect(() => {
     /* Der Anlass als Zaehler-Qualifier: login_view_pack / _card / _heart
        (lib/analytics.ts). */
-    trackEvent('login_view', { surface: 'modal', context: sceneKind });
-  }, [sceneKind]);
+    if (!preview) trackEvent('login_view', { surface: 'modal', context: sceneKind });
+  }, [sceneKind, preview]);
 
-  let title = t('packTitle');
-  let lead = t('packLead');
+  let title = t(firstPack ? 'firstPackTitle' : 'packTitle');
+  let lead: string | undefined;
   if (reason?.kind === 'card') {
     title = t('cardTitle');
     lead = t('cardLead');
@@ -43,11 +51,21 @@ export default function LoginPanel({ onBack }: LoginPanelProps) {
     lead = t('heartLead');
   }
 
+  const props = {
+    art: <LoginSceneArt animated={firstPack} alt={lead ? '' : t('packAlt')} />,
+    firstPack,
+    title,
+    lead,
+    accountNote: firstPack ? undefined : t('accountNote'),
+    intent,
+    googleWarmup: reason?.kind === 'map-prompt' ? ('intent' as const) : ('mount' as const),
+  };
   return (
     <div
       ref={panelRef}
-      className={styles.frame}
+      className={`homeV2 ${styles.frame}`}
       data-red-sheet=""
+      data-first-pack={firstPack ? '' : undefined}
       data-login-panel=""
       role="dialog"
       aria-modal="true"
@@ -60,20 +78,9 @@ export default function LoginPanel({ onBack }: LoginPanelProps) {
         onBack();
       }}
     >
-      <button type="button" className={styles.close} onClick={onBack} aria-label={t('backBtn')}>
-        <span aria-hidden="true">×</span>
-      </button>
-
+      <WelcomeHeader iconOnly={firstPack} action={t('dismiss')} onClose={onBack} />
       <div className={styles.content}>
-        <span className={styles.srOnly}>{t('heroHeadline')}</span>
-        <LoginBoard
-          art={<LoginSceneArt />}
-          title={title}
-          lead={lead}
-          accountNote={t('accountNote')}
-          intent={intent}
-          googleWarmup={reason?.kind === 'map-prompt' ? 'intent' : 'mount'}
-        />
+        {preview ? <LoginForm {...props} {...preview} /> : <LoginBoard {...props} />}
       </div>
     </div>
   );

@@ -4,12 +4,24 @@
  * Die Karte liegt für jeden ganz da; ein Konto bringt Must-Eat-Karten.
  */
 
-/** Das Starter Pack deckt bis zu 20 Karten sofort auf. */
+/** Pro Konto gehören 20 zusätzliche Karten ins Starter Pack. */
 export const STARTER_PACK_CARDS = 20;
 
 /** Die Doc-ID des Entitlements — sie IST der Riegel: ein `create()` auf einen
  *  belegten Pfad schlägt fehl, und genau das heißt „schon bekommen". */
 export const STARTER_PACK_DOC_ID = 'starter';
+
+/** Reihenfolge der Ebenen im Album: links, rechts, vorne. Wie im offenen Pack
+ *  liegt links von der ersten Karte die letzte der Ziehung. */
+export function starterCover(cards: string[], front = 0): (string | null)[] {
+  const count = cards.length;
+  const i = cards[front] ? front : 0;
+  return [
+    count > 2 ? cards[(i + count - 1) % count] : null,
+    count > 1 ? cards[(i + 1) % count] : null,
+    cards[i] ?? null,
+  ];
+}
 
 /**
  * Welche Karten überhaupt zu verschenken sind.
@@ -23,7 +35,7 @@ export function starterPackPool(
   allMustEatIds: string[],
   alreadyHas: ReadonlySet<string>
 ): string[] {
-  return allMustEatIds.filter((id) => !alreadyHas.has(id));
+  return [...new Set(allMustEatIds)].filter((id) => !alreadyHas.has(id));
 }
 
 /**

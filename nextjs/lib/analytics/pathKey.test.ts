@@ -114,6 +114,7 @@ describe('Abdeckung aller öffentlichen App-Seiten', () => {
       if (
         path.startsWith('/admin') ||
         path.startsWith('/no-count') ||
+        path === '/onboarding-preview' ||
         path.includes('/vorschau/')
       ) {
         expect(pathKey(path)).toBeNull();

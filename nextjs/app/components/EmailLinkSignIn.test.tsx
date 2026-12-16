@@ -96,7 +96,7 @@ describe('Link aus der Anmelde-Mail', () => {
   it('meldet nach dem Klick an, geht zu und laesst die Tour uebernehmen', async () => {
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(fb.signInWithEmailLink).toHaveBeenCalledTimes(1);
     expect(fb.signInWithEmailLink.mock.calls[0][1]).toBe('gast@example.com');
@@ -111,7 +111,7 @@ describe('Link aus der Anmelde-Mail', () => {
     fb.signInWithEmailLink.mockResolvedValue({ user: { uid: 'u1', displayName: null } });
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(analytics.trackEvent).toHaveBeenCalledWith('login', { method: 'email_link' });
     expect(analytics.trackEvent).not.toHaveBeenCalledWith('sign_up', expect.anything());
@@ -122,7 +122,7 @@ describe('Link aus der Anmelde-Mail', () => {
     fb.signInWithEmailLink.mockResolvedValue({ user: { uid: 'u1', displayName: 'Lukas' } });
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(analytics.trackEvent).toHaveBeenCalledWith('login', { method: 'email_link' });
   });
@@ -132,7 +132,7 @@ describe('Link aus der Anmelde-Mail', () => {
   it('schickt nach dem Klick ins Profil, auch ein neues Konto', async () => {
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(nav.push).toHaveBeenCalledWith('/profile');
   });
@@ -143,7 +143,7 @@ describe('Link aus der Anmelde-Mail', () => {
     arrival.arrivalDecided.mockReturnValue(new Promise((resolve) => (decide = resolve)));
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(arrival.arrivalDecided).toHaveBeenCalledWith('u1');
     expect(screen.getByRole('button', { name: 'Anmelden …' })).toBeTruthy();
@@ -157,7 +157,7 @@ describe('Link aus der Anmelde-Mail', () => {
     arriveWith('starter=me-1&mode=signIn&oobCode=abc&apiKey=k&e=gast%40example.com');
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(nav.push).toHaveBeenCalledWith('/profile');
   });
@@ -166,7 +166,7 @@ describe('Link aus der Anmelde-Mail', () => {
     nav.pathname = '/profile';
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(nav.push).not.toHaveBeenCalled();
   });
@@ -201,7 +201,7 @@ describe('Link aus der Anmelde-Mail', () => {
     /* Gemerkt wird erst beim Anmelden — die Frist beginnt dann. */
     expect(sessionStorage.getItem('eatthis_pending_starter_card')).toBeNull();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(sessionStorage.getItem('eatthis_pending_starter_card')).toContain('me-1');
   });
@@ -216,7 +216,7 @@ describe('Link aus der Anmelde-Mail', () => {
     expect(window.location.search).toBe('');
     expect(heart.remember).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(fb.signInWithEmailLink).toHaveBeenCalledTimes(1);
     expect(nav.push).toHaveBeenCalledWith('/profile');
@@ -227,23 +227,25 @@ describe('Link aus der Anmelde-Mail', () => {
     fb.signInWithEmailLink.mockRejectedValue({ code: 'auth/invalid-action-code' });
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(sessionStorage.getItem('eatthis_pending_starter_card')).toBeNull();
-    expect(screen.getByText('Dieser Link geht nicht mehr')).toBeTruthy();
-    expect(screen.getByRole('img').querySelector('img')?.getAttribute('src')).toContain(
-      'starter-pack-front.webp'
-    );
+    expect(screen.getByText('Der Link ist ungültig.')).toBeTruthy();
+    const retry=vi.fn();
+    window.addEventListener('eatthis:retry-login',retry,{once:true});
+    fireEvent.click(screen.getByRole('button',{name:'Zur Anmeldung'}));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('bleibt bei einem Netzfehler stehen und laesst nochmal druecken', async () => {
     fb.signInWithEmailLink.mockRejectedValue(new Error('offline'));
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(screen.getByRole('alert').textContent).toMatch(/schiefgelaufen/);
-    expect((screen.getByRole('button', { name: 'Anmelden' }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: 'Anmeldung bestätigen' }) as HTMLButtonElement).disabled).toBe(
       false
     );
   });
@@ -257,13 +259,13 @@ describe('Link aus der Anmelde-Mail', () => {
         </StrictMode>
       );
     });
-    expect(screen.getByText('Dieser Link geht nicht mehr')).toBeTruthy();
+    expect(screen.getByText('Der Link ist ungültig.')).toBeTruthy();
   });
 
   it('zeigt die Sackgasse, wenn Firebase den Link nicht erkennt', async () => {
     fb.isSignInWithEmailLink.mockReturnValue(false);
     await mount();
-    expect(screen.getByText('Dieser Link geht nicht mehr')).toBeTruthy();
+    expect(screen.getByText('Der Link ist ungültig.')).toBeTruthy();
   });
 });
 
@@ -282,7 +284,7 @@ describe('ohne bekannte Adresse', () => {
     expect(fb.signInWithEmailLink).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: '  fremd@example.com ' } });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(fb.signInWithEmailLink.mock.calls[0][1]).toBe('fremd@example.com');
   });
@@ -295,7 +297,7 @@ describe('ohne bekannte Adresse', () => {
       target: { value: 'krumm@x' },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
     });
     expect(screen.getByRole('alert').textContent).toBe(
       'Bitte gib eine gültige E-Mail-Adresse ein.'
@@ -308,8 +310,8 @@ describe('auf Englisch', () => {
     locale.current = 'en';
     arriveWith('mode=signIn&oobCode=abc&apiKey=k&e=gast%40example.com', '/en/map');
     await mount();
-    expect(screen.getByText('One more click')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByText('Almost in.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirm sign-in' })).toBeTruthy();
   });
 });
 
@@ -318,14 +320,14 @@ it('lets a reader correct a stale remembered email without trusting the URL', as
   fb.signInWithEmailLink.mockRejectedValueOnce({ code: 'auth/invalid-email' });
   await mount();
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
   });
   const input = screen.getByLabelText('Deine E-Mail-Adresse');
   expect((input as HTMLInputElement).value).toBe('');
   expect(localStorage.getItem('emailForSignIn')).toBeNull();
   fireEvent.change(input, { target: { value: 'original@example.com' } });
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Anmelden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
   });
   expect(fb.signInWithEmailLink.mock.calls.at(-1)?.[1]).toBe('original@example.com');
   expect(screen.queryByRole('dialog')).toBeNull();

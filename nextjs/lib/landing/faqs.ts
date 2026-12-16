@@ -17,7 +17,7 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
     },
     {
       q: 'Warum sind die meisten Karten verdeckt?',
-      a: `Weil Entdecken mehr Spaß macht als Scrollen. Von aktuell {mustEatCount} Must Eats liegen 10 für alle offen. Mit deinem Starter Pack bekommst du ${STARTER_PACK_CARDS} weitere. Die restlichen Karten kannst du vor Ort sammeln oder mit Booster Packs aufdecken. Auch bei verdeckten Karten siehst du immer den Spot und den Bezirk.`,
+      a: `Weil Entdecken mehr Spaß macht als Scrollen. Von aktuell {mustEatCount} Must Eats liegen 10 für alle offen. Mit deinem Starter Pack bekommst du einmalig ${STARTER_PACK_CARDS} weitere. Die restlichen Karten kannst du vor Ort sammeln oder mit Booster Packs aufdecken. Auch bei verdeckten Karten siehst du immer den Spot und den Bezirk.`,
     },
     {
       q: 'Muss ich das Gericht bestellen, um die Karte aufzudecken?',
@@ -55,7 +55,7 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
     },
     {
       q: 'Why are most cards face down?',
-      a: `Because discovering beats scrolling. Of the {mustEatCount} Must Eats right now, 10 are open to everyone. Your Starter Pack gives you ${STARTER_PACK_CARDS} more. The rest you can collect when you visit or reveal with Booster Packs. Even face down, a card always shows you the spot and the district.`,
+      a: `Because discovering beats scrolling. Of the {mustEatCount} Must Eats right now, 10 are open to everyone. Your Starter Pack gives you ${STARTER_PACK_CARDS} more, once per account. The rest you can collect when you visit or reveal with Booster Packs. Even face down, a card always shows you the spot and the district.`,
     },
     {
       q: 'Do I have to order the dish to reveal the card?',

@@ -6,6 +6,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useTranslation } from '@/lib/i18n';
 import { bindPendingStarterCard, clearPendingStarterCard } from '@/lib/auth/pendingStarterCard';
 import { announceStarterPackGranted, settleArrival } from '@/lib/auth/signInArrival';
+import { chooseStarterCover } from '@/lib/profile/useStarterCover';
 import { trackEvent } from '@/lib/analytics';
 import { notify } from '@/lib/notice';
 import { confirmReferral } from '@/lib/referral/confirm';
@@ -73,19 +74,18 @@ export default function ReferralConfirmation() {
               const outcome = await res.json();
               if (signal.aborted) return;
               const alreadyClaimed = outcome?.granted === false && outcome.reason === 'already_claimed';
-              if (outcome?.granted === true || alreadyClaimed) {
+              if (outcome?.granted === true || alreadyClaimed || outcome?.reason === 'topped_up') {
                 starter.mark();
                 clearPendingStarterCard(user.uid);
               }
               if (outcome?.granted === true) {
                 trackEvent('starter_pack_granted');
-                announceStarterPackGranted(
-                  Array.isArray(outcome.faceUpIds)
-                    ? outcome.faceUpIds.filter(
-                        (id: unknown): id is string => typeof id === 'string'
-                      )
-                    : []
-                );
+                const ids: string[] = Array.isArray(outcome.faceUpIds)
+                  ? outcome.faceUpIds.filter((id: unknown): id is string => typeof id === 'string')
+                  : [];
+                announceStarterPackGranted(ids, outcome.cardLabels ?? {}, (index) => {
+                  if (!signal.aborted) chooseStarterCover(user, ids, index);
+                });
                 granted = true;
               }
             }

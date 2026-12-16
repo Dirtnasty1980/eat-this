@@ -12,18 +12,29 @@ const Panel = dynamic(() => import('./SignInRewardPanel'), {
 
 /** Keep the grant listener ready while tour artwork and styles load on demand. */
 export default function SignInReward() {
-  const [arrival, setArrival] = useState<{ cards: string[] | null; sequence: number } | null>(null);
+  const [arrival, setArrival] = useState<{
+    cards: string[];
+    labels: Record<string, string>;
+    chooseCover?: (front: number) => void;
+    sequence: number;
+  } | null>(null);
   useEffect(() => {
-    const unsubscribe = subscribeStarterPackGranted(cards => {
-      setArrival(previous => ({ cards: [...cards], sequence: (previous?.sequence ?? 0) + 1 }));
+    const unsubscribe = subscribeStarterPackGranted((cards, labels, chooseCover) => {
+      setArrival((previous) => ({
+        cards: [...cards],
+        labels,
+        chooseCover,
+        sequence: (previous?.sequence ?? 0) + 1,
+      }));
     });
-    if (process.env.NODE_ENV === 'development') {
-      const preview = new URLSearchParams(window.location.search).get('preview');
-      if (preview === 'welcome' || preview === 'welcome-google' || preview === 'welcome-returning') {
-        setArrival(previous => previous ?? { cards: null, sequence: 0 });
-      }
-    }
     return unsubscribe;
   }, []);
-  return arrival ? <Panel key={arrival.sequence} cards={arrival.cards} /> : null;
+  return arrival ? (
+    <Panel
+      key={arrival.sequence}
+      cards={arrival.cards}
+      labels={arrival.labels}
+      chooseCover={arrival.chooseCover}
+    />
+  ) : null;
 }

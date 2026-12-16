@@ -32,7 +32,11 @@ const onBack = vi.fn();
 
 function panel(locale: 'de' | 'en' = 'de') {
   return render(
-    <NextIntlClientProvider locale={locale} messages={getCatalogMessages(locale, 100)} timeZone="Europe/Berlin">
+    <NextIntlClientProvider
+      locale={locale}
+      messages={getCatalogMessages(locale, 100)}
+      timeZone="Europe/Berlin"
+    >
       <LoginPanel onBack={onBack} />
     </NextIntlClientProvider>
   );
@@ -51,21 +55,27 @@ describe('LoginPanel — Starter Pack mit Texten zum Anlass', () => {
   it('zeigt ohne Anlass das Starter Pack', () => {
     const { container } = panel();
     expect(title(container)).toBe('Dein Starter Pack.');
-    expect(container.textContent).toContain('Melde dich kostenlos an und hol dir 20\u00a0Must Eats.');
-    expect(container.textContent).toContain('Neu hier? Deine Anmeldung legt dein Konto an.');
+    expect(container.textContent).not.toContain('20 Must‑Eat‑Karten');
+
+    expect(container.querySelector('img[alt="20 Must‑Eat‑Karten"]')).toBeTruthy();
+    expect(container.textContent).toContain('Schon dabei?');
   });
 
   /* Kein Spot-Name: im Startseiten-Teaser ist er Teil der Überraschung. */
   it.each([
-    ['de', 'Deck diese Karte auf.', 'Dein Starter Pack deckt sie auf, dazu 19'],
-    ['en', 'Reveal this card.', 'Your Starter Pack reveals it, plus 19'],
+    [
+      'de',
+      'Entdecke dein Starter Pack.',
+      'zum ersten Mal erhältst und diese Karte noch verdeckt ist',
+    ],
+    ['en', 'Discover your Starter Pack.', 'for the first time and this card is still hidden'],
   ] as const)('nennt die Bedingungen der Wunschkarte auf %s', (locale, heading, condition) => {
     modal.reason = { kind: 'card', mustEatId: 'me-9' };
     const { container } = panel(locale);
     expect(title(container)).toBe(heading);
     expect(container.textContent).toContain(condition);
     expect(container.innerHTML).not.toContain('card-back.webp');
-    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(container.querySelectorAll('img')).toHaveLength(2);
     expect(container.innerHTML).toContain('starter-pack-front.webp');
   });
 
@@ -78,10 +88,10 @@ describe('LoginPanel — Starter Pack mit Texten zum Anlass', () => {
     };
     const { container } = panel();
     expect(title(container)).toBe('Für später merken.');
-    expect(container.textContent).toContain('Melde dich an und speicher diesen Spot.');
-    expect(container.textContent).toContain('Neu hier? Deine Anmeldung legt dein Konto an.');
+    expect(container.textContent).toContain('diesen Spot in deinen Favoriten zu speichern');
+    expect(container.textContent).toContain('Schon dabei?');
     expect(container.innerHTML).toContain('starter-pack-front.webp');
-    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(container.querySelectorAll('img')).toHaveLength(2);
     expect(container.innerHTML).not.toContain('cdn.sanity.io/images/p/d/a.jpg');
     expect(container.querySelector('img')?.parentElement?.querySelector('svg')).toBeNull();
   });
@@ -94,9 +104,9 @@ describe('LoginPanel — Rahmen', () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
-  it('schliesst über den Kreuz-Knopf', () => {
+  it('schliesst über den Schließen-Knopf', () => {
     const { container } = panel();
-    fireEvent.click(container.querySelector('button[aria-label="Zurück"]')!);
+    fireEvent.click(container.querySelector('header button')!);
     expect(onBack).toHaveBeenCalled();
   });
 
@@ -111,8 +121,6 @@ describe('LoginPanel — Rahmen', () => {
     panel();
     expect(modal.track).toHaveBeenCalledWith('login_view', { surface: 'modal', context: 'card' });
   });
-
-
 });
 
 it('offers the automatic pack invitation with a working close button', () => {
@@ -120,7 +128,7 @@ it('offers the automatic pack invitation with a working close button', () => {
   const { container, getByRole } = panel();
   expect(modal.prepare).not.toHaveBeenCalled();
   expect(title(container)).toBe('Dein Starter Pack.');
-  expect(container.textContent).toContain('Melde dich kostenlos an und hol dir 20\u00a0Must Eats.');
-  fireEvent.click(getByRole('button', { name: 'Zurück' }));
+  expect(container.textContent).not.toContain('20 Must‑Eat‑Karten');
+  fireEvent.click(getByRole('button', { name: 'Schließen' }));
   expect(onBack).toHaveBeenCalledOnce();
 });

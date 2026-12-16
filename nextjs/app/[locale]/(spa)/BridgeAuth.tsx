@@ -99,6 +99,7 @@ export default function BridgeAuth() {
     ? createPortal(
         <div
           ref={overlayRef}
+          data-first-pack=""
           className={modalStyles.overlay}
           onClick={(e) => {
             if (e.target === e.currentTarget) closeLogin();
@@ -106,7 +107,7 @@ export default function BridgeAuth() {
         >
           {/* Recolors the iOS bottom-URL-bar zone while the modal is open. */}
           <LoginModalBarLock />
-          <LoginPanel onBack={closeLogin} />
+          <LoginPanel firstPack onBack={closeLogin} />
         </div>,
         document.body
       )

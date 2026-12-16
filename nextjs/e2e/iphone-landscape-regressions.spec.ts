@@ -22,8 +22,8 @@ test('landscape signup keeps the artwork and copy readable', async ({ page }) =>
   await page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: 'Anmelden', exact: true }).click();
   const panel = page.locator('[data-login-panel]');
   await expect(panel).toBeVisible();
-  await expect.poll(async () => (await panel.locator('img').boundingBox())?.height ?? 0).toBeGreaterThan(130);
-  expect(await panel.locator('p[class*="lead"]').evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
+  await expect.poll(async () => (await panel.locator('img[src*="starter-pack-front"]').boundingBox())?.height ?? 0).toBeGreaterThan(130);
+  expect(await panel.locator('figcaption[class*="lead"]').evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
   await expect(panel.getByRole('link').last()).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-login.png' });
   for (const viewport of [{ width: 874, height: 286 }, { width: 874, height: 320 }, { width: 667, height: 375 }, { width: 874, height: 402 }]) {

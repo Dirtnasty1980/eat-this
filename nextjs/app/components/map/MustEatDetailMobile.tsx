@@ -31,6 +31,30 @@ const CARD_BACK = '/pics/card-back.webp?v=20261028';
 const SWIPE_HINT_KEY = 'et:me-swipe-hint';
 const SWIPE_HINT_DONE = 'done';
 
+// Der Hinweis gilt für die erste verdeckte Karte in diesem Browser.
+function useFirstCoveredCard(id: string | null) {
+  const [first, setFirst] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id) {
+      setFirst(null);
+      return;
+    }
+    const key = 'et:me-collect-hint';
+    try {
+      if (localStorage.getItem(key)) {
+        setFirst((current) => current === id ? current : null);
+        return;
+      }
+      localStorage.setItem(key, '1');
+    } catch {
+      // Bei gesperrtem Speicher bleibt die normale Erklärung sichtbar.
+      return;
+    }
+    setFirst(id);
+  }, [id]);
+  return id !== null && first === id;
+}
+
 interface Props {
   mustEat: MapMustEat;
   isUnlocked: boolean;
@@ -53,6 +77,7 @@ interface Props {
   position?: { index: number; count: number };
   state: MustEatDetailState;
   guest?: boolean;
+  showCollectHint?: boolean;
   onboardingData?: InitialMustEatsData;
 }
 
@@ -79,6 +104,7 @@ export default function MustEatDetailMobile({
   position,
   state,
   guest = false,
+  showCollectHint = false,
   onboardingData,
 }: Props) {
   const { t, lang } = useTranslation();
@@ -263,13 +289,15 @@ export default function MustEatDetailMobile({
   /* Die Kopfzeile des verdeckten Zustands sitzt im Namens-Track und wird beim
      Aufdecken vom Gericht ersetzt: gleiche Höhe, kein Sprung. Der Standort ist
      ein eigener Chip darunter, kein Teil der Zeile. */
+  const firstCovered = useFirstCoveredCard(
+    showCollectHint && !guest && !isUnlocked ? mustEat._id : null
+  );
   const coverHead = unlockError
     ? t('map.revealError')
     : canUnlock
       ? tMap('proximityHere')
-      : tMap('proximityAway');
-  /* Ohne Fix trägt die Copy-Zeile nur den Chip. Verweigert ist kein eigener
-     Zustand: Erst der Tipp sagt, was fehlt, als Meldung in der Info-Karte. */
+      : tMap(firstCovered ? 'firstCovered' : 'proximityAway');
+  /* Bei verweigertem Standort erklärt die Info-Karte nach dem Tipp, was fehlt. */
   const explainerData = guest ? onboardingData : undefined;
   const showPackLink =
     !guest && !isUnlocked && distance !== null && !canUnlock && !unlocking && !unlockError;
@@ -278,10 +306,12 @@ export default function MustEatDetailMobile({
   const coverSub = unlockError
     ? t(revealHints[unlockError])
     : canUnlock
-      ? tMap('proximityTapReveal')
-      : (needsLocation && !locationDenied) || explainerData
-        ? null
-        : tMap(showPackLink ? 'proximityFreeAtSpot' : 'proximityHint');
+      ? tMap(firstCovered ? 'collectHere' : 'proximityTapReveal')
+      : firstCovered
+        ? tMap('collectAtSpot')
+        : (needsLocation && !locationDenied) || explainerData
+          ? null
+          : tMap(showPackLink ? 'proximityAtSpot' : 'proximityHint');
   const showLocationChip = !guest && needsLocation && !locationDenied && !unlocking && !unlockError;
   const guestPitch = guest && !textOpen;
   const kicker = mustEat.restaurant.district
