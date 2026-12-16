@@ -55,3 +55,8 @@
     padding: calc(var(--et-pane-top) + 18px) 18px 18px calc(var(--et-pane-left) + 18px);
   }
 }
+
+/* Die Bildschirmtastatur bildet bereits den unteren Rand des sichtbaren Bereichs. */
+.overlay[data-first-pack][data-keyboard] {
+  padding-block: 0;
+}
