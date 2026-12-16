@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 vi.mock('next-intl', () => ({
   useLocale: () => 'de',
   useTranslations: () => (key: string) => key,
 }));
 vi.mock('@/lib/map/useFavorites', () => ({ useFavorites: vi.fn() }));
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
-}));
 vi.mock('@/app/components/MapIntentLink', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -18,35 +13,63 @@ vi.mock('@/app/components/MapIntentLink', () => ({
 }));
 import { ProfileSpotsContent } from './ProfileSpots';
 afterEach(cleanup);
-it('combines visited status with spot, district and personal note search', () => {
+it('searches saved spots by name, district and personal note', () => {
   render(
     <ProfileSpotsContent
       restaurantsById={new Map()}
       loading={false}
       toggle={vi.fn()}
       updateNote={vi.fn()}
-      setVisited={vi.fn()}
       favorites={[
-        { restaurantId: 'a', name: 'SOFI', district: 'Mitte', note: 'Croissant', visited: false },
+        { restaurantId: 'a', name: 'SOFI', district: 'Mitte', note: 'Croissant' },
         {
           restaurantId: 'b',
           name: 'EIVGI’S',
           district: 'Schöneberg',
           note: 'Sabich',
-          visited: true,
         },
       ]}
     />
   );
-  fireEvent.click(screen.getByRole('button', { name: 'spotWasThere' }));
-  expect(screen.queryByRole('heading', { name: 'SOFI' })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'EIVGI’S' })).toBeTruthy();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'spotsSearch' }));
+  expect(document.activeElement).toBe(screen.getByRole('searchbox'));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Schöneberg Sabich' } });
-  expect(screen.getByRole('heading', { name: 'EIVGI’S' })).toBeTruthy();
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Croissant' } });
+  expect(screen.queryByText('SOFI')).toBeNull();
+  expect(screen.getByText('EIVGI’S')).toBeTruthy();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Sofi Sabich' } });
   expect(screen.getByRole('status').textContent).toBe('searchEmpty');
-  fireEvent.click(screen.getByRole('button', { name: 'spotsAll' }));
-  expect(screen.getByRole('heading', { name: 'SOFI' })).toBeTruthy();
+  expect(screen.queryByText('spotsMap')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'spotsReset' }));
+  expect(screen.getByText('SOFI')).toBeTruthy();
+});
+
+it('links to the saved map and spot, saves notes on blur and confirms removal', async () => {
+  const updateNote = vi.fn().mockResolvedValue(undefined);
+  const toggle = vi.fn().mockResolvedValue(true);
+  render(
+    <ProfileSpotsContent
+      restaurantsById={new Map([['a', { slug: 'sofi', lat: 52.52, lng: 13.4 }]])}
+      loading={false}
+      toggle={toggle}
+      updateNote={updateNote}
+      favorites={[{ restaurantId: 'a', name: 'SOFI' }]}
+    />
+  );
+  expect(screen.getByRole('link', { name: 'spotsMap' }).getAttribute('href')).toBe('/map?saved=1');
+  expect(screen.getByRole('link', { name: 'SOFI' }).getAttribute('href')).toBe('/map?r=sofi');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: ' Croissant ' } });
+  fireEvent.blur(screen.getByRole('textbox'));
+  await screen.findByText('spotNoteSaved');
+  expect(updateNote).toHaveBeenCalledWith('a', 'Croissant');
+  fireEvent.click(screen.getByRole('button', { name: 'removeSaved' }));
+  fireEvent.click(screen.getByText('spotKeep'));
+  fireEvent.click(screen.getByRole('button', { name: 'removeSaved' }));
+  expect(toggle).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('spotRemove'));
+  await waitFor(() => expect(screen.queryByText('spotRemove')).toBeNull());
+  expect(toggle).toHaveBeenCalledWith(expect.objectContaining({ _id: 'a' }));
 });
 
 const oldPhoto = 'https://cdn.sanity.io/images/test/staging/old-800x800.jpg';
@@ -60,7 +83,6 @@ it('shows the current catalog photo in place of an older saved URL', () => {
       loading={false}
       toggle={vi.fn()}
       updateNote={vi.fn()}
-      setVisited={vi.fn()}
       favorites={[{ restaurantId: 'a', name: 'SOFI', slug: 'old-sofi', photo: oldPhoto }]}
     />
   );
@@ -77,7 +99,6 @@ it('keeps a saved favorite without its old photo if it leaves the catalog', () =
       loading={false}
       toggle={vi.fn()}
       updateNote={vi.fn()}
-      setVisited={vi.fn()}
       favorites={[{ restaurantId: 'a', name: 'SOFI', slug: 'sofi', photo: oldPhoto }]}
     />
   );
@@ -93,7 +114,6 @@ it('hides the photo if the current image fails to load', () => {
       loading={false}
       toggle={vi.fn()}
       updateNote={vi.fn()}
-      setVisited={vi.fn()}
       favorites={[{ restaurantId: 'a', name: 'SOFI', photo: oldPhoto }]}
     />
   );
@@ -112,11 +132,80 @@ it('does not reuse a saved photo when the current catalog no longer offers it', 
       loading={false}
       toggle={vi.fn()}
       updateNote={vi.fn()}
-      setVisited={vi.fn()}
       favorites={[{ restaurantId: 'a', name: 'SOFI', photo: oldPhoto }]}
     />
   );
 
   expect(container.querySelector('img')).toBeNull();
-  expect(screen.getByRole('heading', { name: 'SOFI' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'SOFI' })).toBeTruthy();
+});
+
+it('saves on idle and keeps a failed draft available for retry', async () => {
+  const updateNote = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(undefined);
+  render(
+    <ProfileSpotsContent
+      restaurantsById={new Map()}
+      loading={false}
+      toggle={vi.fn()}
+      updateNote={updateNote}
+      favorites={[{ restaurantId: 'a', name: 'SOFI', note: 'Alt' }]}
+    />
+  );
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Neu' } });
+  await screen.findByRole('alert', {}, { timeout: 2000 });
+  expect(screen.getByDisplayValue('Neu')).toBeTruthy();
+  fireEvent.click(screen.getByText('spotNoteRetry'));
+  await screen.findByText('spotNoteSaved');
+  expect(updateNote).toHaveBeenCalledTimes(2);
+  expect(updateNote).toHaveBeenLastCalledWith('a', 'Neu');
+});
+
+it('labels nearby spots separately in the banner', () => {
+  render(
+    <ProfileSpotsContent
+      restaurantsById={
+        new Map([
+          ['a', { slug: 'sofi', lat: 52.52, lng: 13.4 }],
+          ['b', { slug: 'basta', lat: 52.521, lng: 13.4 }],
+        ])
+      }
+      loading={false}
+      toggle={vi.fn()}
+      updateNote={vi.fn()}
+      favorites={[
+        { restaurantId: 'a', name: 'SOFI' },
+        { restaurantId: 'b', name: 'Bar Basta' },
+      ]}
+    />
+  );
+  const banner = screen.getByRole('link', { name: 'spotsMap' });
+  expect(banner.textContent).toContain('SOFI');
+  expect(banner.textContent).toContain('Bar Basta');
+});
+
+it('keeps the latest edit when a previous note is still saving', async () => {
+  let finish!: () => void;
+  const firstWrite = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const updateNote = vi.fn().mockReturnValueOnce(firstWrite).mockResolvedValue(undefined);
+  render(
+    <ProfileSpotsContent
+      restaurantsById={new Map()}
+      loading={false}
+      toggle={vi.fn()}
+      updateNote={updateNote}
+      favorites={[{ restaurantId: 'a', name: 'SOFI' }]}
+    />
+  );
+  const input = screen.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'Kaffee' } });
+  fireEvent.blur(input);
+  await waitFor(() => expect(updateNote).toHaveBeenCalledWith('a', 'Kaffee'));
+  fireEvent.change(input, { target: { value: 'Kaffee und Croissant' } });
+  fireEvent.blur(input);
+  expect(updateNote).toHaveBeenCalledTimes(1);
+  finish();
+  await screen.findByText('spotNoteSaved');
+  expect(updateNote).toHaveBeenLastCalledWith('a', 'Kaffee und Croissant');
 });

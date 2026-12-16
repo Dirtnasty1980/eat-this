@@ -217,6 +217,14 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+:global([data-saved-only]) .spotName {
+  max-width: calc(130px / var(--map-pin-zoom, 1));
+  visibility: visible;
+  pointer-events: auto;
+  background: var(--et-ground);
+  box-shadow: 0 1px 5px #15120e26;
+  border-radius: 2px;
+}
 .pinLogoActive > .spotName,
 .pinLogo:focus-visible > .spotName {
   visibility: visible;

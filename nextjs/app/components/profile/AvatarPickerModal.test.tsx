@@ -7,7 +7,8 @@ afterEach(cleanup);
 it('supports keyboard selection and keeps the picker open after a failed save', async () => {
   const apply = vi.fn().mockRejectedValue(new Error('offline'));
   const close = vi.fn();
-  render(<AvatarPickerModal current={1} onApply={apply} onClose={close} />);
+  render(<AvatarPickerModal current={1} color="pink" onApply={apply} onClose={close} />);
+  expect(screen.getByRole('dialog', { name: 'avatarModalTitle' })).toBeTruthy();
   const first = screen.getByRole('radio', { name: 'avatarChoice1' });
   fireEvent.keyDown(first, { key: 'ArrowRight' });
   const second = screen.getByRole('radio', { name: 'avatarChoice2' });

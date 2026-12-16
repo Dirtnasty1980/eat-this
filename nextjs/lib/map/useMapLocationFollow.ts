@@ -111,7 +111,7 @@ export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, 
     let completed = false;
     let cancelPoll = () => {};
     const params = new URLSearchParams(window.location.search);
-    const hasDeepLink = ['r', 'me', 'bezirk', 'cat'].some((p) => params.has(p));
+    const hasDeepLink = ['r', 'me', 'bezirk', 'cat', 'saved'].some((p) => params.has(p));
     /* Only for an EXISTING grant — otherwise this fires the system permission
        dialog on first paint with no context (see hasGeolocationPermission).
        Silent on top of that, so even a grant that later fails (GPS off, indoors)

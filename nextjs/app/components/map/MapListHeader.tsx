@@ -20,6 +20,7 @@ import styles from './MapFilters.module.css';
 import { CloseIcon } from './icons';
 
 interface Props {
+  clearSaved?: () => void;
   headerRef: Ref<HTMLDivElement | null>;
   /** The sheet's drag handle. It sits in this bar because the bar sticks: deep
    *  in the list the handle is the way back to the map (useHandleScrollDrag),
@@ -51,6 +52,7 @@ type ChipKind = 'category' | 'bezirk' | 'price';
 
 export default function MapListHeader({
   headerRef,
+  clearSaved,
   grabber,
   categories,
   category,
@@ -141,6 +143,17 @@ export default function MapListHeader({
           }
         }}
       >
+        {clearSaved && (
+          <button
+            type="button"
+            className={`${styles.filterChip} ${styles.filterChipSelected} ${styles.savedChip}`}
+            aria-label={`${t('map.filterChipClear')}: ${t('profile.spotsTitle')}`}
+            onClick={clearSaved}
+          >
+            <span className={styles.filterChipLabel}>{t('profile.spotsTitle')}</span>
+            <CloseIcon />
+          </button>
+        )}
         <FilterChip
           ref={categoryBtnRef}
           label={activeCategoryLabel ?? t('map.filterChipCategory')}

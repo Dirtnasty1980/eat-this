@@ -14,15 +14,7 @@ interface Props {
   href?: string;
 }
 
-/**
- * Die eigene Karte: der Charakter im Format jeder Must-Eat-Karte (1539/2115)
- * als erste Karte des Albums — die Spielerkarte vor den Sammelkarten.
- *
- * Der Name steht auf der Karte, als ihre Beschriftung, wie der Spielername auf
- * einer Sammelkarte. Kein Punktestand und kein „Ändern"-Zeichen: ein Tipp auf
- * die Figur wechselt den Charakter, der zugängliche Name des Knopfes sagt es.
- * Den Stand zeigt das Profil im Zählerband des Decks.
- */
+/* Profilkarte für die Freundesreihe. */
 export default function ProfilePlayerCard({ name, avatarIdx, onPick, href }: Props) {
   const t = useTranslations('profile');
 

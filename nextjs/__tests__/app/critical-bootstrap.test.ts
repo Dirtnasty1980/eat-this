@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 
 import { describe, expect, it } from 'vitest'
+import { THEME_BOOTSTRAP } from '@/lib/theme'
 
 describe('critical auth bootstrap', () => {
   it('uses the cached auth hint only for a pre-paint flag', () => {
@@ -33,10 +35,14 @@ describe('critical auth bootstrap', () => {
   it('restores the shared dark theme before the first paint', () => {
     const source = readFileSync(join(process.cwd(), 'app/[locale]/layout.tsx'), 'utf8')
     const bootstrap = source.match(/const CRITICAL_BOOTSTRAP = `([\s\S]*?)`;/)?.[1] ?? ''
-    const line = bootstrap.split('\n').find((l) => l.includes('data-theme')) ?? ''
-
-    expect(line).toContain("localStorage.getItem('et-theme')==='dark'")
-    expect(line).toContain("setAttribute('data-theme','dark')")
+    expect(bootstrap).toContain('${THEME_BOOTSTRAP}')
+    const attrs = new Map<string, string>()
+    runInNewContext(THEME_BOOTSTRAP, {
+      document: { documentElement: { setAttribute: attrs.set.bind(attrs) } },
+      window: {},
+      localStorage: { getItem: (key: string) => key === 'et-theme' ? 'dark' : null },
+    })
+    expect(attrs.get('data-theme')).toBe('dark')
   })
 
   /*

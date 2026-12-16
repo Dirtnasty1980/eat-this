@@ -1240,6 +1240,16 @@ html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-square {
   --et-btn-hover: color-mix(in srgb, var(--et-accent) 82%, var(--et-ink));
   --et-btn-hover-fg: var(--et-on-accent);
 }
+.et-btn-toggle[aria-pressed='true'] {
+  --et-btn-bg: var(--et-red);
+  --et-btn-fg: var(--et-white);
+  --et-btn-hover: var(--et-btn-bg);
+  --et-btn-hover-fg: var(--et-btn-fg);
+}
+.et-btn-toggle[aria-pressed='false'] {
+  --et-btn-hover: color-mix(in srgb, var(--et-solid) 85%, var(--et-on-solid));
+  --et-btn-hover-fg: var(--et-on-solid);
+}
 .et-btn-alt {
   --et-btn-bg: var(--et-field, #fff);
   --et-btn-fg: var(--et-field-fg, var(--et-ink));

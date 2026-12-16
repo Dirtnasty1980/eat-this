@@ -6,12 +6,7 @@ import { useLoginModal } from '@/lib/auth';
 import { rememberPendingHeart, settlePendingHeart } from './pendingHeart';
 import { notify } from '@/lib/notice';
 
-/* Beim Speichern sagt das gefüllte Herz alles. Nur der allererste Spot erfährt
-   einmal, dass die gespeicherten Spots im Profil liegen; die Map markiert sie
-   sonst nirgends. Gemerkt pro Gerät im localStorage: Ein Profilflag kostete für
-   einen Satz einen Schreibvorgang mehr, und auf einem neuen Gerät kommt der
-   Hinweis ohnehin nur, wenn die Liste dort leer ist. Ohne Speicher lieber kein
-   Hinweis als jedes Mal einer. */
+/* Der erste gespeicherte Spot zeigt einmal pro Gerät den Hinweis aufs Profil. */
 const PROFILE_HINT_KEY = 'eatthis_saved_spots_hint';
 
 function profileHintSeen(): boolean {
@@ -37,12 +32,6 @@ interface FavoriteEntry {
   photo?: string;
   district?: string;
   note?: string;
-  /**
-   * „War da" statt „will hin": die zweite eigene Anmerkung neben der Notiz.
-   * Fehlt auf älteren Einträgen, und das heißt dasselbe wie `false`:
-   * gespeichert, aber noch offen.
-   */
-  visited?: boolean;
 }
 
 interface UseFavoritesResult {
@@ -58,7 +47,6 @@ interface UseFavoritesResult {
     district?: string;
   }) => Promise<boolean>;
   updateNote: (restaurantId: string, note: string) => Promise<void>;
-  setVisited: (restaurantId: string, visited: boolean) => Promise<void>;
   loading: boolean;
 }
 
@@ -81,7 +69,6 @@ function parseFavoriteEntry(value: unknown, restaurantIdOverride?: string): Favo
   for (const key of optionalKeys) {
     if (record[key] !== undefined && typeof record[key] !== 'string') return null;
   }
-  if (record.visited !== undefined && typeof record.visited !== 'boolean') return null;
 
   return {
     restaurantId,
@@ -90,7 +77,6 @@ function parseFavoriteEntry(value: unknown, restaurantIdOverride?: string): Favo
     photo: record.photo as string | undefined,
     district: record.district as string | undefined,
     note: record.note as string | undefined,
-    visited: record.visited as boolean | undefined,
   };
 }
 
@@ -416,42 +402,5 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
     [uid, setState]
   );
 
-  /* „War da" — dieselbe Mechanik wie die Notiz: ein eigenes Feld auf dem
-     eigenen Dokument, mehr laesst firestore.rules dort nicht zu.
-
-     Optimistisch, weil ein Haken, der eine halbe Sekunde ueberlegt, sich
-     anfuehlt wie ein kaputter Knopf. Scheitert der Schreibvorgang, nimmt
-     DIESE Funktion ihn zurueck und wirft weiter — der Aufrufer sagt es
-     dann. Ein optimistischer Zustand, den niemand zurueckdreht, ist eine
-     Luege, die bis zum naechsten Laden haelt. */
-  const setVisited = useCallback(
-    async (restaurantId: string, visited: boolean) => {
-      if (!uid) return;
-      const apply = (value: boolean) =>
-        setState((current) => {
-          if (current.ownerUid !== uid) return current;
-          const next = current.favorites.map((favorite) =>
-            favorite.restaurantId === restaurantId ? { ...favorite, visited: value } : favorite
-          );
-          try {
-            window.localStorage.setItem(`eatthis_favorites_${uid}`, JSON.stringify(next));
-          } catch {
-            /* quota */
-          }
-          return { ...current, favorites: next };
-        });
-
-      apply(visited);
-      try {
-        const [{ doc, updateDoc }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
-        await updateDoc(doc(db, 'users', uid, 'favorites', restaurantId), { visited });
-      } catch (err) {
-        apply(!visited);
-        throw err;
-      }
-    },
-    [uid, setState]
-  );
-
-  return { favoriteIds, favorites, toggle, updateNote, setVisited, loading };
+  return { favoriteIds, favorites, toggle, updateNote, loading };
 }

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import { useUnlockedMustEats, useMapData } from '@/lib/map';
-import { useFavorites } from '@/lib/map/useFavorites';
 import { FALLBACK_DISTRICT } from '@/lib/profile/mustEatAlbum';
 import {
   defaultAvatarFromUid,
@@ -53,9 +52,10 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
   // Map-page reveals write to users/{uid}/unlockedMustEats — unioned with the
   // public face-up set (the 10 curated cards) so anything publicly revealed
   // is open in the collection too, even right after first signup.
-  const { unlockedIds: storedUnlockedIds, unlockedAt } = useUnlockedMustEats(authLoading ? null : user?.uid ?? null);
-  const { profile, setAvatar } = useUserProfile(user?.uid ?? null);
-  const { favorites } = useFavorites(user?.uid ?? null);
+  const { unlockedIds: storedUnlockedIds, unlockedAt } = useUnlockedMustEats(
+    authLoading ? null : (user?.uid ?? null)
+  );
+  const { profile, setAvatar, setColor } = useUserProfile(user?.uid ?? null);
   // Owned spots (the user's map tier) → drives which must-eats appear in the
   // collected grid. Fetches /api/map-data on mount; cached for instant repaint.
   // The same per-user payload also feeds the deck itself — covered cards come
@@ -102,9 +102,13 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
     [ownedRestaurants]
   );
   const restaurantsById = useMemo(
-    () => new Map(ownedRestaurants.map(({ _id, slug, photo }) => [
-      _id, { slug, photo: hasFetchedRestaurants ? photo : undefined },
-    ])),
+    () =>
+      new Map(
+        ownedRestaurants.map(({ _id, slug, photo, lat, lng }) => [
+          _id,
+          { slug, lat, lng, photo: hasFetchedRestaurants ? photo : undefined },
+        ])
+      ),
     [ownedRestaurants, hasFetchedRestaurants]
   );
   // Das Album enthält aktive Karten und bereits gesammelte Archivkarten.
@@ -189,7 +193,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
         <h1 className={styles.srOnly}>{t('pageTitle')}</h1>
 
         <div className={`hv-wrap ${styles.profileTop}`}>
-          <ProfileNavigation tab={tab} onChange={pickTab} counts={{ spots: favorites.length }} />
+          <ProfileNavigation tab={tab} onChange={pickTab} avatar={avatarIdx} />
         </div>
         <div
           className={`hv-wrap ${styles.tabPanel}`}
@@ -206,8 +210,13 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
               districtByRest.get(m.restaurant._id) ?? m.restaurant.district ?? FALLBACK_DISTRICT
             }
             countReady={freshData}
-            unlockedAt={unlockedAt}
+            name={user.displayName ?? ''}
           />
+          {tab === 'deck' && (
+            <section className={styles.deckInvite}>
+              <ProfileInvite uid={user.uid} cards={inviteCards} />
+            </section>
+          )}
           {tab === 'deck' && (
             <ProfileRecentReveals
               mustEats={ownedMustEats.filter((card) => !card.archived)}
@@ -255,6 +264,8 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
             <ProfileAccount
               name={user.displayName ?? ''}
               avatarIdx={avatarIdx}
+              color={profile.color}
+              onSaveColor={setColor}
               email={user.email}
               memberSince={user.metadata?.creationTime ?? null}
               onSaveName={updateDisplayName}
@@ -262,8 +273,6 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
               onSignOut={signOut}
               invite={
                 <>
-                  {/* „Zeig dein Deck“ steht im Konto-Reiter: das Deck wächst nach unten,
-                      der Kasten bliebe darunter nicht zu finden. */}
                   <section className={styles.deckInvite}>
                     <ProfileInvite uid={user.uid} cards={inviteCards} />
                   </section>
@@ -280,6 +289,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
       {pickerOpen && (
         <AvatarPickerModal
           current={avatarIdx}
+          color={profile.color}
           onApply={handleAvatarChange}
           onClose={() => setPickerOpen(false)}
         />
