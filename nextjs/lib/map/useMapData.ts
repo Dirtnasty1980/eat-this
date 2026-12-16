@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { selectVisibleMustEats } from '@/lib/must-eat/visible-cards';
-import { auth, getDb } from '@/lib/firebase/config';
+import { loadDb } from '@/lib/firebase/loadDb';
 import type { MapRestaurant, MapMustEat } from '../types';
 import type { CategoryDef } from '../categories';
 import type { InitialMapData } from './server-initial-map-data';
@@ -178,8 +178,12 @@ export function useMapData({
     (async () => {
       try {
         const headers: HeadersInit = {};
-        if (uid && auth.currentUser) {
-          const token = await auth.currentUser.getIdToken();
+        if (uid) {
+          const { auth } = await import('@/lib/firebase/config');
+          const user = auth.currentUser;
+          if (fetchUidRef.current !== uid || user?.uid !== uid) return;
+          const token = await user.getIdToken();
+          if (fetchUidRef.current !== uid || auth.currentUser?.uid !== uid) return;
           headers['Authorization'] = `Bearer ${token}`;
         }
         const url = includeAlbum && uid ? '/api/map-data?album=1' : '/api/map-data';
@@ -234,7 +238,7 @@ export function useMapData({
      dort löst ReferralToastListener das Starter Pack ein, während der erste
      Fetch schon läuft.
 
-     Firestore ist code-gesplittet (getDb) und wird erst hier geladen, damit es
+     Firestore ist code-gesplittet (loadDb) und wird erst hier geladen, damit es
      aus dem ersten Bundle der Startseite bleibt. */
   useEffect(() => {
     if (!uid) return;
@@ -243,7 +247,7 @@ export function useMapData({
     void (async () => {
       const [{ collection, onSnapshot }, db] = await Promise.all([
         import('firebase/firestore'),
-        getDb(),
+        loadDb(),
       ]);
       if (!active) return;
       for (const name of ['entitlements', 'referralBonuses'] as const) {

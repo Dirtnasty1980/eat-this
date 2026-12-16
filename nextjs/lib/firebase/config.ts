@@ -130,7 +130,7 @@ assertFirebaseProjectBoundary({
  * someone uses it.
  *
  * initializeAuth keeps the resolver out; the one flow that needs it passes
- * browserPopupRedirectResolver explicitly (lib/auth/AuthContext.tsx). Email
+ * browserPopupRedirectResolver explicitly (lib/auth/client.ts). Email
  * -link sign-in (EmailLinkSignIn) never needed it.
  *
  * Persistence has to be spelled out here: initializeAuth defaults to in-memory,
@@ -172,8 +172,7 @@ if (emulators && typeof window !== 'undefined' && !auth.emulatorConfig) {
 // AuthProvider, even though only a handful of hooks ever read Firestore.
 // getDb() code-splits the SDK behind a dynamic import and memoizes the
 // instance, so callers `await getDb()` (alongside a dynamic
-// `import('firebase/firestore')` for the query fns) on demand. Auth stays
-// eager — login state is needed on first paint.
+// `import('firebase/firestore')` for the query fns) on demand.
 let _dbPromise: Promise<Firestore> | null = null;
 export function getDb(): Promise<Firestore> {
   if (!_dbPromise) {

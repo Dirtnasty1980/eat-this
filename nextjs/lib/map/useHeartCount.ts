@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { getDb } from '@/lib/firebase/config';
+import { loadDb } from '@/lib/firebase/loadDb';
 
 // The map reads the public count. Only the /api/heart transaction writes it.
 export function useHeartCount(
@@ -26,7 +26,7 @@ export function useHeartCount(
       // An unavailable map still allows the independent public count to subscribe.
       await waitForResources?.()?.catch(() => {});
       if (cancelled) return;
-      const [{ doc, onSnapshot }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
+      const [{ doc, onSnapshot }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
       if (cancelled) return;
       unsubscribe = onSnapshot(
         doc(db, 'restaurants', restaurantId),

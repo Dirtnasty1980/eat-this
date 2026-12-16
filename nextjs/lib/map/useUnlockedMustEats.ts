@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { auth, getDb } from '@/lib/firebase/config';
+import { loadDb } from '@/lib/firebase/loadDb';
 import type { MapMustEat } from '@/lib/types';
 import { MustEatRevealError } from './mustEatRevealError';
 
@@ -86,7 +86,7 @@ export function useUnlockedMustEats(uid: string | null): UseUnlockedMustEatsResu
     void (async () => {
       const [{ collection, getDocs }, db] = await Promise.all([
         import('firebase/firestore'),
-        getDb(),
+        loadDb(),
       ]);
       if (!active || viewer.current !== requestViewer) return;
       try {
@@ -111,9 +111,11 @@ export function useUnlockedMustEats(uid: string | null): UseUnlockedMustEatsResu
 
   const unlock = useCallback(
     async (mustEatId: string): Promise<MapMustEat | null> => {
-      const user = auth.currentUser;
-      if (!uid || user?.uid !== uid) return null;
+      if (!uid) return null;
       const requestViewer = viewer.current;
+      const { auth } = await import('@/lib/firebase/config');
+      const user = auth.currentUser;
+      if (viewer.current !== requestViewer || user?.uid !== uid) return null;
       const isCurrent = () => viewer.current === requestViewer && requestViewer.uid === uid && auth.currentUser?.uid === uid;
       const token = await user.getIdToken().catch((error: unknown) => {
         if (!isCurrent()) return null;
