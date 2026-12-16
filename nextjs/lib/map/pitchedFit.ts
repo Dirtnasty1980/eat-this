@@ -125,7 +125,7 @@ export function pitchedCameraForPoints(points: LngLat[], view: FitView): FitCame
   const clampZoom = (z: number) => Math.min(view.maxZoom, z);
   let zoom =
     spanX > 0 || spanY > 0
-      ? clampZoom(Math.log2(Math.min(innerW / (spanX || Infinity), innerH / (spanY || Infinity))))
+      ? clampZoom(Math.log2(Math.min(spanX ? innerW / spanX : Infinity, spanY ? innerH / spanY : Infinity)))
       : view.maxZoom;
 
   for (let step = 0; step < MAX_STEPS; step += 1) {

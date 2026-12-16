@@ -21,6 +21,7 @@ interface Args extends MapFilterState {
   setPrice: (id: string | null) => void;
   setSearch: (v: string) => void;
   setOpenOnly: (v: boolean) => void;
+  setSavedOnly: (v: boolean) => void;
   /** The sheet is a peek by default; a URL that arrives pre-filtered should
    *  show the result it filtered for. Only ever raises the list view. */
   sheetView: 'list' | 'detail';
@@ -28,7 +29,7 @@ interface Args extends MapFilterState {
 }
 
 /**
- * Keeps the five map filters in the query string, both directions.
+ * Keeps the map filters in the query string, both directions.
  *
  * Inbound: `?cat=` and `?bezirk=` arrive from the kategorie, bezirk and guide
  * pages, so their names and slug values are fixed. Every filter is also written
@@ -49,6 +50,8 @@ export function useMapFilterUrl({
   price,
   search,
   openOnly,
+  savedOnly,
+  setSavedOnly,
   setCategory,
   setBezirk,
   setPrice,
@@ -69,6 +72,7 @@ export function useMapFilterUrl({
     if (next.price !== price) setPrice(next.price);
     if (next.search !== search) setSearch(next.search);
     if (next.openOnly !== openOnly) setOpenOnly(next.openOnly);
+    if (next.savedOnly !== savedOnly) setSavedOnly(next.savedOnly);
     return next;
   };
 
@@ -89,13 +93,16 @@ export function useMapFilterUrl({
     if (needsIndex && restaurants.length === 0) return;
     setHydrated(true);
     const applied = applyRef.current(window.location.search);
-    if (sheetView === 'list' && !isDefaultFilterState(applied)) setSnap('mid');
+    // Opening the saved map keeps the phone's larger map area for the named pins.
+    if (sheetView === 'list' && !isDefaultFilterState({ ...applied, savedOnly: false })) {
+      setSnap('mid');
+    }
   }, [hydrated, isActive, restaurants, index, sheetView, setSnap]);
 
   const pushedRef = useRef(false);
   useEffect(() => {
     if (!hydrated || !isActive) return;
-    const state: MapFilterState = { category, bezirk, price, search, openOnly };
+    const state: MapFilterState = { category, bezirk, price, search, openOnly, savedOnly };
     const params = new URLSearchParams(window.location.search);
     writeMapFilterParams(params, state, index);
     const next = urlWithParams(params);
@@ -107,7 +114,7 @@ export function useMapFilterUrl({
       return;
     }
     window.history.replaceState(window.history.state, '', next);
-  }, [hydrated, isActive, category, bezirk, price, search, openOnly, index]);
+  }, [hydrated, isActive, category, bezirk, price, search, openOnly, savedOnly, index]);
 
   useEffect(() => {
     if (!isActive) return;

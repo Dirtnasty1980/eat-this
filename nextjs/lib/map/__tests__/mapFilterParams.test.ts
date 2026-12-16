@@ -82,6 +82,7 @@ describe('writeMapFilterParams', () => {
       price: '20',
       search: 'Ramen',
       openOnly: true,
+      savedOnly: true,
     };
     expect(resolveMapFilterState(`?${urlFor(state)}`, index)).toEqual(state);
   });

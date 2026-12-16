@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ERROR_THEME_BOOTSTRAP } from '@/lib/theme';
+import { THEME_BOOTSTRAP } from '@/lib/theme';
 import NotFoundContent from './components/NotFoundContent';
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export default function NotFound() {
   return (
     <html lang="de" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: ERROR_THEME_BOOTSTRAP }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body style={{ margin: 0, padding: 0, backgroundColor: 'var(--et-ground, #fff)' }}>
         <NotFoundContent locale="de" />

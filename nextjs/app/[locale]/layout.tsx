@@ -12,6 +12,7 @@ import ScrollRestorer from '@/app/components/ScrollRestorer';
 import PageInsightTracker from '@/app/components/PageInsightTracker';
 import AnalyticsPageViews from '@/app/components/AnalyticsPageViews';
 import WebVitalsReporter from '@/app/components/WebVitalsReporter';
+import { THEME_BOOTSTRAP } from '@/lib/theme';
 import { buildSiteJsonLd } from '@/lib/json-ld';
 
 const PAPER_GRAIN = '/pics/vintage/paper-grain-tile.webp';
@@ -63,7 +64,7 @@ const CRITICAL_BOOTSTRAP = `(function(){
   var emailLink=/[?&]mode=signIn(&|$)/.test(location.search)&&/[?&]oobCode=[^&]/.test(location.search);
   if(emailLink)document.documentElement.setAttribute('data-email-link','');
   try{if(slug==='news-article'&&document.visibilityState==='visible'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.setAttribute('data-article-intro','');}catch(_){}
-  try{if(localStorage.getItem('et-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(_){}
+  ${THEME_BOOTSTRAP}
   // CSS discovers the paper background too late on textured pages.
   // Use the restored theme so the other palette is never preloaded as well.
   if(slug!=='start'&&slug!=='map'&&slug!=='news'&&slug!=='news-article'&&slug!=='restaurant'){

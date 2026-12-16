@@ -125,6 +125,8 @@
   appearance: none;
   touch-action: manipulation;
 }
+.filterChipRow .savedChip { gap: 8px; }
+.savedChip svg,
 .filterChipClear svg { width: 12px; height: 12px; }
 .filterChipRow .filterChip:focus-visible,
 .filterChipClear:focus-visible {

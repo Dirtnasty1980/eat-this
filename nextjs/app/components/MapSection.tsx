@@ -78,7 +78,7 @@ export default function MapSection({
 
   const {
     uid, guest, cardViewerKey, restaurants, mustEats, categories,
-    revealedMustEatIds, unlockedIds, favoriteIds, toggleFavorite, userTier, reveal,
+    revealedMustEatIds, unlockedIds, favoriteIds, favoritesLoading, toggleFavorite, userTier, reveal,
     loading: mapDataLoading, error: mapDataError, refetch: refetchMapData,
   } = useMapAccount(initialMapData);
   const initialRestaurant = useMemo(() => {
@@ -153,6 +153,12 @@ export default function MapSection({
     [sheetView, snap]
   );
 
+  const [savedOnly, setSavedOnly] = useState(false);
+  const catalogue = useMemo(
+    () => savedOnly ? restaurants.filter((r) => favoriteIds.has(r._id)) : restaurants,
+    [savedOnly, restaurants, favoriteIds]
+  );
+
   /* Where the map is looking once the user has moved it; the list sorts by
      distance to it from then on (lib/map/listCenter.ts). Null until the first
      gesture, so the first paint keeps the curated order. */
@@ -177,7 +183,7 @@ export default function MapSection({
     optionCounts,
     displayedRestaurants,
     listRestaurants,
-  } = useMapFilters({ restaurants, mustEats, location, listCenter, orderedAt });
+  } = useMapFilters({ restaurants: catalogue, mustEats, location, listCenter, orderedAt });
 
   const [searchOpen, setSearchOpen] = useState(false);
   const detailOpenersRef = useRef<DetailOpeners>({ restaurant: () => {}, mustEat: () => {} });
@@ -266,7 +272,7 @@ export default function MapSection({
     initialDetail: Boolean(initialRestaurant),
     sheetElRef,
     contentRef,
-    filterKey: JSON.stringify([category, bezirk, price, openOnly, search]),
+    filterKey: JSON.stringify([category, bezirk, price, openOnly, savedOnly, search]),
     listCenter,
     history: { detailEntryPushedRef, detailClosedBySearchRef, listAnchorPendingRef },
     scrollToAnchor: scrollListToAnchor,
@@ -295,6 +301,7 @@ export default function MapSection({
   } = useMapCamera({
     detailMap,
     isActive,
+    savedOnly,
     mapRef,
     snap,
     sheetView,
@@ -656,10 +663,11 @@ export default function MapSection({
   const { fitCameraToSpots, getInitialCamera } = useMapCameraRefit({
     run: detailMap.run,
     navigationRef: detailMap.navigationRef,
+    savedOnly,
     getFlyPaddingRef,
     initialCamera,
     displayedRestaurants,
-    filterKey: `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}`,
+    filterKey: `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly ? catalogue.map((r) => r._id).join(',') : 'all'}`,
     search,
     detailOpen: Boolean(selectedRestaurant || selectedMustEat),
   });
@@ -694,6 +702,8 @@ export default function MapSection({
     price,
     search,
     openOnly,
+    savedOnly,
+    setSavedOnly,
     setCategory,
     setBezirk,
     setPrice,
@@ -733,7 +743,7 @@ export default function MapSection({
       uid={uid}
       cardViewerKey={cardViewerKey}
       userTier={userTier}
-      mapDataLoading={mapDataLoading}
+      mapDataLoading={mapDataLoading || (savedOnly && favoritesLoading)}
       mapDataError={mapDataError}
       mapDataHasContent={restaurants.length > 0 || mustEats.length > 0}
       categories={categories}
@@ -746,6 +756,8 @@ export default function MapSection({
       setPrice={handlePriceChange}
       priceBucketIds={priceBucketIds}
       optionCounts={optionCounts}
+      savedOnly={savedOnly}
+      setSavedOnly={setSavedOnly}
       openOnly={openOnly}
       setOpenOnly={handleOpenOnlyChange}
       searchOpen={searchOpen}

@@ -6,10 +6,13 @@ import {
   currentTheme,
   setTheme,
   subscribeTheme,
+  themePreference,
 } from './theme';
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-theme-system');
+  vi.unstubAllGlobals();
   localStorage.clear();
   document.cookie = THEME_KEY + '=; Path=/; Max-Age=0';
 });
@@ -25,6 +28,16 @@ describe('shared theme', () => {
     expect(localStorage.getItem(THEME_KEY)).toBe('dark');
     expect(document.cookie).toContain(THEME_KEY + '=dark');
     expect(currentTheme()).toBe('dark');
+  });
+
+  it('keeps the system preference separate from the resolved palette', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    setTheme('system');
+    expect(localStorage.getItem(THEME_KEY)).toBe('system');
+    expect(themePreference()).toBe('system');
+    expect(currentTheme()).toBe('dark');
+    setTheme('dark');
+    expect(themePreference()).toBe('dark');
   });
 
   it('remembers an explicit light choice', () => {

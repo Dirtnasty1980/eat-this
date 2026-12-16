@@ -25,12 +25,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // User profile doc — owner-readable; writes restricted to the avatar
-    // field so the client can't bloat the doc with arbitrary fields.
+    // Private profile with a fixed set of characters and background colors.
     match /users/{uid} {
       allow read: if verifiedOwner(uid);
       allow write: if verifiedOwner(uid)
-        && request.resource.data.keys().hasOnly(['avatar', 'onboardedAt'])
+        && request.resource.data.keys().hasOnly(['avatar', 'onboardedAt', 'profileColor'])
+        && (!('profileColor' in request.resource.data)
+            || request.resource.data.profileColor in ['lilac', 'pink', 'yellow', 'orange', 'blue'])
         && (!('avatar' in request.resource.data)
             || request.resource.data.avatar == null
             || request.resource.data.avatar in [1, 2, 3])
@@ -40,24 +41,15 @@ service cloud.firestore {
 
     // Favorites are created/deleted only by /api/heart via the Admin SDK so
     // the per-user document and public aggregate always move together. The
-    // owner may edit only their own two annotations — the optional note and
-    // the visited flag ("war da" / "will hin"); all canonical restaurant
-    // metadata remains server-owned.
-    //
-    // Each field is checked only when the write actually carries it: an
-    // update that sets `visited` on a document without a note must not fail
-    // on a note that isn't there, and vice versa. `hasOnly` already keeps
-    // everything else out.
+    // owner may edit only the note. Restaurant metadata remains server-owned.
     match /users/{uid}/favorites/{restaurantId} {
       allow read: if verifiedOwner(uid);
       allow create, delete: if false;
       allow update: if verifiedOwner(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note', 'visited'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note'])
         && (!('note' in request.resource.data)
             || (request.resource.data.note is string
-                && request.resource.data.note.size() <= 180))
-        && (!('visited' in request.resource.data)
-            || request.resource.data.visited is bool);
+                && request.resource.data.note.size() <= 180));
     }
 
     // On-site must-eat reveals — owner-readable so the client can seed its

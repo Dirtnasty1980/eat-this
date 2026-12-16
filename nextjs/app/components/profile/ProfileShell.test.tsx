@@ -34,6 +34,8 @@ const copy: Record<string, string> = {
   signOut: 'Sign out',
 };
 
+vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'en', setLang: vi.fn() }) }));
+vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
 vi.mock('next-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string) => copy[key] ?? key,
@@ -63,7 +65,11 @@ vi.mock('@/lib/map', () => ({
 }));
 vi.mock('@/lib/firebase/useUserProfile', () => ({
   defaultAvatarFromUid: () => 1,
-  useUserProfile: () => ({ profile: { avatar: 1 }, setAvatar: vi.fn() }),
+  useUserProfile: () => ({
+    profile: { avatar: 1, color: 'lilac' },
+    setAvatar: vi.fn(),
+    setColor: vi.fn(),
+  }),
 }));
 vi.mock('./ProfileSpots', () => ({
   default: ({ restaurantsById }: { restaurantsById: ReadonlyMap<string, { photo?: string }> }) => (
@@ -158,7 +164,9 @@ describe('ProfileShell tabs', () => {
 
     expect(screen.getByText('Profile spots').getAttribute('data-photo')).toBeNull();
 
-    state.restaurants = [{ _id: 'r-1', slug: 'current-spot', photo: '/current.jpg', categories: [] }];
+    state.restaurants = [
+      { _id: 'r-1', slug: 'current-spot', photo: '/current.jpg', categories: [] },
+    ];
     state.hasFetchedRestaurants = true;
     rerender(<ProfileShell publicFaceUpIds={[]} />);
     expect(screen.getByText('Profile spots').getAttribute('data-photo')).toBe('/current.jpg');
@@ -221,6 +229,7 @@ describe('ProfileShell sign-out', () => {
     );
     render(<ProfileShell publicFaceUpIds={[]} />);
     fireEvent.click(screen.getByRole('tab', { name: 'tab_account' }));
+    fireEvent.click(screen.getByText('accountLogin'));
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign out' });
     fireEvent.click(button);
     expect(state.signOut).toHaveBeenCalledOnce();
@@ -238,6 +247,7 @@ describe('ProfileShell sign-out', () => {
     state.signOut.mockRejectedValueOnce(new Error('network'));
     render(<ProfileShell publicFaceUpIds={[]} />);
     fireEvent.click(screen.getByRole('tab', { name: 'tab_account' }));
+    fireEvent.click(screen.getByText('accountLogin'));
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign out' });
     await act(async () => {
       fireEvent.click(button);

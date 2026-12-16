@@ -1,146 +1,668 @@
-/* Die Sammlung als ausgelegte Kartenhand: eine Seite pro Bezirk (.page), darin
-   die Plaetze in der gedruckten Nummernfolge. Leerer Platz und gesammelte Karte
-   unterscheiden sich haptisch: der Platz liegt IM Album, die Karte DARAUF. */
-
 .panel {
-  --album-ink: var(--profile-fg, var(--et-white));
-  --album-muted: var(--profile-muted, rgba(255, 255, 255, 0.76));
-  --album-display: var(--et-font-display);
   position: relative;
-  z-index: 1;
+  min-width: 0;
+  color: var(--et-fg);
+}
+.controls,
+.book {
+  max-width: clamp(380px, 49svh, 478px);
+  margin-inline: auto;
+}
+.controls {
   display: grid;
-  /* Der Abstand zwischen dem naechsten Zug und den Bezirksseiten. */
-  gap: clamp(28px, 4vw, 48px);
-  color: var(--album-ink);
-  background: transparent;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
 }
-
-/* Die Überschrift des Reiters, gleich gross wie der Name im Konto. */
-.deckTitle {
+.book {
+  --album-yellow: #ffda33;
+  container-type: inline-size;
+}
+.leaves {
+  --peek-scale: 0.07;
+  --peek: calc(100cqw * var(--peek-scale));
+  --turn-time: 560ms;
+  display: grid;
+  position: relative;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  isolation: isolate;
+  box-shadow: 0 2px 6px #21160e21;
+  transition: transform 360ms ease;
+}
+@media (max-width: 420px) {
+  .leaves {
+    --peek-scale: 0.055;
+  }
+}
+.leaves[data-open='true'] {
+  transform: translateX(calc(var(--peek) / 2));
+}
+.leftPage,
+.sheet[data-turn]::before {
+  position: absolute;
+  background: linear-gradient(90deg, #fff 30%, #f9f8fb 65%, #d7d4da);
+  box-shadow: 0 2px 4px #21160e1a;
+}
+.leftPage {
+  inset: 0 100% 0 auto;
+  width: var(--peek);
+}
+.sheet {
+  display: grid;
+  grid-area: 1/1;
+  min-width: 0;
+  transform-origin: left center;
+  color: var(--et-ink);
+}
+.sheet[data-turn] {
+  z-index: 2;
+  position: relative;
+  overflow: hidden;
+  animation: openBook var(--turn-time) linear both;
+  animation-delay: calc(-1 * var(--turn-time) * var(--turn-progress, 0));
+  pointer-events: none;
+}
+/* Am Falz ist das Blatt genau von der Kante zu sehen. Ab hier zeigt es
+   seine unbedruckte Rückseite, bis es links auf dem Stapel liegt. */
+.sheet[data-turn]::before {
+  content: '';
+  inset: 0;
+  z-index: 1;
+  transform: scaleX(-1);
+  animation: inherit;
+  animation-name: paperBack;
+  animation-timing-function: step-end;
+}
+.sheet[data-turn]::after {
+  content: '';
+  position: absolute;
+  inset: -10% -60% -10% 0;
+  background: linear-gradient(
+    90deg,
+    transparent 8%,
+    #3120391a 20%,
+    #fff5 27%,
+    #f5f3f9 30%,
+    #fff 52%,
+    #dcd9e4
+  );
+  animation: inherit;
+  animation-name: curl;
+}
+.leaves[data-dragging='true'] .sheet[data-turn] {
+  animation-play-state: paused;
+}
+.sheet[data-turn='back'] {
+  animation-direction: reverse;
+}
+@keyframes openBook {
+  from {
+    transform: perspective(5200px) rotateY(0deg) scaleX(1) skewY(0deg);
+  }
+  20% {
+    transform: perspective(5200px) rotateY(-9deg) scaleX(0.9) skewY(-0.4deg);
+    border-radius: 0 5% 12% 0 / 0 1% 4% 0;
+    box-shadow: 5px 3px 12px #16082328;
+  }
+  52% {
+    transform: perspective(5200px) rotateY(-32deg) scaleX(0.6) skewY(-0.65deg);
+    border-radius: 0 12% 23% 0 / 0 3% 6% 0;
+    box-shadow: 9px 5px 22px #16082335;
+  }
+  76% {
+    transform: perspective(5200px) rotateY(-62deg) scaleX(0.32) skewY(-0.4deg);
+    box-shadow: 4px 2px 10px #1608231a;
+  }
+  86% {
+    transform: perspective(5200px) rotateY(-90deg) scaleX(0.1) skewY(0deg);
+  }
+  to {
+    transform: perspective(5200px) rotateY(-180deg) scaleX(var(--peek-scale)) skewY(0deg);
+  }
+}
+@keyframes paperBack {
+  from {
+    opacity: 0;
+  }
+  86%,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes curl {
+  from {
+    transform: translateX(63%) skewX(0deg);
+  }
+  32% {
+    transform: translateX(46%) skewX(-4deg);
+  }
+  56% {
+    transform: translateX(34%) skewX(-5deg);
+  }
+  72% {
+    transform: translateX(20%) skewX(-4deg);
+  }
+  86% {
+    transform: translateX(-1%) skewX(-2deg);
+  }
+  to {
+    transform: translateX(-28%) skewX(0deg);
+  }
+}
+.cover,
+.paper {
+  position: relative;
+  overflow: hidden;
+  min-height: 125cqw;
+  isolation: isolate;
+}
+/* Der schmale Falz und die beiden Klammern sitzen auf allen Blättern. */
+.cover::before,
+.paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.cover::before {
+  background:
+    linear-gradient(90deg, #260e0352, #fff4 0.9%, #0001 1.7%, transparent 3.2%),
+    url('/pics/vintage/cover-wear-a.webp') center / 100% 100%;
+}
+.cover::after,
+.paper::after {
+  content: '';
+  position: absolute;
+  top: 24%;
+  left: 0.55%;
+  width: 0.65%;
+  height: 6.5%;
+  border-radius: 80%;
+  background: linear-gradient(90deg, #2b2521, #eee 48%, #847e72 75%, #3e3830);
+  box-shadow: 0 57cqw #796c57;
+  z-index: 4;
+  pointer-events: none;
+}
+.cover {
+  background: #b8a4f0 url('/pics/vintage/paper-grain.webp') center / 310px;
+  color: var(--et-ink);
+  font:
+    400 4.5cqw/1 'Archivo Black',
+    var(--et-font-display);
+  text-transform: uppercase;
+  letter-spacing: -0.035em;
+}
+.cover .title {
   margin: 0;
-  color: var(--album-ink);
-  font: 700 clamp(40px, 12vw, 96px) / 0.95 var(--album-display);
-  letter-spacing: -0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  padding-inline: 3.5cqw;
+  height: 20cqw;
+  padding-top: 2cqw;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.043em;
 }
-
-/* „x von y": ein Ink-Band mit großer Zahl und der eigenen Kartenhand — die
-   Marken-Ink-Farbe, auch im Dunkelmodus, wie jedes Angebot der Startseite. */
-.hand {
+.title span:first-child {
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 0.08em;
+}
+.edition,
+.imprint {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: clamp(22px, 3vw, 36px);
-  overflow: hidden;
-  background-color: var(--et-ink);
-  background-image:
-    var(--et-grain), url('/pics/vintage/section-wear-dark.webp?v=5');
-  background-size:
-    192px,
-    100% 100%;
-  background-repeat: repeat, no-repeat;
-  border-radius: var(--et-radius-photo);
-  color: var(--et-white);
+  margin-inline: 5cqw 4cqw;
+  gap: 2.6cqw;
 }
-.handCount {
+.edition {
+  font-size: 4.9cqw;
+  letter-spacing: -0.02em;
+}
+.art {
+  position: absolute;
+  top: 26.5cqw;
+  bottom: 14.5cqw;
+  width: 100%;
   display: grid;
-  gap: 12px;
-  min-width: 0;
-  margin: 0;
-  font-family: var(--album-display);
+  place-items: center;
 }
-/* Die eigene Zahl gross und allein. Proportionale Ziffern, damit die „1" von
-   „100" nicht mitten in einer Ziffernbreite steht und die Zahl einrückt; der
-   negative Rand gleicht den Vorlauf der grossen Schrift aus, damit sie
-   optisch mit der Zeile darunter beginnt. */
-.handCount strong {
-  margin-left: -0.05em;
-  font-size: clamp(64px, 19vw, 140px);
-  font-weight: 700;
-  line-height: 0.82;
-  letter-spacing: -0.06em;
+.art img {
+  position: absolute;
+  width: 38.5%;
+  height: auto;
+  border-radius: 5.85% / 4.26%;
+  box-shadow: 0 0.9cqw 2cqw #190e0036;
 }
-/* Der Bestand als kleine Versalzeile, im Ton der Etiketten (et-label). */
-.handTotal {
-  color: rgba(255, 255, 255, 0.7);
-  font: 700 clamp(11px, 1.1vw, 14px) / 1 var(--et-font-body);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
+.art img:first-child {
+  left: 8.5%;
+  transform: translateY(8%) rotate(-13deg);
 }
-/* Am Desktop eine Zeile über die volle Breite: die Zahl grösser, der Bestand
-   auf ihrer Grundlinie daneben, die Hand grösser. */
-@media (min-width: 768px) {
-  /* Reicht die Breite nicht, bricht die Zeile unter die Zahl, statt unter
-     die Hand zu laufen. */
-  .handCount {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 12px 0.9em;
-  }
-  .handCount strong {
-    font-size: clamp(96px, 7.5vw, 140px);
-  }
-  .handTotal {
-    font-size: clamp(14px, 1.6vw, 22px);
-  }
+.art img:nth-child(2) {
+  right: 8.5%;
+  transform: translateY(8%) rotate(13deg);
 }
-/* Die Kartenbreite steht an einer Variablen: ein Prozent-Rand bezöge sich auf
-   den Fächer selbst, nicht auf die Karte. */
-.handFan {
-  --hand-card: clamp(56px, 15vw, 104px);
+.art img:last-child {
+  width: 44%;
+  transform: translateY(-8%) rotate(-2deg);
+}
+.art::after {
+  content: '';
+  position: absolute;
+  inset: -26.5cqw 0 -14.5cqw;
+  background: url('/pics/deck-wear.webp') center / 100% 100%;
+  opacity: 0.44;
+  mix-blend-mode: screen;
+}
+.imprint {
+  position: absolute;
+  inset: auto 0 3.9cqw;
+  font-size: 4cqw;
+  letter-spacing: -0.025em;
+}
+.imprint .logo {
+  width: 26cqw;
+  padding: 1.1cqw 1.7cqw;
+  background: var(--album-yellow);
+}
+.logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+.open:focus-visible {
+  outline: 3px solid var(--et-red);
+  outline-offset: -4px;
+}
+.paper {
+  display: grid;
+  grid-template-rows: 26cqw 1fr;
+  background: var(--et-white);
+}
+.paper::before {
+  background: linear-gradient(90deg, #21182c28, #21182c0a 2%, transparent 5%);
+}
+.paper::after {
+  left: 0;
+  width: 1px;
+  opacity: 0.65;
+}
+.pageHead {
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
-  padding-right: 4px;
+  justify-content: space-between;
+  padding: 1cqw 4cqw 0 5.5cqw;
+  gap: 1cqw;
 }
-.handCard {
+.pageHead div {
+  min-width: 0;
+}
+.pageHead div span {
+  display: block;
+  color: var(--et-red);
+  font:
+    400 3.2cqw/1 'Archivo Black',
+    var(--et-font-display);
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+}
+.pageHead h3 {
+  margin: 1.6cqw 0 0;
+  font: 700 9.5cqw/0.95 var(--et-font-display);
+  letter-spacing: -0.06em;
+  overflow-wrap: anywhere;
+}
+.map {
+  position: relative;
+  flex: 0 0 20cqw;
+}
+.map img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--et-red);
+  stroke: var(--et-ink);
+  stroke-width: 3;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.8cqw;
+}
+.paper .grid {
+  align-self: center;
+  margin: 0 4cqw 5cqw 5.5cqw;
+}
+.paper .grid:is([data-slots='3'], [data-slots='4']) {
+  grid-template-columns: repeat(2, 29cqw);
+  justify-content: center;
+  column-gap: 5cqw;
+}
+.paper .grid[data-slots='2'] {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4cqw;
+}
+.paper .grid[data-slots='1'] {
+  grid-template-columns: 52cqw;
+  justify-content: center;
+}
+.slogan {
+  width: 90%;
+  height: auto;
+  place-self: center;
+  transform: rotate(-9deg);
+  mix-blend-mode: multiply;
+}
+.slot {
   --et-press-opacity: 1;
   position: relative;
+  min-width: 0;
+  aspect-ratio: 1539/2115;
+  overflow: hidden;
+  border-radius: 6% / 4.3%;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 180ms ease;
+  background: transparent;
+  box-shadow:
+    0 0 0 1.5px #fffef9,
+    0 3px 6px #29140135;
+}
+.slot:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.img {
+  width: 100%;
+  height: 100%;
   display: block;
+  object-fit: contain;
+}
+.pageDots {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.pageDots button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 28px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  color: color-mix(in srgb, var(--et-fg) 30%, transparent);
+}
+.pageDots button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pageDots button[aria-pressed='true']::before {
+  width: 9px;
+  height: 9px;
+}
+.pageDots + .index {
+  margin-top: 0;
+}
+.index {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  gap: clamp(15px, 5cqw, 26px);
+  margin-top: 32px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--et-line) transparent;
+}
+.index button {
+  flex: none;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  padding: 0 2px;
+  font: 700 clamp(13px, 3.8cqw, 16px)/1.2 var(--et-font-body);
+  letter-spacing: -0.03em;
+}
+.pageDots button:focus-visible,
+.index button:focus-visible {
+  outline-offset: -2px;
+}
+.pageDots button[aria-pressed='true'],
+.index button[aria-pressed='true'] {
+  color: var(--et-red);
+}
+
+/* Auf breiten Bildschirmen misst jedes Blatt seine Inhalte in eigenen cqw. */
+.book[data-wide='true'] {
+  max-width: 1160px;
+}
+.book[data-wide='true'] .leaves {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: clamp(760px, 176svh - 535px, 1160px);
+  margin-inline: auto;
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+.sheet[data-side] {
+  container-type: inline-size;
+  grid-column: 2;
+  box-shadow: 0 3px 9px #21160e21;
+}
+.sheet[data-side='cover'] {
+  /* Das einzelne Cover behält sein Hochformat bei gleicher Höhe wie das offene Heft. */
+  width: 89.6%;
+  transform: translateX(-50%);
+}
+.sheet[data-side] .paper {
+  min-height: 112cqw;
+  grid-template-rows: 23cqw 1fr;
+}
+.sheet[data-side] .pageHead h3 {
+  font-size: 8.8cqw;
+}
+.sheet[data-side='left'] {
+  grid-column: 1;
+  transform-origin: right center;
+}
+.sheet[data-side='left'] .paper::before {
+  transform: scaleX(-1);
+}
+.sheet[data-side='left'] .paper::after {
+  display: none;
+}
+.sheet[data-side='left'] .grid {
+  margin-inline: 4cqw 5.5cqw;
+}
+.sheet[data-side='left'] .pageHead {
+  padding-inline: 4cqw 5.5cqw;
+}
+.sheet[data-side] .map {
+  margin-left: auto;
+}
+.sheet[data-side] .slot {
+  z-index: 2;
+}
+.flip {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   padding: 0;
   border: 0;
-  border-radius: 6px;
-  background: none;
+  background: transparent;
   cursor: pointer;
-  transition: translate 0.2s ease;
 }
-@media (hover: hover) {
-  .handCard:hover {
-    translate: 0 -6px;
-  }
+.flip:focus-visible {
+  outline: 2px solid var(--et-ink);
+  outline-offset: -5px;
 }
-.handFan img {
-  display: block;
-  width: var(--hand-card);
-  aspect-ratio: 1539 / 2115;
-  object-fit: cover;
-  border-radius: 6px;
-  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55));
+.sheet[data-side] .endpaper {
+  grid-template-rows: 1fr;
+  place-items: center;
+  background: var(--album-yellow);
 }
-.handCard:nth-child(1) {
-  transform: rotate(-9deg);
+.endpaper .logo {
+  width: 52cqw;
 }
-.handCard:nth-child(2) {
-  z-index: 1;
-  margin-left: calc(var(--hand-card) * -0.26);
+.book[data-wide='true'] .index {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.6cqw;
+  overflow: visible;
+  margin-top: 8px;
 }
-.handCard:nth-child(3) {
-  margin-left: calc(var(--hand-card) * -0.26);
-  transform: rotate(9deg);
+.book[data-wide='true'] .index button {
+  font-size: clamp(13px, 1.45cqw, 16px);
 }
-@media (min-width: 768px) {
-  .handFan {
-    --hand-card: clamp(96px, 8vw, 150px);
-  }
+.book[data-wide='true'] .pageDots {
+  flex-wrap: wrap;
+}
+.book[data-wide='true'] .pageDots + .index {
+  margin-top: 0;
 }
 
-/* ── Die Spielerkarte ─────────────────────────────────────
-   Dasselbe Seitenverhaeltnis wie jede Must-Eat-Karte. Sie ist der ganze
-   Seitenkopf: Figur und Name in der Breite einer Karte statt in einer
-   Tafel ueber die volle Seite. */
-
+/* Beide Hälften des umgeschlagenen Blatts treffen sich an der Heftmitte. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet[data-fold],
+  .leaves[data-cover='true'] .sheet[data-side='right'] {
+    animation: unfold var(--turn-time) linear both;
+    animation-delay: calc(-1 * var(--turn-time) * var(--turn-progress, 0));
+    pointer-events: none;
+  }
+  .sheet[data-fold] {
+    position: relative;
+    overflow: hidden;
+    z-index: 2;
+  }
+  .sheet[data-fold='front'] {
+    animation-name: fold;
+  }
+  .sheet[data-side='cover'] {
+    --start-x: -50%;
+  }
+  .leaves[data-cover='true'] .sheet[data-side='right'] {
+    animation-name: settle;
+  }
+  .leaves[data-direction='back'] .sheet[data-side] {
+    animation-direction: reverse;
+  }
+  .leaves[data-dragging='true'] .sheet[data-side] {
+    animation-play-state: paused;
+  }
+}
+@keyframes fold {
+  from {
+    transform: translateX(var(--start-x, 0));
+  }
+  25% {
+    transform: perspective(2400px) translateX(calc(var(--start-x, 0%) * 0.32)) rotateY(-36deg) skewY(-1deg);
+    border-radius: 0 6% 14% 0 / 0 2% 5% 0;
+    box-shadow: 9px 6px 22px #16082330;
+  }
+  50%, to {
+    transform: perspective(2400px) rotateY(-90deg);
+    visibility: hidden;
+  }
+}
+@keyframes unfold {
+  from, 50% {
+    transform: perspective(2400px) rotateY(90deg);
+    visibility: hidden;
+  }
+  75% {
+    transform: perspective(2400px) rotateY(36deg) skewY(1deg);
+    border-radius: 6% 0 0 14% / 2% 0 0 5%;
+    box-shadow: -9px 6px 22px #16082330;
+  }
+  to {
+    transform: perspective(2400px) rotateY(0deg);
+  }
+}
+@keyframes settle {
+  from { transform: translateX(-50%); }
+  25% { transform: translateX(-16%); }
+  50%, to { transform: translateX(0); }
+}
+.collection {
+  max-width: 990px;
+  margin: 26px auto 0;
+}
+.summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.summary h2 {
+  font: 700 clamp(24px, 6vw, 36px)/1.05 var(--et-font-display);
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.summary strong {
+  font: 700 14px/1.2 var(--et-font-body);
+  color: var(--et-copy);
+}
+.collection .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(158px, 30%), 1fr));
+  gap: clamp(10px, 2vw, 20px);
+}
+.emptyText {
+  margin: 20px auto;
+  max-width: 32rem;
+  font: 400 var(--et-type-lead)/var(--et-leading-copy) var(--et-font-body);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .slot:hover {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .leaves {
+    transition: none;
+  }
+  .sheet[data-turn] {
+    animation: none;
+  }
+  .leaves > .sheet[inert] {
+    display: none;
+  }
+}
 .player {
   /* Die Karte trägt ihr Vokabular selbst und hängt an keinem `.panel`
      darum herum. */
@@ -234,131 +756,8 @@
   text-overflow: ellipsis;
 }
 
-/* ── Das Raster ───────────────────────────────────────────── */
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(18px, 2.6vw, 36px);
-  padding-block: 18px 12px;
-}
-.slot {
-  --et-press-opacity: 1;
-  position: relative;
-  min-width: 0;
-  aspect-ratio: 1539 / 2115;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  cursor: pointer;
-  font: inherit;
-  transition: transform 180ms ease;
-}
-@media (hover: hover) {
-  .slot:hover {
-    transform: translateY(-4px);
-    z-index: 3;
-  }
-}
-.slot:focus-visible {
-  transform: translateY(-4px);
-  outline: 2px solid var(--album-ink);
-  outline-offset: 5px;
-  z-index: 3;
-}
-.filled,
-.empty {
-  filter: drop-shadow(0 6px 7px #0003);
-}
-.img,
-.backImg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* Nummer und Spot liegen als Klebeband auf dem Rücken — dieselben
-   Etiketten wie in der Map-Liste, der Spot unten. Die Namens-Etikette erbt ihre
-   Schriftgröße von hier. */
-.coveredLabels {
-  position: absolute;
-  right: 7%;
-  bottom: 6%;
-  left: 7%;
-  display: grid;
-  justify-items: start;
-  gap: 5px;
-  font-size: clamp(13px, 1.3vw, 16px);
-  line-height: 1.2;
-  text-align: left;
-  pointer-events: none;
-}
-/* Ein langer Name bricht um, statt über den Kartenrand zu ragen. */
-.coveredName {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.zoomLink {
-  max-width: min(84vw, 380px);
-}
-.zoomLinkText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.page {
-  display: grid;
-  gap: 2px;
-  gap: 2px;
-}
-
-.pageTitle {
-  margin: 0;
-  color: var(--album-ink);
-  font: 700 clamp(28px, 3.6vw, 44px) / 1.05 var(--album-display);
-  letter-spacing: -0.03em;
-}
-
-.emptyText {
-  max-width: 42rem;
-  margin: 0;
-  color: var(--album-muted);
-  font-family: var(--album-display);
-  font-size: var(--et-type-lead);
-  font-weight: 400;
-  line-height: var(--et-leading-copy);
-}
-
 @media (max-width: 767.98px) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-  }
   .player {
     width: var(--album-player-w, clamp(108px, 30vw, 132px));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .slot,
-  .empty .backImg,
-  .handCard {
-    transition: none;
-  }
-  .slot:hover,
-  .slot:focus-visible {
-    transform: none;
-  }
-  .handCard:hover {
-    translate: none;
   }
 }

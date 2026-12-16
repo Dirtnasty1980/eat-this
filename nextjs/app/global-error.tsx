@@ -12,7 +12,7 @@ import * as Sentry from '@/lib/sentry/client-reporting';
 import { useEffect } from 'react';
 import ServerErrorContent from './components/ServerErrorContent';
 import './globals.css';
-import { ERROR_THEME_BOOTSTRAP } from '@/lib/theme';
+import { THEME_BOOTSTRAP } from '@/lib/theme';
 
 export default function GlobalError({
   error,
@@ -28,7 +28,7 @@ export default function GlobalError({
   return (
     <html lang="de" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: ERROR_THEME_BOOTSTRAP }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
       </head>
       <body style={{ margin: 0, padding: 0, backgroundColor: 'var(--et-ground, #fff)' }}>
         <ServerErrorContent onRetry={reset} />

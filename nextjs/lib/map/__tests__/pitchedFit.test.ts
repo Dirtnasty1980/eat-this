@@ -35,6 +35,18 @@ function screenBox(view: FitView, camera: NonNullable<ReturnType<typeof pitchedC
 }
 
 describe('pitchedCameraForPoints', () => {
+  it.each([SPOTS.slice(0, 2), SPOTS.slice(2, 4)])('frames two spots on the same axis', (a, b) => {
+    const view = { ...desktop, width: 320, padding: { top: 115, left: 70, right: 70, bottom: 290 }, pitch: 0, bearing: 0 };
+    const camera = pitchedCameraForPoints([a, b], view)!;
+    for (const point of [a, b]) {
+      const { x, y } = projectToScreen(point, camera, view);
+      expect(x).toBeGreaterThanOrEqual(69);
+      expect(x).toBeLessThanOrEqual(251);
+      expect(y).toBeGreaterThanOrEqual(114);
+      expect(y).toBeLessThanOrEqual(467);
+    }
+  });
+
   it('legt bei geneigter Karte alle Punkte in die Fläche innerhalb der Ränder', () => {
     const camera = pitchedCameraForPoints(SPOTS, desktop)!;
     const box = screenBox(desktop, camera);

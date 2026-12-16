@@ -11,7 +11,7 @@ import { DETAIL_PEEK_DVH, LIST_REST_VISIBLE_DVH, phoneListMidVisiblePx } from '.
 import { safeAreaInsetTop } from './safeArea';
 import { SHEET_SETTLED_EVENT } from './sheetSlide';
 import { isPhoneViewport, isSheetViewport, isTabletViewport, isLandscapePanelViewport } from './viewport';
-import { SPOT_SET_MAX_ZOOM } from './cameraFit';
+import { SPOT_SET_MAX_ZOOM, SAVED_SET_MAX_ZOOM } from './cameraFit';
 import { BERLIN_VIEW, MAP_BEARING, MAP_PITCH, SPOT_ZOOM } from './defaultView';
 import { medianPoint, pitchedCameraForPoints } from './pitchedFit';
 
@@ -33,7 +33,7 @@ export const getUserLocationZoom = () => typeof window === 'undefined' || isShee
 const desktopSpotZoom = () => typeof window === 'undefined' || isSheetViewport()
   ? SPOT_ZOOM
   : window.innerWidth >= 1920 ? 15.5 : 15;
-/* The map never opens further out than city level… */
+/* The unfiltered catalogue opens at city level… */
 const INITIAL_MIN_ZOOM = BERLIN_VIEW.zoom;
 /* …unless the whole catalogue fits within a quarter step of it (wide desktops). */
 const INITIAL_FIT_SLACK = 0.25;
@@ -64,6 +64,7 @@ import type { DetailMap } from './useDetailMap';
 
 interface Options {
   detailMap: DetailMap;
+  savedOnly: boolean;
   isActive: boolean;
   mapRef: RefObject<MapRef | null>;
   snap: SheetSnap;
@@ -82,6 +83,7 @@ interface Options {
  */
 export function useMapCamera({
   detailMap: { overviewCamera, navigationRef, run },
+  savedOnly,
   isActive,
   mapRef,
   snap,
@@ -247,7 +249,12 @@ export function useMapCamera({
   const getFlyPadding = useCallback(
     (targetSnap?: 'peek' | 'mid' | 'full', visiblePxOverride?: number, canvasHeightOverride?: number) => {
       if (typeof window === 'undefined') return { top: 60, bottom: 60, left: 40, right: 40 };
-      if (isLandscapePanelViewport()) return landscapePanelPadding();
+      // In der gespeicherten Liste steht unter jedem Pin ein bis zu 130 px breiter Name.
+      const namedPins = savedOnly && sheetView === 'list';
+      const side = namedPins ? 70 : PIN_SAFE_SIDE;
+      if (isLandscapePanelViewport()) {
+        return namedPins ? { top: PIN_HEIGHT_PX, bottom: 52, left: side, right: side } : landscapePanelPadding();
+      }
       const isMobile = isSheetViewport();
       if (!isMobile) {
         // Desktop: the canvas runs under the results panel, so the panel's
@@ -256,8 +263,8 @@ export function useMapCamera({
         return {
           top: PIN_SAFE_TOP,
           bottom: 100,
-          left: PIN_SAFE_SIDE,
-          right: PIN_SAFE_SIDE + panel,
+          left: side,
+          right: side + panel,
         };
       }
       const phoneListPeek = Math.round(window.innerHeight * (LIST_REST_VISIBLE_DVH / 100));
@@ -309,20 +316,20 @@ export function useMapCamera({
          pin's own extent, or pins hang off the edges after a refit. */
       return {
         top: PIN_SAFE_TOP + safeAreaInsetTop(),
-        bottom: Math.round(visible + overhang) + 20,
-        left: PIN_SAFE_SIDE,
-        right: PIN_SAFE_SIDE,
+        bottom: Math.round(visible + overhang) + (namedPins ? 52 : 20),
+        left: side,
+        right: side,
       };
     },
-    [snap, sheetView, sheetElRef, desktopPanelHiddenRef, phoneDetailFlyPadding, mapRef]
+    [savedOnly, snap, sheetView, sheetElRef, desktopPanelHiddenRef, phoneDetailFlyPadding, mapRef]
   );
   const getFlyPaddingRef = useRef(getFlyPadding);
   getFlyPaddingRef.current = getFlyPadding;
 
   /* The opening camera: every spot, framed for the canvas as laid out right
      now. Asked by MapCanvas before its first frame, so the canvas is measured
-     from the map wrap. Never much further out than city level: on a phone the
-     whole catalogue melts into one slab. */
+     from the map wrap. The whole catalogue has a city-level zoom floor. Saved spots
+     always fit, even if they are far apart. */
   const initialCamera = useCallback(
     (spots: LngLat[], canvas: { width: number; height: number }): InitialCamera | null => {
       if (!spots.length || canvas.width <= 0 || canvas.height <= 0) return null;
@@ -332,14 +339,14 @@ export function useMapCamera({
         padding,
         pitch: MAP_PITCH,
         bearing: MAP_BEARING,
-        maxZoom: SPOT_SET_MAX_ZOOM,
+        maxZoom: savedOnly && spots.length > 1 ? SAVED_SET_MAX_ZOOM : SPOT_SET_MAX_ZOOM,
       });
       /* If not everything fits near the floor zoom, centre the median spot, not
          the box; one outlier would otherwise pull the view. */
       const middle = medianPoint(spots);
       const minZoom = INITIAL_MIN_ZOOM + (canvas.width >= 1920 ? 0.75 : canvas.width >= 1024 ? 0.5 : 0);
       const camera =
-        fit && fit.zoom < minZoom - INITIAL_FIT_SLACK && middle
+        !savedOnly && fit && fit.zoom < minZoom - INITIAL_FIT_SLACK && middle
           ? { center: middle, zoom: minZoom }
           : fit;
       if (!camera) return null;
@@ -350,7 +357,7 @@ export function useMapCamera({
         padding,
       };
     },
-    [getFlyPadding]
+    [getFlyPadding, savedOnly]
   );
 
   const initialCameraConsumedRef = useRef(false);

@@ -37,6 +37,7 @@ function renderSync(initialUrl: string, restaurants = rows) {
       setPrice: (id: string | null) => (state = { ...state, price: id }),
       setSearch: (s) => (state = { ...state, search: s }),
       setOpenOnly: (o) => (state = { ...state, openOnly: o }),
+      setSavedOnly: (v) => (state = { ...state, savedOnly: v }),
       sheetView: 'list',
       setSnap,
     })
@@ -58,6 +59,14 @@ describe('useMapFilterUrl', () => {
     const sync = renderSync('/map?cat=pizza&bezirk=mitte&open=1');
     expect(sync.current()).toMatchObject({ category: 'pizza', bezirk: 'Mitte', openOnly: true });
     expect(sync.setSnap).toHaveBeenCalledWith('mid');
+  });
+
+  it('opens the saved map and clears the filter without exposing spot IDs', () => {
+    const sync = renderSync('/map?saved=1');
+    expect(sync.current().savedOnly).toBe(true);
+    expect(sync.setSnap).not.toHaveBeenCalled();
+    sync.set({ savedOnly: false });
+    expect(window.location.search).toBe('');
   });
 
   it('leaves a clean /map alone and does not raise the sheet', () => {
@@ -124,6 +133,7 @@ describe('useMapFilterUrl', () => {
         setPrice: (id: string | null) => (state = { ...state, price: id }),
         setSearch: (s) => (state = { ...state, search: s }),
         setOpenOnly: (o) => (state = { ...state, openOnly: o }),
+        setSavedOnly: (v) => (state = { ...state, savedOnly: v }),
         sheetView: 'list',
         setSnap: vi.fn(),
       })

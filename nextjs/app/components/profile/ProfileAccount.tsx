@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
+import { PROFILE_COLORS, type ProfileColor } from '@/lib/profile/profileColors';
+import { avatarSrc } from '../avatarChoices';
+import AccountSettings from './AccountSettings';
 import styles from './Profile.module.css';
 
 const AUTOSAVE_DELAY_MS = 900;
@@ -11,6 +15,8 @@ export default function ProfileAccount({
   email,
   memberSince,
   avatarIdx,
+  color,
+  onSaveColor,
   onSaveName,
   onPickAvatar,
   onSignOut,
@@ -20,18 +26,18 @@ export default function ProfileAccount({
   email: string | null;
   /** Anmeldezeitpunkt des Kontos (ISO) für die Zeile „Dabei seit“. */
   memberSince?: string | null;
-  avatarIdx: number;
+  avatarIdx: AvatarChoice;
+  color: ProfileColor;
+  onSaveColor: (color: ProfileColor) => Promise<void>;
   onSaveName: (name: string) => Promise<void>;
   onPickAvatar: () => void;
   onSignOut: () => Promise<void>;
-  /** Der Kasten „Zeig dein Deck“ samt Freunden, am Desktop rechts neben den Einstellungen. */
+  /** „Zeig dein Deck“ samt Freunden steht am Desktop rechts neben dem Profil. */
   invite?: ReactNode;
 }) {
   const t = useTranslations('profile');
   const locale = useLocale();
-  const tAuth = useTranslations('auth');
-  const [signingOut, setSigningOut] = useState(false);
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
   const [savedName, setSavedName] = useState(name);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -70,121 +76,149 @@ export default function ProfileAccount({
     return () => window.clearTimeout(timer);
   }, [value, savedName, status, save]);
 
+  function finishNameEdit() {
+    if (value.trim()) void save(value);
+    else setValue(savedName);
+  }
+
+  const [preview, setPreview] = useState<ProfileColor | null>(null);
+  const [colorError, setColorError] = useState(false);
+  const colorRequest = useRef(0);
+  const activeColor = preview ?? color;
+
+  async function chooseColor(next: ProfileColor) {
+    const request = ++colorRequest.current;
+    setPreview(next);
+    setColorError(false);
+    try {
+      await onSaveColor(next);
+    } catch {
+      if (request === colorRequest.current) setColorError(true);
+    } finally {
+      if (request === colorRequest.current) setPreview(null);
+    }
+  }
+
   const sinceDate = memberSince ? new Date(memberSince) : null;
   const since =
     sinceDate && !Number.isNaN(sinceDate.getTime())
       ? sinceDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
       : null;
 
-  const displayName = savedName || email?.split('@')[0] || t('accountYou');
+  const displayName = savedName || t('accountYou');
+  const longestWord = Math.max(...displayName.split(/\s+/).map((word) => Array.from(word).length));
+  const nameSize = Math.max(9, Math.min(16, 86 / longestWord));
 
-  /* Oben wer du bist (Figur und Name), darunter was sich einstellen lässt und
-     die Einladung samt Freunden: am Desktop nebeneinander, am Telefon
-     untereinander. */
   return (
     <div className={styles.account}>
-      <section className={styles.accountCard} aria-labelledby="account-you">
-        {/* Der Charakter steht frei, ohne Karte und ohne Rahmen: er ist hier der
-            Absender der Seite. Ein Tipp auf die Figur wechselt ihn. */}
-        <button
-          type="button"
-          className={styles.accountFigure}
-          onClick={onPickAvatar}
-          aria-label={t('changeAvatar')}
+      <div className={styles.accountMain}>
+        <section
+          className={styles.accountCard}
+          aria-labelledby="account-you"
+          style={{ backgroundColor: PROFILE_COLORS[activeColor] }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/pics/avatar/${avatarIdx}.webp?v=4`} alt="" width={160} height={200} />
-        </button>
-        <div className={styles.accountIntro}>
-          <h2 id="account-you" className={styles.accountName}>
-            {displayName}
-          </h2>
-          {since && (
-            <p className={`et-label ${styles.accountSince}`}>
-              {t('accountSince', { date: since })}
-            </p>
-          )}
-          <button type="button" className="et-btn et-btn-alt et-btn-sm" onClick={onPickAvatar}>
-            {t('changeAvatar')}
-          </button>
-        </div>
-      </section>
-      <section className={styles.accountSettings} aria-label={t('accountSettings')}>
-        <form
-          className={styles.accountField}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save(value);
-          }}
-        >
-          <div className={styles.accountFieldHead}>
-            <label htmlFor="profile-name" className={styles.accountLabel}>
-              {t('fieldName')}
-            </label>
-            <p className={styles.accountSave} role="status">
-              {status === 'saving' ? t('nameSaving') : status === 'saved' ? t('nameSaved') : ''}
-            </p>
-          </div>
-          <input
-            id="profile-name"
-            name="name"
-            autoComplete="given-name"
-            required
-            maxLength={40}
-            value={value}
-            onChange={(event) => {
-              setValue(event.target.value);
-              setStatus('idle');
-            }}
-            onBlur={() => {
-              if (!value.trim()) setValue(savedName);
-              else void save(value);
-            }}
-          />
-          {status === 'error' && (
-            <p className={styles.formError} role="alert">
-              {t('nameError')}
-            </p>
-          )}
-        </form>
-        {/* Die E-Mail ist die Anmeldung, Abmelden steht deshalb in ihrer Zeile. */}
-        <div className={styles.accountField}>
-          <h3 className={styles.accountLabel}>{t('fieldEmail')}</h3>
-          <div className={styles.accountLogin}>
-            {email && <p className={styles.accountValue}>{email}</p>}
+          <div className={styles.accountIntro}>
+            <h2
+              id="account-you"
+              className={styles.accountName}
+              style={{ fontSize: `clamp(28px, ${nameSize}cqw, 90px)` }}
+            >
+              {displayName}
+            </h2>
+            {since && <p className={styles.accountSince}>{t('accountSince', { date: since })}</p>}
             <button
               type="button"
-              className="et-btn et-btn-alt et-btn-sm"
-              disabled={signingOut}
-              aria-busy={signingOut}
-              onClick={async () => {
-                if (signingOut) return;
-                setSigningOut(true);
-                setSignOutFailed(false);
-                try {
-                  await onSignOut();
-                } catch {
-                  setSignOutFailed(true);
-                } finally {
-                  setSigningOut(false);
-                }
+              className="et-btn et-btn-sm"
+              aria-expanded={editing}
+              aria-controls="profile-editor"
+              onClick={() => {
+                if (editing) finishNameEdit();
+                setEditing(!editing);
               }}
             >
-              {t('signOut')}
+              {editing ? t('accountDone') : t('accountEdit')}
             </button>
           </div>
-          <p>
-            {locale === 'de' ? 'Fragen zum Konto? ' : 'Account questions? '}
-            <a href="mailto:hello@eatthisdot.com">hello@eatthisdot.com</a>
-          </p>
-          {signOutFailed && (
-            <p className={styles.formError} role="alert">
-              {tAuth('errGeneric')}
-            </p>
-          )}
+          <button
+            type="button"
+            className={styles.accountFigure}
+            onClick={onPickAvatar}
+            aria-label={t('changeAvatar')}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={avatarSrc(avatarIdx)} alt="" width={196} height={226} />
+          </button>
+        </section>
+        <div id="profile-editor" className={styles.accountEditor} hidden={!editing}>
+          <div className={styles.accountFieldHead}>
+            <span className={styles.accountLabel} id="profile-color">
+              {t('accountColor')}
+            </span>
+            <span className={styles.accountSave}>{t(`accountColors.${activeColor}`)}</span>
+          </div>
+          <div className={styles.palette} role="radiogroup" aria-labelledby="profile-color">
+            {(Object.keys(PROFILE_COLORS) as ProfileColor[]).map((id) => (
+              <label key={id} style={{ backgroundColor: PROFILE_COLORS[id] }}>
+                <input
+                  type="radio"
+                  name="profileColor"
+                  value={id}
+                  aria-label={t(`accountColors.${id}`)}
+                  checked={id === activeColor}
+                  onChange={() => void chooseColor(id)}
+                />
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 12l5 5L20 6" stroke="currentColor" strokeWidth="3" />
+                </svg>
+              </label>
+            ))}
+          </div>
+          <form
+            className={styles.accountField}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save(value);
+            }}
+          >
+            <div className={styles.accountFieldHead}>
+              <label htmlFor="profile-name" className={styles.accountLabel}>
+                {t('fieldName')}
+              </label>
+              <p className={styles.accountSave} role="status">
+                {status === 'saving' ? t('nameSaving') : status === 'saved' ? t('nameSaved') : ''}
+              </p>
+            </div>
+            <input
+              id="profile-name"
+              name="name"
+              autoComplete="given-name"
+              required
+              maxLength={40}
+              value={value}
+              onChange={(event) => {
+                setValue(event.target.value);
+                setStatus('idle');
+              }}
+              onBlur={finishNameEdit}
+            />
+            <button type="button" className="et-btn et-btn-alt et-btn-sm" onClick={onPickAvatar}>
+              {t('changeAvatar')}
+            </button>
+          </form>
         </div>
-      </section>
+        {colorError && (
+          <p className={styles.formError} role="alert">
+            {t('accountColorError')}
+          </p>
+        )}
+        {status === 'error' && (
+          <p className={styles.formError} role="alert">
+            {t('nameError')}
+          </p>
+        )}
+      </div>
       {invite && <div className={styles.accountAside}>{invite}</div>}
+      <AccountSettings email={email} onSignOut={onSignOut} />
     </div>
   );
 }

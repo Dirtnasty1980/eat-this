@@ -15,8 +15,7 @@
   --profile-radius: var(--et-radius-control);
   --profile-motion: var(--et-motion-card);
   min-height: 100svh;
-  padding: calc(72px + env(safe-area-inset-top, 0px) + 24px) 0
-    clamp(56px, 8vw, 104px);
+  padding: calc(var(--site-nav-h) + 20px) 0 clamp(56px, 8vw, 104px);
 }
 
 /* Grund und Schrift mit dem Element qualifiziert: `.homeV2` (globals.css)
@@ -215,115 +214,271 @@ main.page .head {
 
 /* ── saved spots ────────────────────────────────────────── */
 
+.saved {
+  max-width: 860px;
+  margin-inline: auto;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.spotsToolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.spotsToolbar h2 {
+  margin: 0;
+  font: 700 clamp(34px, 11.6vw, 56px) / 1 var(--et-font-display);
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.spotsToolbar button {
+  flex: none;
+}
 .spotsCards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(24px, 3vw, 40px);
+  gap: 13px;
 }
-
-.spotCardWrap {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  min-width: 0;
-  row-gap: 12px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--profile-line);
-}
-
-.spotCard {
-  grid-area: 1 / 1 / 2 / -1;
-  display: block;
-  color: inherit;
-}
-.spotCard:focus-visible,
-.spotRemove:focus-visible,
-.spotNote:focus-visible {
-  outline: 2px solid var(--profile-fg);
-  outline-offset: 2px;
-}
-
-.spotPhoto {
+.spotCard,
+.mapBanner {
   position: relative;
-  display: block;
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
+  padding: 0;
+  background: var(--et-quiet);
+  border: none;
   border-radius: var(--et-radius-photo);
-  background: var(--profile-raised);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  display: block;
+  min-width: 0;
+  width: 100%;
 }
-.spotPhoto img {
+.spotCard {
+  display: grid;
+  aspect-ratio: 0.9;
+  align-items: end;
+}
+.spotCard:not(:has(img)) {
+  background: #ffda33 url('/pics/vintage/paper-grain.webp') center / 240px;
+}
+.spotCard:not(:has(img))::before {
+  content: '';
+  position: absolute;
+  inset: 9% 0 38%;
+  background: url('/pics/map/spot-marker.webp') center / contain no-repeat;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 3px 3px #24130940);
+}
+.spotCard img {
   object-fit: cover;
 }
-
 .spotCaption {
   display: grid;
-  align-content: center;
-  gap: 3px;
-  min-height: 44px;
-  padding: 9px 52px 0 0;
+  position: relative;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 8px;
 }
-
-.spotName {
-  margin: 0;
-  font: 700 clamp(21px, 2.4vw, 28px) / 1.1 var(--et-font-display);
-  letter-spacing: -0.025em;
+.spotCaption > :global(.et-label) {
+  display: block;
+  font: 700 10px / 1.05 var(--et-font-body);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
+  padding: 5px 8px;
+  max-width: 100%;
 }
-.spotDistrict {
-  margin: 0;
-  color: var(--profile-muted);
-  font: 400 14px / 1.3 var(--et-font-body);
-  overflow-wrap: anywhere;
+.spotCaption > b:global(.et-label) {
+  font-size: clamp(16px, 4.8vw, 21px);
+  letter-spacing: -0.04em;
+  text-transform: none;
+  text-wrap: balance;
 }
-
-.spotRemove {
-  grid-area: 1 / 2 / 2 / 3;
-  align-self: end;
-  z-index: 1;
-  display: grid;
-  place-items: center;
+.spotTile {
+  min-width: 0;
+  position: relative;
+}
+.spotHeart {
+  position: absolute;
+  top: 3px;
+  right: 3px;
   width: 44px;
   height: 44px;
-  padding: 0;
-  border: 0;
-  color: var(--profile-fg);
+  padding: 9px;
   background: transparent;
+  color: var(--et-heart);
+  border: none;
   cursor: pointer;
 }
-@media (hover: hover) {
-  .spotRemove:hover {
-    background: var(--profile-raised);
-  }
-}
-
-.spotActions {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-}
-.spotVisited {
-  gap: 6px;
-}
-
-.spotNote {
+.spotHeart svg {
   display: block;
-  box-sizing: border-box;
+  stroke: var(--et-white);
+  filter: drop-shadow(0 1px 3px #15120e55);
+}
+.spotNote label {
+  display: flex;
+  padding: 10px 4px;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--et-copy);
+  cursor: text;
+}
+.spotNote label:focus-within {
+  color: var(--et-fg);
+  background: var(--et-quiet);
+}
+.spotNote svg {
+  flex: none;
+  margin-top: 2px;
+}
+.spotNote textarea {
+  field-sizing: content;
+  resize: none;
+  border: none;
+  padding: 0;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
-  overflow-y: hidden;
-  border: 1px solid var(--profile-line);
-  border-radius: 0;
-  background: var(--profile-ground);
-  color: var(--profile-fg);
-  font: 400 16px / 1.32 var(--et-font-body);
-  resize: none;
+  min-height: 22px;
+  color: var(--et-fg);
+  background: transparent;
+  font: 400 16px/1.3 var(--et-font-body);
+  overflow-wrap: anywhere;
 }
-.spotNote::placeholder {
-  color: var(--profile-muted);
+.spotNote textarea::placeholder {
+  color: var(--et-copy);
+  opacity: 1;
+}
+.spotNote textarea:focus {
+  outline: none;
+}
+@supports not (field-sizing: content) {
+  .spotNote textarea:not(:placeholder-shown) {
+    min-height: 3lh;
+    resize: vertical;
+  }
+}
+.spotNote small {
+  display: block;
+  color: var(--et-copy);
+  padding-left: 27px;
+}
+.spotActions,
+.spotNote [role='alert'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 10px;
+}
+.spotActions p,
+.spotNote p {
+  width: 100%;
+  margin: 0;
+  font: 500 15px/1.25 var(--et-font-body);
+}
+.mapBanner > :global(.et-btn) {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  white-space: nowrap;
+}
+.spotMap {
+  display: block;
+  position: relative;
+  aspect-ratio: 2.05;
+  width: 100%;
+  min-height: 232px;
+  container-type: inline-size;
+}
+.spotMap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/pics/profile-berlin.webp') center/cover;
+}
+:global(html[data-theme='dark']) .spotMap::before {
+  filter: grayscale(1) invert(1) brightness(1.45);
+}
+.spotMap small {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  background: var(--et-ground);
+  color: var(--et-copy);
+  font: 400 9px / 1.2 var(--et-font-body);
+  letter-spacing: 0;
+}
+.mapPin {
+  position: absolute;
+  width: 30px;
+  height: 32px;
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 2px 2px #15120e26);
+}
+.mapPin::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: url('/pics/map/spot-marker.webp') center/contain no-repeat;
+  transform: rotate(-6deg);
+}
+.mapPin:nth-child(even)::before {
+  transform: rotate(6deg);
+}
+.mapPin svg {
+  position: absolute;
+  top: -1px;
+  right: -5px;
+  width: 17px;
+  color: var(--et-heart);
+}
+.mapPin b {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 112px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 2px 5px;
+  color: var(--et-fg);
+  background: var(--et-ground);
+  font: 700 12px/1.1 var(--et-font-display);
+  letter-spacing: -0.035em;
+  text-align: center;
+  text-wrap: balance;
+}
+@container (min-width: 500px) {
+  .mapPin b {
+    max-width: 134px;
+    font-size: 14px;
+  }
+}
+@media (min-width: 760px) {
+  .spotsCards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .spotMap {
+    aspect-ratio: 3.2;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .spotCard img {
+    transition: transform 230ms ease;
+  }
+  .spotCard:hover img {
+    transform: scale(1.04);
+  }
 }
 
 .empty {
@@ -473,108 +628,112 @@ main.page .head {
   text-wrap: pretty;
 }
 
-/* Die Reiter sind Knöpfe im Hausstil (et-btn): der aktive gefüllt, die anderen
-   die zweite Antwort. Das Modul setzt nur die Anordnung. */
 .tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 480px;
+  width: 100%;
+  margin-inline: auto;
 }
-/* Gewebeband wie über der Map (pics/tape): jeder Reiter ein eigenes Stück, der
-   aktive in der umgekehrten Farbe. Hell weißes Band mit Schatten, dunkel
-   schwarzes; die Schrift folgt über --et-tape-fg. */
 .tab {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  font: 700 clamp(14px, 4vw, 16px)/1 var(--et-font-display);
+  letter-spacing: -0.035em;
+  color: var(--et-fg);
   background: none;
-  border-style: solid;
-  border-width: 0;
-  border-image: var(--et-tape-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
-  box-shadow: none;
-  filter: var(--et-tape-lift);
-  color: var(--et-tape-fg);
-  font: 700 12px / 1.2 var(--et-font-body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
   cursor: pointer;
-  appearance: none;
-  touch-action: manipulation;
+  border: none;
+  padding: 0;
+  min-width: 0;
 }
-.tab:nth-child(1) {
-  --et-tape-img: url('/pics/tape/gaffer-3-white.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-3-black.webp');
-  --et-tape-slice: 9 11 12 31 fill;
-  --et-tape-width: 2px 2px 3px 7px;
+.tabInner {
+  padding: 5px clamp(6px, 2.4vw, 11px);
+  border-radius: 4px;
 }
-.tab:nth-child(2) {
-  --et-tape-img: url('/pics/tape/gaffer-5-white.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-5-black.webp');
-  --et-tape-slice: 17 31 14 17 fill;
-  --et-tape-width: 4px 7px 3px 4px;
-}
-.tab:nth-child(3) {
-  --et-tape-img: url('/pics/tape/gaffer-4-white.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-4-black.webp');
-  --et-tape-slice: 13 9 33 21 fill;
-  --et-tape-width: 3px 2px 7px 5px;
-}
-.tab:nth-child(4) {
-  --et-tape-img: url('/pics/tape/gaffer-6-white.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-6-black.webp');
-  --et-tape-slice: 11 11 20 8 fill;
-  --et-tape-width: 2px 2px 4px 2px;
-}
-html[data-theme='dark'] .tab:nth-child(1) {
-  --et-tape-img: url('/pics/tape/gaffer-3-black.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-3-white.webp');
-}
-html[data-theme='dark'] .tab:nth-child(2) {
-  --et-tape-img: url('/pics/tape/gaffer-5-black.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-5-white.webp');
-}
-html[data-theme='dark'] .tab:nth-child(3) {
-  --et-tape-img: url('/pics/tape/gaffer-4-black.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-4-white.webp');
-}
-html[data-theme='dark'] .tab:nth-child(4) {
-  --et-tape-img: url('/pics/tape/gaffer-6-black.webp');
-  --et-tape-active-img: url('/pics/tape/gaffer-6-white.webp');
-}
-.tab[aria-selected='true'] {
-  border-image-source: var(--et-tape-active-img);
-  color: var(--et-tape-active-fg);
+.tab[aria-selected='true'] .tabInner {
+  color: var(--et-ground);
+  background: var(--et-fg) url('/pics/vintage/button-wear-soft.webp') center/180px;
 }
 .tab:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: -2px;
 }
-@media (hover: hover) {
-  .tab[aria-selected='false']:hover {
-    filter: brightness(0.95) var(--et-tape-lift);
-  }
+.tabArt {
+  display: grid;
+  place-items: center;
+  height: 32px;
 }
-.tabInner {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.heart {
+  width: 38px;
+  height: 38px;
+  margin-block: -3px;
+  background: var(--et-red);
+  mask-image: linear-gradient(black, black), url('/pics/profile-heart.webp');
+  mask-size: contain;
+  mask-mode: alpha, luminance;
+  mask-composite: exclude;
 }
-.tabCount {
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.72;
+.cards {
+  position: relative;
+  width: 21px;
+  height: 29px;
 }
-
+.cards img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  filter: drop-shadow(0 1px 1px #32170e40);
+}
+.cards img:first-child {
+  transform: translate(-8px, 2px) rotate(-17deg);
+}
+.cards img:nth-child(2) {
+  z-index: 1;
+}
+.cards img:last-child {
+  transform: translate(8px, 2px) rotate(17deg);
+}
+.boosters {
+  display: grid;
+  place-items: center;
+}
+.boosters img {
+  grid-area: 1/1;
+  width: auto;
+  height: 31px;
+  transform: translateX(-6px) rotate(-12deg);
+  filter: drop-shadow(0 1px 1px #32170e35);
+}
+.boosters img:last-child {
+  transform: translateX(6px) rotate(10deg);
+}
+.face {
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  position: relative;
+}
+.face img {
+  position: absolute;
+  width: 128px;
+  max-width: none;
+  top: -5px;
+  left: -48px;
+  image-rendering: pixelated;
+}
+.face[data-avatar='1'] img {
+  left: -51px;
+}
+.face[data-avatar='2'] img {
+  left: -59px;
+}
 /* ── invite ─────────────────────────────────────────────── */
 
-/* „Zeig dein Deck" und die Packs-Kachel teilen sich diese Klassen: ein rotes
+/* Die Packs-Kachel ist ein rotes
    Blatt mit Fächer, Text und einem großen Knopf. Die Rollenfarben setzt
    `data-red-sheet` (globals.css). */
 .invite {
@@ -660,19 +819,6 @@ html[data-theme='dark'] .tab:nth-child(4) {
   line-height: 1.3;
 }
 
-/* Der Beleg, dass der Link etwas bewirkt hat: klein und fett, er soll gelesen,
-   nicht gerufen werden. */
-.inviteJoined {
-  margin: 7px 0 0;
-  color: var(--et-fg);
-  font-family: var(--et-font-display);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
-  text-transform: none;
-}
-
 .inviteAction {
   grid-area: action;
   min-width: 0;
@@ -684,15 +830,6 @@ html[data-theme='dark'] .tab:nth-child(4) {
 /* ── narrow ─────────────────────────────────────────────── */
 
 @media (max-width: 767.98px) {
-  .page {
-    padding-top: calc(var(--site-nav-h) + 20px);
-  }
-
-  .spotsCards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
   /* Auf dem Telefon steht die Tafel zentriert wie ein kleines Plakat:
      Fächer, Text und Knopf untereinander auf einer Mittelachse. */
   .invite {
@@ -721,7 +858,7 @@ html[data-theme='dark'] .tab:nth-child(4) {
   gap: 24px;
 }
 main.page .tabPanel {
-  margin-top: 32px;
+  margin-top: 20px;
   min-height: 40vh;
 }
 .tabPanel[hidden] {
@@ -738,30 +875,10 @@ main.page .tabPanel {
   letter-spacing: -0.03em;
 }
 .deckInvite {
-  margin-top: 32px;
-  /* Im Konto steht die Tafel in einer schmalen Spalte: dort richtet sie sich
-     nach ihrer eigenen Breite, nicht nach dem Fenster (siehe unten). */
+  width: 100%;
+  max-width: 640px;
+  margin: 32px auto 0;
   container-type: inline-size;
-}
-/* Zu schmal für Fächer, Text und Knopf nebeneinander: dann untereinander und
-   zentriert wie am Telefon, sonst bleibt dem Text eine Spalte von einem Wort. */
-@container (max-width: 640px) {
-  .invite {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'fan'
-      'copy'
-      'action';
-    justify-items: center;
-    gap: 18px;
-    text-align: center;
-  }
-  .inviteFan {
-    justify-self: center;
-  }
-  .inviteLine {
-    margin-inline: auto;
-  }
 }
 .srOnly {
   position: absolute;
@@ -774,58 +891,55 @@ main.page .tabPanel {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* ── Konto ─────────────────────────────────────────────────
-   Oben der Kopf (Figur und Name) über die volle Breite, darunter die
-   Einstellungen und die Einladung samt Freunden. Am Telefon alles
-   untereinander, ab 768 px die beiden unteren Teile als gleich breite
-   Spalten. */
+/* ── Konto ───────────────────────────────────────────────── */
 .account {
   display: grid;
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
+  max-width: 1160px;
+  margin-inline: auto;
+}
+.accountMain,
+.accountAside {
+  min-width: 0;
+  width: 100%;
+  max-width: 640px;
+  justify-self: center;
+}
+.accountMain {
+  container-type: inline-size;
 }
 @media (min-width: 768px) {
   .account {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      'who who'
-      'settings aside';
-    gap: 48px clamp(40px, 5vw, 80px);
-  }
-  .accountCard {
-    grid-area: who;
-  }
-  .accountSettings {
-    grid-area: settings;
-    max-width: 520px;
-  }
-  .accountAside {
-    grid-area: aside;
+    gap: clamp(24px, 3vw, 48px);
   }
 }
-
-/* Figur und Name nebeneinander, die Figur steht frei auf dem Papier, mit
-   weichem Schatten am Boden. */
 .accountCard {
+  --et-solid: var(--et-ink);
+  --et-on-solid: var(--et-white);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(18px, 3vw, 40px);
+  grid-template-columns: minmax(0, 1fr) 36%;
+  align-items: center;
+  gap: 2cqw;
+  padding: clamp(16px, 5cqw, 26px);
+  border-radius: var(--et-radius-photo);
+  color: var(--et-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .accountCard {
+    transition: background-color 180ms ease-out;
+  }
 }
 .accountFigure {
   position: relative;
-  width: clamp(96px, 26vw, 116px);
-  height: clamp(124px, 33vw, 150px);
+  width: 100%;
+  height: clamp(136px, 40cqw, 216px);
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-}
-@media (min-width: 768px) {
-  .accountFigure {
-    width: clamp(132px, 11vw, 168px);
-    height: clamp(170px, 14vw, 216px);
-  }
 }
 .accountFigure::after {
   content: '';
@@ -835,7 +949,7 @@ main.page .tabPanel {
   left: 18%;
   height: 10px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--profile-fg) 18%, transparent);
+  background: color-mix(in srgb, var(--et-ink) 18%, transparent);
   filter: blur(6px);
 }
 .accountFigure img {
@@ -850,37 +964,131 @@ main.page .tabPanel {
   filter: drop-shadow(0 4px 2px #0002);
 }
 .accountFigure:focus-visible {
-  outline: 2px solid var(--profile-fg);
-  outline-offset: 6px;
+  outline: 2px solid var(--et-ink);
+  outline-offset: 4px;
 }
 .accountIntro {
   display: grid;
   justify-items: start;
-  gap: 12px;
-  min-width: 0;
-  padding-bottom: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 .accountName {
   margin: 0;
-  font: 700 clamp(40px, 12vw, 96px) / 0.95 var(--et-font-display);
-  letter-spacing: -0.04em;
+  font: 700 46px / 0.96 var(--et-font-display);
+  letter-spacing: -0.06em;
   overflow-wrap: anywhere;
 }
 .accountSince {
-  margin: 0;
+  margin: 0 0 10px;
+  font: 700 clamp(12px, 3.5cqw, 16px) / 1.2 var(--et-font-body);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
-
-/* Die Einstellungen als Zeilen mit kleinen Versal-Etiketten, wie die
-   Angaben unten auf jeder Must-Eat-Karte. Ohne Linien: der Abstand trennt. */
+.accountEditor,
 .accountSettings {
+  --et-field: var(--et-quiet);
+  --et-field-fg: var(--et-fg);
+}
+.accountEditor {
+  margin-top: 20px;
+}
+.palette {
   display: grid;
-  gap: 28px;
-  min-width: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 20px;
+}
+.palette label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(44px, 13cqw, 56px);
+  border-radius: var(--et-radius-control);
+  color: var(--et-ink);
+}
+.palette input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.palette label:has(:focus-visible) {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 2px;
+}
+.palette input:not(:checked) + svg {
+  visibility: hidden;
+}
+.accountSettings {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 640px;
+  justify-self: center;
+  margin-top: 16px;
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  .accountSettings {
+    max-width: none;
+    margin-top: 0;
+  }
+  .accountOptions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(24px, 3vw, 48px);
+    align-items: start;
+  }
+}
+.accountOptions summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding-block: 14px;
+  font: 700 clamp(18px, 4vw, 22px) / 1.15 var(--et-font-display);
+  letter-spacing: -0.035em;
+}
+.accountOptions summary span {
+  color: var(--et-copy);
+  font: 500 14px / 1.2 var(--et-font-body);
+  letter-spacing: -0.015em;
+}
+.preference {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 2px 12px;
+}
+.settingContent {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding-block: 2px 12px;
+}
+.settingContent a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  color: var(--et-fg);
+  font: 500 16px / 1.25 var(--et-font-body);
+}
+.settingContent a:is(:hover, :focus-visible) {
+  color: var(--et-link);
 }
 .accountField {
   display: grid;
-  justify-items: stretch;
-  gap: 10px;
+  min-width: 0;
+  gap: 8px;
+}
+.accountField button {
+  justify-self: start;
+  margin-top: 4px;
 }
 .accountLabel {
   margin: 0;
@@ -889,18 +1097,10 @@ main.page .tabPanel {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-/* E-Mail und Abmelden in einer Zeile; ist die Adresse zu lang, rutscht der
-   Knopf darunter. */
-.accountLogin {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-}
 .accountValue {
   margin: 0;
-  font: 700 17px / 1.3 var(--et-font-display);
+  font: 500 clamp(14px, 3.8cqw, 17px) / 1.3 var(--et-font-body);
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .accountField input,
@@ -949,46 +1149,9 @@ main.page .tabPanel {
   margin-top: 0;
 }
 
-.spotsToolbar {
-  display: grid;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-.searchField {
-  display: block;
-}
-.searchField > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.spotsFilters {
-  /* Drei gleich große Knöpfe, nicht je nach Wort. */
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  max-width: 480px;
-}
 @media (max-width: 767.98px) {
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .tab {
-    min-width: 0;
-    padding-inline: 4px;
-    font-size: clamp(10px, 2.9vw, 12px);
-  }
-  .profileTop {
-    gap: 20px;
-  }
   main.page .tabPanel {
-    margin-top: 24px;
+    margin-top: 16px;
   }
   .trophies {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1026,4 +1189,89 @@ main.page .tabPanel {
   .trophy:nth-child(even) {
     margin-top: 28px;
   }
+}
+
+.searchToggle,
+.shareIcon {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--et-fg);
+  cursor: pointer;
+  border: none;
+}
+.searchToggle {
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -8px;
+  background: transparent;
+}
+.shareIcon {
+  width: 40px;
+  height: 40px;
+  background: var(--et-quiet);
+  border-radius: 50%;
+}
+.banner {
+  --et-solid: var(--et-ink);
+  --et-on-solid: var(--et-white);
+  display: grid;
+  grid-template-columns: 52% 48%;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--et-ink);
+  background:
+    url('/pics/vintage/cover-wear-a.webp') center/100% 100%,
+    url('/pics/vintage/paper-grain.webp') center/330px,
+    #ffd330;
+  border-radius: var(--et-radius-photo);
+  padding: clamp(16px, 5cqw, 26px);
+}
+.bannerCopy {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  grid-area: 1 / 1;
+}
+.bannerCopy h2 {
+  margin: 0;
+  font: 700 clamp(30px, 10.5cqw, 46px)/0.95 var(--et-font-display);
+  letter-spacing: -0.055em;
+}
+.bannerCopy p {
+  margin: 0;
+  font: 400 clamp(14px, 3cqw, 17px)/1.28 var(--et-font-body);
+  letter-spacing: -0.02em;
+}
+.art {
+  position: relative;
+  grid-area: 1 / 2;
+  justify-self: center;
+  width: min(100%, 226px);
+  aspect-ratio: 1 / 0.79;
+  transform: translateX(3%);
+  filter: drop-shadow(2px 5px 3px #4e320225);
+}
+.art img {
+  position: absolute;
+  width: 46%;
+  height: auto;
+  filter: drop-shadow(0 1px 3px #24170d55);
+}
+.art img:first-child {
+  left: 6%;
+  top: 12%;
+  transform: rotate(-18deg);
+}
+.art img:nth-child(2) {
+  left: 27%;
+  top: 2%;
+  transform: rotate(-3deg);
+}
+.art img:last-child {
+  left: 48%;
+  top: 13%;
+  transform: rotate(15deg);
 }

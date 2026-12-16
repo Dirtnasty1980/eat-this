@@ -1,73 +1,96 @@
-/* Die Charakterwahl trägt die Hülle der Tour (Tour.module.css), ist aber ein
-   einzelner Schritt und deshalb so hoch wie ihr Inhalt, nicht bildschirmhoch.
-   Die Selektoren sind doppelt, damit sie gegen `.panel` der Tour gewinnen,
-   egal in welcher Reihenfolge die beiden Module laden. */
-.picker.picker {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: min(540px, 100%);
-  height: auto;
-  max-height: calc(
-    100dvh - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
-  );
-  overflow-y: auto;
-  padding: 10px 22px 22px;
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--et-z-tour);
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 14px;
+  background: var(--et-scrim);
+  overscroll-behavior: contain;
 }
 
-/* Ein X statt „Schliessen" — ohne Ring, eine Flaeche erst bei Hover. */
+.picker {
+  width: min(100%, 520px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(14px, 4vw, 24px);
+  gap: clamp(16px, 4vw, 24px);
+  border-radius: var(--et-radius-photo);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.header h2 {
+  margin: 0;
+  outline: none;
+  font: 700 clamp(26px, 9.5cqw, 44px) / 1 var(--et-font-display);
+  letter-spacing: -0.055em;
+}
 .close {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-right: -10px;
+  width: 44px;
+  height: 44px;
+  margin: -6px -10px -6px 0;
   padding: 0;
-  color: var(--et-copy);
+  color: currentColor;
   background: none;
-  border: 0;
-  border-radius: var(--et-radius-control);
+  border: none;
   cursor: pointer;
 }
-
-.close:focus-visible {
-  color: var(--et-fg);
-  background: var(--et-quiet);
+.avatars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: clamp(16px, 6cqw, 30px) 3.5cqw clamp(14px, 5cqw, 22px);
+  color: var(--et-ink);
+  border-radius: var(--et-radius-control);
+}
+.avatar {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 3cqw;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  font: 700 clamp(12px, 4.3cqw, 17px) / 1.15 var(--et-font-display);
+  letter-spacing: -0.035em;
+}
+.avatar img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 2px #15120e26);
+}
+.avatar span {
+  padding: 5px 1.7cqw;
+  border-radius: 4px;
+}
+.avatar[aria-checked='true'] span {
+  color: var(--et-white);
+  background: var(--et-ink);
+}
+.avatar:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: 2px;
 }
-
-@media (hover: hover) {
-  .close:hover {
-    color: var(--et-fg);
-    background: var(--et-quiet);
+.picker p {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .avatar img {
+    transition: transform 180ms ease-out;
   }
-}
-
-.intro {
-  text-align: center;
-}
-
-/* Die Bildflaeche der Tour ist ein Groessen-Container (`cqh`); hier bekommt
-   sie eine feste Hoehe statt „was vom Fenster uebrig bleibt". */
-.choices {
-  position: relative;
-  height: clamp(150px, 38vw, 190px);
-  container-type: size;
-}
-
-.actions.actions {
-  justify-content: flex-end;
-  margin-top: 0;
-}
-
-/* Die Figuren stehen frei auf dem gefalteten Papier, keine weißen Kacheln. Die
-   Wahl zeigt eine Ink-Kante (`.picker [role]` schlägt `.avatar` der Tour). */
-.picker [role='radio'] {
-  background: none;
-  color: var(--et-fg);
-}
-.picker [role='radio'][aria-checked='true'] {
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--et-fg);
+  .avatar[aria-checked='true'] img {
+    transform: translateY(-2cqw) scale(1.09);
+  }
 }

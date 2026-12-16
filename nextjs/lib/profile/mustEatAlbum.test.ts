@@ -64,19 +64,10 @@ describe('buildAlbum', () => {
     expect(slots[0].mustEat?.dish).toBe('Burger');
   });
 
-  it('keeps the spot on a covered slot, so the empty place has a name and a way there', () => {
-    const { slots } = buildAlbum(all, new Set());
-    expect(slots[0].where).toBe('R');
-    expect(slots[0].slug).toBe('r');
-  });
-
-  it('gives every slot its district, the covered ones too', () => {
-    const { slots } = buildAlbum(all, new Set(['b']));
-    expect(slots.map((s) => [s.no, s.district])).toEqual([
-      ['003', 'Mitte'],
-      ['007', 'Kreuzberg'],
-      ['012', 'Kreuzberg'],
-    ]);
+  it('keeps covered slots in their district without including restaurant details', () => {
+    const { groups } = buildAlbum(all, new Set());
+    const mitte = groups.find((g) => g.group === 'Mitte')!;
+    expect(mitte.slots).toEqual([{ id: 'a', no: '003', collected: false, mustEat: null }]);
   });
 
   it('numbers are stable regardless of which are collected', () => {

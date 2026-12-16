@@ -1,7 +1,7 @@
 import type { MapCategory, MapRestaurant } from '@/lib/types';
 import { isPriceBucketId } from './priceBuckets';
 
-/** The five map filters, in the shape useMapFilters holds them. `bezirk` is a
+/** The map filters, in the shape useMapFilters holds them. `bezirk` is a
  *  display value (a district NAME); the URL carries the district's slug
  *  instead, so the params stay readable and match the ?bezirk= links the
  *  bezirk pages already emit. `price` is a Preisstufen-ID („20"), die in
@@ -12,6 +12,7 @@ export interface MapFilterState {
   price: string | null;
   search: string;
   openOnly: boolean;
+  savedOnly: boolean;
 }
 
 /** Kein Sanity-Slug, sondern ein fester Eintrag, den nur die Karte kennt: alle
@@ -25,13 +26,14 @@ export const MAP_FILTER_DEFAULTS: MapFilterState = {
   price: null,
   search: '',
   openOnly: false,
+  savedOnly: false,
 };
 
 /* `cat` and `bezirk` are inbound params the kategorie, bezirk and guide pages
    link into the map with („Zur Map“), so their names and slug values are fixed.
    A parameter that is not in this list, such as an old `?cuisine=`, is ignored
    and the link shows the whole map. */
-const MAP_FILTER_KEYS = ['cat', 'bezirk', 'price', 'q', 'open'] as const;
+const MAP_FILTER_KEYS = ['cat', 'bezirk', 'price', 'q', 'open', 'saved'] as const;
 
 /** The current URL with `params` swapped in, path and hash untouched. Both map
  *  URL writers — the filters here and the ?r=/?me= detail sync in MapSection —
@@ -52,7 +54,8 @@ export function hasActiveChips(state: MapFilterState): boolean {
     state.category !== MAP_FILTER_DEFAULTS.category ||
     state.bezirk !== null ||
     state.price !== null ||
-    state.openOnly
+    state.openOnly ||
+    state.savedOnly
   );
 }
 
@@ -118,6 +121,7 @@ export function resolveMapFilterState(search: string, index: MapFilterIndex): Ma
 
   state.search = params.get('q') ?? '';
   state.openOnly = params.get('open') === '1';
+  state.savedOnly = params.get('saved') === '1';
 
   return state;
 }
@@ -142,4 +146,5 @@ export function writeMapFilterParams(
   if (state.price) params.set('price', state.price);
   if (state.search) params.set('q', state.search);
   if (state.openOnly) params.set('open', '1');
+  if (state.savedOnly) params.set('saved', '1');
 }
