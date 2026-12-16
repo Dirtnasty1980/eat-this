@@ -130,6 +130,16 @@ for (const path of ['/', '/news']) {
       if (/\/(hero|magazine)-paper[^/]*\.webp/.test(request.url())) requests.push(request.url());
     });
     await page.goto(path);
+    if (path === '/news') {
+      const grain = await page.locator('#news > header').evaluate(header => {
+        const style = getComputedStyle(header, '::before');
+        return [style.backgroundImage, style.backgroundRepeat];
+      });
+      expect(grain[0]).toContain('data:image/webp;base64,');
+      expect(grain[1]).toBe('repeat');
+      expect(requests).toEqual([]);
+      return;
+    }
     expect(requests).toHaveLength(1);
     const paper = await page.request.get(requests[0]);
     expect(paper.ok()).toBe(true);
@@ -146,13 +156,19 @@ test('the phone loads only the matching cropped lead on a category page', async 
   page.on('request', request => {
     if (request.url().startsWith('https://cdn.sanity.io/images/')) requests.push(request.url());
   });
-  await page.goto('/en/kategorie/pizza');
+  const response = await page.goto('/en/kategorie/pizza');
+  expect(response?.headers().link).toContain('<https://cdn.sanity.io>; rel=preconnect');
+  await expect(page.locator('[data-category-pack] img')).toHaveAttribute('fetchpriority', 'low');
+  const preload = page.locator('head link[as="image"][media^="(max-width"][imagesrcset*="cdn.sanity.io"]');
+  await expect(preload).toHaveAttribute('fetchpriority', 'high');
   const lead = page.locator('[data-spot-card] [data-spot-photo] img').first();
   const url = new URL(await lead.evaluate((img: HTMLImageElement) => img.currentSrc));
   const width = Number(url.searchParams.get('w'));
   expect(width).toBeGreaterThan(0);
+  expect(width).toBeLessThanOrEqual(960);
   expect(Number(url.searchParams.get('h'))).toBe(Math.round(width / 1.6));
   expect(url.searchParams.get('q')).toBe('60');
+  expect(await preload.getAttribute('imagesrcset')).toContain(url.href);
   expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
 });
 
@@ -163,7 +179,7 @@ test('the compact map gives the sharp centre precedence over the fallback', asyn
   await expect(centre).toHaveAttribute('fetchpriority', 'high');
   const tile = await page.request.get((await centre.getAttribute('href'))!);
   expect(tile.ok()).toBe(true);
-  expect((await tile.body()).length).toBeLessThan(60 * 1024);
+  expect((await tile.body()).length).toBeLessThan(40 * 1024);
   const preview = page.locator('link[rel="preload"][href*="/opening-compact.webp"]');
   await expect(preview).toHaveAttribute('fetchpriority', 'low');
   const href = (await preview.getAttribute('href'))!;

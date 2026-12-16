@@ -105,6 +105,11 @@ export default async function middleware(req: NextRequest) {
   let stagingCookieToSet: string | null = null;
 
   const finalizeResponse = (response: NextResponse): NextResponse => {
+    // Start the category photo connection before the parser discovers its responsive preload.
+    if (/^\/(?:en\/)?kategorie\/[^/]+\/?$/.test(pathname)
+      && !req.headers.has('rsc') && !response.headers.has('location')) {
+      response.headers.append('Link', '<https://cdn.sanity.io>; rel=preconnect');
+    }
     if (!isStaging) return response;
 
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');

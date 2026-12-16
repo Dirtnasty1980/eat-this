@@ -6,7 +6,7 @@ import { currentTheme, subscribeTheme, type Theme } from '@/lib/theme';
 import { overviewAsset, openingPosition, centralOpening, COMPACT_OPENING_MEDIA } from '@/lib/map/cityOverview';
 import type { MapRestaurant } from '@/lib/types';
 import styles from './MapOverview.module.css';
-import { SMALL_SPOT_MARKER, SPOT_MARKER, SPOT_MARKER_SIZES, SPOT_MARKER_SOURCES } from '@/lib/map/spotMarker';
+import { SPOT_MARKER, SPOT_MARKER_SIZES, SPOT_MARKER_SOURCES } from '@/lib/map/spotMarker';
 import pins from './MapMarkers.module.css';
 
 interface Props {
@@ -34,10 +34,6 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
     return { center, links };
   }, [spots, selected]);
 
-  const openingPinImage = process.env.NEXT_PUBLIC_OPENING_PIN_IMAGE;
-  const firstPinSources = openingPinImage
-    ? SPOT_MARKER_SOURCES.replace(SMALL_SPOT_MARKER, openingPinImage)
-    : SPOT_MARKER_SOURCES;
   // The phone image spans x=960..1600 and y=800..1952 on the 2560px plane.
   // These camera bounds leave room for a 550×900 viewport, including the sheet.
   const central = centralOpening(opening.center);
@@ -63,7 +59,7 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
             event.preventDefault();
             onSelect(spot);
           }}>
-          <img className={pins.pinLogoArt} src={SPOT_MARKER} srcSet={index === 0 ? firstPinSources : SPOT_MARKER_SOURCES} sizes={spot._id === selected?._id ? '67px' : SPOT_MARKER_SIZES} fetchPriority={index === 0 ? 'high' : undefined} alt="" width={228} height={254} draggable={false} />
+          <img className={pins.pinLogoArt} src={SPOT_MARKER} srcSet={SPOT_MARKER_SOURCES} sizes={spot._id === selected?._id ? '67px' : SPOT_MARKER_SIZES} fetchPriority={index === 0 ? 'high' : undefined} alt="" width={228} height={254} draggable={false} />
           <span className={pins.spotName} data-spot-name="" aria-hidden="true">{spot.name}</span>
         </Link>
       ))}

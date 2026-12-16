@@ -79,7 +79,7 @@ test('loads the paper below the first photo on early scroll without waiting for 
     await held.promise;
     await route.continue();
   });
-  const paper = /hero-paper-phone\.webp/;
+  const paper = /hero-paper-480\.webp/;
   const first = page.locator('[data-list-row] button').first();
   try {
     await page.goto('/map', { waitUntil: 'commit' });
