@@ -199,6 +199,10 @@
   }
 }
 
+:global(html[data-spot-paper-later]) .brief::before {
+  background-image: none;
+}
+
 .briefTitle {
   margin: 0;
   font-size: clamp(32px, 5vw, 44px);

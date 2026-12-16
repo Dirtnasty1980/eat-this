@@ -49,6 +49,10 @@
   --et-ground: var(--et-ink-raised);
 }
 
+:global(html[data-spot-paper-later] [data-page='restaurant']) .districtMap {
+  background-image: none;
+}
+
 .mapLink {
   display: flex;
   flex-direction: column;

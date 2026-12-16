@@ -44,6 +44,7 @@ export default function RestaurantDiscovery({
             <h2 id="discovery-next" className={sectionStyles.heading}>{mapHeading}</h2>
           )}
           <BerlinMapLink
+            externalMap
             accent
             activeSlug={districtSlug}
             location={origin}

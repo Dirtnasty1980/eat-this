@@ -192,7 +192,7 @@ function SpotPhoto({
         className={styles.photo}
         data-spot-hero={priority ? '' : undefined}
         src={src}
-        srcSet={sanitySrcSet(src, [480, 640, 720, 768, 960, 1280, 1440, 1600, 1920, 2400], 88)}
+        srcSet={sanitySrcSet(src, [400, 480, 640, 720, 768, 828, 864, 960, 1080, 1280, 1440, 1600, 1920, 2400])}
         sizes={`(min-width: 768px) min(${desktopLimit}px, ${desktopWidth}vw), 100vw`}
         width={size?.width}
         height={size?.height}
@@ -339,9 +339,9 @@ export default async function RestaurantPage({ params }: PageProps) {
             key={i}
             mustEats={mustEats}
             initialData={initialMustEatData}
+            mapHref={mapHref}
             name={displayName}
             locale={loc}
-            mapHref={mapHref}
           />
         );
     }
