@@ -466,15 +466,20 @@
   background-image: url('/pics/vintage/cover-wear-b.webp?v=1');
 }
 /* Vor dem Laden (data-paper-later, globals.css): auf der Startseite die Hefte
-   im Magazin-Teil, auf Kategorieseiten alle, denn dort stehen sie unter dem
-   ersten Bildschirm. Dort fehlt bis dahin auch der Schriftzug: Er ist ein
+   im Magazin-Teil, auf Kategorie- und Restaurantseiten alle Hefte.
+   Dort fehlt bis dahin auch der Schriftzug: Er ist ein
    grosses Bild, das sonst mit dem Aufmacher-Foto um die Leitung konkurriert. */
 :global(html[data-vintage][data-paper-later] [data-hub-magazine]) .wear,
-:global(html[data-vintage][data-paper-later][data-active-page='kategorie']) .wear {
+:global(html[data-vintage][data-paper-later][data-active-page='kategorie']) .wear,
+:global(html[data-vintage][data-spot-paper-later] [data-page='restaurant']) .wear {
   background-image: none;
 }
-:global(html[data-paper-later][data-active-page='kategorie']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo) {
+:global(html[data-paper-later][data-active-page='kategorie']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo),
+:global(html[data-spot-paper-later] [data-page='restaurant']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo) {
   display: none;
+}
+:global(html[data-vintage][data-spot-paper-later] [data-page='restaurant']) .cover {
+  mask: none;
 }
 /* Glanz des Umschlags und der Rücken links, wo er gefalzt ist. */
 .sheen {

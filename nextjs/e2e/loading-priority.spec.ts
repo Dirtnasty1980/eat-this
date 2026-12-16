@@ -1,5 +1,29 @@
 import { expect, test } from './test';
 
+test.describe('restaurant photos on a phone', () => {
+  // Auch mit dem flacheren 4:3-Testfoto liegt Must Eat außerhalb der Vorladezone.
+  const phone = { width: 390, height: 680 };
+  test.use({ viewport: phone, screen: phone, deviceScaleFactor: 2 });
+
+  test('loads the cover at high priority without jumping to a desktop size', async ({ page }) => {
+    const paper: string[] = [];
+    page.on('request', request => {
+      if (/\/(butterbrot|hero-paper(-phone)?|cover-wear-[ab])\.webp/.test(request.url())) paper.push(request.url());
+    });
+    await page.goto('/restaurant/bar-basta');
+    const hero = page.locator('[data-spot-hero]');
+    await expect(hero).toHaveAttribute('fetchpriority', 'high');
+    const width = await hero.evaluate((img: HTMLImageElement) => Number(new URL(img.currentSrc).searchParams.get('w')));
+    expect(width).toBeGreaterThanOrEqual(phone.width * 2);
+    expect(width).toBeLessThanOrEqual(828);
+    await expect(page.locator('article figure img:not([data-spot-hero])').first()).toHaveAttribute('loading', 'lazy');
+    expect(paper).toEqual([]);
+    await page.locator('#must-eat').scrollIntoViewIfNeeded();
+    await expect.poll(() => paper.some(url => url.includes('/butterbrot.webp'))).toBe(true);
+    await expect(page.locator('#must-eat')).toHaveCSS('background-image', /butterbrot/);
+  });
+});
+
 test.describe('hero artwork on a small tablet', () => {
   const tablet = { width: 668, height: 820 };
   test.use({ viewport: tablet, screen: tablet, deviceScaleFactor: 2 });

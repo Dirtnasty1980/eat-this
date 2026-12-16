@@ -61,7 +61,10 @@ test('restaurant article centers the full profile and keeps the first photo on i
   await expect(discovery.getByRole('heading', { name: 'Bezirk auf der Map' })).toBeVisible();
   const district = discovery.getByRole('link', { name: 'Friedrichshain erkunden' });
   await expect(district).toHaveAttribute('href', '/map?bezirk=friedrichshain');
-  await expect(district.locator('svg [data-active]')).toHaveAttribute('data-map-area', 'friedrichshain');
+  const activeArea = district.locator('svg [data-active]');
+  await expect(activeArea).toHaveAttribute('data-map-area', 'friedrichshain');
+  // Auch eine fehlende SVG-Datei ließe ein leeres Element mit data-active stehen.
+  await expect.poll(() => activeArea.evaluate((shape: SVGGraphicsElement) => shape.getBBox().width)).toBeGreaterThan(0);
   await expect(facts.locator('h2:first-child')).toHaveText('Restaurant Schneeweiß');
   const categories = page.getByRole('navigation', { name: 'Kategorien dieses Spots' });
   const pack = categories.getByRole('link', { name: 'Dinner', exact: true });
@@ -177,8 +180,13 @@ for (const locale of ['de', 'en']) {
     const card = feature.locator('button[data-card-state="open"]');
     await expect(card).toBeVisible();
     await expect(feature).not.toContainText('Karte 011 · Bar Basta');
-    await expect(feature.getByRole('link')).toHaveAttribute('href', prefix + '/map?r=bar-basta');
-    await expect(feature.getByRole('link')).toContainText(de ? '2 weitere Karten' : '2 more cards');
+    const hint = feature.getByRole('link', { name: de ? 'Auf der Map aufdecken' : 'Reveal on the map', exact: true });
+    await expect(hint).toHaveAttribute('href', prefix + '/map?r=bar-basta');
+    const backs = feature.locator('a[data-card-state="covered"]');
+    await expect(backs).toHaveCount(2);
+    const targets = await backs.evaluateAll(links => links.map(link => link.getAttribute('href')));
+    expect(new Set(targets).size).toBe(2);
+    expect(targets.every(href => href?.startsWith(prefix + '/map?me='))).toBe(true);
     expect(await feature.evaluate(el => Boolean(el.compareDocumentPosition(document.getElementById('spot-tip')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     await card.scrollIntoViewIfNeeded();
     await expect(card.locator('..')).toHaveCSS('animation-name', de ? /nudge/ : 'none');
@@ -189,6 +197,22 @@ for (const locale of ['de', 'en']) {
     await zoom.getByRole('button', { name: de ? 'Großansicht schließen' : 'Close enlarged view' }).click();
     await expect(zoom).toBeHidden();
     await expect(card).toBeVisible();
+    const [main, left, right] = await feature.locator('[data-card-state]').evaluateAll(cards =>
+      cards.map(el => {
+        const { top, bottom, left, right } = el.getBoundingClientRect();
+        return { top, bottom, left, right, width: el.clientWidth };
+      })
+    );
+    expect(left.width).toBeGreaterThanOrEqual(120);
+    expect(right.width).toBe(left.width);
+    expect(left.right).toBeLessThan(right.left);
+    if (isMobile) expect(main.bottom).toBeLessThan(Math.min(left.top, right.top));
+    else expect(right.right).toBeLessThan(main.left);
+    const side = de ? 0 : 1;
+    if (isMobile) await backs.nth(side).tap();
+    else await backs.nth(side).click();
+    await expect(page).toHaveURL(url => url.pathname + url.search === targets[side]);
+    await expect(page.locator('[data-detail-root="must-eat"]')).toBeVisible();
   });
 }
 

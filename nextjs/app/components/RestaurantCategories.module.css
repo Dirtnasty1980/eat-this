@@ -80,6 +80,10 @@
   text-transform: none;
   padding: 4px 10px 6px;
 }
+:global(html[data-spot-paper-later]) .spot :global(.et-label-tape) {
+  border-image: none;
+  background-color: var(--et-ground);
+}
 .spot strong { font: 700 clamp(18px, 3vw, 34px) / 1.07 var(--et-font-display); letter-spacing: -.045em; }
 .spot span { font: 700 clamp(12px, 1.25vw, 16px) / 1.1 var(--et-font-body); letter-spacing: -.015em; }
 
