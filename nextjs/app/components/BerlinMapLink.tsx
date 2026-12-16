@@ -7,12 +7,13 @@ import styles from './RestaurantSection.module.css';
 
 interface Props {
   href: string;
+  accent?: boolean;
   label: string;
   activeSlug?: string;
   location?: LatLng;
 }
 
-export default function BerlinMapLink({ href, label, activeSlug, location }: Props) {
+export default function BerlinMapLink({ href, label, activeSlug, location, accent }: Props) {
   return (
     <Link className={styles.mapLink} href={href} rel={href.includes('?') ? 'nofollow' : undefined}>
       <InViewArtwork>
@@ -20,7 +21,7 @@ export default function BerlinMapLink({ href, label, activeSlug, location }: Pro
           <BerlinDistrictMap activeSlug={activeSlug} location={location} />
         </svg>
       </InViewArtwork>
-      <span className="et-btn et-btn-sm et-btn-square">
+      <span className={accent ? 'et-btn et-btn-sm et-btn-square et-btn-accent' : 'et-btn et-btn-sm et-btn-square'}>
         <PinIcon />
         {label}
       </span>

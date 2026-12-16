@@ -37,7 +37,7 @@ function render(list: MustEatPreview[], locale: 'de' | 'en' = 'de', publicOpen =
           initialData={{ restaurants: [], categories: [], mustEats: list.map(card => ({ ...card, restaurant: { _id: 'sofi', name: 'SOFI', slug: 'sofi', lat: 0, lng: 0 }, image: publicOpen ? '/api/must-eat-image/'+card._id+'?v=public' : undefined })), totalCount: 0, revealedMustEatIds: publicOpen ? list.map(card => card._id) : [] }}
           name="SOFI"
           locale={locale}
-          classNames={{ section: 'section', heading: 'heading' }}
+          mapHref="/map?r=sofi"
         />
       </NextIntlClientProvider>
     </AppRouterContext.Provider>
@@ -52,7 +52,10 @@ describe('MustEatTeaserSection', () => {
     const html = render(mustEats('me-1', 'me-2'));
     expect(html).toContain('v=owned');
     expect(html.match(/data-card-state="open"/g)).toHaveLength(1);
-    expect(html.match(/data-card-state="covered"/g)).toHaveLength(1);
+    expect(html).toContain('1 weitere Karte auf der Map');
+    expect(html).toContain('href="/map?r=sofi"');
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('card-back-360');
   });
 
   it('shows public artwork before auth resolves and keeps it during cache loading', () => {
@@ -76,9 +79,7 @@ describe('MustEatTeaserSection', () => {
     expect(render([])).toBe('');
   });
 
-  // Der Kern: die Karte muss ein Ziel im HTML tragen. Als <button> stand dort
-  // keines — kein neuer Tab, kein Mittelklick, und fuer Crawler kein Link.
-  it('gives every card a real href to its own must-eat detail', () => {
+  it('gives each covered card a real href to its own must-eat detail', () => {
     const html = render(mustEats('me-1', 'me-2'));
 
     expect(html).toContain('href="/map?me=me-1"');
@@ -87,8 +88,6 @@ describe('MustEatTeaserSection', () => {
     expect(html).not.toContain('<button');
   });
 
-  // ?me= ist die Detailansicht genau dieser Karte. Ein generisches /map stand
-  // hier schon einmal und liess den Klick auf der Listenansicht liegen.
   it('never falls back to the bare map', () => {
     const html = render(mustEats('me-1'));
 
@@ -107,7 +106,7 @@ describe('MustEatTeaserSection', () => {
     );
   });
 
-  it('uses each card as the map link without an additional CTA', () => {
+  it('uses each covered card as the map link without an additional CTA', () => {
     const html = render(mustEats('me-1', 'me-2'));
     expect(html.match(/<a\b[^>]*href="\/map\?me=[^"]+"/g)).toHaveLength(2);
     expect(html).not.toContain('et-btn');

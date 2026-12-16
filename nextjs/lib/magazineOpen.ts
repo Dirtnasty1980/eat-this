@@ -352,7 +352,10 @@ async function run({ link, cover, slug, navigate, classes }: Options) {
   const from = cover.getBoundingClientRect();
   const style = getComputedStyle(link);
   const tilt = style.transform && style.transform !== 'none' ? style.transform : IDENTITY;
-  const turn = style.rotate && style.rotate !== 'none' ? style.rotate : '0deg';
+  // Bei Links mit Artikeltext ist nur die Hülle um das Heft gedreht.
+  const wrapper = cover.parentElement;
+  const rotation = wrapper && wrapper !== link ? getComputedStyle(wrapper).rotate : 'none';
+  const turn = rotation !== 'none' ? rotation : style.rotate !== 'none' ? style.rotate : '0deg';
 
   // Was auf die Seite gelegt wird (der Artikel) und wie es dort hinkommt.
   const scene: { el: HTMLElement; at: DOMRect; background: string }[] = [];

@@ -177,6 +177,8 @@ export interface NewsArticle {
 
 /** Artikel-Karte für den „Wir waren da"-Block der Restaurant-Seite. */
 export interface RestaurantArticleCard {
+  summaryDe?: string;
+  summary?: string;
   _id: string;
   slug: string;
   title: string;
