@@ -2,10 +2,10 @@ import type { StyleSpecification } from 'maplibre-gl';
 import type { Theme } from '@/lib/theme';
 
 // The raster CSS and the vector style must change revision together on a palette edit.
-export const BASEMAP_REVISION = '20261212b';
+export const BASEMAP_REVISION = '20261216a';
 
 export function overviewAsset(theme: Theme, file: string) {
-  return '/basemap/overview/' + theme + '/' + file + '?v=' + BASEMAP_REVISION + (file === 'opening-phone.webp' ? '-2' : '');
+  return '/basemap/overview/' + theme + '/' + file + '?v=' + BASEMAP_REVISION;
 }
 
 export const OVERVIEW_GRID = { zoom: 12, x: 2198, y: 1341, columns: 5, rows: 5, tileSize: 512 };

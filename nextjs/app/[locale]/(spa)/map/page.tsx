@@ -123,7 +123,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   if (compact) {
     // The compact preview paints this tile over the artwork before Leaflet loads.
     preload(overviewAsset(palette, '2200-1343.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high' });
-    preload(overviewAsset(palette, 'opening-compact.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high' });
+    preload(overviewAsset(palette, 'opening-compact.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'low' });
   }
   preload(overviewAsset(palette, 'opening-phone.webp'), {
     as: 'image', fetchPriority: 'high',

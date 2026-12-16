@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { getDb } from './config';
+import { loadDb } from './loadDb';
 
 // Per-uid localStorage cache of owned packIds. Lets the map/profile resolve the
 // user's tier (starter vs all-berlin) on first paint instead of flashing the
@@ -61,7 +61,7 @@ export function useOwnedEntitlements(uid: string | null): Set<string> | null {
       try {
         const [{ collection, onSnapshot }, db] = await Promise.all([
           import('firebase/firestore'),
-          getDb(),
+          loadDb(),
         ]);
         if (!active) return;
         const ref = collection(db, 'users', uid, 'entitlements');
