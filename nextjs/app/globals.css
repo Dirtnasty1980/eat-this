@@ -1298,10 +1298,10 @@ html[data-theme='dark'] {
   --et-list-paper: var(--et-map-filter-paper);
 }
 
-/* The map's narrow strips use the same artwork at phone resolution.
+/* Narrow filter strips on maps and category pages use the same artwork at phone resolution.
    Percentages preserve the original 639×180 image's torn edges at either size. */
 @media (max-width: 599px) and (max-resolution: 2dppx) {
-  html[data-active-page='map'] {
+  html:is([data-active-page='map'], [data-active-page='kategorie']) {
     --et-phone-gaffer-2-white: url('/pics/map/gaffer-2-white-320.webp');
     --et-phone-gaffer-2-black: url('/pics/map/gaffer-2-black-320.webp');
     --et-phone-gaffer-2-label: url('/pics/map/gaffer-2-label-320.webp');

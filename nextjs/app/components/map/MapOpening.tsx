@@ -52,7 +52,7 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
         {compact && <source media={COMPACT_OPENING_MEDIA} srcSet={overviewAsset(theme, 'opening-compact.webp')} />}
         <source media="(max-width: 599px)" srcSet={overviewAsset(theme, 'opening-phone.webp')} />
         <img className={styles.openingArt} src={overviewAsset(theme, 'opening.webp')} alt=""
-          fetchPriority="high" decoding="async" draggable={false} />
+          fetchPriority={compact ? 'auto' : 'high'} decoding="async" draggable={false} />
       </picture>
       {interactive && opening.links.map(({ spot, x, y }, index) => (
         <Link key={spot._id} href={{ pathname: '/map', query: { r: spot.slug } }} prefetch={false}

@@ -1,5 +1,4 @@
 'use client';
-import { auth } from '@/lib/firebase/config';
 import { HEART_PARAM } from '@/lib/auth/loginContinueUrl';
 import { notify } from '@/lib/notice';
 
@@ -67,10 +66,11 @@ function takeFromUrl(): string | null {
   return id;
 }
 
-async function applyPendingHeart(restaurantId: string, locale: string): Promise<boolean> {
-  const user = auth.currentUser;
-  if (!user) return false;
+async function applyPendingHeart(uid: string, restaurantId: string, locale: string): Promise<boolean> {
   try {
+    const { auth } = await import('@/lib/firebase/config');
+    const user = auth.currentUser;
+    if (user?.uid !== uid) return false;
     const token = await user.getIdToken();
     /* Immer 'add', nie ein Toggle: der Tap von vorhin galt einem leeren Herz,
        und /api/heart ist bei 'add' idempotent. */
@@ -105,7 +105,7 @@ export function settlePendingHeart(uid: string, locale: string): Promise<boolean
   if (settling?.uid === uid) return settling.promise;
   const restaurantId = takeFromUrl() ?? takeFromStorage();
   if (!restaurantId) return Promise.resolve(false);
-  const promise = applyPendingHeart(restaurantId, locale);
+  const promise = applyPendingHeart(uid, restaurantId, locale);
   settling = { uid, promise };
   return promise;
 }
