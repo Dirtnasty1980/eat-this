@@ -78,8 +78,8 @@ describe('moversOf', () => {
       ]
     );
 
-    expect(movers.rising.map((m) => m.key)).toEqual(['steigt', 'neu']);
-    expect(movers.falling.map((m) => m.key)).toEqual(['faellt', 'weg']);
+    expect(movers.rising.map((m) => m.key)).toEqual(['steigt']);
+    expect(movers.falling.map((m) => m.key)).toEqual(['faellt']);
     expect(movers.rising[0]).toEqual({
       key: 'steigt',
       clicks: 10,
@@ -184,13 +184,11 @@ describe('summarizeSearch', () => {
     expect(result.before?.clicks).toBe(6);
   });
 
-  it('behält bei einem finalen Nullzeitraum die Vergleichswerte und Rückgänge', () => {
+  it('leitet aus fehlenden Suchbegriffen keine Klickverluste ab', () => {
     const result = summarizeSearch({ ...input, byDay: [], byQuery: [] });
     expect(result.totals.clicks).toBe(0);
     expect(result.before?.clicks).toBe(6);
-    expect(result.movers.falling.some((row) => row.clicks === 0 && row.clicksBefore > 0)).toBe(
-      true
-    );
+    expect(result.movers.falling).toEqual([]);
   });
 
   it('laesst die Vorperiode weg, wenn dort nichts lag', () => {
@@ -210,7 +208,7 @@ describe('summarizeSearch', () => {
 
     expect(result.devices.map((d) => d.key)).toEqual(['MOBILE', 'DESKTOP']);
     expect(result.countries[0].key).toBe('deu');
-    expect(result.movers.rising[0].key).toBe('bari berlin menu');
+    expect(result.movers.rising).toEqual([]);
     expect(result.movers.falling[0]).toMatchObject({ key: 'gemello', clicks: 1, clicksBefore: 4 });
     expect(result.latestDay?.day).toBe('2026-09-02');
     expect(result.latestDay?.totals.clicks).toBe(23);

@@ -255,22 +255,22 @@ export function moversOf(
   before: SearchRow[]
 ): { rising: SearchMover[]; falling: SearchMover[] } {
   const beforeByKey = new Map(before.map((row) => [row.key, row]));
-  const nowByKey = new Map(now.map((row) => [row.key, row]));
-  const keys = new Set([...nowByKey.keys(), ...beforeByKey.keys()]);
   const all: SearchMover[] = [];
-  for (const key of keys) {
-    const a = nowByKey.get(key);
+  for (const a of now) {
+    const key = a.key;
     const b = beforeByKey.get(key);
-    const diff = (a?.clicks ?? 0) - (b?.clicks ?? 0);
+    // Ein fehlender Begriff kann unter dem Zeilenlimit liegen oder anonymisiert sein.
+    if (!b) continue;
+    const diff = a.clicks - b.clicks;
     if (diff === 0) continue;
     all.push({
       key,
-      clicks: a?.clicks ?? 0,
-      clicksBefore: b?.clicks ?? 0,
-      impressions: a?.impressions ?? 0,
-      impressionsBefore: b?.impressions ?? 0,
-      position: a?.position ?? 0,
-      positionBefore: b?.position ?? 0,
+      clicks: a.clicks,
+      clicksBefore: b.clicks,
+      impressions: a.impressions,
+      impressionsBefore: b.impressions,
+      position: a.position,
+      positionBefore: b.position,
       diff,
     });
   }

@@ -15,7 +15,7 @@ import styles from '../StatsDashboard.module.css';
 
 interface Series {
   label: string;
-  values: number[];
+  values: (number | null)[];
   /** Eigene Datumswerte, besonders für die Vorperiode. */
   days?: string[];
   /** Die Vorperiode: gestrichelt, gleiche Länge, nach Index überlagert. */
@@ -93,7 +93,7 @@ export function LineChart({
   const [ref, W] = useWidth();
   const fmt = format ?? ((v: number) => NUMBER.format(Math.round(v)));
   const n = Math.max(days.length, ...series.map((s) => s.values.length));
-  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  const max = Math.max(1, ...series.flatMap((s) => s.values.map((v) => v ?? 0)));
   // Ohne eigenes Format sind es Zählwerte: keine Striche zwischen 0 und 1.
   const yTicks = ticks(max, format ? 0 : 1);
   const top = yTicks.at(-1) ?? max;
@@ -154,40 +154,50 @@ export function LineChart({
           );
         })}
         {series.map((s, si) => {
-          const points = s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
-          const cls = s.dashed ? styles.lineBefore : si === 0 ? styles.lineNow : styles.lineSecond;
+          // Eine fehlende Messung unterbricht die Linie. Ein gemessener Nullwert
+          // bekommt dagegen einen Punkt auf der Grundlinie.
+          const path = s.values
+            .map((v, i) =>
+              v === null ? '' : `${s.values[i - 1] == null ? 'M' : 'L'}${x(i)},${y(v)}`
+            )
+            .join(' ');
+          const cls = s.dashed
+            ? styles.lineBefore
+            : si === 0
+              ? styles.lineNow
+              : si === 1
+                ? styles.lineSecond
+                : styles.lineThird;
           return (
             <g key={s.label}>
-              {!s.dashed && si === 0 && s.values.length > 1 && (
-                <polygon
-                  className={styles.areaNow}
-                  points={`${x(0)},${y(0)} ${points} ${x(s.values.length - 1)},${y(0)}`}
-                />
+              <path d={path} className={cls} />
+              {s.values.map((v, i) =>
+                v === null ? null : (
+                  <circle
+                    key={i}
+                    cx={x(i)}
+                    cy={y(v)}
+                    r={openIndex === i && !s.dashed ? 4.5 : 3}
+                    className={
+                      s.dashed
+                        ? styles.dotBefore
+                        : openIndex === i
+                          ? styles.dotOpen
+                          : si === 0
+                            ? styles.dotNow
+                            : si === 1
+                              ? styles.dotSecond
+                              : styles.dotThird
+                    }
+                  >
+                    <title>
+                      {`${s.label} · ${s.days?.[i] ? shortDay(s.days[i]) : days[i] ? shortDay(days[i]) : `Tag ${i + 1}`}: ${fmt(v)}${
+                        openIndex === i && !s.dashed ? ' (läuft noch)' : ''
+                      }`}
+                    </title>
+                  </circle>
+                )
               )}
-              <polyline points={points} className={cls} />
-              {s.values.map((v, i) => (
-                <circle
-                  key={i}
-                  cx={x(i)}
-                  cy={y(v)}
-                  r={openIndex === i && !s.dashed ? 4.5 : 3}
-                  className={
-                    s.dashed
-                      ? styles.dotBefore
-                      : openIndex === i
-                        ? styles.dotOpen
-                        : si === 0
-                          ? styles.dotNow
-                          : styles.dotSecond
-                  }
-                >
-                  <title>
-                    {`${s.label} · ${s.days?.[i] ? shortDay(s.days[i]) : days[i] ? shortDay(days[i]) : `Tag ${i + 1}`}: ${fmt(v)}${
-                      openIndex === i && !s.dashed ? ' (läuft noch)' : ''
-                    }`}
-                  </title>
-                </circle>
-              ))}
             </g>
           );
         })}
@@ -218,7 +228,7 @@ export function LineChart({
                   <th scope="row">{shortDay(day)}</th>
                   {series.map((s) => (
                     <td className={styles.cellNum} key={s.label}>
-                      {s.values[i] === undefined ? '—' : fmt(s.values[i])}
+                      {s.values[i] == null ? '—' : fmt(s.values[i])}
                       {s.days?.[i] && (
                         <small className={styles.comparisonDate}>{shortDay(s.days[i])}</small>
                       )}
@@ -235,7 +245,13 @@ export function LineChart({
           <span key={s.label} className={styles.legendItem}>
             <i
               className={
-                s.dashed ? styles.swatchBefore : si === 0 ? styles.swatchNow : styles.swatchSecond
+                s.dashed
+                  ? styles.swatchBefore
+                  : si === 0
+                    ? styles.swatchNow
+                    : si === 1
+                      ? styles.swatchSecond
+                      : styles.swatchThird
               }
             />
             {s.label}
@@ -301,14 +317,15 @@ export function Change({ delta, label }: { delta: Delta; label: string }) {
   if (dir === null) {
     return (
       <span className={styles.deltaFlat}>
-        {label}: {NUMBER.format(Math.round(delta.before))} → {NUMBER.format(Math.round(delta.now))}
+        {label} · vorher {NUMBER.format(Math.round(delta.before))}
       </span>
     );
   }
   const cls = dir === 'flat' ? styles.deltaFlat : dir === 'up' ? styles.deltaUp : styles.deltaDown;
   return (
     <span className={cls}>
-      {dir === 'flat' ? '±' : dir === 'up' ? '▲' : '▼'} {percent(Math.abs(delta.change ?? 0))}
+      {delta.change && delta.change > 0 ? '+' : delta.change && delta.change < 0 ? '−' : ''}
+      {percent(Math.abs(delta.change ?? 0))}
       <span className={styles.deltaLabel}>
         {' '}
         {label} ({NUMBER.format(Math.round(delta.before))})
@@ -356,9 +373,7 @@ export function Kpi({
       <span className={styles.kpiLabel}>{label}</span>
       <strong className={styles.kpiValue}>{value}</strong>
       <span className={styles.kpiFoot}>
-        {delta !== undefined && (
-          <span className={assessmentClass}>{assessment}</span>
-        )}
+        {delta !== undefined && <span className={assessmentClass}>{assessment}</span>}
         {hint && <span className={styles.kpiHint}>{hint}</span>}
       </span>
       {spark && <Sparkline values={spark} label={label} />}
@@ -386,9 +401,7 @@ export function Card({
     >
       <header className={styles.cardHead}>
         <div>
-          <h2 className={styles.cardTitle}>
-            <span className="et-label">{title}</span>
-          </h2>
+          <h2 className={styles.cardTitle}>{title}</h2>
           {sub && <p className={styles.cardSub}>{sub}</p>}
         </div>
         {tools && <div className={styles.cardTools}>{tools}</div>}

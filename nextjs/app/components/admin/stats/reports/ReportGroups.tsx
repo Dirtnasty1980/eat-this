@@ -36,8 +36,16 @@ function Choices({
     </div>
   );
 }
-export function Visitors({ data, onDay }: { data: StatsSummary; onDay: (day: string) => void }) {
-  const [tab, setTab] = useState('pages');
+export function Visitors({
+  data,
+  onDay,
+  initial,
+}: {
+  initial: string;
+  data: StatsSummary;
+  onDay: (day: string) => void;
+}) {
+  const [tab, setTab] = useState(initial);
   return (
     <>
       <Choices
@@ -74,8 +82,8 @@ export function Visitors({ data, onDay }: { data: StatsSummary; onDay: (day: str
     </>
   );
 }
-export function AccountsReport({ data }: { data: StatsSummary }) {
-  const [tab, setTab] = useState('accounts');
+export function AccountsReport({ data, initial }: { initial: string; data: StatsSummary }) {
+  const [tab, setTab] = useState(initial);
   return (
     <>
       <Choices
@@ -91,8 +99,8 @@ export function AccountsReport({ data }: { data: StatsSummary }) {
     </>
   );
 }
-export function MeasurementReport({ data }: { data: StatsSummary }) {
-  const [tab, setTab] = useState('quality');
+export function MeasurementReport({ data, initial }: { initial: string; data: StatsSummary }) {
+  const [tab, setTab] = useState(initial);
   return (
     <>
       <Choices

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { summarize } from '@/lib/admin/stats.server';
 import Overview from './Overview';
+vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
 afterEach(cleanup);
 it('shows a day comparison instead of a one-point trend for today', () => {
   const data = summarize(

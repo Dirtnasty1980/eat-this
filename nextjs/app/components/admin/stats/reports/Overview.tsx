@@ -1,11 +1,24 @@
 import { useState } from 'react';
-import { eachDay, type StatsSummary } from '@/lib/admin/stats.server';
+import { dayBefore, delta, type StatsSummary, type Delta } from '@/lib/admin/stats.server';
 import { dashboardFindings } from '@/lib/admin/dashboardFindings';
 import type { ReportKey } from '../../StatsDashboard';
-import { BarRows, Card, Kpi, LineChart } from '../charts';
-import { NUMBER, decimal, shortDay, longDay } from '../format';
+import ReportLink from '../ReportLink';
+import { BarRows, Card, LineChart } from '../charts';
+import { NUMBER, decimal, percent, shortDay, longDay } from '../format';
 import styles from '../../StatsDashboard.module.css';
-import TrafficQuality from './TrafficQuality';
+
+function Trend({ change }: { change?: Delta | null }) {
+  if (!change) return <small>Kein Vergleich</small>;
+  if (change.change === null) return <small>Vorher 0</small>;
+  const value = change.change;
+  return (
+    <small className={value > 0 ? styles.deltaUp : value < 0 ? styles.deltaDown : styles.deltaFlat}>
+      {value > 0 ? '+' : ''}
+      {percent(value)}
+    </small>
+  );
+}
+
 export default function Overview({
   data,
   onOpen,
@@ -14,223 +27,248 @@ export default function Overview({
   onOpen: (key: ReportKey) => void;
 }) {
   const [metric, setMetric] = useState<'visitors' | 'pageviews'>('visitors');
+  const { range, totals, accounts, live, period, previousDays, days } = data;
   const search = data.search?.ok ? data.search.data : null;
   const findings = dashboardFindings(data);
-  const days = eachDay(data.range.start, data.range.end);
-  const singleDay = data.range.days === 1;
-  const previousDay = data.previousDays.at(-1);
-  const perVisitor = data.totals.visitors > 0 ? data.totals.pageviews / data.totals.visitors : 0;
+  const missing = new Set(data.measurement.filter((row) => !row.recorded).map((row) => row.day));
+  const measured = missing.size < range.days;
+  const latest = data.dayDetails.latest;
+  const before = !range.includesToday && accounts?.previous;
+  const metrics = [
+    {
+      label: 'Tagesbesucher',
+      value: measured ? totals.visitors : null,
+      trend: period?.visitors,
+      report: 'days',
+    },
+    {
+      label: 'Seitenaufrufe',
+      value: measured ? totals.pageviews : null,
+      trend: period?.pageviews,
+      report: 'days',
+    },
+    {
+      label: 'Neue Konten',
+      value: accounts?.newInWindow,
+      trend: accounts && before ? delta(accounts.newInWindow, before.newAccounts) : null,
+      report: 'cards',
+    },
+    {
+      label: 'Käufe',
+      value: accounts?.purchases.inWindow,
+      trend: accounts && before ? delta(accounts.purchases.inWindow, before.purchases) : null,
+      report: 'revenue',
+    },
+  ] as const;
+  const metricLabel = metric === 'visitors' ? 'Tagesbesucher' : 'Seitenaufrufe';
+  const previous = previousDays.at(-1);
+  const link = (report: ReportKey, label: string) => (
+    <button type="button" className="et-btn et-btn-sm et-btn-alt" onClick={() => onOpen(report)}>
+      {label}
+    </button>
+  );
   return (
     <>
-      <div className={styles.kpis}>
-        <Kpi
-          label="Tagesbesucher"
-          value={NUMBER.format(data.totals.visitors)}
-          delta={data.period?.visitors}
-          hint={
-            data.range.days === 1
-              ? 'An diesem Kalendertag'
-              : 'Summe der Tageswerte; Personen zählen an mehreren Tagen erneut'
-          }
-          spark={data.days.map((day) => day.visitors)}
-        />
-        <Kpi
-          label="Seitenaufrufe"
-          value={NUMBER.format(data.totals.pageviews)}
-          delta={data.period?.pageviews}
-          hint={`${decimal(perVisitor)} je Tagesbesucher`}
-          spark={data.days.map((day) => day.pageviews)}
-        />
-        {search && (
-          <Kpi
-            label="Google-Klicks"
-            value={NUMBER.format(search.totals.clicks)}
-            hint={`${shortDay(search.range.start)}–${shortDay(search.range.end)} · endgültige Google-Daten`}
-            spark={search.days.map((day) => day.clicks)}
-          />
-        )}
-        {data.live && (
-          <Kpi
-            label="Gerade aktiv"
-            value={NUMBER.format(data.live.activeNow)}
-            hint={`letzte ${data.live.minutes} Min · Stand ${new Date(data.live.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`}
-          />
-        )}
-      </div>
-      <TrafficQuality data={data} compact />
-      <Card
-        title={singleDay ? 'Tagesvergleich' : 'Wie entwickeln sich die Besuche?'}
-        span={2}
-        tools={
-          <select
-            className={styles.select}
-            aria-label="Kennzahl"
-            value={metric}
-            onChange={(e) => setMetric(e.target.value as 'visitors' | 'pageviews')}
+      <div className={styles.snapshot}>
+        {metrics.map((item) => (
+          <ReportLink
+            report={item.report}
+            key={item.label}
+            className={styles.metric}
+            onOpen={onOpen}
           >
-            <option value="visitors">Tagesbesucher</option>
-            <option value="pageviews">Seitenaufrufe</option>
-          </select>
-        }
-        sub={
-          singleDay
-            ? `Kein Stundenverlauf: Gespeichert werden Tageswerte. Für eine Entwicklung wähle 7 Tage oder länger.${data.range.includesToday ? ' Heute lässt sich erst nach Tagesende fair vergleichen.' : ''}`
-            : `Tageswerte im gewählten Zeitraum.${data.range.includesToday ? ' Heute ist unvollständig.' : ''} Die Veränderung oben vergleicht abgeschlossene Tagesdurchschnitte.`
-        }
-      >
-        {singleDay ? (
-          <>
-            <BarRows
-              wrapLabels
-              rows={[
-                ...(previousDay
+            <span>{item.label}</span>
+            <strong>{item.value == null ? '—' : NUMBER.format(item.value)}</strong>
+            {range.includesToday ? <small>Vorläufig</small> : <Trend change={item.trend} />}
+          </ReportLink>
+        ))}
+      </div>
+      <div className={styles.pulse}>
+        {latest && (
+          <ReportLink report="day" className={styles.dayLink} onOpen={onOpen}>
+            <strong>
+              {latest.day === dayBefore(range.today) ? 'Gestern' : shortDay(latest.day)}
+            </strong>
+            <span>{NUMBER.format(latest.visitors)} Besucher</span>
+            <span>{NUMBER.format(latest.pageviews)} Aufrufe</span>
+            {latest.people && (
+              <>
+                <span>
+                  {latest.people.newAccounts}{' '}
+                  {latest.people.newAccounts === 1 ? 'neues Konto' : 'neue Konten'}
+                </span>
+                <span>
+                  {latest.people.purchases} {latest.people.purchases === 1 ? 'Kauf' : 'Käufe'}
+                </span>
+              </>
+            )}
+          </ReportLink>
+        )}
+        <div className={styles.live}>
+          <span className={styles.kpiLabel}>Gerade aktiv</span>
+          <strong>{live ? NUMBER.format(live.activeNow) : '—'}</strong>
+          {live && (
+            <small>
+              {live.minutes} Min ·{' '}
+              {new Date(live.at).toLocaleTimeString('de-DE', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'Europe/Berlin',
+              })}
+            </small>
+          )}
+        </div>
+      </div>
+      {!accounts && <p className={styles.notice}>Konten und Käufe konnten nicht geladen werden.</p>}
+      <div className={styles.analysis}>
+        <Card
+          title={range.days === 1 ? 'Tagesvergleich' : 'Tagesverlauf'}
+          tools={
+            <select
+              className={styles.select}
+              aria-label="Kennzahl"
+              value={metric}
+              onChange={(e) => setMetric(e.target.value as typeof metric)}
+            >
+              <option value="visitors">Tagesbesucher</option>
+              <option value="pageviews">Seitenaufrufe</option>
+            </select>
+          }
+        >
+          {range.days === 1 ? (
+            <>
+              <BarRows
+                wrapLabels
+                rows={[
+                  ...(previous && !previous.missing
+                    ? [{ key: previous.day, label: longDay(previous.day), count: previous[metric] }]
+                    : []),
+                  ...(measured
+                    ? [
+                        {
+                          key: range.start,
+                          label:
+                            longDay(range.start) + (range.includesToday ? ' · läuft noch' : ''),
+                          count: totals[metric],
+                        },
+                      ]
+                    : []),
+                ]}
+                empty="Keine Messwerte."
+              />
+              <p className={styles.note}>
+                Kein Stundenverlauf. Der Zähler speichert Tageswerte.
+                {range.includesToday && ' Heute ist noch unvollständig.'}
+              </p>
+            </>
+          ) : (
+            <LineChart
+              days={days.map((row) => row.day)}
+              series={[
+                {
+                  label: metricLabel,
+                  values: days.map((row) => (missing.has(row.day) ? null : row[metric])),
+                },
+                ...(period
                   ? [
                       {
-                        key: previousDay.day,
-                        label: `${longDay(previousDay.day)} · abgeschlossen`,
-                        count: previousDay[metric],
+                        label: 'Vorperiode',
+                        dashed: true,
+                        days: previousDays.map((row) => row.day),
+                        values: previousDays.map((row) => row[metric]),
                       },
                     ]
                   : []),
-                {
-                  key: data.range.start,
-                  label: `${longDay(data.range.start)}${data.range.includesToday ? ' · läuft noch' : ' · abgeschlossen'}`,
-                  count: data.totals[metric],
-                },
               ]}
-              empty="Keine Tageswerte vorhanden."
+              openIndex={range.includesToday ? range.days - 1 : null}
             />
-            {!previousDay && <p className={styles.note}>Für den Vortag fehlen Messdaten.</p>}
-          </>
-        ) : (
-          <LineChart
-            days={days}
-            series={[
-              {
-                label: metric === 'visitors' ? 'Tagesbesucher' : 'Seitenaufrufe',
-                values: days.map((day) => data.days.find((row) => row.day === day)?.[metric] ?? 0),
-              },
-            ]}
-            openIndex={data.range.includesToday ? days.indexOf(data.range.today) : null}
-          />
-        )}
-      </Card>
-      <Card
-        title="Wo kommen die Besucher rein?"
-        sub="Die häufigsten ersten Seiten am Tag. Die vollständige, auf die Besucherzahl abgestimmte Aufteilung steht im Seitenbericht."
-      >
-        <BarRows rows={data.entryPaths.slice(0, 6)} empty="Keine Einstiegsseiten gespeichert." />
-        <p className={styles.note}>
-          <button
-            type="button"
-            className="et-btn et-btn-sm et-btn-alt"
-            onClick={() => onOpen('days')}
-          >
-            Alle Besucher & Seiten
-          </button>
-        </p>
-      </Card>
-      <Card
-        title="Das solltest du prüfen"
-        span={3}
-        sub="Hinweise aus den Zahlen, keine automatische Diagnose. Gezählt werden nur ausreichend große Stichproben."
-      >
-        {findings.length ? (
+          )}
+          <p className={styles.note}>
+            {totals.visitors > 0 && (
+              <b>{decimal(totals.pageviews / totals.visitors)} Aufrufe je Tagesbesucher. </b>
+            )}
+            Ein Browser kann an mehreren Tagen erneut zählen.
+          </p>
+        </Card>
+        <Card title="Das solltest du prüfen">
           <div className={styles.findings}>
             {findings.map((finding) => (
               <article key={finding.key}>
                 <h3>{finding.title}</h3>
                 <p>{finding.detail}</p>
-                <button
-                  type="button"
-                  className="et-btn et-btn-sm et-btn-alt"
-                  onClick={() => onOpen(finding.report)}
-                >
-                  Daten ansehen
-                </button>
+                {link(
+                  finding.report,
+                  {
+                    days: 'Seiten ansehen',
+                    map: 'Map ansehen',
+                    measurement: 'Messung prüfen',
+                    search: 'Google-Suche öffnen',
+                    vitals: 'Ladezeiten ansehen',
+                  }[finding.report]
+                )}
               </article>
             ))}
+            {!findings.length && (
+              <p>
+                Kein belastbarer Hinweis. Kleine Stichproben reichen für eine Bewertung oft nicht
+                aus.
+              </p>
+            )}
           </div>
-        ) : (
-          <p className={styles.note}>
-            Aus den vorhandenen Daten ergibt sich gerade kein belastbarer Prüfhinweis. Kleine
-            Stichproben und noch fehlende Detailmessungen lassen keine sichere Bewertung zu.
-          </p>
-        )}
-      </Card>
-      <Card
-        title="Welche Google-Suche bringt Klicks?"
-        span={2}
-        sub={
-          search
-            ? `${longDay(search.range.start)}–${longDay(search.range.end)}. Suchklicks, keine eindeutigen Besucher.`
-            : 'Google liefert endgültige Suchdaten zeitversetzt.'
-        }
-      >
-        {search ? (
+        </Card>
+      </div>
+      <div className={styles.rankings}>
+        <Card
+          title="Top-Einstiegsseiten"
+          sub="Erste Seite pro Tagesbesucher und Anteil an allen Tagesbesuchern."
+        >
           <BarRows
-            rows={search.queries
-              .filter((row) => row.clicks > 0)
-              .slice(0, 8)
-              .map((row) => ({ key: row.key, count: row.clicks }))}
-            empty="Keine Suchbegriffe ausgewiesen."
+            wrapLabels
+            rows={data.entryPaths.slice(0, 5).map((row) => ({
+              ...row,
+              share: totals.visitors ? percent(row.count / totals.visitors) : '—',
+            }))}
+            empty="Keine Einstiege gespeichert."
           />
-        ) : (
-          <p className={styles.empty}>Google-Suchdaten gerade nicht verfügbar.</p>
-        )}
-        <p className={styles.note}>
-          <button
-            type="button"
-            className="et-btn et-btn-sm et-btn-alt"
-            onClick={() => onOpen('search')}
-          >
-            Suchbegriffe nach Tagen & Wochen
-          </button>
-        </p>
-      </Card>
-      <Card
-        title="Wo geht es nicht weiter?"
-        sub="Für Artikel, Magazin und Map: Scrolltiefe, Vertiefung und Übergänge. Detaildaten stehen nur für tatsächlich gemessene Aufrufe zur Verfügung."
-      >
-        <p className={styles.note}>
-          Artikel und Magazin haben eine Heatmap je Seite. Die Map wird über Suche, Ansicht und
-          Spot-Öffnungen ausgewertet, unabhängig vom Kartenausschnitt.
-        </p>
-        <button
-          type="button"
-          className="et-btn et-btn-sm et-btn-alt"
-          onClick={() => onOpen('home')}
+          {link('days', 'Alle Besucher & Seiten')}
+        </Card>
+        <Card
+          title="Google-Klicks"
+          sub={
+            search
+              ? `${NUMBER.format(search.totals.clicks)} Klicks · ${longDay(search.range.start)} – ${longDay(search.range.end)} · Suchbegriffe und Klickraten`
+              : 'Google-Suchdaten sind derzeit nicht verfügbar.'
+          }
         >
-          Nutzung & Heatmaps
-        </button>
-      </Card>
-      <Card
-        title="Konten & Käufe"
-        span={3}
-        sub="Bestätigte Vorgänge aus Firebase, getrennt von Browser-Aktionen."
-      >
-        {data.accounts ? (
-          <p className={styles.note}>
-            {NUMBER.format(data.accounts.newInWindow)} neue Konten ·{' '}
-            {NUMBER.format(data.accounts.starterPacks.inWindow)} Starter Packs ·{' '}
-            {NUMBER.format(data.accounts.reveals.inWindow)} Karten aufgedeckt ·{' '}
-            {NUMBER.format(data.accounts.purchases.inWindow)} Käufe im Zeitraum.
-          </p>
-        ) : (
-          <p className={styles.note}>Konten und Kaufdaten nicht verfügbar.</p>
-        )}
-        <button
-          type="button"
-          className="et-btn et-btn-sm et-btn-alt"
-          onClick={() => onOpen('cards')}
-        >
-          Konten, Karten & Käufe
-        </button>
-      </Card>
+          {search && (
+            <BarRows
+              wrapLabels
+              rows={search.queries
+                .filter((row) => row.clicks > 0)
+                .slice(0, 5)
+                .map((row) => ({ key: row.key, count: row.clicks, share: percent(row.ctr) }))}
+              empty="Keine Suchbegriffe mit Klicks ausgewiesen."
+            />
+          )}
+          {link('search', 'Suchbegriffe ansehen')}
+        </Card>
+      </div>
+      <div className={styles.shortcuts}>
+        {link('actions', 'Produktaktionen')}
+        {link('home', 'Nutzung & Heatmaps')}
+        {link('vitals', 'Ladezeiten')}
+        {link('measurement', 'Zahlenqualität')}
+      </div>
       <p className={styles.notice}>
-        Tagesbesucher sind eine Näherung, keine über den Zeitraum eindeutig erkannten Menschen.
-        Externe Verweise und Google-Suchklicks haben andere Bezugsgrößen und werden nicht addiert.
-        Messdefinitionen und Datenlücken stehen unter „Messung“.
+        Tagesbesucher sind Schätzungen. Google meldet Suchklicks zeitversetzt. Käufe zählen aktuell
+        zugeordnete Stripe-Freischaltungen ohne offene Gastkäufe.
+        {accounts && (
+          <>
+            {' '}
+            Zugeteilte Starter Packs {accounts.starterPacks.inWindow} · Erste Aufdeckungen{' '}
+            {accounts.reveals.inWindow}.
+          </>
+        )}
       </p>
     </>
   );

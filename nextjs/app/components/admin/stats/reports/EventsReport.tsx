@@ -12,13 +12,19 @@ export default function EventsReport({ data }: { data: StatsSummary }) {
   const visitors = data.totals.visitors;
   const beforeByKey = new Map(data.movers.events.map((m) => [m.key, m]));
 
+  const rows = [...data.events];
+  const present = new Set(rows.map((row) => row.key));
+  for (const mover of data.movers.events) {
+    if (!present.has(mover.key)) rows.push({ key: mover.key, count: mover.now });
+  }
+
   return (
     <Card
       title="Ereignisse"
       span={3}
-      sub={`Aktionszähler bei ${NUMBER.format(visitors)} Tagesbesuchern. Wiederholungen zählen erneut. Ober- und Untergruppen überschneiden sich; die Zeilen dürfen nicht addiert werden. Differenz zur Vorperiode nur bei verändertem Zähler.`}
+      sub={`Aktionszähler bei ${NUMBER.format(visitors)} Tagesbesuchern. Wiederholungen zählen erneut. Ober- und Untergruppen überschneiden sich; die Zeilen dürfen nicht addiert werden. Differenzen nur für vollständige Zeiträume. Entfallene Messungen können als Rückgang erscheinen.`}
     >
-      {data.events.length === 0 ? (
+      {rows.length === 0 ? (
         <p className={styles.empty}>Keine Ereignisse gezählt.</p>
       ) : (
         <div
@@ -38,7 +44,7 @@ export default function EventsReport({ data }: { data: StatsSummary }) {
               </tr>
             </thead>
             <tbody>
-              {data.events.map((e) => {
+              {rows.map((e) => {
                 const mover = beforeByKey.get(e.key);
                 // Je 100 Besucher: unter 1 mit einer Stelle, sonst gerundet —
                 // „0,3" sagt mehr als „0".

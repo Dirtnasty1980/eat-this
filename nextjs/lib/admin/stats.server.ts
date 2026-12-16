@@ -33,6 +33,7 @@ export interface DailyDoc {
 }
 
 interface DayPoint {
+  missing?: boolean;
   day: string;
   pageviews: number;
   visitors: number;
@@ -152,7 +153,7 @@ export interface ReferralRecord {
 
 export interface CheckoutRecord {
   day: string;
-  /** `open`, solange Stripe keinen Abschluss gemeldet hat. */
+  /** completed = passende Freischaltung vorhanden. */
   status: string;
   packId: string;
 }
@@ -180,19 +181,20 @@ interface AccountsDay {
   reveals: number;
   referrals: number;
   purchases: number;
-  revenueCents: number;
+  revenueCents: number | null;
 }
 
 interface PackSales {
   packId: string;
   name: string;
   count: number;
-  revenueCents: number;
+  revenueCents: number | null;
 }
 
 export interface Accounts {
   total: number;
   newInWindow: number;
+  previous?: { newAccounts: number; purchases: number };
   activeInWindow: number;
   /**
    * Aktive Konten in festen Fenstern (heute, 7 und 30 Tage), unabhängig vom
@@ -207,7 +209,7 @@ export interface Accounts {
   referrals: { total: number; inWindow: number };
   purchases: { total: number; inWindow: number; byPack: PackSales[] };
   /** Brutto, aus dem Katalogpreis des gekauften Packs. */
-  revenue: { totalCents: number; inWindowCents: number };
+  revenue: { totalCents: number | null; inWindowCents: number | null };
   checkouts: { inWindow: number; open: number; completed: number };
   people: PeopleFunnel;
   byDay: AccountsDay[];
@@ -520,7 +522,7 @@ export function buildFunnel(
       steps: [
         step('must_eat_reveal_login_required', count('must_eat_reveal_login_required')),
         step('login_view', count('login_view')),
-        step('login_start', count('login_start')),
+        step('login_methods', count('login_start_google') + count('login_start_email_link')),
         step('signed_in', signedIn),
         step('sign_up', count('sign_up')),
         step('starter_pack_granted', count('starter_pack_granted')),
@@ -732,13 +734,22 @@ export function summarize(
   }
 
   // Der laufende Tag zählt für Verlauf und Summen, nie als Vergleichsgröße.
-  const todayDoc = today ? sorted.find((d) => d.day === today) : undefined;
+  const measurement = sorted.map(measureDay);
+  const observed = new Set(measurement.filter((row) => row.recorded).map((row) => row.day));
+  const complete =
+    !window ||
+    (observed.size === sorted.length &&
+      sortedBefore.every((doc) => doc.visitors !== undefined || doc.pageviews !== undefined));
+  const includesToday = Boolean(today && today >= start && today <= end);
+  const comparable = complete && !includesToday && sortedBefore.length > 0;
+  const todayDoc = observed.has(today) ? sorted.find((d) => d.day === today) : undefined;
   const todayPoint = todayDoc ? pointOf(todayDoc) : null;
-  const closed = days.filter((d) => d.day !== today);
+  const closed = days.filter((d) => d.day !== today && observed.has(d.day));
   const latestDay = closed.at(-1) ?? null;
   // Derselbe Wochentag der Vorwoche liegt bei „7 Tage" außerhalb des Fensters.
   const docAt = (day: string): DailyDoc | undefined =>
-    sorted.find((d) => d.day === day) ?? sortedBefore.find((d) => d.day === day);
+    docs.find((d) => d.day === day && (d.visitors !== undefined || d.pageviews !== undefined)) ??
+    before.find((d) => d.day === day && (d.visitors !== undefined || d.pageviews !== undefined));
   const compare = (point: DayPoint | null, other: DailyDoc | undefined) =>
     point && other
       ? {
@@ -764,16 +775,25 @@ export function summarize(
   const latestDoc = latestDay ? docAt(latestDay.day) : undefined;
 
   return {
-    range: { start, end, days: daysBetween(start, end), today, includesToday: Boolean(todayDoc) },
+    range: { start, end, days: daysBetween(start, end), today, includesToday },
     days,
-    previousDays: sortedBefore.map(pointOf),
+    previousDays: sortedBefore.map((doc) =>
+      doc.visitors === undefined && doc.pageviews === undefined
+        ? { ...pointOf(doc), missing: true }
+        : pointOf(doc)
+    ),
     eventsByDay,
-    measurement: sorted.map(measureDay),
+    measurement,
     entryChannels: topEntries(entryChannels, Number.MAX_SAFE_INTEGER),
     engagement: summarizeInsights(options.insights ?? []),
     vitals: summarizeVitals(options.vitals ?? []),
     search,
-    totals: { pageviews, visitors, days: sorted.length, closedDays: closed.length },
+    totals: {
+      pageviews,
+      visitors,
+      days: sorted.length,
+      closedDays: days.length - Number(includesToday),
+    },
     accounts,
     deck,
     live,
@@ -784,7 +804,7 @@ export function summarize(
     },
     today: todayPoint,
     period:
-      sortedBefore.length && closed.length
+      complete && (!window || !includesToday) && sortedBefore.length && closed.length
         ? {
             visitors: delta(
               closedVisitors / closed.length,
@@ -799,14 +819,16 @@ export function summarize(
           }
         : null,
     weekdays: [...weekdayBuckets.values()].sort((a, b) => a.index - b.index),
-    movers: {
-      paths: movers(paths, beforePaths),
-      referrers: movers(referrers, beforeReferrers).map((m) => ({
-        ...m,
-        key: restoreHost(m.key),
-      })),
-      events: movers(events, beforeEvents, Number.MAX_SAFE_INTEGER),
-    },
+    movers: !comparable
+      ? { paths: [], referrers: [], events: [] }
+      : {
+          paths: movers(paths, beforePaths),
+          referrers: movers(referrers, beforeReferrers).map((m) => ({
+            ...m,
+            key: restoreHost(m.key),
+          })),
+          events: movers(events, beforeEvents, Number.MAX_SAFE_INTEGER),
+        },
     paths: topEntries(paths, Number.MAX_SAFE_INTEGER),
     entryPaths: topEntries(entryPaths, Number.MAX_SAFE_INTEGER),
     referrerPageviews: [...referrers.values()].reduce((total, count) => total + count, 0),
@@ -828,8 +850,13 @@ export function summarize(
 /**
  * Umsatz aus dem Katalogpreis, nicht aus Stripe gelesen.
  */
-export function packPriceCents(packId: string): number {
-  return CATALOG[packId]?.amountCents ?? 0;
+export function packPriceCents(packId: string): number | null {
+  return CATALOG[packId]?.amountCents ?? null;
+}
+
+function addPrice(total: number | null, packId: string): number | null {
+  const price = packPriceCents(packId);
+  return total === null || price === null ? null : total + price;
 }
 
 function packName(packId: string): string {
@@ -849,7 +876,9 @@ export function summarizeAccounts(
   const { accounts, purchases, reveals, referrals, checkouts } = input;
   const inWindow = (day: string): boolean => day >= windowStart && day <= windowEnd;
 
-  const paid = purchases.filter((p) => p.source === 'stripe');
+  const previousStart = dayBefore(windowStart, daysBetween(windowStart, windowEnd));
+  const inPrevious = (day: string) => day >= previousStart && day < windowStart;
+  const paid = purchases.filter((p) => p.source === 'stripe' && !p.starter);
   const starters = purchases.filter((p) => p.starter);
   const invited = referrals.filter((r) => r.source === 'invited-by');
   const checkoutsInWindow = checkouts.filter((c) => inWindow(c.day));
@@ -865,7 +894,7 @@ export function summarizeAccounts(
       revenueCents: 0,
     };
     sales.count += 1;
-    sales.revenueCents += packPriceCents(purchase.packId);
+    sales.revenueCents = addPrice(sales.revenueCents, purchase.packId);
     byPack.set(purchase.packId, sales);
   }
 
@@ -892,15 +921,19 @@ export function summarizeAccounts(
   for (const p of paid) {
     bump(p.day, (row) => {
       row.purchases += 1;
-      row.revenueCents += packPriceCents(p.packId);
+      row.revenueCents = addPrice(row.revenueCents, p.packId);
     });
   }
 
-  const revenue = (list: PurchaseRecord[]): number =>
-    list.reduce((total, p) => total + packPriceCents(p.packId), 0);
+  const revenue = (list: PurchaseRecord[]): number | null =>
+    list.reduce<number | null>((total, p) => addPrice(total, p.packId), 0);
 
   return {
     total: accounts.length,
+    previous: {
+      newAccounts: accounts.filter((a) => inPrevious(a.createdDay)).length,
+      purchases: paid.filter((p) => inPrevious(p.day)).length,
+    },
     newInWindow: accounts.filter((a) => inWindow(a.createdDay)).length,
     activeInWindow: accounts.filter((a) => a.lastActiveDay !== null && inWindow(a.lastActiveDay))
       .length,
@@ -922,7 +955,7 @@ export function summarizeAccounts(
       total: paid.length,
       inWindow: paid.filter((p) => inWindow(p.day)).length,
       byPack: [...byPack.values()].sort(
-        (a, b) => b.revenueCents - a.revenueCents || a.name.localeCompare(b.name)
+        (a, b) => (b.revenueCents ?? -1) - (a.revenueCents ?? -1) || a.name.localeCompare(b.name)
       ),
     },
     revenue: {

@@ -1,4 +1,4 @@
-import type { StatsSummary } from '@/lib/admin/stats.server';
+import { FULL_DAY_FIELDS_SINCE, type StatsSummary } from '@/lib/admin/stats.server';
 import { Card, Kpi } from '../charts';
 import { NUMBER, longDay } from '../format';
 import styles from '../../StatsDashboard.module.css';
@@ -6,7 +6,8 @@ import TrafficQuality from './TrafficQuality';
 
 export default function Measurement({ data }: { data: StatsSummary }) {
   const measured = data.measurement.filter((day) => day.recorded);
-  const matching = measured.filter(
+  const comparable = measured.filter((day) => day.day >= FULL_DAY_FIELDS_SINCE);
+  const matching = comparable.filter(
     (day) => day.visitors === day.entries && day.pageviews === day.views
   );
   const overflow = measured.filter((day) => day.overflow > 0);
@@ -22,7 +23,7 @@ export default function Measurement({ data }: { data: StatsSummary }) {
         <Kpi
           label="Summen stimmen überein"
           value={NUMBER.format(matching.length)}
-          hint={`von ${NUMBER.format(measured.length)} gemessenen Tagen`}
+          hint={`von ${NUMBER.format(comparable.length)} vergleichbaren Tagen`}
         />
         <Kpi
           label="Tage mit Sammelzähler"
@@ -56,18 +57,28 @@ export default function Measurement({ data }: { data: StatsSummary }) {
               {[...data.measurement].reverse().map((day) => (
                 <tr key={day.day}>
                   <th scope="row">{longDay(day.day)}</th>
-                  <td className={styles.cellNum}>{NUMBER.format(day.visitors)}</td>
-                  <td className={styles.cellNum}>{NUMBER.format(day.entries)}</td>
-                  <td className={styles.cellNum}>{NUMBER.format(day.pageviews)}</td>
-                  <td className={styles.cellNum}>{NUMBER.format(day.views)}</td>
+                  <td className={styles.cellNum}>
+                    {day.recorded ? NUMBER.format(day.visitors) : '—'}
+                  </td>
+                  <td className={styles.cellNum}>
+                    {day.recorded ? NUMBER.format(day.entries) : '—'}
+                  </td>
+                  <td className={styles.cellNum}>
+                    {day.recorded ? NUMBER.format(day.pageviews) : '—'}
+                  </td>
+                  <td className={styles.cellNum}>
+                    {day.recorded ? NUMBER.format(day.views) : '—'}
+                  </td>
                   <td>
                     {!day.recorded
                       ? 'Keine Messdaten'
-                      : day.visitors !== day.entries || day.pageviews !== day.views
-                        ? 'Abweichung prüfen'
-                        : day.overflow > 0
-                          ? 'Summen stimmen · Sammelzähler enthalten'
-                          : 'Summen stimmen'}
+                      : day.day < FULL_DAY_FIELDS_SINCE
+                        ? 'Vor Einführung der Detailzählung'
+                        : day.visitors !== day.entries || day.pageviews !== day.views
+                          ? 'Abweichung prüfen'
+                          : day.overflow > 0
+                            ? 'Summen stimmen · Sammelzähler enthalten'
+                            : 'Summen stimmen'}
                   </td>
                 </tr>
               ))}

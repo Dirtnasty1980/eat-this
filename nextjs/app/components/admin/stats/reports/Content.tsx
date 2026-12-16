@@ -54,7 +54,11 @@ export default function Content({ data }: { data: StatsSummary }) {
       </Card>
 
       <Card title="Bewegung: Seiten" sub="Gegen die Vorperiode, in beide Richtungen.">
-        <MoverList rows={data.movers.paths} head="Seite" />
+        {data.period ? (
+          <MoverList rows={data.movers.paths} head="Seite" />
+        ) : (
+          <p>Kein vollständiger Vergleich verfügbar.</p>
+        )}
       </Card>
     </>
   );

@@ -193,14 +193,17 @@ export default function Search({ data }: { data: StatsSummary }) {
 
       <Card
         title="Im Aufwind"
-        sub="Anfragen mit den meisten zusätzlichen Klicks gegenüber der Vorperiode."
+        sub="Klickgewinne bei Anfragen, die Google in beiden Zeiträumen ausweist."
         span={2}
       >
-        <MoverTable rows={s.movers.rising} empty="Nichts gestiegen." />
+        <MoverTable rows={s.movers.rising} empty="Kein belegter Anstieg." />
       </Card>
 
-      <Card title="Im Abwind" sub="Anfragen, die gegenüber der Vorperiode Klicks verloren haben.">
-        <MoverTable rows={s.movers.falling} empty="Nichts gefallen." />
+      <Card
+        title="Im Abwind"
+        sub="Klickverluste bei Anfragen, die Google in beiden Zeiträumen ausweist."
+      >
+        <MoverTable rows={s.movers.falling} empty="Kein belegter Rückgang." />
       </Card>
 
       <p className={styles.notice}>

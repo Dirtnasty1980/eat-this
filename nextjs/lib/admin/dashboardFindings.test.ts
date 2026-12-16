@@ -30,3 +30,15 @@ it('beschreibt große Ausstiege als Schätzung statt als fehlerhafte Personen-Co
   expect(finding.detail).toContain('geschätzt');
   expect(finding.detail).toContain('Frage beantwortet');
 });
+
+it('vergleicht Map-Öffnungen nur bei ausreichenden Messungen auf beiden Bildschirmbreiten', () => {
+  const data = summarize([]);
+  const { phone, desktop } = data.engagement.surfaces.map;
+  Object.assign(phone, { view: 40, spot: 28 });
+  Object.assign(desktop, { view: 19, spot: 6 });
+  expect(dashboardFindings(data)).toEqual([]);
+  desktop.view = 20;
+  expect(dashboardFindings(data)[0]).toMatchObject({ key: 'map-devices', report: 'map' });
+  desktop.spot = 21;
+  expect(dashboardFindings(data)).toEqual([]);
+});
