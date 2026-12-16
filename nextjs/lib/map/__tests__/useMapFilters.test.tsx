@@ -136,6 +136,7 @@ describe('useMapFilters option counts', () => {
     const { result } = mount();
     const { byValue } = result.current.optionCounts;
 
+    expect(result.current.optionCounts.allDistricts).toBe(9);
     // Neun Spots, ein Katalog.
     expect(byValue.bezirk.get('Mitte')).toBe(5);
     expect(byValue.bezirk.get('Neukölln')).toBe(2);
@@ -148,6 +149,7 @@ describe('useMapFilters option counts', () => {
     act(() => result.current.setBezirk('Mitte'));
 
     const { byValue } = result.current.optionCounts;
+    expect(result.current.optionCounts.allDistricts).toBe(9);
     // Mitte hält vier 20-€-Spots und einen 10-€-Spot, und nichts unter 10.
     expect(byValue.price.get('20')).toBe(4);
     expect(byValue.price.get('10')).toBe(1);

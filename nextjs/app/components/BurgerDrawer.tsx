@@ -51,7 +51,6 @@ export default function BurgerDrawer() {
   const { open: openLogin } = useLoginModal();
   const pathname = usePathname();
   const router = useRouter();
-  // Die Seite, auf der man steht, trägt im Menü ihr Ink-Etikett.
   const here = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`) ? ('page' as const) : undefined;
 
@@ -163,25 +162,33 @@ export default function BurgerDrawer() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img {...BRAND_WORDMARK} alt="Eat This" loading="lazy" decoding="async" />
           </DrawerLink>
-          <button type="button" className={styles.close} id="burgerClose" aria-label={lang === 'de' ? 'Schließen' : 'Close'} onClick={() => closeBurger(true)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+          <button type="button" className="et-btn et-btn-text" id="burgerClose" onClick={() => closeBurger(true)}>
+            {lang === 'de' ? 'Schließen' : 'Close'}
           </button>
         </div>
         <div className={styles.scroller}>
           <nav className={styles.nav} aria-label={lang === 'de' ? 'Hauptnavigation' : 'Primary'}>
-            <MapIntentLink prefetch={false} href="/map" className={styles.navItem} aria-current={here('/map')}>{t('burger.map')}</MapIntentLink>
-            <DrawerLink href="/news" className={styles.navItem} aria-current={here('/news')}>{t('burger.magazine')}</DrawerLink>
-            <DrawerLink href="/must-eats" className={styles.navItem} aria-current={here('/must-eats')}>{t('burger.mustEats')}</DrawerLink>
-            <DrawerLink href="/packs" className={styles.navItem} aria-current={here('/packs')}>{t('burger.boosterPacks')}</DrawerLink>
+            <MapIntentLink prefetch={false} href="/map" className={styles.navItem} aria-current={here('/map')}>
+              {t('burger.map')}
+            </MapIntentLink>
+            <DrawerLink href="/news" className={styles.navItem} aria-current={here('/news')}>
+              {t('burger.magazine')}
+            </DrawerLink>
+            <DrawerLink href="/must-eats" className={styles.navItem} aria-current={here('/must-eats')}>
+              {t('burger.mustEats')}
+            </DrawerLink>
+            <DrawerLink href="/packs" className={styles.navItem} aria-current={here('/packs')}>
+              {t('burger.boosterPacks')}
+            </DrawerLink>
             <DrawerLink href="/kategorie" className={styles.navItem} aria-current={here('/kategorie')}>{t('burger.categories')}</DrawerLink>
+            <DrawerLink href="/bezirk" className={styles.navItem} aria-current={here('/bezirk')}>{t('burger.districts')}</DrawerLink>
             <button type="button" className={styles.navItem} onClick={() => { closeBurger(true); dispatchBuddyAsk(); }}>
               {t('burger.fragRemy')}
             </button>
-            <DrawerLink href="/bezirk" className={styles.navItem} aria-current={here('/bezirk')}>{t('burger.districts')}</DrawerLink>
             <DrawerLink href="/about" className={styles.navItem} aria-current={here('/about')}>{t('burger.about')}</DrawerLink>
             {isAdmin && <DrawerLink href="/admin/stats" className={styles.navItem} aria-current={here('/admin/stats')}>Stats</DrawerLink>}
           </nav>
-          <button type="button" className={`et-btn ${styles.cta}`} id="loginBtn" onClick={handleLoginBtn} suppressHydrationWarning>
+          <button type="button" className={`et-btn et-btn-sm ${styles.cta}`} id="loginBtn" onClick={handleLoginBtn} suppressHydrationWarning>
             <span suppressHydrationWarning>{user ? t('burger.profile') : t('burger.signIn')}</span>
           </button>
           <div className={styles.foot}>
@@ -191,7 +198,7 @@ export default function BurgerDrawer() {
                 <button type="button" className={styles.langBtn} aria-pressed={lang === 'en'} aria-label="English" onClick={() => setLang('en')}>EN</button>
               </div>
               <div className={styles.lang} role="group" aria-label={lang === 'de' ? 'Darstellung' : 'Appearance'}>
-                <ThemeSwitch de={lang === 'de'} className={styles.langBtn} />
+                <ThemeSwitch textOnly de={lang === 'de'} className={styles.langBtn} />
               </div>
             </div>
             <div className={styles.legal}>

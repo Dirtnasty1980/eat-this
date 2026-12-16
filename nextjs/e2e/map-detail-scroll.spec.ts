@@ -9,6 +9,19 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 768 }
     const detail = page.getByRole('dialog', { name: 'Gazzo', exact: true });
     const lastSection = detail.locator('[data-detail-scroll] > section').last();
     await expect(lastSection.getByRole('button', { name: 'Anmelden', exact: true })).toBeAttached();
+    await expect(lastSection.locator('h3')).toHaveCSS('text-align', 'center');
+    await expect(lastSection.locator('p')).toHaveCSS('text-align', 'center');
+    // On wide tablets the artwork sits beside the copy. The heading,
+    // paragraph and action must all share the centre of the text column.
+    const offset = await lastSection.evaluate(section => {
+      const centre = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return (rect.left + rect.right) / 2;
+      };
+      const titleCentre = centre(section.querySelector('h3')!);
+      return Math.max(...Array.from(section.querySelectorAll('p, button'), el => Math.abs(centre(el) - titleCentre)));
+    });
+    expect(offset).toBeLessThan(1);
     const tablet = viewport.width >= 768 && viewport.width < 1024;
     for (const lowerSheet of tablet ? [false, true] : [false]) {
       if (lowerSheet) {

@@ -25,7 +25,6 @@ import sanityImageLoader from '@/lib/sanityImageLoader';
 import { optimizedImageSrc, optimizedImageSrcSet } from '@/lib/optimizedImage';
 import styles from './MagazineCover.module.css';
 import PreviewImage from './PreviewImage';
-import InViewArtwork from './InViewArtwork';
 
 const LOGO = BRAND_WORDMARK.src;
 /** Stufen des Logos aus Nexts Optimierer (alle in next.config.ts). */
@@ -65,7 +64,6 @@ interface Props {
   priority?: boolean;
   /** Visible companion covers load immediately but yield to the lead photo. */
   eager?: boolean;
-  pageCurl?: boolean;
 }
 
 const q = (n: number) => `${Math.round(n * 1000) / 1000}cqw`;
@@ -102,7 +100,6 @@ export default function MagazineCover({
   widths = [480, 800, 1200],
   priority = false,
   eager = false,
-  pageCurl = false,
 }: Props) {
   const PhotoImage = priority || eager ? 'img' : PreviewImage;
   const look = coverLook(issue, cover);
@@ -706,21 +703,16 @@ export default function MagazineCover({
 
   // Der Look steht nur im Datenattribut, nicht als Klasse: Klassennamen
   // wie `band` gehören hier den Bauteilen.
-  const Cover = pageCurl ? InViewArtwork : 'span';
   const className = tone ? `${styles.cover} ${TONES[tone]}` : styles.cover;
 
   return (
-    // `data-magazine-cover`: MagazineLink opens exactly this cover.
-    <Cover
-      className={className}
-      data-magazine-cover=""
-      data-cover-look={look}
-      data-cover-issue={issue ?? undefined}
-    >
-      {body}
-      <span className={styles.sheen} aria-hidden="true" />
-      <span className={`${styles.wear} ${issue && issue % 2 ? styles.wearB : ''}`} aria-hidden="true" />
-      {pageCurl && <span className={styles.curl} data-page-curl="" aria-hidden="true" />}
-    </Cover>
+    <span className={styles.frame} data-magazine-cover="" data-cover-issue={issue ?? undefined}>
+      <span className={styles.page} data-issue-preview="" aria-hidden="true" inert />
+      <span className={className} data-cover-look={look}>
+        {body}
+        <span className={styles.sheen} aria-hidden="true" />
+        <span className={`${styles.wear} ${issue && issue % 2 ? styles.wearB : ''}`} aria-hidden="true" />
+      </span>
+    </span>
   );
 }

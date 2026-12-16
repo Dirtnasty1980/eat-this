@@ -236,12 +236,6 @@ export function LoginForm({
                 </button>
               </form>
 
-              {editorial && (
-                <p className={styles.or} aria-hidden="true">
-                  {t('dividerOr')}
-                </p>
-              )}
-
               <button
                 type="button"
                 className={`et-btn et-btn-alt ${styles.ctaGoogle}`}

@@ -189,7 +189,7 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
   const [contentTick, setContentTick] = useState(0);
   const [headerTick, setHeaderTick] = useState(0);
   const sheetNode = useRef<HTMLDivElement | null>(null);
-  const handleRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   // Secondary drag zone (the list header); a movement threshold keeps taps on
   // its buttons working.
@@ -323,6 +323,13 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
     if (!handle || !sheet) return;
     if (configRef.current.inflow && nativeScrollLayout) return;
 
+    const toggle = () => {
+      const allowed = configRef.current.snaps ?? ['full', 'mid', 'peek'];
+      setSnap(snapRef.current === 'peek' ? (allowed.includes('mid') ? 'mid' : 'full') : 'peek');
+    };
+    const activate = (e: MouseEvent) => {
+      if (e.detail === 0 && isMobile() && !usesNativeScroll()) toggle();
+    };
     const onDown = (e: PointerEvent) => {
       if (!isMobile() || configRef.current.dragMode === 'none') return;
       if (configRef.current.inflow && usesNativeScroll()) return;
@@ -362,8 +369,7 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
       // A tap from peek expands one step: 'mid' in the list, 'full' in the
       // detail ('mid' is no rest point there).
       if (displacement < 6 && e.type === 'pointerup') {
-        const allowed = configRef.current.snaps ?? ['full', 'mid', 'peek'];
-        setSnap(snapRef.current === 'peek' ? (allowed.includes('mid') ? 'mid' : 'full') : 'peek');
+        toggle();
         return;
       }
       const target = releaseTarget(
@@ -378,11 +384,13 @@ export function useBottomSheet(initial: SheetSnap = 'peek') {
       else setSnap(target);
     };
 
+    handle.addEventListener('click', activate);
     handle.addEventListener('pointerdown', onDown);
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onUp);
     handle.addEventListener('pointercancel', onUp);
     return () => {
+      handle.removeEventListener('click', activate);
       handle.removeEventListener('pointerdown', onDown);
       handle.removeEventListener('pointermove', onMove);
       handle.removeEventListener('pointerup', onUp);

@@ -7,14 +7,32 @@ import { appScroller } from '@/lib/dom/appScroller';
 import Image from '@/app/components/SiteImage';
 import { useLocale } from 'next-intl';
 import { dispatchBuddyAsk } from '@/lib/buddy/homeStage';
+import MapIntentLink from './MapIntentLink';
+import type { HomeCard } from './homeCardArt';
 import BuddyMouth from '@/app/components/buddy/BuddyMouth';
 import styles from './HubFragRemy.module.css';
 
-export default function HubFragRemy({ compact = false }: { compact?: boolean }) {
+// Limit the lift and tilt together so even the higher shoulder stays
+// below the crop. Both hover and tap use the same extremes.
+function poses() {
+  const small = window.matchMedia('(max-width: 1023.98px)').matches;
+  return {
+    lean: small
+      ? { x: -10, y: 0, rotation: -6, scale: 1.04 }
+      : { x: -24, y: -5, rotation: -9, scale: 1.065 },
+    hop: small
+      ? { y: -5, rotation: 5, scale: 1.05 }
+      : { y: -18, rotation: 7, scale: 1.04 },
+  };
+}
+
+export default function HubFragRemy({ compact = false, cards = [] }: { compact?: boolean; cards?: HomeCard[] }) {
   const en = useLocale() === 'en';
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [expression, setExpression] = useState<'neutral' | 'open' | 'laugh'>('neutral');
+  const [pick, setPick] = useState<HomeCard | null>(null);
+  const taps = useRef(0);
   const stage = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLDivElement>(null);
   const entrance = useRef<gsap.core.Timeline | null>(null);
@@ -98,6 +116,8 @@ export default function HubFragRemy({ compact = false }: { compact?: boolean }) 
         if (pending.current) return;
         if (inside && (!entry.isIntersecting || entry.intersectionRatio < leaveRatio)) {
           inside = false;
+          setPick(null);
+          taps.current = 0;
           entrance.current?.kill();
           reaction.current?.kill();
           gsap.killTweensOf(avatar);
@@ -147,20 +167,43 @@ export default function HubFragRemy({ compact = false }: { compact?: boolean }) 
         .to(avatar, { ...rest, duration: 0.25, ease: 'power2.out' });
     } else if (choice === 2) {
       tl.to(avatar, { y: 7, scaleY: 0.96, rotation: -5, duration: 0.14 })
-        .to(avatar, { ...rest, y: -42, rotation: 9, scale: 1.06, duration: 0.3, ease: 'power2.out' })
-        .to(avatar, { ...rest, y: -6, rotation: -3, scale: 1.025, duration: 0.45, ease: 'back.out(2)' });
+        .to(avatar, { ...rest, ...poses().hop, duration: 0.3, ease: 'power2.out' })
+        .to(avatar, { ...rest, y: -2, rotation: -3, scale: 1.025, duration: 0.45, ease: 'back.out(2)' });
     } else if (choice === 1) {
       tl.to(avatar, { ...rest, x: 0, rotation: 0, scale: 1.03, duration: 0.16 })
         .to(avatar, { y: 14, scaleY: 0.97, duration: 0.18, ease: 'power2.inOut', repeat: 3, yoyo: true })
         .to(avatar, { y: 0, scale: 1.03, rotation: 3, duration: 0.2 });
     } else {
-      tl.to(avatar, { ...rest, x: -24, y: -10, rotation: -11, scale: 1.09, duration: 0.55, ease: 'back.out(1.8)' });
+      tl.to(avatar, { ...rest, ...poses().lean, duration: 0.55, ease: 'back.out(1.8)' });
     }
+  }
+
+  function tapRemy() {
+    if (pending.current) return;
+    const count = ++taps.current;
+    const draw = count >= 3 || pick;
+    if (draw) {
+      const pool = cards.filter(card => card.id !== pick?.id);
+      setPick(pool[Math.floor(Math.random() * pool.length)] ?? cards[0]);
+      taps.current = 0;
+    }
+    setExpression(draw ? 'laugh' : count === 1 ? 'open' : 'neutral');
+    const avatar = figure.current;
+    if (!avatar || !motion() || !portraitReady.current) return;
+    entrance.current?.progress(1);
+    avatar.removeAttribute('data-buddy-speaking');
+    reaction.current?.kill();
+    const tilt = draw ? -5 : count === 1 ? 3 : -3;
+    reaction.current = gsap.timeline()
+      .to(avatar, { y: 9, rotation: tilt, scale: .985, duration: .12 })
+      .to(avatar, { x: 0, y: 0, scale: 1, rotation: 0, duration: .46, ease: 'back.out(1.7)' });
   }
 
   function ask(question: string, choice = -1) {
     const value = question.trim();
     if (!value || pending.current) return;
+    setPick(null);
+    taps.current = 0;
     pending.current = true;
     setBusy(true);
     setExpression(choice === 2 ? 'laugh' : choice === 0 ? 'open' : 'neutral');
@@ -178,10 +221,10 @@ export default function HubFragRemy({ compact = false }: { compact?: boolean }) 
     const tl = gsap.timeline({ onComplete: open });
     reaction.current = tl;
     if (choice === 0) {
-      tl.to(figure.current, { x: -20, y: -8, rotation: -10, scale: 1.08, duration: 0.22 })
+      tl.to(figure.current, { ...poses().lean, duration: 0.22 })
         .to(figure.current, { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.2 });
     } else if (choice === 2) {
-      tl.to(figure.current, { y: -35, rotation: 8, scale: 1.05, duration: 0.22, ease: 'power2.out' })
+      tl.to(figure.current, { ...poses().hop, duration: 0.22, ease: 'power2.out' })
         .to(figure.current, { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.24, ease: 'back.out(1.5)' });
     } else {
       tl.to(figure.current, { x: 0, y: 12, rotation: 0, scaleY: 0.96, duration: 0.12, repeat: 3, yoyo: true })
@@ -192,13 +235,25 @@ export default function HubFragRemy({ compact = false }: { compact?: boolean }) 
   return (
     <section className={`homeV2 hv-section hv-wrap ${styles.section}${compact ? ` ${styles.compact}` : ''}`} id="hub-fragremy" data-hub-fragremy="">
       <div className={styles.body} ref={stage}>
-        <div className={styles.portrait} aria-hidden="true">
-          <div className={styles.figure} ref={figure} data-expression={expression}>
+        <div className={styles.portrait} data-drawn={pick ? '' : undefined}>
+          <div className={styles.figure} ref={figure} aria-hidden="true" data-expression={expression}>
             {/* One body; only the mouth changes with the expression. */}
             <div className={styles.head}>
               <Image className={styles.face} src="/buddy/buddy.webp?v=feinripp" alt="" fill unoptimized sizes={compact ? '(max-width: 599px) 300px, 38vw' : '(max-width: 599px) 300px, 44vw'} loading="lazy" />
               <BuddyMouth shape={expression === 'laugh' ? 'wide' : expression === 'open' ? 'open' : 'closed'} />
             </div>
+          </div>
+          {cards.length > 0 && (
+            <button type="button" className={styles.tap} data-remy-tap="" disabled={busy}
+              aria-label={en ? 'Tap Remy' : 'Remy antippen'} onClick={tapRemy} />
+          )}
+          <div aria-live="polite">
+            {pick && (
+              <MapIntentLink key={pick.id} className={styles.pick} href={`/map?me=${pick.id}`}
+                aria-label={en ? `Remy’s pick: ${pick.dish} — show on the map` : `Remys Tipp: ${pick.dish} auf der Map anzeigen`}>
+                <Image src={pick.src} alt={pick.dish} width={760} height={1044} sizes="(max-width: 600px) 104px, 192px" draggable={false} />
+              </MapIntentLink>
+            )}
           </div>
         </div>
         <div className={styles.content}>

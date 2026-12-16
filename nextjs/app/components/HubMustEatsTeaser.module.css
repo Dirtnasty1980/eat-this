@@ -20,8 +20,7 @@
 .cardLink:focus-visible { outline: 3px solid #d9382a; outline-offset: 5px; }
 .cardLink:is(:active, [data-et-pressed]) { scale: 0.98; }
 .meta { display: none; }
-.foot { grid-column: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.foot button { color: var(--et-fg); }
+.foot { grid-column: 1; }
 @media(max-width:899px) {
   .section { padding-block: 48px; }
   .stage { display: flex; flex-direction: column; gap: 28px; }
@@ -29,14 +28,10 @@
   .intro :global(.hv-head) { margin-bottom: 24px; }
   .lead { font-size: 17px; max-width: 32ch; }
   .deck { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 16px; }
-  .foot { flex-direction: row; align-items: center; flex-wrap: wrap; }
 }
 
-/* Telefon: Hauptknopf über die volle Breite, die Erklärung mittig darunter. */
 @media (max-width: 599.98px) {
-  .foot { flex-direction: column; align-items: stretch; gap: 16px; }
   .foot > :global(.et-btn) { width: 100%; }
-  .foot button { align-self: center; }
 }
 
 @media (min-width: 600px) and (max-width: 899px) {
@@ -56,5 +51,71 @@
   .collection { grid-column: 2; grid-row: 1 / 3; }
   .deck { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
   .cardLink { max-width: 130px; margin-inline: auto; }
-  .foot { grid-column: 1; flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo {
+    --foil: linear-gradient(118deg, transparent 37%, #9ddfff52 42%, #f6aaff4d 45%, #fff9 49%, #ffe47855 52%, #8affca44 55%, transparent 62%);
+    border-radius: 5.85% / 4.26%;
+  }
+  .photo::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    pointer-events: none; mix-blend-mode: screen;
+  }
+}
+
+/* One pass of light per row, slightly offset between neighbouring cards.
+   Only the reflection moves. Touch and the existing deal keep their targets. */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .slide { --phase: -7%; }
+  .slide:nth-child(even) { --phase: 7%; }
+  .photo::after {
+    opacity: .46;
+    background: var(--foil) calc(var(--glint-x, 100%) + var(--phase)) 50% / 260% 100% no-repeat;
+  }
+  @supports (animation-timeline: view()) {
+    .slide { view-timeline-name: --card-pass; }
+    .photo::after {
+      animation: scrollFoil linear both;
+      animation-timeline: --card-pass;
+    }
+  }
+}
+@keyframes scrollFoil {
+  from { background-position-x: calc(100% + var(--phase)); }
+  to { background-position-x: var(--phase); }
+}
+
+/* Only a fine pointer gets the foil effect. The deal and guest shake
+   animate the photo's transform, so tilt lives on the image inside. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .slide:has(.cardLink:hover) { position: relative; z-index: 2; }
+  .photo {
+    transition: translate .36s ease-out, scale .36s ease-out;
+  }
+  .photo::after {
+    opacity: 0;
+    background:
+      radial-gradient(ellipse at var(--light-x, 50%) var(--light-y, 50%), #fff9, #fff1 28%, transparent 58%),
+      var(--foil);
+    background-size: 100% 100%, 300% 100%;
+    box-shadow: inset 0 0 0 1px #fff9;
+  }
+  .card, .photo::after { border-radius: inherit; transition: transform .24s ease-out, opacity .28s, box-shadow .36s; }
+  .cardLink:hover .photo {
+    translate: 0 -7px; scale: 1.055;
+  }
+  .cardLink:hover .card {
+    box-shadow: 0 17px 24px -8px #2712084a, 0 5px 8px -4px #27120835;
+    transform: perspective(760px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+  }
+  .cardLink:hover .photo::after {
+    opacity: .63;
+    transform: perspective(760px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+    animation: foil .78s cubic-bezier(.15,.55,.3,1) both;
+  }
+}
+@keyframes foil {
+  from { background-position: center, 100% 50%; }
+  to { background-position: center, 0% 50%; }
 }

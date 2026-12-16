@@ -22,10 +22,11 @@ for (const locale of ['de', 'en'] as const) {
     // Die Karten werden beim Hereinscrollen ausgeteilt; gemessen wird, wenn
     // sie liegen.
     await deck.scrollIntoViewIfNeeded();
-    await expect.poll(() => deck.locator('li:visible').evaluateAll((items) => {
-      const [a, b] = items.map((item) => item.getBoundingClientRect().y);
-      return Math.abs(a - b);
-    })).toBeLessThan(1);
+    // Die Karten landen zeitversetzt. Die erste Reihe kann schon bündig
+    // sein, während sich die Karte darunter noch seitlich bewegt.
+    await expect.poll(() => deck.locator('li:visible').evaluateAll((items) =>
+      items.length === 6 && items.every(item => getComputedStyle(item).transform === 'none')
+    )).toBe(true);
     // Die ganze Auslage, ohne Seitwärts-Scrollen: am Telefon im Zweierraster.
     const cards = await deck.locator('li:visible').evaluateAll((items) => items.map((item) => {
       const box = item.getBoundingClientRect();
@@ -74,15 +75,10 @@ for (const locale of ['de', 'en'] as const) {
       name: locale === 'de' ? "Wie funktioniert's?" : 'How does it work?',
       exact: true,
     });
-    await explain.click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await dialog.press('Escape');
-    await expect(dialog).not.toBeVisible();
-    await expect(explain).toBeFocused();
+    await expect(explain).toHaveCount(0);
     await section
       .getByRole('link', {
-        name: locale === 'de' ? 'Alle Must Eats' : 'All Must Eats',
+        name: locale === 'de' ? 'Mehr zu den Must Eats' : 'More about Must Eats',
         exact: true,
       })
       .click();

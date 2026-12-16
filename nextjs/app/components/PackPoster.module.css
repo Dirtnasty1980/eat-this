@@ -129,6 +129,17 @@
   color: rgb(255 255 255 / 0.86);
   text-wrap: pretty;
 }
+[data-detail-root='restaurant'] .poster[data-offer='starter'] .copy {
+  text-align: center;
+}
+[data-detail-root='restaurant'] .poster[data-offer='starter'] .actions {
+  justify-content: center;
+}
+[data-detail-root='restaurant'] .poster[data-offer='starter'] .body {
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
 /* One button fills the width; two share it. */
 .actions {
   display: grid;

@@ -1,22 +1,64 @@
-/* Position only: text-button appearance belongs to globals.css. */
 .how { margin: clamp(22px, 3vw, 34px) 0 0; }
-.howInk, .howPlain, .howSheet { margin: 0; }
+.howInk, .howSheet { margin: 0; }
 .howSheet { white-space: nowrap; }
+.howPlain { margin: 3px 0 0; }
+@media (scripting: none) { .howPlain { display: none; } }
 
-/* Der Einstieg zeigt ein Deck; die zweite Folie zeigt die einzelne Karte. */
-.deck[data-deck] {
-  height: min(76cqh, 86cqw);
-}
-.deck[data-deck]::before,
-.deck[data-deck]::after {
-  content: '';
+/* Originalkarten aus der öffentlichen Auswahl fächern sich auf. */
+.side {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: url('/pics/card-back.webp?v=20261028') center / cover;
+  width: 100%;
+  height: 100%;
   border-radius: 5%;
-  transform: translateX(-18%) rotate(-12deg);
+  box-shadow: 0 7px 12px #16082438;
+  transform: translate(-51%, 4%) rotate(-14deg);
 }
-.deck[data-deck]::after {
-  transform: translateX(18%) rotate(12deg);
+.side:nth-child(2) { transform: translate(51%, 4%) rotate(14deg); }
+.phone {
+  --phone-fit-width: min(40cqh, 44cqw);
+  position: absolute;
+  inset: 0;
+  transform: translateX(-16%) rotate(-9deg);
+}
+.screens { position: relative; width: 100%; height: 100%; }
+.screens img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Kitten Deli liegt in beiden Sprachfassungen bei ca. (211, 282) auf 440 × 894. */
+.pinTap {
+  position: absolute;
+  top: 31.5%;
+  left: calc(48% - 21px);
+  opacity: 0;
+  pointer-events: none;
+}
+div.example {
+  height: min(68cqh, 68cqw);
+  left: 65%;
+  top: 54%;
+  rotate: 8deg;
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .side { animation: fan .8s cubic-bezier(.16,.76,.32,1) both; }
+  .pinTap { animation: showTap .65s 1s linear both; }
+  .pinTap span { animation-delay: 1s; }
+  .spot { animation: openSpot .32s 1.4s ease-out both; }
+  .phone { animation: locate 4.7s ease-in-out both; }
+  .example { animation: collect 4.7s cubic-bezier(.22,.74,.24,1) both; }
+}
+@keyframes fan { from { transform: translateY(3%) scale(.97); } }
+@keyframes showTap {
+  0%, 100% { opacity: 0; }
+  20%, 80% { opacity: 1; }
+}
+@keyframes openSpot {
+  from { opacity: 0; transform: translateY(8%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes locate {
+  0%, 80% { transform: translateX(0) scale(1.05); }
+}
+@keyframes collect {
+  0%, 80% { opacity: 0; translate: -15% 48%; scale: .54; }
+  100% { opacity: 1; translate: 0; scale: 1; }
 }

@@ -318,18 +318,22 @@ describe('MustEatDetailMobile proximity states', () => {
 
   /* Die ganze Restaurant-Zeile ist der Weg zum Spot; so behält die Namensspalte
      ihre volle Breite. Fürs Ohr bleibt der Knopf, was er war. */
-  it('makes the whole restaurant row the way to the spot', () => {
+  it('keeps closing the stack separate from visiting the visible restaurant', () => {
+    const onClose = vi.fn();
     const onViewRestaurant = vi.fn();
     render(
       <MustEatDetailMobile
         mustEat={mustEat}
         isUnlocked={false}
-        onClose={vi.fn()}
+        onClose={onClose}
         onViewRestaurant={onViewRestaurant}
         state={makeState()}
       />
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Zum Spot' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onViewRestaurant).not.toHaveBeenCalled();
     const row = screen.getByRole('button', { name: 'Bei Test Spot' });
     expect(row.textContent).toContain('Test Spot');
     fireEvent.click(row);

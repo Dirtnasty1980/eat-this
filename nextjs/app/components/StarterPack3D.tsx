@@ -24,8 +24,8 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 
 
 /**
  * Das Starter Pack als 3D-Folienbeutel (lib/home/renderPack.ts). Es schwebt
- * und dreht sich langsam hin und her; mit Maus kippt es zum Zeiger, ein Tipp
- * dreht es einmal um sich selbst. Gezeichnet wird nur, solange die Tafel im
+ * und dreht sich langsam hin und her; mit Maus kippt es zum Zeiger, in der Tour dreht
+ * ein Tipp es einmal um sich selbst. Gezeichnet wird nur, solange die Tafel im
  * Bild ist. Bis WebGL steht — und ohne WebGL oder mit reduzierter Bewegung
  * (dann steht es still, leicht gedreht) — liegt das flache Bild da; es gibt
  * auch die Grösse vor, an der sich das 3D-Pack ausrichtet.
@@ -42,7 +42,8 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
     const canvas = canvasRef.current;
     // Keep the flat artwork when viewport observation is unavailable.
     if (!stage || !rig || !canvas || !('IntersectionObserver' in window)) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    let reduced = preference?.matches ?? false;
     let renderer: PackRenderer | null = null;
     let frame = 0;
     let visible = false;
@@ -52,12 +53,25 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
     const aim = { x: 0, y: 0 };
     const started = performance.now();
 
+    const pointerArea = stage.closest<HTMLElement>('[data-pack-preview]') ?? stage;
+    let alignStart: number | null = null;
     const pose = (now: number): PackPose => {
       if (reduced) return { rotateX: 0.06, rotateY: -0.22, rotateZ: 0, lift: 0 };
       const idle = idlePose((now - started) / 1000);
       // Follow the pointer softly, never snap.
       tilt.x += (aim.x - tilt.x) * 0.08;
       tilt.y += (aim.y - tilt.y) * 0.08;
+      if (!fit && pointerArea.hasAttribute('data-aligning')) {
+        alignStart ??= now;
+        const k = 1 - easeInOut(Math.min(1, (now - alignStart) / 320));
+        return {
+          rotateY: (idle.rotateY + tilt.x) * k,
+          rotateX: (idle.rotateX + tilt.y) * k,
+          rotateZ: idle.rotateZ * k,
+          lift: idle.lift * k,
+        };
+      }
+      alignStart = null;
       const spin = Math.min(1, Math.max(0, (now - spinFrom) / SPIN_MS));
       return {
         ...idle,
@@ -80,15 +94,17 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
     const resume = () => {
       if (!frame && renderer && visible) frame = requestAnimationFrame(draw);
     };
+    const onMotionChange = () => {
+      reduced = preference.matches;
+      resume();
+    };
+    preference?.addEventListener('change', onMotionChange);
     const resize = () => {
       if (!renderer) return;
       const box = stage.getBoundingClientRect();
-      // The small onboarding pack needs supersampling even on 1x previews;
-      // its fine type otherwise aliases as the foil rotates. Home keeps its
-      // existing rendering budget, while fitted previews use 2–3x pixels.
-      const ratio = fit
-        ? Math.min(3, Math.max(2, window.devicePixelRatio || 1))
-        : Math.min(window.devicePixelRatio || 1, 2);
+      // Supersample the moving foil so the serrations and compressed
+      // lettering keep their shape even on low-density screens.
+      const ratio = fit ? Math.min(3, Math.max(2, window.devicePixelRatio || 1)) : 2;
       // `box` misst sichtbare Pixel, `offsetWidth` CSS-Pixel. Unter dem Zoom
       // der Startseite (ab 1600px, HubSection.module.css) weichen sie ab —
       // das Pack muss im selben Maß wie die Leinwand gezeichnet werden.
@@ -110,7 +126,7 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
       aim.y = 0;
     };
     const onClick = () => {
-      if (reduced || performance.now() - spinFrom < SPIN_MS) return;
+      if (!fit || reduced || performance.now() - spinFrom < SPIN_MS) return;
       spinFrom = performance.now();
       resume();
     };
@@ -139,11 +155,11 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
             visible = entry.isIntersecting;
             if (visible) resume();
           });
-          io.observe(stage);
+          io.observe(canvas);
           ro = new ResizeObserver(resize);
           ro.observe(stage);
-          stage.addEventListener('pointermove', onPointerMove);
-          stage.addEventListener('pointerleave', onPointerLeave);
+          pointerArea.addEventListener('pointermove', onPointerMove);
+          pointerArea.addEventListener('pointerleave', onPointerLeave);
           stage.addEventListener('click', onClick);
           canvas.addEventListener('webglcontextlost', onContextLost);
         })
@@ -153,12 +169,13 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
 
     return () => {
       cancelled = true;
+      preference?.removeEventListener('change', onMotionChange);
       cancelAnimationFrame(frame);
       prepare.disconnect();
       io?.disconnect();
       ro?.disconnect();
-      stage.removeEventListener('pointermove', onPointerMove);
-      stage.removeEventListener('pointerleave', onPointerLeave);
+      pointerArea.removeEventListener('pointermove', onPointerMove);
+      pointerArea.removeEventListener('pointerleave', onPointerLeave);
       stage.removeEventListener('click', onClick);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       renderer?.dispose();
@@ -175,6 +192,7 @@ export default function StarterPack3D({ fit = false }: { fit?: boolean }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className={styles.packFront} src={PACK_SRC} alt="" width={945} height={1491} loading="lazy" decoding="async" />
         </div>
+        {!fit && <span className={styles.seal} style={{ backgroundImage: `url("${PACK_SRC}")` }} />}
       </div>
       <canvas ref={canvasRef} className={styles.gl} />
     </div>

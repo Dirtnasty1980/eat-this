@@ -1,237 +1,211 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
-import { useVisibleMustEats } from '@/lib/must-eat/useVisibleMustEats';
-import { cardNumber, sortByCardNumber } from '@/lib/map/cardOrder';
-import { useTranslation } from '@/lib/i18n';
-import { normalizeName } from '@/lib/normalizeName';
+import { prefersReducedMotion } from '@/lib/guestCardShake';
 import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
-import { MustEatZoomCard } from './MustEatCardZoom';
+import { useTranslation } from '@/lib/i18n';
+import { cardNumber, sortByCardNumber } from '@/lib/map/cardOrder';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
-import type { MapMustEat } from '@/lib/types';
-import styles from './MustEatsSection.module.css';
+import { mustEatMapHref } from '@/lib/map/mustEatMapHref';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
+import { useVisibleMustEats } from '@/lib/must-eat/useVisibleMustEats';
+import { normalizeName } from '@/lib/normalizeName';
+import type { MapMustEat } from '@/lib/types';
+import MapIntentLink from './MapIntentLink';
+import { MustEatZoomCard } from './MustEatCardZoom';
+import styles from './MustEatsSection.module.css';
 
-const CARD_BACK = '/pics/card-back.webp?v=20261028';
-const CARD_BACK_THUMB = '/pics/card-back-360.webp';
-const CARD_BACK_SOURCES = `${CARD_BACK_THUMB} 360w, ${CARD_BACK} 1026w`;
+type ArtworkCard = MapMustEat & { image: string };
 
-interface GalleryCopy {
-  numberLabel: string;
-  openKicker: string;
-  openTitle: string;
-  setKicker: string;
-  coveredTitle: string;
-  coveredBody: string;
-  spotAria: string;
-  zoomAria: string;
-  setMore: string;
+const SIZES = '(max-width: 599px) 46vw, (max-width: 959px) 30vw, (max-width: 1199px) 19vw, 14vw';
+const INLINE = '(width < 960px), (height < 540px)';
+
+function subscribe(onChange: () => void) {
+  const media = window.matchMedia(INLINE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function spotName(card: MapMustEat) {
+  return spotNameWithoutDistrict(normalizeName(card.restaurant.name), card.restaurant.district);
+}
+
+function orderText(card: MapMustEat, de: boolean) {
+  const tip = de ? card.orderTip : card.orderTipEn;
+  const description = de ? card.description : card.descriptionEn;
+  return tip?.trim() || description?.replace(/\s*\|\s*/g, '. ').trim();
+}
+
+// Karten haben am Rand einen einfarbigen Papierstreifen. Die Farbe kommt vom
+// geladenen Original, auch wenn ein Motiv in Sanity ausgetauscht wird.
+function samplePaper(img: HTMLImageElement) {
+  if (!img.naturalWidth || new URL(img.currentSrc || img.src).origin !== location.origin) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.drawImage(img, img.naturalWidth * .02, img.naturalHeight * .12,
+    img.naturalWidth * .035, img.naturalHeight * .26, 0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return `rgb(${r} ${g} ${b})`;
+}
+
+function Preview({ card, de, onClose }: {
+  card: ArtworkCard;
+  de: boolean;
+  onClose?: () => void;
+}) {
+  const detail = useRef<HTMLDivElement>(null);
+  const inline = Boolean(onClose);
+  const dish = normalizeName(card.dish ?? 'Must Eat');
+  const src = card.image;
+  const tip = orderText(card, de);
+  useEffect(() => {
+    if (!inline || !detail.current) return;
+    const rect = detail.current.getBoundingClientRect();
+    const frame = detail.current.closest('.app-pages');
+    const scroller = frame && frame.scrollHeight > frame.clientHeight ? frame : window;
+    const top = scroller instanceof Element ? scroller.getBoundingClientRect().top : 0;
+    const delta = Math.min(rect.top - top - 12, Math.max(0, rect.bottom + 12 - window.innerHeight));
+    if (delta) scroller.scrollBy({ top: delta, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+  }, [card._id, inline]);
+
+  return (
+    <div ref={detail} className={styles.preview} data-preview="" aria-live="polite">
+      <MustEatZoomCard
+        card={card}
+        imageUrl={src}
+        imageAlt={dish}
+        className={styles.zoom}
+        aria-label={`${dish}, ${de ? 'Karte vergrößern' : 'enlarge card'}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={mustEatCardSrc(src, 720)}
+          srcSet={mustEatCardSrcSet(src)}
+          sizes="(max-width: 959px) 240px, min(32vw, 46vh)"
+          width={760}
+          height={1044}
+          alt={dish}
+          loading="lazy"
+          fetchPriority="high"
+          onLoad={event => {
+            const color = samplePaper(event.currentTarget);
+            if (color) detail.current?.style.setProperty('--paper', color);
+          }}
+        />
+      </MustEatZoomCard>
+      <div className={styles.details}>
+        <h2>{[spotName(card), card.restaurant.district].filter(Boolean).join(' · ')}</h2>
+        {tip && <p data-order-tip="">{tip}</p>}
+        {/\d/.test(card.price ?? '') && <strong>{card.price?.trim()}</strong>}
+        <div className={styles.actions}>
+          <MapIntentLink className="et-btn et-btn-lg" href={mustEatMapHref(card)}>
+            {de ? 'Zum Spot' : 'View spot'}
+          </MapIntentLink>
+          {onClose && <button className="et-btn et-btn-text" type="button" onClick={onClose}>
+            {de ? 'Schließen' : 'Close'}
+          </button>}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 interface Props {
-  coverIds: string[];
   initialMapData: InitialMustEatsData;
-  /** Seitentexte der gewählten Sprache vom Server. */
-  copy: GalleryCopy;
+  header: ReactNode;
 }
 
-// Daumennägel nach Spaltenbreite (MustEatsSection.module.css): das Feature
-// liegt am Telefon in zwei, am Tablet hochkant in drei und breit in sechs Spalten; das Set
-// am Telefon in drei, ab 768px in fünf, ab 1024px in sechs Spalten.
-const OPEN_SIZES = '(max-width: 599px) 46vw, (orientation: portrait) and (max-width: 1023px) 30vw, 18vw';
-const SET_SIZES = '(max-width: 767px) 30vw, (max-width: 1023px) 18vw, 210px';
-
-/** Spalten des Sets je Breite — zugeklappt zeigt es genau eine Reihe davon. */
-const SET_ROW = { phone: 3, tablet: 5, desktop: 6 } as const;
-
-export default function MustEatsGallery({ initialMapData, copy, coverIds }: Props) {
-  const { lang, t } = useTranslation();
-
+export default function MustEatsGallery({ initialMapData, header }: Props) {
+  const { lang } = useTranslation();
+  const de = lang === 'de';
   const seed = useMemo(() => ({ ...initialMapData, restaurants: [], categories: [], totalCount: 0 }), [initialMapData]);
   const visible = useVisibleMustEats(seed);
-  const faceUp = useMemo(() => new Set(visible.revealedMustEatIds), [visible.revealedMustEatIds]);
+  const cards = useMemo(() => {
+    const ids = new Set(visible.revealedMustEatIds);
+    return sortByCardNumber(visible.mustEats.filter(
+      (card): card is ArtworkCard => ids.has(card._id) && Boolean(card.image)
+    ));
+  }, [visible.mustEats, visible.revealedMustEatIds]);
+  const [choice, setChoice] = useState<string | null>(null);
+  const inline = useSyncExternalStore(subscribe, () => window.matchMedia(INLINE).matches, () => false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  // Keine privaten Motive im State behalten. Kontowechsel und neue Freigaben
+  // gelten auch in einer bereits geöffneten Vorschau.
+  const selected = cards.find(m => m._id === choice) ?? (inline ? undefined : cards[0]);
 
-  // Beide Flächen liegen in Kartennummer-Reihenfolge; die Nummer steht unten
-  // rechts auf jeder Karte. Oben die offenen, darunter nur die verdeckten:
-  // Keine Karte steht zweimal auf der Seite.
-  const all = useMemo(() => sortByCardNumber(visible.mustEats), [visible.mustEats]);
-  const open = useMemo(
-    () => all.filter((m) => faceUp.has(m._id) && !coverIds.includes(m._id)).slice(0, 6),
-    [all, faceUp, coverIds]
-  );
-  const covered = useMemo(() => all.filter((m) => !faceUp.has(m._id)), [all, faceUp]);
+  function select(card: ArtworkCard, button: HTMLButtonElement) {
+    trigger.current = button;
+    setChoice(inline && selected === card ? null : card._id);
+  }
 
-  /* Eine verdeckte Karte nennt hier ihren Spot, sonst nichts: Gericht und
-     Bild bleiben auf dem Server (`stripCoveredMustEats`), vom Spot kommen nur
-     Name, Bezirk und Slug mit (`trimCoveredSpot`). */
-
-  /* Die verdeckten Karten zeigen zuerst eine Reihe; „Mehr“ klappt den Rest auf. Welche
-     Karten zugeklappt fehlen, entscheidet das CSS je Spaltenzahl — der Knopf
-     merkt sich beim Tippen die erste davon, damit der Fokus dort weiterliest
-     statt mit dem verschwundenen Knopf ins Leere zu fallen. */
-  const setId = useId();
-  const setRef = useRef<HTMLOListElement>(null);
-  const [setOpen, setSetOpen] = useState(false);
-  const focusAfterOpen = useRef<number | null>(null);
-  useEffect(() => {
-    if (!setOpen || focusAfterOpen.current === null) return;
-    const item = setRef.current?.children[focusAfterOpen.current];
-    focusAfterOpen.current = null;
-    item?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')?.focus();
-  }, [setOpen]);
-  const openSet = () => {
-    const items = [...(setRef.current?.children ?? [])];
-    const firstHidden = items.findIndex((el) => getComputedStyle(el).display === 'none');
-    focusAfterOpen.current = firstHidden >= 0 ? firstHidden : null;
-    setSetOpen(true);
-  };
-  // Passen sie schon in eine Reihe, fehlt dort nichts — der Knopf auch nicht.
-  const n = covered.length;
-  const setFits =
-    n <= SET_ROW.phone ? 'phone' : n <= SET_ROW.tablet ? 'tablet' : n <= SET_ROW.desktop ? 'desktop' : undefined;
-
-  const renderCard = (m: MapMustEat, sizes: string, label: string) => {
-    const isOpen = faceUp.has(m._id);
-    const imageUrl = (isOpen && m.image) || CARD_BACK;
-    const showBack = imageUrl === CARD_BACK;
-    const alt = (isOpen ? m.dish : undefined) ?? t('mustEats.covered');
-    return (
-      <MustEatZoomCard
-        card={m}
-        imageUrl={imageUrl}
-        imageAlt={alt}
-        className={styles.card}
-        aria-label={`${label}, ${copy.zoomAria}`}
-        // Both faces are the same object — a complete card artwork, drawn
-        // freestanding — so the face is data, not a style hook.
-        data-face={isOpen ? 'up' : 'down'}
-      >
-        {/* Die Großansicht behält das Original. Im Raster entscheidet die
-            tatsächliche Breite der Miniatur über die benötigte Auflösung. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          key={imageUrl}
-          sizes={showBack ? `auto, ${sizes}` : sizes}
-          srcSet={showBack ? CARD_BACK_SOURCES : mustEatCardSrcSet(imageUrl)}
-          src={showBack ? CARD_BACK_THUMB : mustEatCardSrc(imageUrl, 360)}
-          alt={alt}
-          width={760}
-          height={1044}
-          loading="lazy"
-          decoding="async"
-        />
-      </MustEatZoomCard>
-    );
-  };
+  function close() {
+    setChoice(null);
+    trigger.current?.focus();
+  }
 
   return (
-    <>
-      {open.length > 0 && (
-        <section className={`${styles.wrap} ${styles.section}`} data-band="open">
-          {/* This header defines the term. It deliberately does NOT repeat the
-              count: the head already states it and the cards show it. */}
-          <header className={styles.sectionHead}>
-            <p className={`et-label ${styles.kicker}`}>{copy.openKicker}</p>
-            <h2 className={styles.sectionTitle}>{copy.openTitle}</h2>
-          </header>
-          {/* Ein Raster, das nur nach unten läuft, am Telefon zwei Karten je
-              Reihe. Unter jeder Karte die Bildunterschrift wie im Heft: Gericht
-              mit Spot und Bestellhinweis. Die Nummer steht schon auf der Karte; im aria-label
-              bleibt sie, als Orientierung beim Vorlesen. */}
-          <ol className={styles.feature}>
-            {open.map((m) => {
-              const no = cardNumber(m.order);
-              const dish = normalizeName(m.dish ?? '');
-              const spot = spotNameWithoutDistrict(
-                normalizeName(m.restaurant.name),
-                m.restaurant.district
-              );
-              const description = lang === 'de' ? m.description : m.descriptionEn;
-              const spotTip = lang === 'de' ? m.orderTip : m.orderTipEn;
-              const orderTip = spotTip?.trim() || description?.replace(/\s*\|\s*/g, '. ').trim();
-              return (
-                <li key={m._id} className={styles.featureItem}>
-                  {renderCard(m, OPEN_SIZES, [no && `${copy.numberLabel} ${no}`, dish].filter(Boolean).join(', '))}
-                  <div className={styles.caption}>
-                    <h3 className={styles.dish}>{dish}</h3>
-                    {spot && (
-                      <p className={styles.where}>
-                        {m.restaurant.slug ? (
-                          <Link
-                            href={`/restaurant/${m.restaurant.slug}`}
-                            className={styles.spotLink}
-                            aria-label={`${spot}, ${copy.spotAria}`}
-                          >
-                            {spot}
-                          </Link>
-                        ) : (
-                          spot
-                        )}
-                      </p>
+    <div className={styles.album}>
+      <div className={styles.catalog}>
+        {header}
+        {cards.length === 0 ? <p>{de ? 'Derzeit sind keine Karten verfügbar.' : 'No cards available right now.'}</p> : (
+          <section data-band="open">
+            <h2 className={styles.accessible}>{de ? 'Karten' : 'Cards'}</h2>
+            <ol className={styles.feature}>
+              {cards.map((card, index) => {
+                const no = cardNumber(card.order);
+                const spot = spotName(card);
+                const dish = normalizeName(card.dish ?? 'Must Eat');
+                const active = selected === card;
+                const tip = orderText(card, de);
+                return (
+                  <Fragment key={card._id}>
+                    <li className={styles.featureItem}>
+                      <button
+                        type="button"
+                        className={styles.card}
+                        data-face="up"
+                        data-selected={active || undefined}
+                        aria-label={[no && `${de ? 'Nr.' : 'No.'} ${no}`, dish, spot].filter(Boolean).join(', ')}
+                        aria-pressed={!inline ? active : undefined}
+                        aria-expanded={inline ? active : undefined}
+                        onClick={event => select(card, event.currentTarget)}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={mustEatCardSrc(card.image, 360)}
+                          srcSet={mustEatCardSrcSet(card.image)}
+                          sizes={SIZES}
+                          alt={dish}
+                          width={760}
+                          height={1044}
+                          loading={index < 2 ? 'eager' : 'lazy'}
+                          decoding="async"
+                        />
+                      </button>
+                      <div className={styles.caption}>
+                        <h3 className={styles.transcript}>{dish}</h3>
+                        {card.restaurant.slug ? (
+                          <Link href={`/restaurant/${card.restaurant.slug}`} prefetch={false}>{spot}</Link>
+                        ) : <span>{spot}</span>}
+                        {tip && <p className={styles.transcript} data-order-tip="">{tip}</p>}
+                      </div>
+                    </li>
+                    {inline && active && (
+                      <li className={styles.expanded} onKeyDown={e => { if (e.key === 'Escape') close(); }}>
+                        <Preview card={card} de={de} onClose={close} />
+                      </li>
                     )}
-                    {orderTip && <p className={styles.orderTip} data-order-tip="">{orderTip}</p>}
-                    {/* Nur ein Preis mit Zahl: in Sanity steht teils nur „€“. */}
-                    {/\d/.test(m.price ?? '') && <p className={styles.price}>{m.price!.trim()}</p>}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-
-      {covered.length > 0 && (
-        <section className={`${styles.wrap} ${styles.section}`} data-band="set">
-          <header className={styles.sectionHead}>
-            <p className={`et-label ${styles.kicker}`}>{copy.setKicker}</p>
-            <h2 className={styles.sectionTitle}>{copy.coveredTitle}</h2>
-            <p className={styles.sectionBody}>{copy.coveredBody}</p>
-          </header>
-          {/* Nur Rückseiten, darunter der Spot. „Verdeckt“ steht schon über
-              dem Abschnitt und auf jeder Karte; vorgelesen wird es im
-              aria-label trotzdem, weil die Rückseite dort nichts sagt. */}
-          <ol
-            ref={setRef}
-            id={setId}
-            className={styles.set}
-            data-collapsed={setOpen ? undefined : ''}
-          >
-            {covered.map((m) => {
-              const no = cardNumber(m.order);
-              // Die verdeckte Karte nennt ihren Spot — ohne Bezirk, wie
-              // überall unter einem Must Eat.
-              const spot = spotNameWithoutDistrict(
-                normalizeName(m.restaurant.name),
-                m.restaurant.district
-              );
-              return (
-                <li key={m._id} className={styles.setItem}>
-                  {renderCard(m, SET_SIZES, [no && `${copy.numberLabel} ${no}`, t('mustEats.covered'), spot].filter(Boolean).join(', '))}
-                  {spot && (
-                    <p className={styles.setCaption} aria-hidden="true">
-                      <span className={styles.setSpot}>{spot}</span>
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          {!setOpen && setFits !== 'phone' && (
-            <div className={styles.setMore} data-fits={setFits}>
-              <button
-                type="button"
-                className="et-btn"
-                aria-expanded="false"
-                aria-controls={setId}
-                onClick={openSet}
-              >
-                {copy.setMore}
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-    </>
+                  </Fragment>
+                );
+              })}
+            </ol>
+          </section>
+        )}
+      </div>
+      {!inline && selected && <Preview key={selected._id} card={selected} de={de} />}
+    </div>
   );
 }

@@ -94,7 +94,7 @@
 }
 
 /* Die Karte überlappt die obere rechte Ecke; beide gehören zum selben
-   Marker und folgen dadurch gemeinsam Zoom, Auswahl und Hover. */
+   Marker. Auch die überstehende Ecke gehört zur Trefferfläche des Pins. */
 .pinLogoHasMust::after {
   content: '';
   position: absolute;
@@ -106,14 +106,17 @@
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
   transform: rotate(7deg);
   z-index: 2;
-  pointer-events: none;
+}
+
+:global(html:not([data-theme='dark'])) .pinLogoHasMust::after {
+  outline: 1px solid var(--et-white);
 }
 
 @media (min-resolution: 3dppx) {
   .pinLogoHasMust::after { background-image: url('/pics/card-back-sm.webp?v=20261028'); }
 }
 
-/* The white paper needs a shadow on the white basemap. It is baked into the
+/* The shadow of the white pin on the dark basemap is baked into the
    WebP (CSS drop-shadow on alpha WebP turns into a rectangle on iOS): the
    192×216 bubble sits in a 228×254 canvas, 18/14/18/24 px of shadow around
    it, so the bubble keeps the box size and the shadow spills past it. */
@@ -129,9 +132,9 @@
   object-fit: contain;
 }
 
-/* Die Papierkante des 228×254-Motivs schneidet den mitinvertierten Schatten ab. */
-:global(html[data-theme='dark']) .pinLogoArt {
-  clip-path: polygon(11% 14%, 84.5% 8.5%, 89% 73%, 58% 75.5%, 50% 86%, 42% 77%, 14.5% 79%);
+/* Die transparente Kontur des WebP lässt dem Logo in jeder Größe
+   den gleichen Papierrand. Im hellen Modus wird nur umgefärbt. */
+:global(html:not([data-theme='dark'])) .pinLogoArt {
   filter: contrast(1.2) brightness(.62) sepia(1) hue-rotate(129deg) saturate(2.45) invert(1);
 }
 

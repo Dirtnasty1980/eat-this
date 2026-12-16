@@ -90,7 +90,8 @@ test('Must Eat paging arrows leave space around the complete card fan', async ({
 
 test('Zoom controls stay clear of the enlarged card after rotation', async ({ page }) => {
   await page.goto('/must-eats');
-  await page.locator('button[data-face="down"]').first().click();
+  await page.locator('button[data-face="up"]').first().click();
+  await page.locator('[data-preview] button[aria-haspopup="dialog"]').click();
   const zoom = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Großansicht schließen', exact: true }) });
   for (const viewport of [{ width: 874, height: 402 }, { width: 402, height: 874 }, { width: 874, height: 320 }]) {
     await page.setViewportSize(viewport);
@@ -274,23 +275,21 @@ test('district hint stays above the landscape safe area, including a selected na
   }
 });
 
-test('tablet starter pack leaves the show-all control visible and clickable', async ({ page }) => {
+test('tablet starter pack and first card do not overlap', async ({ page }) => {
   await page.goto('/must-eats');
   for (const viewport of [{ width: 768, height: 1024 }, { width: 744, height: 1133 }, { width: 800, height: 1024 }]) {
     await page.setViewportSize(viewport);
-    const more = page.getByRole('button', { name: 'Alle Karten anzeigen', exact: true });
-    await more.scrollIntoViewIfNeeded();
-    const art = page.locator('[data-pack-poster][data-guest-only] img');
-    await expect.poll(() => art.evaluateAll(images => images.every(image => {
-      const img = image as HTMLImageElement;
-      return img.complete && img.naturalWidth > 0;
-    }))).toBe(true);
-    const button = (await more.boundingBox())!;
-    const packTop = await art.evaluateAll(images => Math.min(...images.map(image => image.getBoundingClientRect().top)));
-    expect(packTop - button.y - button.height).toBeGreaterThan(20);
-    expect(await more.evaluate(element => {
-      const box = element.getBoundingClientRect();
-      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-    })).toBe(true);
+    const card = page.locator('button[data-face="up"]').first();
+    const pack = page.locator('main header img[alt="Starter Pack"]');
+    await expect(pack).toBeVisible();
+    await expect(card).toBeVisible();
+    const button = (await card.boundingBox())!;
+    const art = (await pack.boundingBox())!;
+    expect(button.y - art.y - art.height).toBeGreaterThan(20);
+    await card.click();
+    const preview = page.locator('[data-preview]');
+    await expect(preview).toBeVisible();
+    await preview.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect(preview).toHaveCount(0);
   }
 });

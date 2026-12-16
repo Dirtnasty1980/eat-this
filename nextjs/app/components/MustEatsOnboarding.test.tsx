@@ -12,6 +12,10 @@ vi.mock('@/lib/i18n', () => ({
 const openLogin = vi.fn();
 vi.mock('@/lib/auth', () => ({ useLoginModal: () => ({ open: openLogin }) }));
 
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+}));
+
 import MustEatsOnboarding from '@/app/components/MustEatsOnboarding';
 
 const DATA: InitialMapData = {
@@ -154,6 +158,8 @@ describe('MustEatsOnboarding', () => {
     expect(screen.queryByTestId('onb-pack')).toBeNull();
     fireEvent.click(screen.getByText('mustEats.onbNext'));
     expect(screen.getByTestId('onb-flipper')).toBeTruthy();
+    expect(screen.getByRole('dialog').querySelector('img[src*="kitten-deli-kiez-de"]')).toBeTruthy();
+    expect(screen.getByRole('dialog').querySelector('img[src*="kitten-deli-detail"]')).toBeNull();
     expect(screen.queryByTestId('onb-pack')).toBeNull();
     fireEvent.click(screen.getByText('mustEats.onbNext'));
     expect(screen.getByTestId('onb-pack').getAttribute('src')).toContain(
@@ -179,7 +185,7 @@ describe('MustEatsOnboarding', () => {
       // The pending auto-flip must not fire afterwards and take the card back
       // off the visitor.
       act(() => {
-        vi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(5500);
       });
       expect(flipper.className).not.toContain('flipped');
 
@@ -188,6 +194,35 @@ describe('MustEatsOnboarding', () => {
       });
       expect(flipper.className).toContain('flipped');
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pauses playback, resumes from the remaining time and can replay', () => {
+    vi.useFakeTimers();
+    try {
+      openSlides();
+      act(() => vi.advanceTimersByTime(5000));
+      fireEvent.click(screen.getByText('Pause'));
+      act(() => vi.advanceTimersByTime(8000));
+      expect(activeTitles()).toEqual(['mustEats.onb1Title']);
+      fireEvent.click(screen.getByText('Abspielen'));
+      act(() => vi.advanceTimersByTime(2500));
+      expect(activeTitles()).toEqual(['mustEats.onb2Title']);
+      act(() => vi.advanceTimersByTime(5500));
+      act(() => vi.advanceTimersByTime(650));
+      act(() => vi.advanceTimersByTime(6000));
+      expect(row('guest')).toBeTruthy();
+      const schedule = vi.spyOn(window, 'setTimeout');
+      const cancel = vi.spyOn(window, 'clearTimeout');
+      fireEvent.click(screen.getByText('Nochmal'));
+      expect(activeTitles()).toEqual(['mustEats.onb1Title']);
+      const replay = schedule.mock.calls.findIndex(([, ms]) => ms === 7500);
+      expect(replay).toBeGreaterThanOrEqual(0);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(cancel).toHaveBeenCalledWith(schedule.mock.results[replay].value);
+    } finally {
+      vi.restoreAllMocks();
       vi.useRealTimers();
     }
   });
@@ -209,7 +244,7 @@ describe('MustEatsOnboarding', () => {
       const flipper = screen.getByTestId('onb-flipper');
       expect(flipper.className).toContain('flipped');
       act(() => {
-        vi.advanceTimersByTime(800);
+        vi.advanceTimersByTime(5500);
       });
       expect(flipper.className).toContain('flipped');
       expect(screen.getByTestId('tour-tap-cue')).toBeTruthy();

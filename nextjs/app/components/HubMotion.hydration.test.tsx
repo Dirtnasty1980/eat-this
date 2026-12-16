@@ -39,7 +39,6 @@ vi.mock('./MapIntentLink', () => {
     ),
   };
 });
-vi.mock('./MustEatsOnboarding', () => ({ default: () => null }));
 vi.mock('./HomeMapDataContext', () => {
   const data = {
     restaurants: [],
@@ -55,7 +54,7 @@ vi.mock('./HomeMapDataContext', () => {
       },
     ],
   };
-  return { useHomeMapData: () => ({ initialMapData: data, visibleMapData: data, uid: null }) };
+  return { useHomeMapData: () => ({ visibleMapData: data, uid: null }) };
 });
 import HubMotion from './HubMotion';
 import HubMustEatsTeaser from './HubMustEatsTeaser';

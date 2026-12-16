@@ -21,14 +21,16 @@ export default async function HubFaq({ locale }: Props) {
               {locale === 'de' ? 'Noch Fragen?' : 'Any questions?'}
             </h2>
           </div>
-          <SiteImage
-            className={styles.photo}
-            src={HOME_PREVIEW_IMAGE_PATH}
-            alt={HOME_PREVIEW_IMAGE_ALT[locale]}
-            width={HOME_PREVIEW_IMAGE.width}
-            height={HOME_PREVIEW_IMAGE.height}
-            sizes="(max-width: 767.98px) calc(100vw - 48px), (max-width: 1536px) 32vw, 465px"
-          />
+          <div className={styles.frame} data-faq-portrait="">
+            <SiteImage
+              className={styles.photo}
+              src={HOME_PREVIEW_IMAGE_PATH}
+              alt={HOME_PREVIEW_IMAGE_ALT[locale]}
+              width={HOME_PREVIEW_IMAGE.width}
+              height={HOME_PREVIEW_IMAGE.height}
+              sizes="(max-width: 767.98px) calc(100vw - 48px), (max-width: 1536px) 32vw, 465px"
+            />
+          </div>
         </div>
         <div>
           {faqs.map((f) => (

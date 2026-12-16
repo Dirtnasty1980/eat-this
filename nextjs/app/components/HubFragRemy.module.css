@@ -45,7 +45,7 @@
   .questions { position: relative; z-index: 1; max-width: none; gap: 8px; margin-bottom: 18px; }
   .question { min-height: 44px; padding: 10px 16px; font-size: 16px; }
   .portrait { width: 300px; height: 300px; right: calc(50% - 150px); bottom: 0; }
-  .figure { inset: 0 0 -8%; }
+  .figure { inset: 0 0 -14%; }
   .head { width: 100cqw; }
 }
 .compact .body { min-height: 560px; padding-block: 56px; }
@@ -64,7 +64,7 @@
   .questions { gap: 8px; }
   .question { font-size: 16px; padding: 10px 16px; }
   .portrait, .compact .portrait { width: 38%; height: 400px; right: 0; }
-  .figure { inset: 0 0 -5%; }
+  .figure { inset: 0 0 -14%; }
 }
 
 /* Die Startseite legt ihre Papiertextur zentral in globals.css auf.
@@ -86,11 +86,39 @@
   /* Einzeilig und so breit wie ihr Text, wie im Hochformat. */
   .question { font-size: 14px; min-height: 40px; padding: 6px 12px; white-space: nowrap; }
   .portrait, .compact .portrait { width: 32%; height: 100%; right: 0; bottom: 0; }
-  .figure { inset: 0 0 -8%; }
   .head { bottom: 0; top: auto; width: min(125cqw, 100cqh); }
 }
 
 @media (max-width: 319.98px) {
   .name, .compact .name { font-size: 26vw; }
   .form { display: grid; }
+}
+
+/* Keep the tap target still while Remy nods. */
+.tap {
+  position: absolute; bottom: 0; left: 23%; width: 54%; height: min(100%, 112cqw);
+  pointer-events: auto; cursor: pointer; touch-action: manipulation;
+  border: 0; background: transparent; -webkit-tap-highlight-color: transparent;
+}
+.tap:focus-visible, .pick:focus-visible { outline: 3px solid white; outline-offset: -4px; }
+.portrait { container-type: inline-size; }
+.portrait[data-drawn] .head { left: 44%; }
+.pick {
+  position: absolute; left: 61%; bottom: 9%; width: 30%; max-width: 210px;
+  pointer-events: auto; rotate: 11deg; transform-origin: 50% 90%;
+  border-radius: 6% / 4.4%; box-shadow: 1px 3px 4px #36120f44, 4px 12px 24px #32100855;
+}
+.pick img { display: block; width: 100%; height: auto; border-radius: inherit; }
+@media (min-width: 360px) and (max-width: 599.98px) and (min-height: 501px) {
+  .pick { left: 62%; width: 35%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .head { transition: left .4s ease; }
+  .pick { animation: drawCard .72s cubic-bezier(.22,.74,.3,1) both; }
+  @keyframes drawCard {
+    from { transform: translate(-55%, 150%) rotate(-32deg) perspective(600px) rotateY(-76deg); }
+    62% { transform: translate(-5%, -10%) rotate(-8deg) perspective(600px) rotateY(9deg); }
+    85% { transform: translate(1%, 2%) rotate(2deg); }
+    to { transform: none; }
+  }
 }

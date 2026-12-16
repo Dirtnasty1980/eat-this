@@ -47,6 +47,19 @@ describe('map detail/list return', () => {
     expect(result.current.getOrigin()).toBe('map');
   });
 
+  it.each([0, 1300])('restores the list behind a search at %i without targeting a pin', offset => {
+    const { result, rerender, options } = setup();
+    y = offset;
+    act(() => result.current.remember('search', null));
+    rerender({ ...options, sheetView: 'detail' });
+    y = 410;
+    act(() => { result.current.returnToRow('last-pin'); });
+    rerender(options);
+    expect(y).toBe(offset);
+    expect(result.current.focusId).toBeNull();
+    expect(options.history.listAnchorPendingRef.current).toBe(false);
+  });
+
   it('returns a deep link to the list top, or defers it until history has restored scroll', () => {
     const { rerender, options } = setup(true);
     options.history.detailEntryPushedRef.current = true;
@@ -84,6 +97,65 @@ describe('map detail/list return', () => {
     expect(y).toBe(1400);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    { offset: 0, top: 685 },
+    { offset: 1240, top: 310 },
+    { offset: 812, top: -30 },
+  ])('restores the departure card at $top px after pin changes', ({ offset, top }) => {
+    const row = document.createElement('div');
+    row.dataset.listRow = 'first';
+    row.getBoundingClientRect = () => ({ top: offset + top - y, height: 200 }) as DOMRect;
+    document.body.append(row);
+    const { result, rerender, options } = setup();
+    y = offset;
+    act(() => result.current.remember('list', 'first'));
+    rerender({ ...options, sheetView: 'detail' });
+    y = 500;
+    act(() => { expect(result.current.returnToRow('last-pin')).toBe('first'); });
+    rerender(options);
+    expect(result.current.focusId).toBe('first');
+    expect(y).toBe(offset);
+    expect(row.getBoundingClientRect().top).toBe(top);
+    act(() => result.current.remember('map', null));
+    rerender({ ...options, sheetView: 'detail' });
+    act(() => { result.current.returnToRow('another-pin'); });
+    rerender(options);
+    expect(result.current.focusId).toBeNull();
+    expect(y).toBe(0);
+  });
+
+  it('restores the departure row in a separately scrolling list panel', () => {
+    viewport.phone = false;
+    const { result, rerender, options, port } = setup();
+    Object.defineProperty(port, 'clientHeight', { value: 800 });
+    const row = document.createElement('div');
+    row.dataset.listRow = 'first';
+    row.getBoundingClientRect = () => ({ top: 700 - port.scrollTop, height: 200 }) as DOMRect;
+    port.append(row);
+    document.body.append(port);
+    act(() => result.current.remember('list', 'first'));
+    rerender({ ...options, sheetView: 'detail' });
+    port.scrollTop = 0;
+    act(() => { result.current.returnToRow('last-pin'); });
+    rerender(options);
+    expect(result.current.focusId).toBe('first');
+    expect(port.scrollTop).toBe(500);
+  });
+
+  it('reveals an off-screen row reopened through browser forward', () => {
+    const row = document.createElement('div');
+    row.dataset.listRow = 'first';
+    row.getBoundingClientRect = () => ({ top: 2000 - y, height: 200 }) as DOMRect;
+    document.body.append(row);
+    const { result, rerender, options } = setup();
+    act(() => result.current.remember('list', 'first'));
+    rerender({ ...options, sheetView: 'detail' });
+    act(() => { result.current.returnToRow('first'); });
+    rerender(options);
+    expect(row.getBoundingClientRect().top).toBeGreaterThan(0);
+    expect(row.getBoundingClientRect().top).toBeLessThan(800);
   });
 
   it('restores a missing row by saved offset and resets it on filter changes', () => {

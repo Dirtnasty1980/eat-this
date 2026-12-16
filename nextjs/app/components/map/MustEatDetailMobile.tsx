@@ -133,7 +133,6 @@ export default function MustEatDetailMobile({
      Landung; die Karte selbst bleibt bis zur Landung verborgen. */
   const textOpen = isUnlocked && (!revealOrigin || revealCovered);
   const dishName = mustEat.dish ? normalizeName(mustEat.dish) : t('mustEats.covered');
-  const closeAction = onViewRestaurant ?? onClose;
   /* Geheim ist nur das Gericht; das Restaurant liefert der Server mit
      (stripCoveredMustEats), also nennt der Pager es. */
   const neighbourName = (neighbour: MapMustEat | null | undefined, unlocked?: boolean) => {
@@ -357,7 +356,7 @@ export default function MustEatDetailMobile({
         type="button"
         className={styles.fdClose}
         aria-label={onViewRestaurant ? t('map.toSpot') : t('map.searchClose')}
-        onClick={closeAction}
+        onClick={onClose}
       >
         <CloseIcon />
       </button>

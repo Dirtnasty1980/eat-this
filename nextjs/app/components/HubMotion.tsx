@@ -1,5 +1,6 @@
 'use client';
 
+import { whileVisible } from './whileVisible';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { appScroller } from '@/lib/dom/appScroller';
@@ -179,14 +180,85 @@ function armPreload(): () => void {
   return () => io.disconnect();
 }
 
+/** Older WebKit has no CSS view timelines. Only follow scroll while in view. */
+function armPortrait() {
+  if (typeof CSS !== 'undefined' && CSS.supports('animation-timeline: view()')) return () => {};
+  const frame = document.querySelector<HTMLElement>('[data-faq-portrait]');
+  const image = frame?.querySelector('img');
+  if (!frame || !image || typeof IntersectionObserver === 'undefined') return () => {};
+  const stop = whileVisible(frame, () => {
+    const rect = frame.getBoundingClientRect();
+    const progress = (window.innerHeight - rect.top - .15 * rect.height) / (window.innerHeight + .7 * rect.height);
+    const y = Math.max(-1, Math.min(1, 2 * progress - 1));
+    image.style.transform = `translateY(${y * 2.6}%) scale(${1.02 + .035 * Math.abs(y)})`;
+  });
+  return () => {
+    stop();
+    image.style.removeProperty('transform');
+  };
+}
+
+function armCardFoil() {
+  if (typeof CSS !== 'undefined' && CSS.supports('animation-timeline: view()')) return;
+  const deck = document.querySelector<HTMLElement>('[data-hub-musteats] ul');
+  if (!deck || typeof IntersectionObserver === 'undefined') return;
+  const slides = Array.from(deck.children) as HTMLElement[];
+  const stop = whileVisible(deck, () => {
+    // Match view() from first entry to full exit, reading before writing.
+    const height = window.innerHeight;
+    const positions = slides.map(slide => {
+      const rect = slide.getBoundingClientRect();
+      return Math.max(0, Math.min(1, rect.bottom / (height + rect.height)));
+    });
+    slides.forEach((slide, i) => slide.style.setProperty('--glint-x', `${100 * positions[i]}%`));
+  });
+  return () => {
+    stop();
+    slides.forEach(slide => slide.style.removeProperty('--glint-x'));
+  };
+}
+
+/** Measure the fixed card, rotate only its face so the hit area stays put. */
+function armHeroTilt() {
+  const cards = document.querySelectorAll<HTMLElement>('[data-hero-card]');
+  const move = (event: PointerEvent) => {
+    const card = event.currentTarget as HTMLElement;
+    const rect = card.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    card.style.setProperty('--tilt-x', `${(0.5 - y) * 18}deg`);
+    card.style.setProperty('--tilt-y', `${(x - 0.5) * 22}deg`);
+    card.style.setProperty('--glint', `${15 + x * 70}% ${y * 100}%`);
+    card.setAttribute('data-tilted', '');
+  };
+  const reset = (event: PointerEvent) => {
+    (event.currentTarget as HTMLElement).removeAttribute('data-tilted');
+  };
+  cards.forEach(card => {
+    card.addEventListener('pointerenter', move);
+    card.addEventListener('pointermove', move);
+    card.addEventListener('pointerleave', reset);
+    card.addEventListener('pointercancel', reset);
+  });
+  return () => cards.forEach(card => {
+    card.removeEventListener('pointerenter', move);
+    card.removeEventListener('pointermove', move);
+    card.removeEventListener('pointerleave', reset);
+    card.removeEventListener('pointercancel', reset);
+    card.removeAttribute('data-tilted');
+    for (const key of ['--tilt-x', '--tilt-y', '--glint']) card.style.removeProperty(key);
+  });
+}
+
 export default function HubMotion() {
   useGSAP(() => {
     const stopPreload = armPreload();
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const stops = [armDistrictsDeal(), armSignupDemo()];
+      const stops = [armHeroTilt(), armPortrait(), armDistrictsDeal(), armSignupDemo()];
       return () => stops.forEach((stop) => stop());
     });
+    mm.add('(hover: none) and (prefers-reduced-motion: no-preference)', armCardFoil);
     return () => {
       stopPreload();
       mm.revert();

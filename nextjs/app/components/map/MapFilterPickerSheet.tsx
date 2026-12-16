@@ -1,18 +1,24 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './MapFilters.module.css';
+import { categoryArt } from '@/lib/categoryArt';
+import { MUST_EATS_CATEGORY } from '@/lib/map/mapFilterParams';
+import { PRICE_BUCKETS } from '@/lib/map/priceBuckets';
+import Image from '../SiteImage';
 import { CloseIcon } from './icons';
 
 export interface PickerItem {
   value: string;
   label: string;
+  count?: number;
   /** Empty options stay in place but cannot be selected. */
   disabled?: boolean;
 }
 
 interface Props {
   title: string;
+  grid?: 'category' | 'bezirk' | 'price';
   items: PickerItem[];
   /** Currently selected value. `null` means the "Alle …" reset row is active. */
   selectedValue: string | null;
@@ -33,6 +39,7 @@ interface Props {
   inline?: boolean;
   /** Label for the "Alle …" reset row. Omit to skip the reset row. */
   allLabel?: string;
+  allCount?: number;
   closeAriaLabel: string;
 }
 
@@ -44,6 +51,7 @@ interface Props {
  */
 export default function MapFilterPickerSheet({
   title,
+  grid,
   items,
   selectedValue,
   onSelect,
@@ -51,10 +59,12 @@ export default function MapFilterPickerSheet({
   anchorEl,
   inline = false,
   allLabel,
+  allCount,
   closeAriaLabel,
 }: Props) {
   // Callback-ref into state so the touchmove and focus effects re-run the
   // moment the sheet element actually attaches.
+  const id = useId();
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -122,6 +132,13 @@ export default function MapFilterPickerSheet({
     const initial =
       sheetEl.querySelector<HTMLElement>(`.${styles.pickerItemActive}`) ?? focusables()[0];
     initial?.focus({ preventScroll: true });
+    if (grid && initial) {
+      const list = initial.parentElement;
+      if (list) {
+        const overflow = initial.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+        if (overflow > 0) list.scrollTop += overflow;
+      }
+    }
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;
@@ -146,13 +163,14 @@ export default function MapFilterPickerSheet({
       if (!opener || !document.contains(opener)) return;
       if (sheetEl.contains(document.activeElement)) opener.focus({ preventScroll: true });
     };
-  }, [inline, sheetEl]);
+  }, [grid, inline, sheetEl]);
 
   if (typeof document === 'undefined') return null;
 
   const sheet = (
     <div
       ref={setSheetEl}
+      data-filter-grid={grid}
       className={`${styles.pickerSheet} ${inline ? styles.pickerSheetInline : ''}`}
       role={inline ? 'group' : 'dialog'}
       aria-modal={inline ? undefined : true}
@@ -174,6 +192,8 @@ export default function MapFilterPickerSheet({
           <button
             type="button"
             className={`${styles.pickerItem} ${selectedValue === null ? styles.pickerItemActive : ''}`}
+            aria-label={allLabel}
+            aria-describedby={allCount == null ? undefined : `${id}-all`}
             aria-current={selectedValue === null ? 'true' : undefined}
             onClick={() => {
               onSelect(null);
@@ -181,10 +201,13 @@ export default function MapFilterPickerSheet({
             }}
           >
             <span className={styles.pickerItemLabel}>{allLabel}</span>
+            {allCount != null && <span id={`${id}-all`} className={styles.hitCount}>{allCount}</span>}
           </button>
         )}
-        {items.map((item) => {
+        {items.map((item, index) => {
           const active = item.value === selectedValue;
+          const mustEats = grid === 'category' && item.value === MUST_EATS_CATEGORY;
+          const art = grid === 'category' && !mustEats ? categoryArt(item.value) : null;
           /* The active row is never dead, whatever its count says: it is the
                filter you are looking at, and a disabled button cannot take the
                focus this dialog hands to the current selection on open. */
@@ -192,18 +215,30 @@ export default function MapFilterPickerSheet({
           return (
             <button
               key={item.value}
+              data-illustrated={grid && !mustEats ? true : undefined}
               type="button"
               disabled={dead}
               className={`${styles.pickerItem} ${active ? styles.pickerItemActive : ''} ${
                 dead ? styles.pickerItemDead : ''
               }`}
+              aria-label={item.label}
+              aria-describedby={item.count == null ? undefined : `${id}-count-${index}`}
               aria-current={active ? 'true' : undefined}
               onClick={() => {
                 onSelect(item.value);
                 onClose();
               }}
             >
+              {mustEats && (
+                <Image src="/pics/map/card-badge-64.webp" alt="" width={18} height={25} unoptimized />
+              )}
+              {grid === 'bezirk' && <DistrictArt name={item.value} />}
+              {grid === 'price' && <PriceArt id={item.value} />}
+              {art && <Image src={art} alt="" width={48} height={76} draggable={false} />}
               <span className={styles.pickerItemLabel}>{item.label}</span>
+              {item.count != null && (
+                <span id={`${id}-count-${index}`} className={styles.hitCount}>{spotCount(item.count)}</span>
+              )}
             </button>
           );
         })}
@@ -220,4 +255,25 @@ export default function MapFilterPickerSheet({
     </>,
     document.body
   );
+}
+
+function spotCount(count: number) {
+  return `${count} ${count === 1 ? 'Spot' : 'Spots'}`;
+}
+
+// District names are German in both locales, as in the Berlin map data.
+function DistrictArt({ name }: { name: string }) {
+  const slug = name.toLowerCase().replaceAll('ö', 'oe').replaceAll('ü', 'ue')
+    .replaceAll('ä', 'ae').replaceAll('ß', 'ss').replaceAll(' ', '-');
+  return (
+    <svg className={styles.districtArt} aria-hidden="true">
+      <use href={`/district-icons.svg#${slug}`} width="100%" height="100%" />
+    </svg>
+  );
+}
+
+function PriceArt({ id }: { id: string }) {
+  // Skipping an absent price tier must not change the symbols of the others.
+  const count = PRICE_BUCKETS.findIndex(bucket => bucket.id === id) + 1;
+  return <span className={styles.priceArt} aria-hidden="true">{'€'.repeat(count)}</span>;
 }

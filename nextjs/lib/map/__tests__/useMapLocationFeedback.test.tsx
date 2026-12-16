@@ -13,7 +13,7 @@ vi.mock('../useExplorationSettled', () => ({ useExplorationSettled: () => true }
 vi.mock('../useLocationWelcome', () => ({ useLocationWelcome: mocks.welcome }));
 vi.mock('../locationHelp', () => ({ locationBlockedOptions: (_locale: string, onDismiss: () => void) => ({ onDismiss }) }));
 function options() {
-  return { locale: 'de', isActive: true, sheetView: 'list' as 'list' | 'detail',
+  return { locale: 'de', isActive: true, searchOpen: false, sheetView: 'list' as 'list' | 'detail',
     location: null, locationError: null as UserLocationError | null, locateLoading: false,
     mapDataLoading: false, mapDataError: null, onLocateMe: vi.fn() };
 }
@@ -21,6 +21,16 @@ beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); mocks.notify.mockRetu
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('useMapLocationFeedback', () => {
+  it('waits for the restored search to close before inviting the visitor', () => {
+    const args = options();
+    const { rerender } = renderHook(props => useMapLocationFeedback(props), {
+      initialProps: { ...args, searchOpen: true },
+    });
+    expect(mocks.welcome.mock.lastCall?.[0]).toBe(false);
+    rerender(args);
+    expect(mocks.welcome.mock.lastCall?.[0]).toBe(true);
+  });
+
   it('does not flash a locating notice for a quick fix', () => {
     const args = options();
     const { rerender } = renderHook(props => useMapLocationFeedback(props), { initialProps: { ...args, locateLoading: true } });

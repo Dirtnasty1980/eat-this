@@ -1,6 +1,8 @@
 'use client';
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { Layer, Source } from 'react-map-gl/maplibre';
+import type { DistrictArea } from '@/lib/map/districtArea';
 import type { MapRef, ViewStateChangeEvent } from 'react-map-gl/maplibre';
 import type { MapRestaurant } from '@/lib/types';
 import type { UserLocation } from '@/lib/map';
@@ -62,6 +64,7 @@ const pinZoomScale = (zoom: number) => {
    ~800 KB maplibre-gl bundle + its CSS then load only after /map mounts on
    the client, instead of blocking hydration of the SSR'd list/sheet. */
 interface MapCanvasLayerProps {
+  district?: DistrictArea | null;
   mapRef: RefObject<MapRef | null>;
   onReady?: () => void;
   onUnavailable?: (error: Error) => void;
@@ -81,6 +84,7 @@ interface MapCanvasLayerProps {
 }
 
 export default function MapCanvasLayer({
+  district,
   mapRef,
   onReady,
   onUnavailable,
@@ -221,6 +225,13 @@ export default function MapCanvasLayer({
           Detailansicht: sie sind auch beim Stöbern die Antwort auf „wo ist
           das?", und ein Netz, das erst beim Auswählen erscheint, müsste bei
           jedem Auswählen neu gelesen werden. */}
+      {district && (
+        <Source id="selected-district" type="geojson" data={district.geometry}>
+          <Layer id="district-tint" type="fill" paint={{ 'fill-color': '#d9382a', 'fill-opacity': .07 }} />
+          <Layer id="district-border" type="line" layout={{ 'line-join': 'round' }}
+            paint={{ 'line-color': '#d9382a', 'line-opacity': .82, 'line-width': 2 }} />
+        </Source>
+      )}
       <TransitLayer />
       {painted &&
         pins.slice(0, pinLimit).map((restaurant, i) => (

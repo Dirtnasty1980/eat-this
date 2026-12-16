@@ -20,9 +20,9 @@ function Issue({ article, locale, featured = false }: {
   const number = article.issue ? `${de ? 'Ausgabe' : 'Issue'} ${article.issue}` : kicker;
   const summary = de ? article.summaryDe : article.summary;
   return (
-    <MagazineLink href={`/news/${article.slug}`} className={featured ? styles.feature : styles.issue}>
+    <MagazineLink href={`/news/${article.slug}`} className={featured ? styles.feature : styles.issue} scrollPeek={featured}>
       <span className={styles.cover} aria-hidden="true">
-        <MagazineCover pageCurl title={title} image={article.imageUrl} issue={article.issue}
+        <MagazineCover title={title} image={article.imageUrl} issue={article.issue}
           date={article.date} locale={locale} cover={article.cover}
           sizes={featured ? '(max-width: 480px) 74vw, 360px' : '96px'}
           widths={featured ? [320, 480, 720] : [160, 240]} />

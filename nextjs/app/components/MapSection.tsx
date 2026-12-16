@@ -39,6 +39,7 @@ import {
   type ListCenter,
 } from '@/lib/map/listCenter';
 import { isPhoneViewport, isSheetViewport } from '@/lib/map/viewport';
+import { useDistrictArea } from '@/lib/map/useDistrictArea';
 import { useMapCamera } from '@/lib/map/useMapCamera';
 import { useMapStarterPrompt } from '@/lib/map/useMapStarterPrompt';
 import { useDetailSelection, type DetailOpeners } from '@/lib/map/useDetailSelection';
@@ -192,6 +193,8 @@ export default function MapSection({
     setSelectedRestaurant,
     selectedMustEat,
     setSelectedMustEat,
+    closeCard,
+    viewCardRestaurant,
     mustEatPagerAdjacent,
     mustEatPagerPosition,
     mustEatCollection,
@@ -325,7 +328,7 @@ export default function MapSection({
   const rememberListOrigin = useCallback(
     (origin: DetailOrigin, rowId: string | null) => {
       panelHiddenBeforeDetailRef.current = desktopPanelHidden;
-      rememberCamera(origin === 'map');
+      rememberCamera(origin !== 'list');
       rememberListReturn(origin, rowId);
     },
     [desktopPanelHidden, rememberCamera, rememberListReturn]
@@ -338,10 +341,11 @@ export default function MapSection({
         return false;
       }
       userInteractedRef.current = true;
-      /* A marker tap points at the map: from here on the list follows it. */
-      if (origin === 'map') listFollowsMapRef.current = true;
-      if (sheetView === 'list') {
+      if (sheetView === 'list' || origin === 'search') {
+        if (origin === 'map') listFollowsMapRef.current = true;
         rememberListOrigin(origin, origin === 'list' ? r._id : null);
+      }
+      if (sheetView === 'list') {
         const sheet = sheetElRef.current;
         detailOpenTopRef.current =
           sheet && isPhoneViewport()
@@ -460,22 +464,25 @@ export default function MapSection({
     [userInteractedRef, setDesktopPanelHidden, selectedRestaurant, unlockedIds, sheetView, rememberListOrigin, setSelectedRestaurant, setSelectedMustEat, setSheetView, setSnap, flyToSpot, detailFlyPadding]
   );
 
+  // Aim the camera and the list at the same departure spot, including after
+  // switching restaurants or opening a Must Eat within the detail.
+  const restoreListSpot = useCallback((fallback: MapMustEat['restaurant'] | null) => {
+    const id = returnToRow(fallback?._id ?? null);
+    return id && id !== fallback?._id ? restaurants.find(r => r._id === id) ?? fallback : fallback;
+  }, [restaurants, returnToRow]);
+
   const handleRestaurantClose = useCallback(() => {
-    const r = selectedRestaurant;
+    const r = restoreListSpot(selectedRestaurant);
     setSelectedRestaurant(null);
-    /* Back to the row only when the detail was opened from one; a marker tap
-       hands the map back instead. */
-    returnToRow(r?._id ?? null);
     setSheetView('list');
-    if (getDetailOrigin() === 'map') {
-      /* Opened from a marker: hand the map back as it was (resting peek, panel
-         fold, camera). Without a saved camera the spot is the centre. */
+    if (getDetailOrigin() !== 'list') {
+      // Pins and suggestions return to the camera from before the first pick.
       const isPhone = isPhoneViewport();
       const nextSnap: typeof snap = isPhone ? 'mid' : 'peek';
       if (nextSnap !== snap) setSnap(nextSnap);
       if (!isPhone) reapplySnap(nextSnap);
       setDesktopPanelHidden(panelHiddenBeforeDetailRef.current);
-      handBackCamera(r, nextSnap, isPhone);
+      handBackCamera(selectedRestaurant, nextSnap, isPhone);
       return;
     }
     // A detail pushed down to peek returns the list at 'mid' so it is readable.
@@ -490,15 +497,7 @@ export default function MapSection({
         eventData: ROW_RETURN_FLIGHT,
       });
     }
-  }, [selectedRestaurant, setSelectedRestaurant, returnToRow, setSheetView, getDetailOrigin, snap, setSnap, reapplySnap, setDesktopPanelHidden, handBackCamera, flyToSpot, getFlyPadding]);
-
-  const handleViewRestaurantFromMustEat = useCallback(() => {
-    if (!selectedMustEat) return;
-    const restaurant = restaurants.find((r) => r._id === selectedMustEat.restaurant._id);
-    if (!restaurant) return;
-    setSelectedMustEat(null);
-    handleRestaurantClick(restaurant);
-  }, [selectedMustEat, setSelectedMustEat, restaurants, handleRestaurantClick]);
+  }, [selectedRestaurant, setSelectedRestaurant, restoreListSpot, setSheetView, getDetailOrigin, snap, setSnap, reapplySnap, setDesktopPanelHidden, handBackCamera, flyToSpot, getFlyPadding]);
 
   const handleMustEatClose = useCallback(() => {
     const m = selectedMustEat;
@@ -507,20 +506,20 @@ export default function MapSection({
       flyToSpot(selectedRestaurant, { duration: 400, padding: getFlyPadding() });
       return;
     }
-    // Back on the list at the row of the dish's restaurant, unless the chain
-    // began at a marker.
-    returnToRow(m?.restaurant._id ?? null);
+    const r = restoreListSpot(m?.restaurant ?? null);
     setSheetView('list');
     const nextSnap: typeof snap = isPhoneViewport() ? 'mid' : snap === 'peek' ? 'mid' : snap;
     if (nextSnap !== snap) setSnap(nextSnap);
-    if (m) {
-      flyToSpot(m.restaurant, {
+    if (getDetailOrigin() === 'search') {
+      handBackCamera(null, nextSnap, isPhoneViewport());
+    } else if (r) {
+      flyToSpot(r, {
         duration: 350,
         padding: getFlyPadding(nextSnap),
         eventData: getDetailOrigin() === 'map' ? undefined : ROW_RETURN_FLIGHT,
       });
     }
-  }, [selectedMustEat, setSelectedMustEat, selectedRestaurant, returnToRow, setSheetView, snap, setSnap, flyToSpot, getFlyPadding, getDetailOrigin]);
+  }, [selectedMustEat, setSelectedMustEat, selectedRestaurant, restoreListSpot, setSheetView, snap, setSnap, flyToSpot, getFlyPadding, getDetailOrigin, handBackCamera]);
 
   useEffect(() => {
     dismissDetailRef.current = () => {
@@ -543,6 +542,8 @@ export default function MapSection({
       userInteractedRef.current = true;
       stopFollowing();
     }
+    // A pan between pins must not reorder the list we are returning to.
+    if (sheetViewRef.current === 'detail' && getDetailOrigin() !== 'map') return;
     const follows = listFollowsMove({
       userGesture,
       following: listFollowsMapRef.current,
@@ -553,7 +554,7 @@ export default function MapSection({
     listFollowsMapRef.current = true;
     const next = { lat: e.viewState.latitude, lng: e.viewState.longitude };
     setListCenter((prev) => (sameCenter(prev, next) ? prev : next));
-  }, [stopFollowing, userInteractedRef]);
+  }, [stopFollowing, userInteractedRef, getDetailOrigin]);
 
   const handleMapClick = useCallback(() => {
     const isMobile = isSheetViewport();
@@ -601,8 +602,6 @@ export default function MapSection({
     revealPanelForSearch();
   }, [revealPanelForSearch]);
 
-  /* Bezirk does not fly the camera itself: the filter-refit effect fits the
-     actual matches one commit later and would cancel any flight in the air. */
   /* A picked filter brings the list up to 'mid', so the result set is in view. */
   const revealListForFilter = useCallback(() => {
     if (sheetView !== 'list') return;
@@ -623,9 +622,14 @@ export default function MapSection({
     (name: string | null) => {
       userInteractedRef.current = true;
       setBezirk(name);
-      revealListForFilter();
+      // A district needs visible map space even when chosen deep in the list.
+      if (name && isPhoneViewport()) {
+        dropLowered();
+        scrollListToAnchor('mid', 'instant');
+      } else if (name && isSheetViewport()) setSnap('mid');
+      else revealListForFilter();
     },
-    [userInteractedRef, setBezirk, revealListForFilter]
+    [userInteractedRef, setBezirk, revealListForFilter, scrollListToAnchor, setSnap]
   );
   const handleCategoryChange = useCallback(
     (c: MapCategory) => {
@@ -660,7 +664,9 @@ export default function MapSection({
     return true;
   }, [selectedMustEat, setSelectedMustEat, reveal]);
 
+  const district = useDistrictArea(bezirk);
   const { fitCameraToSpots, getInitialCamera } = useMapCameraRefit({
+    district,
     run: detailMap.run,
     navigationRef: detailMap.navigationRef,
     savedOnly,
@@ -750,6 +756,7 @@ export default function MapSection({
       category={category}
       setCategory={handleCategoryChange}
       search={search}
+      district={district}
       bezirk={bezirk}
       bezirkNames={bezirkNames}
       price={price}
@@ -770,13 +777,13 @@ export default function MapSection({
       onLocateMe={handleLocateMe}
       locateLoading={locating}
       onRestaurantClose={handleRestaurantClose}
-      onMustEatClose={handleMustEatClose}
+      onMustEatClose={closeCard}
       mustEatPagerPrev={mustEatPagerAdjacent.prev}
       mustEatPagerNext={mustEatPagerAdjacent.next}
       mustEatPagerPosition={mustEatPagerPosition}
       mustEatCollection={mustEatCollection}
       onPageMustEat={handlePageMustEat}
-      onViewRestaurantFromMustEat={handleViewRestaurantFromMustEat}
+      onViewRestaurantFromMustEat={viewCardRestaurant}
       onUnlock={handleUnlock}
       onSearchChange={handleSearchChange}
       suggestSpots={suggest}

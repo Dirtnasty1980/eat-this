@@ -5,7 +5,11 @@ import { createPortal } from 'react-dom';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import { useTranslation } from '@/lib/i18n';
 import { useLoginModal } from '@/lib/auth';
+import { prefersReducedMotion } from '@/lib/guestCardShake';
+import { Link } from '@/i18n/navigation';
 import { resolveUnlockedMustEatIds } from '@/lib/map';
+import MapPhoneArtwork from './MapPhoneArtwork';
+import Image from './SiteImage';
 import { pickOnboardingDemoCard } from '@/lib/home/mustEatsGallery';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import styles from './MustEatsOnboarding.module.css';
@@ -15,47 +19,51 @@ import CardTapCue, { CARD_TAP_CUE_MS } from './CardTapCue';
 import { categoryArt } from '@/lib/categoryArt';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
 
+// Die Map-Aufnahmen zeigen das Sabich bei Kitten Deli. Wenn diese Karte
+// nicht mehr öffentlich ist, bleibt die Demo bei der Kiezansicht.
+const MAP_CARD = 'mustead-main-14';
 const CARD_BACK = '/pics/card-back.webp?v=20261028';
-// Slide 3 replaces the demo card with the pack art — the thing that brings new
-// spots. Which pack depends on whether the visitor has an account: the free
-// Starter Pack for guests, the paid Booster Packs once they're in.
 const BOOSTER_ART = categoryArt('pizza')!;
-const STARTER_ART = '/pics/home/starter-pack-front.webp?v=20261030';
-
-// Dwell on the card back in slide 2 before it auto-flips open — the live
-// demo of the on-site reveal. Keep shorter than the user's reading time.
-const STEP2_FLIP_DELAY_MS = 800;
-
-// Three casual slides: what a Must Eat is, how revealing works, then where new
-// spots come from (Booster Packs). Each slide is kicker + display headline +
-// short body (section-head style).
 const SLIDES = [
   { kicker: 'mustEats.onb1Kicker', title: 'mustEats.onb1Title', body: 'mustEats.onb1Body' },
   { kicker: 'mustEats.onb2Kicker', title: 'mustEats.onb2Title', body: 'mustEats.onb2Body' },
   { kicker: 'mustEats.onb3Kicker', title: 'mustEats.onb3Title', body: 'mustEats.onb3Body' },
 ] as const;
 
+// Die drei Kapitel teilen sich eine Zeitleiste. Beim Anhalten bleibt auch
+// die Zeit bis zur nächsten Geste erhalten.
+const SCENES = [
+  { step: 0, ms: 7500 },
+  { step: 1, ms: 5500 },
+  { step: 1, ms: CARD_TAP_CUE_MS },
+  { step: 1, ms: 6000 },
+  { step: 2, ms: 0 },
+] as const;
+const END = SCENES.length - 1;
+
+function PlaybackIcon({ playing = false }: { playing?: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+      <path
+        fillRule="evenodd"
+        d={
+          playing
+            ? 'M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24M8 7v10h3V7zm5 0v10h3V7z'
+            : 'M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24M9 6.5v11l9-5.5z'
+        }
+      />
+    </svg>
+  );
+}
+
 interface Props {
   initialMapData: InitialMustEatsData;
-  /** `ink`: der Auslöser steht auf einer Ink-Tafel (Kopf der Must-Eats-Seite)
-   *  und wird zur hellen Fläche — Ink auf Ink verschwände. `sheet`: dieselbe
-   *  Fläche in Chip-Größe, für das Must-Eat-Detail der Karte, wo er im
-   *  knappen Text-Slot unter der verdeckten Karte steht. Default: Ink-Knopf
-   *  auf Weiß. */
   tone?: 'paper' | 'ink' | 'sheet' | 'plain';
-  /** Die verdeckte Karte, von der aus ein Gast die Erklärung sieht (Must-Eat-
-   *  Detail der Karte). „Anmelden" auf der letzten Folie nimmt sie dann als
-   *  Absicht mit ins Starter Pack — wie der Tipp auf die Karte selbst. */
+  /** Preserve the chosen map card when opening sign-in from its detail. */
   starterMustEatId?: string;
-  /** Eigene Beschriftung des Auslösers; sonst „Wie funktioniert's?“. Die
-   *  Must-Eats-Seite sagt „So funktioniert’s“ (Betreiber, 28.10.2026). */
   triggerLabel?: string;
 }
 
-// The Must Eats explainer: 3 steps around a demo card that flips like the
-// on-site reveal. It opens only from the "how does it work?" trigger this
-// component renders inline on its host page. SSR renders
-// only the trigger, so there is no portal on the server.
 export default function MustEatsOnboarding({
   initialMapData,
   tone = 'paper',
@@ -65,103 +73,99 @@ export default function MustEatsOnboarding({
   const { lang, t } = useTranslation();
   const { open: openLogin } = useLoginModal();
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(0);
+  const [scene, setScene] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [still, setStill] = useState(false);
+  const [manualBack, setManualBack] = useState<boolean | null>(null);
+  const step = SCENES[scene].step;
+  const last = scene === END;
+  const showBack = manualBack ?? (scene === 1 || scene === 2);
+  const showTapCue = scene === 2 && manualBack === null;
+  const timer = useRef<{ scene: number; left: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   useDialogFocus(open, panelRef, triggerRef);
 
-  // Der Fokus folgt der Überschrift des Schritts, damit Screenreader ihn
-  // ansagen. Auf der letzten Seite stehen zwei Fassungen im DOM, CSS zeigt
-  // eine — fokussiert wird die sichtbare.
-  useEffect(() => {
-    if (!open) return;
-    const heading = [...(copyRef.current?.querySelectorAll('h2') ?? [])].find(
-      (h) => h.getClientRects().length > 0
-    );
-    heading?.focus({ preventScroll: true });
-  }, [open, step]);
+  function jump(next: number, play = false) {
+    timer.current = null;
+    setScene(next);
+    setStill(!play);
+    setManualBack(null);
+    setPlaying(play);
+  }
 
-  // Same anon face-up set the gallery shows — the demo card is one the
-  // visitor can actually see face-up in the grid below.
-  const demo = useMemo(
-    () =>
-      pickOnboardingDemoCard(
-        initialMapData.mustEats,
-        resolveUnlockedMustEatIds({
-          uid: null,
-          storedUnlockedIds: new Set<string>(),
-          revealedMustEatIds: new Set<string>(initialMapData.revealedMustEatIds),
-        })
-      ),
-    [initialMapData]
-  );
+  function reopen() {
+    jump(0, !prefersReducedMotion());
+    setOpen(true);
+  }
+
+  useEffect(() => {
+    if (!open || !playing || last) return;
+    const began = performance.now();
+    const duration = timer.current?.scene === scene ? timer.current.left : SCENES[scene].ms;
+    const current = { scene, left: duration };
+    timer.current = current;
+    const id = window.setTimeout(() => {
+      timer.current = null;
+      setScene(scene + 1);
+      if (scene + 1 === END) setPlaying(false);
+    }, duration);
+    const pause = () => {
+      if (document.hidden) setPlaying(false);
+    };
+    document.addEventListener('visibilitychange', pause);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener('visibilitychange', pause);
+      current.left = Math.max(0, duration - (performance.now() - began));
+    };
+  }, [open, playing, scene, last]);
 
   const close = useCallback(() => {
     setOpen(false);
-    setStep(0);
+    setPlaying(false);
   }, []);
 
-  const reopen = () => {
-    setStep(0);
-    setOpen(true);
-  };
-
-  // Slide 2 choreography: card turns face-down on entry, then auto-flips
-  // open after a short dwell — demonstrating the on-site reveal.
-  const [showBack, setShowBack] = useState(false);
-  const [showTapCue, setShowTapCue] = useState(false);
-  const flipTimer = useRef<number | null>(null);
-
-  const clearFlipTimer = () => {
-    if (flipTimer.current === null) return;
-    window.clearTimeout(flipTimer.current);
-    flipTimer.current = null;
-  };
-
-  useEffect(() => {
-    setShowTapCue(false);
-    if (!open || step !== 1) {
-      setShowBack(false);
-      return;
-    }
-    setShowBack(true);
-    flipTimer.current = window.setTimeout(() => {
-      setShowTapCue(true);
-      flipTimer.current = window.setTimeout(() => {
-        flipTimer.current = null;
-        setShowTapCue(false);
-        setShowBack(false);
-      }, CARD_TAP_CUE_MS);
-    }, STEP2_FLIP_DELAY_MS);
-    return clearFlipTimer;
-  }, [open, step]);
-
-  // Tapping the card is the mechanic itself, so on slide 2 the demo card is
-  // the control rather than a picture of one — watching an animation teaches
-  // less than doing the thing once. A tap also cancels the pending auto-flip,
-  // which would otherwise fight the visitor for the card's state.
-  const handleFlipTap = () => {
-    clearFlipTimer();
-    setShowTapCue(false);
-    setShowBack((back) => !back);
-  };
-
-  // Slide 3 art should already be decoded by the time the visitor taps next.
-  // Both variants: which one shows is decided by CSS from the pre-paint auth
-  // flag, so this effect cannot know which to skip.
   useEffect(() => {
     if (!open) return;
-    for (const src of [BOOSTER_ART, STARTER_ART]) {
-      const preload = new window.Image();
-      preload.setAttribute('fetchpriority', 'high');
-      preload.decoding = 'async';
-      preload.src = src;
-      void preload.decode?.().catch(() => {});
-    }
-  }, [open]);
+    const heading = [...(copyRef.current?.querySelectorAll('h2') ?? [])].find(
+      (h) => h.getClientRects().length
+    );
+    if (step === 0 || !panelRef.current?.querySelector('header :focus'))
+      heading?.focus({ preventScroll: true });
+  }, [open, step]);
 
-  // Body scroll lock while open (same pattern as MustEatImageLightbox).
+  const { demo, sides } = useMemo(() => {
+    const ids = resolveUnlockedMustEatIds({
+      uid: null,
+      storedUnlockedIds: new Set<string>(),
+      revealedMustEatIds: new Set(initialMapData.revealedMustEatIds),
+    });
+    const cards = initialMapData.mustEats.filter((card) => ids.has(card._id) && card.image);
+    const demo = cards.find((card) => card._id === MAP_CARD) ?? pickOnboardingDemoCard(cards, ids);
+    return { demo, sides: cards.filter((card) => card !== demo).slice(0, 2) };
+  }, [initialMapData]);
+
+  // CSS animation-play-state does not pause transitions. Keep manual
+  // flips interactive even when the walkthrough itself is paused.
+  useEffect(() => {
+    if (step !== 1 || manualBack !== null) return;
+    for (const motion of cardRef.current?.getAnimations?.() ?? []) {
+      if (!('transitionProperty' in motion) || motion.transitionProperty !== '--et-card-turn') continue;
+      if (playing) motion.play();
+      else motion.pause();
+    }
+  }, [step, playing, manualBack]);
+
+  function handleFlipTap() {
+    setPlaying(false);
+    setManualBack(!showBack);
+    setStill(true);
+  }
+
+  // Die Startseite und die Map verwenden denselben Dialog.
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -180,8 +184,6 @@ export default function MustEatsOnboarding({
     return () => document.removeEventListener('keydown', onKey);
   }, [open, close]);
 
-  const last = step === SLIDES.length - 1;
-  const packsHref = lang === 'en' ? '/en/packs' : '/packs';
   const de = lang === 'de';
 
   const flipper = (
@@ -208,7 +210,7 @@ export default function MustEatsOnboarding({
 
   const copy = (kicker: string, title: string, body: string) => (
     <>
-      <p className={`et-label ${tour.kicker}`}>{t(kicker)}</p>
+      <p className={tour.kicker}>{t(kicker)}</p>
       <h2 tabIndex={-1} className={tour.headline}>
         {t(title)}
       </h2>
@@ -234,6 +236,7 @@ export default function MustEatsOnboarding({
         }
         onClick={reopen}
       >
+        {tone === 'plain' && <PlaybackIcon />}
         {triggerLabel ?? t('mustEats.howItWorks')}
       </button>
 
@@ -243,119 +246,168 @@ export default function MustEatsOnboarding({
             <div
               ref={panelRef}
               tabIndex={-1}
-              className={`homeV2 ${tour.panel}`}
+              className={tour.panel}
               data-must-eats-onboarding=""
-              data-red-sheet=""
+              data-step={step}
               role="dialog"
               aria-modal="true"
-              aria-label={t('mustEats.howItWorks')}
+              aria-label={triggerLabel ?? t('mustEats.howItWorks')}
             >
               <header className={tour.header}>
-                <span>{t('mustEats.howItWorks')}</span>
-                <button type="button" className={`et-btn et-btn-text et-btn-sm ${tour.quiet}`} onClick={close}>
-                  {last ? t('mustEats.onbClose') : de ? 'Überspringen' : 'Skip'}
+                <button
+                  type="button"
+                  className="et-btn et-btn-sm et-btn-text"
+                  onClick={() => {
+                    if (last) jump(0, true);
+                    else {
+                      setManualBack(null);
+                      setStill(false);
+                      setPlaying(!playing);
+                    }
+                  }}
+                >
+                  <PlaybackIcon playing={playing} />
+                  {last ? (de ? 'Nochmal' : 'Replay') : playing ? 'Pause' : de ? 'Abspielen' : 'Play'}
                 </button>
-              </header>
-
-              <div className={tour.content}>
-                <div className={tour.art}>
-                  {/* Prepare WebGL while the earlier slides are visible. */}
-                      <div
-                        data-testid="onb-starter-pack"
-                        data-guest-only=""
-                        className={tour.packPreview}
-                        style={last ? undefined : { opacity: 0, pointerEvents: 'none' }}
-                        aria-hidden={!last}
-                        role="img"
-                        aria-label="Eat This Starter Pack"
-                      >
-                        <StarterPack3D fit />
-                      </div>
-                  {last ? (
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        data-testid="onb-pack"
-                        data-auth-only=""
-                        className={tour.artImg}
-                        src={BOOSTER_ART}
-                        alt="Booster Pack"
-                        loading="eager"
-                        decoding="sync"
-                        fetchPriority="high"
-                      />
-
-                    </>
-                  ) : (
-                    <div className={`${tour.cardBox} ${styles.deck}`} data-deck={step === 0 ? '' : undefined}>
-                      {step === 1 ? (
-                        <button
-                          type="button"
-                          className={tour.flipTap}
-                          data-tapping={showTapCue ? '' : undefined}
-                          onClick={handleFlipTap}
-                          aria-label={t('mustEats.onbFlipAria')}
-                        >
-                          {flipper}
-                          {showTapCue && <CardTapCue />}
-                        </button>
-                      ) : (
-                        flipper
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className={tour.copy} ref={copyRef}>
-                  {last ? (
-                    <>
-                      {/* Welche Fassung steht, entscheidet das Auth-Flag vor dem
-                          ersten Paint (globals.css) — kein Flackern. */}
-                      <div data-auth-only="">
-                        {copy('mustEats.onb3Kicker', 'mustEats.onb3Title', 'mustEats.onb3Body')}
-                      </div>
-                      <div data-guest-only="">
-                        {copy(
-                          'mustEats.onbStarterKicker',
-                          'mustEats.onbStarterTitle',
-                          'mustEats.onbStarterBody'
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    copy(SLIDES[step].kicker, SLIDES[step].title, SLIDES[step].body)
-                  )}
-                </div>
-              </div>
-
-              <footer className={tour.footer}>
-                <div
+                <span
                   className={tour.progress}
                   role="group"
                   aria-label={de ? `Schritt ${step + 1} von 3` : `Step ${step + 1} of 3`}
                 >
-                  <div className={tour.segments} aria-hidden="true">
-                    {SLIDES.map((s, i) => (
-                      <span key={s.title} className={i === step ? tour.active : undefined} />
+                  {SLIDES.map((s, i) => (
+                    <span key={s.title} className={step === i ? tour.active : undefined} />
+                  ))}
+                </span>
+                <button type="button" className="et-btn et-btn-text et-btn-sm" onClick={close}>
+                  {last ? t('mustEats.onbClose') : de ? 'Überspringen' : 'Skip'}
+                </button>
+              </header>
+
+              <div
+                key={step}
+                className={tour.art}
+                data-still={still || undefined}
+                data-paused={!playing || undefined}
+              >
+                {last ? (
+                  <>
+                    <div
+                      data-testid="onb-starter-pack"
+                      data-guest-only=""
+                      className={tour.packPreview}
+                      role="img"
+                      aria-label="Eat This Starter Pack"
+                    >
+                      <StarterPack3D fit />
+                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      data-testid="onb-pack"
+                      data-auth-only=""
+                      className={tour.artImg}
+                      src={BOOSTER_ART}
+                      alt="Booster Pack"
+                    />
+                  </>
+                ) : step === 0 ? (
+                  <div className={tour.cardBox}>
+                    {sides.map((card) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={card._id}
+                        className={styles.side}
+                        alt=""
+                        sizes="180px"
+                        srcSet={mustEatCardSrcSet(card.image)}
+                        src={mustEatCardSrc(card.image, 360)}
+                      />
                     ))}
+                    {flipper}
                   </div>
-                </div>
-                {/* Der Hauptknopf steht auf jeder Seite an derselben Stelle.
-                    Am Ende nimmt die zweite Aktion den Platz von Zurück ein. */}
+                ) : (
+                  <>
+                    <div className={styles.phone} aria-hidden="true">
+                      <MapPhoneArtwork alt="" fit>
+                        <div className={styles.screens}>
+                          <Image
+                            src={`/pics/must-eats/kitten-deli-kiez-${lang}.webp`}
+                            unoptimized
+                            loading="eager"
+                            alt=""
+                            width={440}
+                            height={894}
+                          />
+                          {demo?._id === MAP_CARD && (
+                            <>
+                              <Image
+                                className={styles.spot}
+                                src={`/pics/must-eats/kitten-deli-detail-${lang}.webp`}
+                                unoptimized
+                                loading="eager"
+                                alt=""
+                                width={440}
+                                height={894}
+                              />
+                              {scene === 1 && (
+                                <div className={styles.pinTap}>
+                                  <CardTapCue />
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </MapPhoneArtwork>
+                    </div>
+                    <div ref={cardRef} className={`${tour.cardBox} ${styles.example}`}>
+                      <button
+                        type="button"
+                        className={tour.flipTap}
+                        data-tapping={showTapCue ? '' : undefined}
+                        onClick={handleFlipTap}
+                        aria-label={t('mustEats.onbFlipAria')}
+                      >
+                        {flipper}
+                        {showTapCue && <CardTapCue />}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className={tour.copy} ref={copyRef} aria-live="polite">
+                {last ? (
+                  <>
+                    <div data-auth-only="">
+                      {copy(SLIDES[step].kicker, SLIDES[step].title, SLIDES[step].body)}
+                    </div>
+                    <div data-guest-only="">
+                      {copy(
+                        'mustEats.onbStarterKicker',
+                        'mustEats.onbStarterTitle',
+                        'mustEats.onbStarterBody'
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  copy(SLIDES[step].kicker, SLIDES[step].title, SLIDES[step].body)
+                )}
+              </div>
+
+              <footer className={tour.footer}>
                 {!last ? (
                   <div className={tour.actions}>
                     <button
                       type="button"
                       className={`et-btn et-btn-text et-btn-sm ${tour.quiet}`}
                       disabled={step === 0}
-                      onClick={() => setStep((s) => Math.max(s - 1, 0))}
+                      onClick={() => jump(0)}
                     >
                       {de ? 'Zurück' : 'Back'}
                     </button>
                     <button
                       type="button"
                       className={`et-btn ${tour.action}`}
-                      onClick={() => setStep((s) => Math.min(s + 1, SLIDES.length - 1))}
+                      onClick={() => jump(step === 0 ? 1 : END, step === 0 && playing)}
                     >
                       {t('mustEats.onbNext')}
                     </button>
@@ -363,21 +415,24 @@ export default function MustEatsOnboarding({
                 ) : (
                   <>
                     <div className={tour.actions} data-testid="onb-actions-auth" data-auth-only="">
-                      <a className={`et-btn et-btn-text et-btn-sm ${tour.quiet}`} href={packsHref} onClick={close}>
+                      <Link
+                        prefetch={false}
+                        className={`et-btn et-btn-text et-btn-sm ${tour.quiet}`}
+                        href="/packs"
+                        onClick={close}
+                      >
                         {t('mustEats.onbPacksCta')}
-                      </a>
+                      </Link>
                       <button type="button" className={`et-btn ${tour.action}`} onClick={close}>
                         {t('mustEats.onbStart')}
                       </button>
                     </div>
-                    {/* Für einen Gast zählt das Gratis-Pack mehr als das
-                        Schließen — es nimmt den Hauptplatz. */}
-                    <div
-                      className={tour.actions}
-                      data-testid="onb-actions-guest"
-                      data-guest-only=""
-                    >
-                      <button type="button" className={`et-btn et-btn-text et-btn-sm ${tour.quiet}`} onClick={close}>
+                    <div className={tour.actions} data-testid="onb-actions-guest" data-guest-only="">
+                      <button
+                        type="button"
+                        className={`et-btn et-btn-text et-btn-sm ${tour.quiet}`}
+                        onClick={close}
+                      >
                         {t('mustEats.onbStart')}
                       </button>
                       {/* Öffnet das Anmelde-Fenster direkt (Starter-Modus), statt

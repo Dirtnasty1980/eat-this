@@ -66,31 +66,115 @@ export function coverAngle(progress: number, across: number): number {
   return 180 * progress + curl * across ** 1.35;
 }
 
+function div(className: string) {
+  const el = document.createElement('div');
+  el.className = className;
+  return el;
+}
+
+/** The preview and full turn share both the artwork and the bending surface. */
+export function makeSheet(book: HTMLElement, cover: HTMLElement, width: number, start = 0) {
+  const peek = book.hasAttribute('data-sheet');
+  const count = peek || start ? 12 : STRIPS;
+  // Die Innenseite des Umschlags: oben dieselbe Heftzeile wie vorn, unten
+  // klein das Logo — wie das Impressum eines Hefts.
+  const folioText = cover.querySelector('[data-cover-folio]')?.textContent ?? '';
+  const inside = () => {
+    const el = div(classes.inside);
+    if (folioText) {
+      const folio = document.createElement('span');
+      folio.className = classes.backFolio;
+      folio.textContent = folioText;
+      el.append(folio);
+    }
+    const mark = document.createElement('img');
+    mark.className = classes.backMark;
+    mark.src = BRAND_WORDMARK.src;
+    mark.alt = '';
+    el.append(mark);
+    return el;
+  };
+  // The frame also holds the live preview. Clone only the flat artwork.
+  const artwork = cover.querySelector('[data-cover-look]') ?? cover;
+  const skin = () => {
+    const el = div(classes.skin);
+    const clone = artwork.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('data-magazine-cover');
+    clone.removeAttribute('data-cover-issue');
+    clone.querySelectorAll('img').forEach((img) => {
+      img.loading = 'eager';
+    });
+    el.append(clone);
+    return el;
+  };
+
+  const stripW = width / count;
+  // The grazing angle of the open cover can project several paper pixels
+  // onto one screen pixel. Let the next strip cover that edge.
+  const overlap = peek ? 5 : 2;
+  const strips: HTMLElement[] = [];
+  for (let i = 0; i < count; i++) {
+    const strip = div(classes.strip);
+    strip.style.left = `${i * stripW}px`;
+    strip.style.width = `${stripW + (i < count - 1 ? overlap : 0)}px`;
+    const front = div(classes.front);
+    const outside = skin();
+    outside.style.width = `${width}px`;
+    outside.style.left = `${-i * stripW}px`;
+    front.append(outside);
+    strip.append(front);
+    // Hover stops just before the free edge turns over. Only the full
+    // opening needs an inside face (and its backface compositing).
+    if (!peek) {
+      const back = div(classes.back);
+      const inner = inside();
+      inner.style.width = `${width}px`;
+      inner.style.left = `${-(width - (i + 1) * stripW)}px`;
+      back.append(inner);
+      strip.append(back);
+    }
+    book.append(strip);
+    strips.push(strip);
+  }
+  if (start) {
+    const pose = sheetPose(start, width, count);
+    strips.forEach((strip, i) => { strip.style.transform = pose[i]; });
+  }
+  return { strips, inside };
+}
+
+// Integrate the local tangent so adjoining strips always meet.
+export function sheetPose(progress: number, width: number, count: number) {
+  let x = 0;
+  let z = 0;
+  const step = width / count;
+  // The upper corner rises a little faster than the bottom. Match each
+  // strip's slope to the next hinge so the paper edge stays continuous.
+  const lift = -width * .061 * Math.sin(Math.PI * progress ** .7);
+  const height = (i: number) => lift * (i / count) ** 2;
+  return Array.from({ length: count }, (_, i) => {
+    const angle = coverAngle(progress, i / (count - 1));
+    const y = height(i);
+    const shear = Math.atan((height(i + 1) - y) / step);
+    const transform = `translate3d(${x - i * step}px, ${y}px, ${z}px) rotateY(${-angle}deg) skewY(${shear}rad)`;
+    x += step * Math.cos(angle * Math.PI / 180);
+    z += step * Math.sin(angle * Math.PI / 180);
+    return transform;
+  });
+}
+
 /** Der GSAP-Verlauf wird vorab in Keyframes umgerechnet. So bewegt der
  *  Browser die 3D-Flächen, während der Artikel fertig rendert. Welche Seite
  *  eines Streifens man sieht, entscheidet `backface-visibility` in derselben
  *  Ebene wie die Drehung. Ein Tausch per Skript hinkt in Safari der Drehung
  *  nach, und das Titelbild blitzt auf der Innenseite auf. */
-function turnCover(strips: HTMLElement[], gutter: HTMLElement, width: number): void {
+function turnCover(strips: HTMLElement[], gutter: HTMLElement, width: number, start = 0): void {
   const ease = gsap.parseEase('power2.inOut');
   const progress = Array.from({ length: TURN_STEPS + 1 }, (_, step) => ease(step / TURN_STEPS));
-  const hinges = progress.map(() => ({ x: 0, z: 0 }));
+  const frames = progress.map(p => sheetPose(start + (1 - start) * p, width, strips.length));
   const timing = { duration: OPEN.duration, fill: 'both' } as const;
-  const stripWidth = 1 / strips.length;
-
   for (const [index, strip] of strips.entries()) {
-    const across = index / (strips.length - 1);
-    const poses = progress.map((p, step) => {
-      const angle = coverAngle(p, across);
-      const radians = (angle * Math.PI) / 180;
-      const hinge = hinges[step];
-      const x = (hinge.x - index * stripWidth) * width;
-      const z = hinge.z * width;
-      hinge.x += stripWidth * Math.cos(radians);
-      hinge.z += stripWidth * Math.sin(radians);
-      return { transform: `translate3d(${x}px, 0, ${z}px) rotateY(${-angle}deg)` };
-    });
-    strip.animate(poses, timing);
+    strip.animate(frames.map(frame => ({ transform: frame[index] })), timing);
   }
 
   gutter.animate(progress.map((p) => ({
@@ -289,11 +373,6 @@ async function run({ link, cover, slug, navigate }: Options) {
   overlay.addEventListener('wheel', block, { passive: false });
   overlay.addEventListener('touchmove', block, { passive: false });
 
-  const div = (className: string) => {
-    const el = document.createElement('div');
-    el.className = className;
-    return el;
-  };
   const table = div(classes.table);
   const book = div(classes.book);
   const paper = div(classes.paper);
@@ -303,42 +382,17 @@ async function run({ link, cover, slug, navigate }: Options) {
   book.append(shadow, gutter);
   overlay.append(table, book);
 
-  // Die Innenseite des Umschlags: oben dieselbe Heftzeile wie vorn, unten
-  // klein das Logo — wie das Impressum eines Hefts.
-  const folioText = cover.querySelector('[data-cover-folio]')?.textContent ?? '';
-  const inside = () => {
-    const el = div(classes.inside);
-    if (folioText) {
-      const folio = document.createElement('span');
-      folio.className = classes.backFolio;
-      folio.textContent = folioText;
-      el.append(folio);
-    }
-    const mark = document.createElement('img');
-    mark.className = classes.backMark;
-    mark.src = BRAND_WORDMARK.src;
-    mark.alt = '';
-    el.append(mark);
-    return el;
-  };
-  const skin = () => {
-    const el = div(classes.skin);
-    const clone = cover.cloneNode(true) as HTMLElement;
-    clone.querySelector('[data-page-curl]')?.remove();
-    clone.querySelectorAll('img').forEach((img) => {
-      img.loading = 'eager';
-    });
-    el.append(clone);
-    return el;
-  };
-
+  // Continue from the exact paper curve, including clicks mid-peek.
+  const preview = link.querySelector<HTMLElement>('[data-issue-preview]');
+  const start = Number(preview?.dataset.turn || 0);
   const from = cover.getBoundingClientRect();
   const style = getComputedStyle(link);
   const tilt = style.transform && style.transform !== 'none' ? style.transform : IDENTITY;
   // Bei Links mit Artikeltext ist nur die Hülle um das Heft gedreht.
   const wrapper = cover.parentElement;
   const rotation = wrapper && wrapper !== link ? getComputedStyle(wrapper).rotate : 'none';
-  const turn = rotation !== 'none' ? rotation : style.rotate !== 'none' ? style.rotate : '0deg';
+  const turn = [getComputedStyle(cover).rotate, rotation, style.rotate]
+    .find(value => value && value !== 'none') ?? '0deg';
 
   // Was auf die Seite gelegt wird (der Artikel) und wie es dort hinkommt.
   const scene: { el: HTMLElement; at: DOMRect; background: string }[] = [];
@@ -362,26 +416,23 @@ async function run({ link, cover, slug, navigate }: Options) {
 
     // Jeder Streifen zeigt seinen Ausschnitt der Titelseite und der
     // Innenseite. Deren Ausschnitte laufen vom Rücken aus nach links.
-    const stripW = g.w / STRIPS;
-    const strips: HTMLElement[] = [];
-    for (let i = 0; i < STRIPS; i++) {
-      const strip = div(classes.strip);
-      strip.style.left = `${i * stripW}px`;
-      strip.style.width = `${stripW + (i < STRIPS - 1 ? 2 : 0)}px`;
-      const front = div(classes.front);
-      const back = div(classes.back);
-      const outside = skin();
-      outside.style.width = `${g.w}px`;
-      outside.style.left = `${-i * stripW}px`;
-      const inner = inside();
-      inner.style.width = `${g.w}px`;
-      inner.style.left = `${-(g.w - (i + 1) * stripW)}px`;
-      front.append(outside);
-      back.append(inner);
-      strip.append(front, back);
-      book.append(strip);
-      strips.push(strip);
+    let previewPage: HTMLElement | undefined;
+    if (preview && start) {
+      previewPage = document.createElement('div');
+      Object.assign(previewPage.style, { position: 'absolute', inset: '0', containerType: 'inline-size' });
+      const column = preview.cloneNode(true) as HTMLElement;
+      Object.assign(column.style, {
+        visibility: 'visible', width: `${cover.offsetWidth}px`, height: `${cover.offsetHeight}px`,
+        transformOrigin: 'top left', transform: `scale(${g.w / cover.offsetWidth})`,
+      });
+      previewPage.append(column);
+      book.insertBefore(previewPage, gutter);
+      book.animate([
+        { perspective: `${g.w * 10.5}px`, perspectiveOrigin: '0% 62%' },
+        { perspective: `${g.w * COVER_PERSPECTIVE}px`, perspectiveOrigin: '50% 50%' },
+      ], LIFT);
     }
+    const { strips, inside } = makeSheet(book, cover, g.w, start);
     // Die flache Innenseite für danach; ihr Logo ist bis dahin dekodiert.
     const openInside = inside();
     openInside.style.left = `${-g.w}px`;
@@ -510,7 +561,8 @@ async function run({ link, cover, slug, navigate }: Options) {
 
     // 2 — aufschlagen. Auf der rechten Seite steht schon der Artikel.
     gutter.style.visibility = 'visible';
-    turnCover(strips, gutter, g.w);
+    previewPage?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+    turnCover(strips, gutter, g.w, start);
     const centre = book.animate(
       [
         { transform: 'translateX(0px) scale(1)' },
@@ -520,6 +572,7 @@ async function run({ link, cover, slug, navigate }: Options) {
     );
     sceneAnimations.push(...moveScene(rects.closed, rects.open, OPEN));
     await done(centre, OPEN);
+    previewPage?.remove();
 
     // Lay down a flat inside cover once the turn ends. The front artwork
     // and its 3D strips leave the scene before Safari scales the spread.
