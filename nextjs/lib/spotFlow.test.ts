@@ -5,6 +5,10 @@ const build = (paragraphs: string[], imageCount: number, hasTip = false, hasMust
   buildSpotFlow({ paragraphs, hasTip, hasMustEats, imageSizes: Array.from({ length: imageCount }, () => ({ width: 900, height: 1200 })) });
 
 describe('spot photo rhythm', () => {
+  it('places the card after the story opening and before the tip', () => {
+    expect(build(['Start', 'Weiter'], 0, true, true).blocks.map(b => b.kind))
+      .toEqual(['text', 'mustEats', 'text', 'tip']);
+  });
   it('keeps sentences and abbreviations intact', () => {
     expect(splitSentences('Spaccanapoli Nr. 12 backt im St. Oberholz. Weiter geht es.'))
       .toEqual(['Spaccanapoli Nr. 12 backt im St. Oberholz.', 'Weiter geht es.']);

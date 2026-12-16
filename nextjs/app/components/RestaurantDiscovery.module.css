@@ -1,94 +1,18 @@
-.categories {
-  --et-ground: var(--et-accent);
-  --et-fg: var(--et-on-accent);
-  background-image: url('/pics/paper/butterbrot.webp');
-  background-size: cover;
-  background-position: center;
-  background-blend-mode: multiply;
-}
-
-.categories h2 {
-  max-width: var(--restaurant-content-width);
-  margin-inline: auto;
-}
-
-.packs {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 40px;
-  margin: clamp(40px, 4vw, 56px) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.packs a {
-  display: block;
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.packs a > span { display: block; }
-
-.packs img {
-  rotate: -6deg;
-  display: block;
-  width: 148px;
-  height: auto;
-}
-
-@media (max-width: 767.98px) {
-  .packs { flex-direction: column; }
-  .packs img { width: min(40vw, 170px); }
-}
-
-.packs li:nth-child(even) img { rotate: 5deg; }
-.packs li:nth-child(3n) img { rotate: -3deg; }
-
 .spots {
   max-width: 480px;
   margin: 32px auto 0;
   padding: 0;
   list-style: none;
   display: grid;
+  grid-auto-rows: 1fr;
   gap: clamp(24px, 4vw, 36px);
 }
+
+.spots > li { display: grid; }
 
 @media (min-width: 900px) {
   .spots:has(li + li) {
     max-width: 1000px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-.packs a:focus-visible {
-  outline: 2px solid var(--et-fg);
-  outline-offset: 4px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .packs [data-in-view] img {
-    animation: packWiggle 1.15s ease-in-out;
-  }
-
-  .packs li:nth-child(even) img { animation-delay: 120ms; }
-  .packs li:nth-child(3n) img { animation-delay: 240ms; }
-
-  .packs a > span {
-    transition: transform 320ms cubic-bezier(.2, .8, .2, 1);
-  }
-
-  .packs a:focus-visible > span { transform: translateY(-2px) scale(1.015); }
-
-  @media (hover: hover) {
-    .packs a:hover > span { transform: translateY(-2px) scale(1.015); }
-  }
-}
-
-@keyframes packWiggle {
-  0%, 100% { transform: none; }
-  36% { transform: translateY(-2px) rotate(2deg); }
-  72% { transform: rotate(-1deg); }
 }

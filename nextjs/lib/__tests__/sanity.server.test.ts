@@ -93,12 +93,13 @@ describe('getRestaurantPageData', () => {
     name: 'Ramen Place',
     slug: 'ramen-place',
     mustEats: [{ _id: 'm1', order: 1 }],
-    siblingsAfter: [{ _id: 'b1', name: 'B1', slug: 'b1', mustEatCount: 2 }],
+    siblingsAfter: [{ _id: 'b1', name: 'B1', slug: 'b1', photo: 'b1.webp', mustEatCount: 2 }],
     siblingsWrap: [
-      { _id: 'b2', name: 'B2', slug: 'b2', mustEatCount: 1 },
-      { _id: 'b3', name: 'B3', slug: 'b3', mustEatCount: 1 },
-      { _id: 'b4', name: 'B4', slug: 'b4', mustEatCount: 1 },
-      { _id: 'b5', name: 'B5', slug: 'b5', mustEatCount: 1 },
+      { _id: 'b2', name: 'B2', slug: 'b2', photo: 'b2.webp', mustEatCount: 1 },
+      { _id: 'b3', name: 'B3', slug: 'b3', photo: 'b3.webp', mustEatCount: 1 },
+      { _id: 'b4', name: 'B4', slug: 'b4', photo: 'b4.webp', mustEatCount: 1 },
+      { _id: 'b5', name: 'B5', slug: 'b5', photo: 'b5.webp', mustEatCount: 1 },
+      { _id: 'b6', name: 'B6', slug: 'b6', photo: 'b6.webp', mustEatCount: 1 },
     ],
   };
 
@@ -127,7 +128,7 @@ describe('getRestaurantPageData', () => {
     expect(query).toContain('"articles"');
     expect(query).toContain('"siblingsAfter"');
     expect(query).toContain('"siblingsWrap"');
-    expect(params).toEqual({ slug: 'ramen-place', siblingLimit: 4, articleLimit: 3 });
+    expect(params).toEqual({ slug: 'ramen-place', siblingLimit: 14, articleLimit: 3 });
     expect(options).toMatchObject({
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,
@@ -183,6 +184,8 @@ describe('getRestaurantPageData', () => {
     for (const key of ['siblingsAfter', 'siblingsWrap']) {
       const beforeLimit = query.split(`"${key}":`)[1].split('[0...$siblingLimit]')[0];
       expect(beforeLimit).toContain(filter);
+      expect(beforeLimit).toContain('defined(image.asset->url)');
+      expect(beforeLimit).toContain('defined(image.credit) && defined(image.creditUrl)');
       expect(beforeLimit).toContain('slug.current != ^.slug.current');
     }
   });
@@ -190,6 +193,53 @@ describe('getRestaurantPageData', () => {
   it('returns null when the slug does not resolve', async () => {
     mockFetch.mockResolvedValue(null as never);
     expect(await getRestaurantPageData('unknown')).toBeNull();
+  });
+
+  it('keeps the first two eligible photos per pack without repeating a spot', async () => {
+    const spots = ['one', 'two', 'three', 'four'].map(slug => ({ slug, photo: slug + '.webp' }));
+    mockFetch.mockResolvedValue({
+      ...row,
+      categoryPicks: [
+        { slug: 'dinner', spots: [{ slug: 'no-photo' }, ...spots] },
+        { slug: 'drinks', spots },
+      ],
+    } as never);
+    const page = await getRestaurantPageData('ramen-place');
+    expect(page?.categoryPicks.map(pick => pick.spots.map(spot => spot.slug)))
+      .toEqual([['one', 'two'], ['three', 'four']]);
+  });
+
+  it('fills district slots after excluding recommendations from every pack', async () => {
+    const spots = ['b1', 'one', 'b2', 'two', 'b3'].map(slug => ({ slug, photo: slug + '.webp' }));
+    mockFetch.mockResolvedValue({
+      ...row,
+      categoryPicks: [
+        { slug: 'dinner', spots },
+        { slug: 'drinks', spots },
+      ],
+    } as never);
+    const page = await getRestaurantPageData(row.slug);
+    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b3', 'b4', 'b5', 'b6']);
+  });
+
+  it('skips missing photos in both district windows and fills the four places with other spots', async () => {
+    mockFetch.mockResolvedValue({
+      ...row,
+      siblingsAfter: [{ slug: 'unavailable', photo: null }, ...row.siblingsAfter],
+      siblingsWrap: [{ slug: 'missing' }, { slug: 'empty', photo: '' }, ...row.siblingsWrap],
+    } as never);
+    const page = await getRestaurantPageData(row.slug);
+    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b1', 'b2', 'b3', 'b4']);
+  });
+
+  it('shows fewer district spots when all other options have already appeared', async () => {
+    mockFetch.mockResolvedValue({
+      ...row,
+      categoryPicks: [{ slug: 'dinner', spots: [{ slug: 'b1', photo: 'b1.webp' }] }],
+      siblingsWrap: [row.siblingsWrap[0], row.siblingsWrap[0]],
+    } as never);
+    const page = await getRestaurantPageData(row.slug);
+    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b2']);
   });
 
   it('tolerates a document with neither Must-Eats nor siblings', async () => {

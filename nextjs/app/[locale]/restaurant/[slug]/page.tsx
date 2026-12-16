@@ -34,13 +34,13 @@ import VisitHours from '@/app/components/VisitHours';
 import { buildSpotFlow, type SpotSection } from '@/lib/spotFlow';
 import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
 import MustEatTeaserSection from '@/app/components/MustEatTeaserSection';
-import RestaurantDiscovery, { RestaurantCategories } from '@/app/components/RestaurantDiscovery';
+import RestaurantDiscovery from '@/app/components/RestaurantDiscovery';
+import RestaurantCategories from '@/app/components/RestaurantCategories';
 import SpotArrival from '@/app/components/SpotArrival';
 import RestaurantArticlesSection from '@/app/components/RestaurantArticlesSection';
 import MapIntentLink from '@/app/components/MapIntentLink';
 import { safeHttpUrl } from '@/lib/safeHttpUrl';
 import { PhotoCredit, shownPhotoCredit } from '@/app/components/PhotoCredit';
-import sectionStyles from '@/app/components/RestaurantSection.module.css';
 import styles from './RestaurantPage.module.css';
 
 interface PageProps {
@@ -223,8 +223,9 @@ export default async function RestaurantPage({ params }: PageProps) {
     }
     notFound();
   }
-  const { restaurant: r, mustEats, articles, siblings } = page;
-  const initialMustEatData = await getInitialSpotMustEatData(mustEats.map(card => card._id));
+  const { restaurant: r, mustEats, articles, siblings, categoryPicks } = page;
+  const mapHref = restaurantMapHref(r);
+  const initialMustEatData = await getInitialSpotMustEatData(mapHref ? mustEats.map(card => card._id) : []);
 
   const loc = locale === 'de' ? 'de' : 'en';
   const de = loc === 'de';
@@ -262,7 +263,6 @@ export default async function RestaurantPage({ params }: PageProps) {
   const categoryLinks = (r.categories ?? []).filter(
     (c): c is typeof c & { slug: string; name: string } => Boolean(c?.slug && c?.name)
   );
-  const mapHref = restaurantMapHref(r);
   const mapLabel = de ? 'Zur Map' : 'On the map';
   const telHref = r.phone ? `tel:${r.phone.replace(/\s+/g, '')}` : null;
   const address = addressLines(r.address).join(', ');
@@ -283,7 +283,7 @@ export default async function RestaurantPage({ params }: PageProps) {
   const flow = buildSpotFlow({
     paragraphs: description.split(/\n\s*\n/),
     hasTip: Boolean(tipText),
-    hasMustEats: mustEats.length > 0,
+    hasMustEats: Boolean(mapHref && mustEats.length),
     imageSizes: galleryImages.map(image => sanityImageSize(image.full)),
   });
   const galleryAlt = (i: number) =>
@@ -334,17 +334,14 @@ export default async function RestaurantPage({ params }: PageProps) {
           </section>
         );
       case 'mustEats':
-        return (
+        return mapHref && (
           <MustEatTeaserSection
             key={i}
             mustEats={mustEats}
             initialData={initialMustEatData}
             name={displayName}
             locale={loc}
-            classNames={{
-              section: styles.mustEats,
-              heading: sectionStyles.heading,
-            }}
+            mapHref={mapHref}
           />
         );
     }
@@ -505,11 +502,17 @@ export default async function RestaurantPage({ params }: PageProps) {
           </div>
         </article>
 
-        <RestaurantCategories categories={categoryLinks} locale={loc} />
+        <RestaurantCategories
+          key={slug}
+          categories={categoryLinks.map(category => ({
+            ...category,
+            spots: categoryPicks.find(pick => pick.slug === category.slug)?.spots ?? [],
+          }))}
+          locale={loc}
+        />
         <RestaurantArticlesSection
           articles={articles}
           locale={loc}
-          classNames={{ section: `${sectionStyles.band} ${sectionStyles.magazine}`, heading: sectionStyles.heading }}
         />
         <RestaurantDiscovery
           siblings={siblings}

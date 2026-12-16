@@ -1234,6 +1234,12 @@ html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-square {
   padding-inline: var(--et-btn-pad-lg);
   font-size: var(--et-btn-font-lg);
 }
+.et-btn-accent {
+  --et-btn-bg: var(--et-accent);
+  --et-btn-fg: var(--et-on-accent);
+  --et-btn-hover: color-mix(in srgb, var(--et-accent) 82%, var(--et-ink));
+  --et-btn-hover-fg: var(--et-on-accent);
+}
 .et-btn-alt {
   --et-btn-bg: var(--et-field, #fff);
   --et-btn-fg: var(--et-field-fg, var(--et-ink));

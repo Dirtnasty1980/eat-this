@@ -90,8 +90,8 @@ export function buildSpotFlow({
 }): { blocks: SpotBlock[]; rest: number[] } {
   const texts = distributeParagraphs(paragraphs, imageSizes.length - Number(hasTip));
   const sections: SpotSection[] = texts.map(text => ({ kind: 'text', text }));
-  if (hasTip) sections.splice(1, 0, { kind: 'tip' });
-  if (hasMustEats) sections.splice(2 + Number(hasTip), 0, { kind: 'mustEats' });
+  if (hasMustEats) sections.splice(1, 0, { kind: 'mustEats' });
+  if (hasTip) sections.splice(hasMustEats ? 3 : 1, 0, { kind: 'tip' });
 
   const blocks: SpotBlock[] = [];
   const slots = Math.min(imageSizes.length, sections.length);

@@ -50,6 +50,8 @@
   overflow-wrap: anywhere;
 }
 
+h3.name { font-size: clamp(20px, 5.8cqi, 26px); }
+
 .meta {
   margin: 1.6cqi 0 0;
   font: var(--et-spot-meta-font);

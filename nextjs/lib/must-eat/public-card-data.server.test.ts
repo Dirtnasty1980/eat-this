@@ -3,6 +3,9 @@ import type { MapMustEat } from '@/lib/types';
 vi.mock('server-only', () => ({}));
 const catalog = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/map/cached-sanity', () => ({ getCachedMustEatsForPage: catalog.get }));
+const hydrate = vi.hoisted(() => vi.fn(async (cards: MapMustEat[], ids: Set<string>) =>
+  cards.map(card => ids.has(card._id) ? { ...card, dish: 'Open dish' } : card)));
+vi.mock('./private-store', () => ({ hydrateAuthorizedMustEats: hydrate }));
 import { getInitialSpotMustEatData } from './public-card-data.server';
 
 describe('public spot card data', () => {
@@ -19,6 +22,8 @@ describe('public spot card data', () => {
       { _id: 'elsewhere', restaurant, previewCategory: 'coffee' },
     ] satisfies MapMustEat[]);
     const result = await getInitialSpotMustEatData(['open/card', 'covered']);
+    expect(hydrate).toHaveBeenCalledWith(expect.any(Array), new Set(['open/card']));
+    expect(result.mustEats[0].dish).toBe('Open dish');
     expect(result.mustEats.map(card => card._id)).toEqual(['open/card', 'covered']);
     expect(result.revealedMustEatIds).toEqual(['open/card']);
     expect(result.mustEats[0].image).toBe('/api/must-eat-image/open%2Fcard');

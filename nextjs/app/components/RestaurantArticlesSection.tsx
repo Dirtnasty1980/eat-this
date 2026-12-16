@@ -2,62 +2,62 @@ import type { RestaurantArticleCard } from '@/lib/types';
 import { articleCardText } from '@/lib/articleCard';
 import MagazineCover from './MagazineCover';
 import MagazineLink from './MagazineLink';
+import section from './RestaurantSection.module.css';
 import styles from './RestaurantArticlesSection.module.css';
 
 interface Props {
   articles: RestaurantArticleCard[];
   locale: 'de' | 'en';
-  /** Abschnitt und Zwischentitel setzt die Spot-Seite. */
-  classNames: { section: string; heading: string };
 }
 
-/**
- * Die Artikel, in denen dieser Spot vorkommt, als Hefte wie auf /news
- * (MagazineCover); ein Tipp schlägt das Heft auf (MagazineLink). Darunter
- * Rubrik, Datum und Titel.
- *
- * Die Reihenfolge kommt aus der Query: Je weniger Spots ein Artikel nennt,
- * desto weiter oben steht er. Der Link zeigt Google außerdem, welche der beiden
- * Seiten die Entität ist: Restaurant-Seite und Ein-Spot-Artikel konkurrieren
- * sonst um dieselbe Marken-Suche.
- */
-export default function RestaurantArticlesSection({ articles, locale, classNames }: Props) {
-  if (articles.length === 0) return null;
+function Issue({ article, locale, featured = false }: {
+  article: RestaurantArticleCard;
+  locale: Props['locale'];
+  featured?: boolean;
+}) {
   const de = locale === 'de';
-
+  const { title, date, kicker } = articleCardText(article, locale);
+  const number = article.issue ? `${de ? 'Ausgabe' : 'Issue'} ${article.issue}` : kicker;
+  const summary = de ? article.summaryDe : article.summary;
   return (
-    <section className={classNames.section} aria-labelledby="spot-articles">
-      <h2 id="spot-articles" className={classNames.heading}>
-        {de ? 'Im Magazin' : 'In the magazine'}
+    <MagazineLink href={`/news/${article.slug}`} className={featured ? styles.feature : styles.issue}>
+      <span className={styles.cover} aria-hidden="true">
+        <MagazineCover pageCurl title={title} image={article.imageUrl} issue={article.issue}
+          date={article.date} locale={locale} cover={article.cover}
+          sizes={featured ? '(max-width: 480px) 74vw, 360px' : '96px'}
+          widths={featured ? [320, 480, 720] : [160, 240]} />
+      </span>
+      <span className={styles.text}>
+        {(number || date) && (
+          <span className={styles.meta}>
+            {number}{number && date ? ' · ' : ''}{date && <time dateTime={article.date}>{date}</time>}
+          </span>
+        )}
+        <strong className={styles.title}>{title}</strong>
+        {featured && <>
+          {summary && <span className={styles.summary}>{summary}</span>}
+          <span className="et-btn et-btn-square">{de ? 'Artikel lesen' : 'Read article'}</span>
+        </>}
+      </span>
+    </MagazineLink>
+  );
+}
+
+/** Die spezifischste Geschichte kommt zuerst, weitere Hefte folgen kompakt. */
+export default function RestaurantArticlesSection({ articles, locale }: Props) {
+  const [lead, ...others] = articles;
+  if (!lead) return null;
+  return (
+    <section id="magazin" className={styles.magazine} aria-labelledby="spot-articles">
+      <h2 id="spot-articles" className={section.heading}>
+        {locale === 'de' ? 'Im Magazin' : 'In the magazine'}
       </h2>
-      <div className={styles.issues}>
-        {articles.map((a) => {
-          const { title, kicker, date } = articleCardText(a, locale);
-          return (
-            <MagazineLink key={a._id} href={`/news/${a.slug}`} className={styles.issue}>
-              <span className={styles.cover}>
-                <MagazineCover
-                  pageCurl
-                  title={title}
-                  image={a.imageUrl}
-                  issue={a.issue}
-                  date={a.date}
-                  locale={locale}
-                  cover={a.cover}
-                  sizes="200px"
-                  widths={[320, 480]}
-                />
-              </span>
-              <span className={styles.text}>
-                {(kicker || date) && (
-                  <span className={styles.meta}>{[kicker, date].filter(Boolean).join(' · ')}</span>
-                )}
-                <span className={styles.title}>{title}</span>
-              </span>
-            </MagazineLink>
-          );
-        })}
-      </div>
+      <Issue article={lead} locale={locale} featured />
+      {!!others.length && (
+        <div className={styles.others}>
+          {others.map(article => <Issue key={article._id} article={article} locale={locale} />)}
+        </div>
+      )}
     </section>
   );
 }

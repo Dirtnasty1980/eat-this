@@ -1,4 +1,5 @@
 import 'server-only';
+import { hydrateAuthorizedMustEats } from './private-store';
 import type { MapMustEat } from '@/lib/types';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 import { getCachedMustEatsForPage } from '@/lib/map/cached-sanity';
@@ -20,5 +21,14 @@ export function selectPublicMustEatData(cards: MapMustEat[], ids: ReadonlySet<st
 
 export async function getInitialSpotMustEatData(ids: string[]): Promise<InitialMapData> {
   if (!ids.length) return { restaurants: [], mustEats: [], categories: [], totalCount: 0, revealedMustEatIds: [] };
-  return selectPublicMustEatData(await getCachedMustEatsForPage(), new Set(ids));
+  const data = selectPublicMustEatData(await getCachedMustEatsForPage(), new Set(ids));
+  if (!data.revealedMustEatIds.length) return data;
+  // Nur die öffentlichen Karten dieses Spots brauchen den Text zum Motiv.
+  try {
+    const mustEats = await hydrateAuthorizedMustEats(data.mustEats, new Set(data.revealedMustEatIds));
+    return { ...data, mustEats };
+  } catch (error) {
+    console.warn('Public Must Eat text unavailable', data.revealedMustEatIds, error instanceof Error ? error.name : 'unknown');
+    return data;
+  }
 }

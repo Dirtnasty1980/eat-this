@@ -1,5 +1,6 @@
 import {
   groqImageUrl,
+  publishableRestaurantImageCondition,
   publishableRestaurantImageUrl,
   restaurantPhotoCredit,
   restaurantPhotoCreditUrl,
@@ -225,14 +226,14 @@ const RESTAURANT_SIBLING_CARD_PROJECTION = `{
 }`;
 
 /**
- * Ein Fenster der alphabetischen Nachbarschaft im Bezirk: höchstens vier
- * Dokumente statt des ganzen Bezirks. Als Funktion, weil sich die beiden
- * Fenster in genau einem Zeichen unterscheiden.
+ * Zwei begrenzte Fenster im Bezirk, zuerst ab dem aktuellen Namen und
+ * dann vom Anfang. Die Seite entfernt bereits in Packs gezeigte Spots.
  */
 const siblingWindow = (cmp: '>' | '<') => `*[
       ${withMustEat}
       && defined(^.bezirkRef._ref) && bezirkRef._ref == ^.bezirkRef._ref
       && slug.current != ^.slug.current
+      && defined(image.asset->url) && (${publishableRestaurantImageCondition()})
       && (name ${cmp} ^.name || (name == ^.name && slug.current ${cmp} ^.slug.current))
     ] | order(name asc, slug.current asc)[0...$siblingLimit] ${RESTAURANT_SIBLING_CARD_PROJECTION}`;
 
@@ -274,6 +275,8 @@ export const articlesAboutRestaurant = `"articles": *[_type == "newsArticle" && 
       "slug": slug.current,
       "title": coalesce(title, titleDe),
       titleDe,
+      "summaryDe": coalesce(seo.metaDescription, previewExcerptDe, excerptDe),
+      "summary": coalesce(seo.metaDescriptionEn, previewExcerpt, excerpt),
       ${ARTICLE_LABELS},
       date,
       "imageUrl": ${groqImageUrl('image', 'card')},
@@ -291,6 +294,17 @@ export const restaurantPageQuery = `
     "mustEats": *[_type == "mustEat" && restaurantRef._ref == ^._id] | order(order asc) {
       _id,
       order
+    },
+    "categoryPicks": categories[defined(@->slug.current)]->{
+      "slug": slug.current,
+      "spots": *[${withMustEat} && slug.current != $slug && ^._id in categories[]._ref]
+        | order(defined(image.asset) desc, geo::distance(
+            geo({"type": "Point", "coordinates": [lng, lat]}),
+            geo({"type": "Point", "coordinates": [^.^.lng, ^.^.lat]})
+          ) asc, _id asc)[0...8] {
+          name, "slug": slug.current, "district": coalesce(bezirkRef->name, district),
+          "photo": ${publishableRestaurantImageUrl('image', 'card')}
+        }
     },
     ${articlesAboutRestaurant},
     "siblingsAfter": ${siblingWindow('>')},

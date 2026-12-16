@@ -30,7 +30,6 @@ const render = (articles: RestaurantArticleCard[], locale: 'de' | 'en' = 'de') =
     <RestaurantArticlesSection
       articles={articles}
       locale={locale}
-      classNames={{ section: 'section', heading: 'heading' }}
     />
   );
 
@@ -69,6 +68,16 @@ describe('RestaurantArticlesSection', () => {
     const html = render([card({ issue: 21 })]);
     expect(html).toContain('data-magazine-cover');
     expect(html).toContain('data-cover-issue="21"');
+  });
+
+  it('shows a lead with summary and dates and numbers on secondary issues', () => {
+    const articles = [card({ issue: 42, summaryDe: 'Vorspann', summary: 'Lead' }), card({ _id: 'a2', issue: 13 })];
+    const html = render(articles);
+    expect(html).toContain('Vorspann');
+    expect(html).toContain('Ausgabe 13');
+    expect(html.match(/<time /g)).toHaveLength(2);
+    expect(render(articles, 'en')).toContain('Issue 13');
+    expect(render(articles, 'en')).toContain('Read article');
   });
 
   it('survives a missing image and a missing date', () => {

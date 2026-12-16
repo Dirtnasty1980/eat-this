@@ -143,11 +143,6 @@
   margin-top: clamp(48px, 5vw, 72px);
 }
 
-.mustEats {
-  max-width: 740px;
-  margin: var(--restaurant-section-gap) auto;
-}
-
 .eyebrow {
   font-weight: 700;
   color: var(--et-link);
