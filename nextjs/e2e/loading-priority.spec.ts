@@ -174,10 +174,15 @@ test('the phone loads only the matching cropped lead on a category page', async 
 
 test('the compact map gives the sharp centre precedence over the fallback', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  const response = await page.goto('/map', { waitUntil: 'domcontentloaded' });
   const centre = page.locator('link[rel="preload"][href*="/2200-1343.webp"]');
   await expect(centre).toHaveAttribute('fetchpriority', 'high');
-  const tile = await page.request.get((await centre.getAttribute('href'))!);
+  const hrefCentre = (await centre.getAttribute('href'))!;
+  const hints = response?.headers().link?.split(',') ?? [];
+  const hint = hints.find(value => value.includes(hrefCentre));
+  expect(hint).toContain('rel=preload');
+  expect(hint).toContain('media="(max-width: 430px)"');
+  const tile = await page.request.get(hrefCentre);
   expect(tile.ok()).toBe(true);
   expect((await tile.body()).length).toBeLessThan(40 * 1024);
   const preview = page.locator('link[rel="preload"][href*="/opening-compact.webp"]');

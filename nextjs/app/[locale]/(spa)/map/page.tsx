@@ -105,6 +105,13 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   // The preload scanner can fetch the exact artwork while CSS and JS download.
   // One small native pin is a real navigation target before hydration.
   const palette = (await cookies()).get(THEME_KEY)?.value === 'dark' ? 'dark' : 'light';
+  const requestedRestaurantSlug = Array.isArray(query.r) ? query.r[0] : query.r;
+  // The streamed response can send its headers before the catalogue resolves.
+  // Reserve the city tile now. Deep links first need their destination validated.
+  const preloadCenter = () => preload(overviewAsset(palette, '2200-1343.webp'), {
+    as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high',
+  });
+  if (!requestedRestaurantSlug) preloadCenter();
   preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
@@ -112,7 +119,6 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   preconnect('https://tiles.openfreemap.org', { crossOrigin: 'anonymous' });
 
   const initialMapData = await getInitialAnonMapData();
-  const requestedRestaurantSlug = Array.isArray(query.r) ? query.r[0] : query.r;
   const initialRestaurantSlug = requestedRestaurantSlug
     ? (initialMapData.restaurants.find((restaurant) => restaurant.slug === requestedRestaurantSlug)
         ?.slug ?? null)
@@ -122,7 +128,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   const compact = !initialRestaurantSlug && center && centralOpening(openingPosition(center));
   if (compact) {
     // The compact preview paints this tile over the artwork before Leaflet loads.
-    preload(overviewAsset(palette, '2200-1343.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high' });
+    if (requestedRestaurantSlug) preloadCenter();
     preload(overviewAsset(palette, 'opening-compact.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'low' });
   }
   preload(overviewAsset(palette, 'opening-phone.webp'), {
