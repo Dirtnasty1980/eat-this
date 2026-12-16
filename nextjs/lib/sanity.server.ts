@@ -102,17 +102,24 @@ export interface MustEatPreview {
   order?: number;
 }
 
-/**
- * Bis zu vier weitere Spots mit Must Eat im selben Bezirk.
- *
- * Bewusst KEIN Parameter: der Wert geht als GROQ-Variable in die Query und ist
- * damit Teil des Cache-Keys. Könnten Aufrufer ihn setzen, ergäben
- * `generateMetadata` und der Seitenrumpf zwei verschiedene Einträge — also zwei
- * Anfragen statt einer, und der ganze Sinn der Zusammenlegung wäre weg.
- */
 const RESTAURANT_SIBLING_LIMIT = 4;
+const PICKS_PER_PACK = 2;
+
+// Platz für Überschneidungen mit bis zu fünf Packs. Seite, Metadaten und
+// CDN-Prüfung verwenden denselben Cache-Key.
+const restaurantPageParams = (slug: string) => ({
+  slug,
+  siblingLimit: RESTAURANT_SIBLING_LIMIT + 5 * PICKS_PER_PACK,
+  articleLimit: RESTAURANT_ARTICLE_LIMIT,
+});
+
+interface CategoryPicks {
+  slug: string;
+  spots: Pick<RestaurantCard, 'slug' | 'name' | 'district' | 'photo'>[];
+}
 
 interface RestaurantPageRow extends Restaurant {
+  categoryPicks?: CategoryPicks[];
   mustEats?: MustEatPreview[];
   articles?: RestaurantArticleCard[];
   siblingsAfter?: RestaurantRecommendation[];
@@ -120,6 +127,7 @@ interface RestaurantPageRow extends Restaurant {
 }
 
 interface RestaurantPageData {
+  categoryPicks: CategoryPicks[];
   restaurant: Restaurant;
   mustEats: MustEatPreview[];
   articles: RestaurantArticleCard[];
@@ -137,11 +145,7 @@ interface RestaurantPageData {
 export async function getRestaurantPageData(slug: string): Promise<RestaurantPageData | null> {
   const row = await readSanity<RestaurantPageRow | null>(
     restaurantPageQuery,
-    {
-      slug,
-      siblingLimit: RESTAURANT_SIBLING_LIMIT,
-      articleLimit: RESTAURANT_ARTICLE_LIMIT,
-    },
+    restaurantPageParams(slug),
     {
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,
@@ -156,15 +160,31 @@ export async function getRestaurantPageData(slug: string): Promise<RestaurantPag
   );
   if (!row) return null;
 
-  const { mustEats, articles, siblingsAfter, siblingsWrap, ...restaurant } = row;
+  const { mustEats, articles, categoryPicks, siblingsAfter, siblingsWrap, ...restaurant } = row;
+  // Erst alle Packs belegen, auch die inaktiven. Der Bezirk füllt die
+  // übrigen Plätze in alphabetischer Reihenfolge, ohne Spots zu wiederholen.
+  const used = new Set([slug]);
+  function takeUnused<T extends { slug: string; photo?: string }>(candidates: T[], limit: number): T[] {
+    const selected: T[] = [];
+    for (const spot of candidates) {
+      if (!spot.photo?.trim() || used.has(spot.slug)) continue;
+      used.add(spot.slug);
+      selected.push(spot);
+      if (selected.length === limit) break;
+    }
+    return selected;
+  }
+
+  const picks = (categoryPicks ?? []).map(category => ({
+    slug: category.slug,
+    spots: takeUnused(category.spots, PICKS_PER_PACK),
+  }));
   return {
+    categoryPicks: picks,
     restaurant: restaurant as Restaurant,
     mustEats: mustEats ?? [],
     articles: articles ?? [],
-    siblings: [...(siblingsAfter ?? []), ...(siblingsWrap ?? [])].slice(
-      0,
-      RESTAURANT_SIBLING_LIMIT
-    ),
+    siblings: takeUnused([...(siblingsAfter ?? []), ...(siblingsWrap ?? [])], RESTAURANT_SIBLING_LIMIT),
   };
 }
 
@@ -348,11 +368,7 @@ export async function waitForFreshCdn(
     params = { slug: doc.slug };
   } else if (restaurantSlug) {
     query = restaurantPageQuery;
-    params = {
-      slug: restaurantSlug,
-      siblingLimit: RESTAURANT_SIBLING_LIMIT,
-      articleLimit: RESTAURANT_ARTICLE_LIMIT,
-    };
+    params = restaurantPageParams(restaurantSlug);
   }
   if (!query) {
     await sleep(fallbackMs);

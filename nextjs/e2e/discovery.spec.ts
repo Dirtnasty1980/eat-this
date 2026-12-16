@@ -44,6 +44,12 @@ test('restaurant links categories and lays out district recommendations by viewp
   await expect(categories.locator('a[href^="/kategorie/"]')).toHaveCount(3);
   const links = end.locator('a[href^="/restaurant/"]');
   await expect(links).toHaveCount(4);
+  for (const link of await links.all()) {
+    await expect(link.locator('.et-label')).toHaveCount(0);
+    await expect(link).not.toContainText(/\d+\s+Must Eats?\b/i);
+    await expect(link).not.toContainText(/\d+\s*(km|m)\b/i);
+    await expect(link.getByRole('img', { name: 'Must-Eat-Karte' })).toBeVisible();
+  }
   await expect(links.locator('h3')).toHaveCount(4);
   await expect(links.locator('h3').first()).toHaveCSS('text-align', 'left');
   expect(await links.evaluateAll(cards => cards.every(card => {
@@ -51,7 +57,7 @@ test('restaurant links categories and lays out district recommendations by viewp
     return card.querySelector('img[src*="card-back"]') !== null
       && !card.querySelector('.et-label')
       && card.scrollWidth <= card.clientWidth + 1
-      && (!photo || Math.abs(photo.clientWidth - card.clientWidth) <= 1);
+      && photo !== null && Math.abs(photo.clientWidth - card.clientWidth) <= 1;
   }))).toBe(true);
   const rows = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
   const columns = isMobile ? 1 : 2;
@@ -76,9 +82,27 @@ test('restaurant links categories and lays out district recommendations by viewp
   });
 });
 
+test('district recommendations have equal heights with wrapped spot names', async ({ page, isMobile }) => {
+  await page.goto('/restaurant/oka-onigiri');
+  const spots = page.locator('[aria-labelledby="discovery-next"] [data-spot-card]');
+  await expect(spots).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of isMobile ? [320, 467] : [900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await spots.evaluateAll(links => links.map(link => ({
+      height: link.clientHeight,
+      nameHeight: link.querySelector('h3')!.clientHeight,
+      fits: link.scrollHeight <= link.clientHeight + 1 && link.scrollWidth <= link.clientWidth + 1,
+    })));
+    expect(new Set(dimensions.map(d => d.nameHeight)).size).toBeGreaterThan(1);
+    expect(new Set(dimensions.map(d => d.height)).size).toBe(1);
+    expect(dimensions.every(d => d.fits)).toBe(true);
+  }
+});
+
 test('district recommendations keep long words clear of the card', async ({ page, isMobile }) => {
-  await page.goto('/restaurant/kitten-deli');
-  const title = page.getByRole('heading', { name: 'Knödelwirtschaft SÜD', exact: true });
+  await page.goto('/restaurant/jules-geisberg');
+  const title = page.getByRole('heading', { name: 'Schüsseldienst', exact: true });
   await title.scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready);
   for (const width of isMobile ? [320, 390, 594] : [1440]) {
@@ -86,7 +110,7 @@ test('district recommendations keep long words clear of the card', async ({ page
     expect(await title.evaluate(node => {
       const word = document.createRange();
       word.setStart(node.firstChild!, 0);
-      word.setEnd(node.firstChild!, 'Knödelwirtschaft'.length);
+      word.setEnd(node.firstChild!, 'Schüsseldienst'.length);
       const card = node.closest('a')!.querySelector('img[src*="card-back"]')!;
       return word.getClientRects().length === 1 &&
         word.getBoundingClientRect().right < card.getBoundingClientRect().left;

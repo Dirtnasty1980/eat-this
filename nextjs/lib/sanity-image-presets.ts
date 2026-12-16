@@ -86,7 +86,7 @@ function groqStringList(values: readonly string[]): string {
   return `[${values.map((value) => JSON.stringify(value)).join(', ')}]`;
 }
 
-function publishableRestaurantImageCondition(
+export function publishableRestaurantImageCondition(
   path = 'image',
   slugPath = 'slug.current',
   instagramPath = 'instagramHandle'

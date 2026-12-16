@@ -1,145 +1,127 @@
-/* Antippbare Karten auf der Spot-Seite; den Abschnittsabstand setzt die Seite. */
-
-.sentence {
-  max-width: 38ch;
-  margin: 16px auto clamp(18px, 2vw, 26px);
-  font: 400 clamp(17px, 2vw, 20px) / 1.35 var(--et-font-body);
-  text-wrap: balance;
+.stage {
+  scroll-margin-top: var(--site-nav-h);
+  margin: clamp(48px, 5vw, 72px) calc(-1 * var(--gut)) 0;
+  padding: clamp(48px, 6.6vw, 86px) var(--gut);
+  color: var(--et-fg);
+  background: linear-gradient(#ffeed366, #ffeed366), url('/pics/paper/butterbrot.webp') center / 950px auto;
 }
 
+:global(html[data-theme='dark']) .stage {
+  background-image: linear-gradient(#221f1bef, #221f1bef), url('/pics/paper/butterbrot.webp');
+}
 
-/* ── Card grid — trading-card scatter ────────────────────────────────── */
+.feature {
+  max-width: 1080px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'copy card' 'more card';
+  gap: 24px 7%;
+  text-align: left;
+}
 
+.copy { grid-area: copy; align-self: end; container-type: inline-size; }
+.feature:not(:has(.more)) .copy { align-self: center; }
+.feature:not(:has(.more)) { grid-template-areas: 'copy card'; }
+
+.dish {
+  hyphens: auto;
+  margin: 14px 0 0;
+  font: 700 min(6.7vw, 80px, var(--dish-fit)) / .97 var(--et-font-display);
+  letter-spacing: -.06em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.dish span { color: var(--et-red); }
+:global(html[data-theme='dark']) .dish span { color: var(--et-link); }
+
+.copy p, .sentence {
+  margin: 22px 0 0;
+  font: 400 clamp(18px, 1.52vw, 22px) / 1.41 var(--et-font-body);
+  letter-spacing: -.016em;
+}
+
+.feature .art { grid-area: card; place-self: center; width: min(68%, 390px); }
+@media (min-width: 768px) and (max-width: 960px) {
+  .feature .art { width: 85%; }
+}
+.art { display: block; transform: rotate(-5deg); }
+.art :is(button, a) {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(2px 6px 6px #331e0959);
+}
+
+.more {
+  grid-area: more;
+  display: inline-flex;
+  place-self: start;
+  align-items: center;
+  gap: 14px;
+  font: 700 clamp(16px, 1.4vw, 19px) / 1.2 var(--et-font-body);
+  letter-spacing: -.03em;
+  color: inherit;
+  text-decoration: none;
+}
+.more span { display: flex; flex: none; }
+.more img { width: 42px; height: auto; transform: rotate(-8deg); }
+.more img + img { transform: rotate(9deg); margin-left: -23px; }
+
+.heading { margin: 0; font-size: clamp(36px, 4.5vw, 56px); letter-spacing: -.055em; line-height: 1; }
+.sentence { max-width: 38ch; margin-inline: auto; text-wrap: balance; }
 .grid {
-  list-style: none;
-  margin: 0;
-  /* Seitlich 0: der äußere Rand der Section setzt den Einzug. Oben/unten nur so
-     viel, wie die gekippten und wippenden Karten über ihre Boxen hinausragen;
-     mehr addierte sich zum Seitenrhythmus und risse unter den Karten ein
-     größeres Loch als zwischen den anderen Modulen. */
-  padding: 10px 0 12px;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 24px 18px;
+  list-style: none;
+  padding: 0;
+  margin: 32px auto 0;
+  max-width: 840px;
 }
+.grid li { flex: 0 0 min(180px, calc((100% - 36px) / 3)); }
+.grid li:only-child { flex-basis: min(54vw, 220px); }
+.grid li:nth-child(even) .art { transform: rotate(4deg); }
 
-.grid > li { flex: 0 0 calc((100% - 36px) / 3); }
-
-@media (min-width: 480px) and (max-width: 719px) {
-  .grid > li { flex-basis: calc((100% - 54px) / 4); }
-}
-
-@media (min-width: 720px) {
-  .grid { gap: 28px 24px; padding: 12px 0 14px; }
-  .grid > li { flex-basis: min(220px, calc((100% - 48px) / 3)); }
-}
-
-/* Wrapper carries the tilt + breathing-room. The card-back is shown in
-   full (cream border is part of the design) — no shadow, no frame, just
-   the asset on its own. */
-/* Kurzes Wackeln mit Ruhepause kennzeichnet die Karten als antippbar.
-   Jede Karte startet versetzt; die Darstellung benötigt nur Transform. */
-.cardWrap {
-  width: 100%;
-  max-width: 220px;
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  animation: mustEatWobble 4.8s ease-in-out var(--wobble-delay, 0s) infinite;
-}
-
-@keyframes mustEatWobble {
-  0%, 16%, 100% { transform: rotate(var(--tilt, 0deg)); }
-  3%, 9% { transform: rotate(calc(var(--tilt, 0deg) - 2deg)) translateX(-1px); }
-  6%, 12% { transform: rotate(calc(var(--tilt, 0deg) + 2deg)) translateX(1px); }
-}
-
-/* Beim Zeigen und beim Klick-Shake hört das Wippen auf — sonst kämpfen zwei
-   Animationen um dieselbe Transform-Eigenschaft. */
-.cardWrap:focus-within,
-.cardWrap:has(.cardShake) {
-  animation: none;
+@media (max-width: 767.98px) {
+  .stage { padding-block: 36px 32px; }
+  .feature, .feature:not(:has(.more)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'copy' 'card' 'more';
+    gap: 32px;
+  }
+  .feature:not(:has(.more)) { grid-template-areas: 'copy' 'card'; padding-bottom: 12px; }
+  .dish { font-size: min(14.55vw, 88px, var(--dish-fit)); }
+  .feature .art { width: min(69vw, 340px); }
+  .more { justify-self: center; margin-top: 8px; }
 }
 @media (hover: hover) {
-  .cardWrap:hover {
-    animation: none;
+  .more:hover { color: var(--et-link); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .art[data-in-view] { animation: nudge .62s ease-in-out .18s; }
+  .shake { animation: nudge .28s ease-in-out; }
+  .art :is(button, a) { transition: scale .18s ease-out; }
+  .art :is(button, a):active { scale: .98; }
+  @media (hover: hover) {
+    .art :is(button, a):hover { scale: 1.025; }
   }
 }
-
-/* globals.css neutralisiert bei `prefers-reduced-motion` jede Animation
-   site-weit. Diese Regel hält die Absicht dort fest, wo die Animation steht,
-   und `animation: none` löscht den Namen, statt die Dauer zu drücken. */
-@media (prefers-reduced-motion: reduce) {
-  .cardWrap {
-    animation: none;
-  }
-}
-
-@media (hover: hover) {
-  .cardWrap:hover {
-    transform: rotate(0) translate(-2px, -3px);
-  }
-}
-
-/* Ein <a> auf /map?me=<id>, kein <button>: die Karte hat ein echtes Ziel, das
-   sich in einem neuen Tab öffnen lässt und im HTML steht. `text-decoration`
-   und `color` setzt globals.css für jedes a bereits zurück. */
-.card {
-  --et-press-opacity: 1;
-  position: relative;
-  display: block;
-  width: 100%;
-  /* Seitenverhältnis der Kartenbilder (760×1044). */
-  aspect-ratio: 760 / 1044;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.card:is(:active, [data-et-pressed]) {
-  transform: scale(0.97);
-}
-
-/* Locked-card shake — fires once on click in parallel with login modal
-   opening, then resets. Anchored on the wrapper-applied tilt so the shake
-   wobbles around the resting orientation, not (0). */
-@keyframes mustEatShake {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  10% {
-    transform: translate3d(-4px, 0, 0) rotate(-1.2deg);
-  }
-  25% {
-    transform: translate3d(5px, 0, 0) rotate(1.4deg);
-  }
-  40% {
-    transform: translate3d(-4px, 0, 0) rotate(-1deg);
-  }
-  55% {
-    transform: translate3d(3px, 0, 0) rotate(0.8deg);
-  }
-  70% {
-    transform: translate3d(-2px, 0, 0) rotate(-0.5deg);
-  }
-  85% {
-    transform: translate3d(2px, 0, 0) rotate(0.3deg);
-  }
-}
-
-.cardShake {
-  animation: mustEatShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-
-.cardBack {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* Freigestellt card-back: show the whole asset, never crop. Box ratio matches
-     the asset so contain fills cleanly without letterboxing. */
-  object-fit: contain;
-  /* Auf Weiss liegt die Karte wie ein Heft auf dem Tisch: der Schatten folgt
-     der freigestellten Form, nicht dem Kasten. */
-  filter: drop-shadow(0 14px 22px rgba(21, 18, 14, 0.24));
+@keyframes nudge {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: 2.6deg; }
+  34% { rotate: -2deg; }
+  50% { rotate: 1.7deg; }
+  68% { rotate: -1.1deg; }
+  83% { rotate: .6deg; }
 }

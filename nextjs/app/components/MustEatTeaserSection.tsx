@@ -1,62 +1,56 @@
 'use client';
 
-import { CSSProperties, MouseEvent, useState } from 'react';
-import Image from '@/app/components/SiteImage';
+import { useState, type CSSProperties, type MouseEvent } from 'react';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 import { useVisibleMustEats } from '@/lib/must-eat/useVisibleMustEats';
-import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
+import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
 import type { MustEatPreview } from '@/lib/sanity.server';
 import { useRouter } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
+import InViewArtwork from './InViewArtwork';
+import { MustEatCardZoomProvider, MustEatZoomCard } from './MustEatCardZoom';
 import styles from './MustEatTeaserSection.module.css';
 
 interface Props {
   mustEats: MustEatPreview[];
   initialData: InitialMapData;
-  /** Der Spot, wie er auf der Seite heisst — der Satz nennt ihn. */
   name: string;
   locale: 'de' | 'en';
-  /** Abschnitt und Zwischentitel folgen den übrigen Bereichen der Spot-Seite. */
-  classNames: { section: string; heading: string };
+  mapHref: string;
 }
 
-// Deterministic ±tilt array — cards look thrown-on-the-table consistently
-// across renders. Alternating pattern keeps adjacent cards from leaning the
-// same way and creating accidental stripes.
-const TILTS = [-3.2, 2.4, -1.8, 2.8, -2.6, 1.9, -3.0, 2.2, -2.1, 2.6, -2.4, 1.7];
+function CardBack() {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/pics/card-back-360.webp?v=20261104" alt="" width={360} height={495} loading="lazy" decoding="async" />;
+}
 
-/** Antippbare Must-Eat-Karten als eigener Abschnitt der Spot-Seite. */
-export default function MustEatTeaserSection({ mustEats, initialData, name, locale, classNames }: Props) {
+export default function MustEatTeaserSection({ mustEats, initialData, name, locale, mapHref }: Props) {
   const [shakingId, setShakingId] = useState<string | null>(null);
   const router = useRouter();
   const visible = useVisibleMustEats(initialData);
-  const revealedIds = new Set(visible.revealedMustEatIds);
-  const faceUp = new Map(visible.mustEats
-    .filter(card => revealedIds.has(card._id) && card.image)
+  const revealed = new Set(visible.revealedMustEatIds);
+  const open = new Map(visible.mustEats
+    .filter(card => revealed.has(card._id) && card.image)
     .map(card => [card._id, card]));
-
-  if (mustEats.length === 0) return null;
+  const featured = mustEats.map(card => open.get(card._id)).find(Boolean);
+  const count = mustEats.length;
+  if (!count) return null;
   const de = locale === 'de';
 
-  // Die Karte öffnet ihr Map-Detail nach kurzem Wackeln; modifizierte Klicks
+  // Verdeckte Karten öffnen ihr eigenes Map-Detail. Modifizierte Klicks
   // bleiben native Links für neue Tabs oder Fenster.
   const handleClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     event.preventDefault();
     setShakingId(id);
-    // Ohne Animation gibt es nichts abzuwarten: bei `prefers-reduced-motion`
-    // neutralisiert globals.css das Wackeln, die Pause wäre reines Nichtstun.
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const go = () => router.push(`/map?me=${id}`);
-    if (reduced) go();
-    else window.setTimeout(go, 280);
+    window.setTimeout(() => router.push(`/map?me=${encodeURIComponent(id)}`), 280);
   };
 
-  const count = mustEats.length;
   const words = de
     ? ['Ein', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs']
     : ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
-  const countWord = count <= words.length ? words[count - 1] : String(count);
+  const countWord = words[count - 1] ?? String(count);
   const sentence = de
     ? count === 1
       ? `Ein Gericht von ${name} hat es auf unsere Karten geschafft.`
@@ -65,62 +59,84 @@ export default function MustEatTeaserSection({ mustEats, initialData, name, loca
       ? `One dish from ${name} made it onto our cards.`
       : `${countWord} dishes from ${name} made it onto our cards.`;
 
-  return (
-    <section className={classNames.section} aria-labelledby="spot-must-eats">
-      <h2 id="spot-must-eats" className={classNames.heading}>
-        Must Eats
-      </h2>
-      <p className={styles.sentence}>{sentence}</p>
-
-      <ul className={styles.grid} role="list">
-        {mustEats.map((m, i) => {
-          const image = faceUp.get(m._id)?.image;
-          return (
-            <li
-              key={m._id}
-              className={styles.cardWrap}
-              style={
-                {
-                  ['--tilt' as string]: `${TILTS[i % TILTS.length]}deg`,
-                  // Versetzt, damit die Reihe nicht im Gleichschritt wippt.
-                  ['--wobble-delay' as string]: `${(i % 4) * 0.42}s`,
-                } as CSSProperties
-              }
-            >
-              <MapIntentLink
-                href={`/map?me=${m._id}`}
-                className={`${styles.card} ${shakingId === m._id ? styles.cardShake : ''}`}
-                onClick={image ? undefined : (event) => handleClick(event, m._id)}
-                data-card-state={image ? 'open' : 'covered'}
-                aria-label={image
-                  ? (de ? 'Must Eat auf der Map ansehen' : 'View this Must Eat on the map')
-                  : (de ? 'Karte auf der Map aufdecken' : 'Reveal this card on the map')}
-              >
-                {image ? (
-                  // Das native Bild übermittelt die Freigabe-Cookies an die geschützte Route.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={mustEatCardSrc(image, 440)}
-                    alt=""
-                    className={styles.cardBack}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <Image
-                    src="/pics/card-back.webp?v=20261028"
-                    alt=""
-                    fill
-                    sizes="(max-width: 480px) 38vw, (max-width: 720px) 28vw, 180px"
-                    className={styles.cardBack}
-                    aria-hidden="true"
-                  />
-                )}
-              </MapIntentLink>
+  if (!featured?.image) {
+    return (
+      <section id="must-eat" className={styles.stage} aria-labelledby="spot-must-eats">
+        <h2 id="spot-must-eats" className={styles.heading}>Must Eats</h2>
+        <p className={styles.sentence}>{sentence}</p>
+        <ul className={styles.grid}>
+          {mustEats.map(({ _id }) => (
+            <li key={_id}>
+              <InViewArtwork once className={styles.art}>
+                <MapIntentLink
+                  href={`/map?me=${encodeURIComponent(_id)}`}
+                  className={shakingId === _id ? styles.shake : undefined}
+                  onClick={event => handleClick(event, _id)}
+                  data-card-state="covered"
+                  aria-label={de ? 'Karte auf der Map aufdecken' : 'Reveal this card on the map'}
+                >
+                  <CardBack />
+                </MapIntentLink>
+              </InViewArtwork>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  const dish = featured.dish?.trim() || 'Must Eat';
+  const lastWord = dish.lastIndexOf(' ');
+  const longestWord = Math.max(...dish.split(/\s+/).map(word => word.length), 1);
+  const description = (de ? featured.description : featured.descriptionEn || featured.description)?.trim();
+  const more = count - 1;
+  const otherCards = mustEats.filter(card => card._id !== featured._id);
+  return (
+    <section id="must-eat" className={styles.stage} aria-labelledby="spot-must-eats">
+      <div className={styles.feature}>
+        <div className={styles.copy}>
+          {featured.dish && <strong className="et-label et-label-must-eat">Must Eat.</strong>}
+          <h2 id="spot-must-eats" className={styles.dish}
+            style={{ '--dish-fit': `${180 / longestWord}cqi` } as CSSProperties}>
+            {lastWord > 0 && <>{dish.slice(0, lastWord)}<br /></>}
+            <span>{dish.slice(lastWord + 1)}</span>
+          </h2>
+          {description && <p>{/[.!?…]$/.test(description) ? description : description + '.'}</p>}
+        </div>
+        <InViewArtwork once className={styles.art}>
+          <MustEatCardZoomProvider>
+            <MustEatZoomCard
+              card={featured}
+              imageUrl={featured.image}
+              imageAlt={`${dish} · ${name}`}
+              aria-label={de ? `${dish} vergrößern` : `Enlarge ${dish}`}
+              data-card-state="open"
+            >
+              {/* Die Bildroute prüft die Freigabe mit den Cookies dieses Browsers. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={mustEatCardSrc(featured.image, 440)} srcSet={mustEatCardSrcSet(featured.image)}
+                sizes="(max-width: 767px) 69vw, (max-width: 960px) 40vw, 342px" width={760} height={1044}
+                alt="" loading="lazy" decoding="async" />
+            </MustEatZoomCard>
+          </MustEatCardZoomProvider>
+        </InViewArtwork>
+        {more > 0 && (
+          <MapIntentLink href={mapHref} rel="nofollow" className={styles.more}>
+            <span aria-hidden="true">
+              {otherCards.slice(0, 2).map(card => {
+                const image = open.get(card._id)?.image;
+                return image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={card._id} src={mustEatCardSrc(image, 180)} alt="" loading="lazy" />
+                ) : <CardBack key={card._id} />;
+              })}
+            </span>
+            {de
+              ? `${more} weitere ${more === 1 ? 'Karte' : 'Karten'} auf der Map`
+              : `${more} more ${more === 1 ? 'card' : 'cards'} on the map`}
+          </MapIntentLink>
+        )}
+      </div>
     </section>
   );
 }

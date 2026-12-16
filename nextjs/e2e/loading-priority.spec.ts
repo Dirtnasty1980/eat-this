@@ -77,9 +77,23 @@ test('news keeps visible covers eager and loads later covers at low priority', a
 test('later magazine photos remain visible without application JavaScript', async ({ page }) => {
   await page.route('**/_next/static/**/*.js', route => route.abort());
   await page.goto('/news');
-  const photo = page.locator('[data-recent-issues] [data-progressive-image]').first();
-  await photo.scrollIntoViewIfNeeded();
-  await expect(photo).toBeVisible();
-  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-  await expect(photo).toHaveAttribute('data-preview-image', '');
+  const photos = page.locator('[data-recent-issues] [data-progressive-image]');
+  await expect(photos.first()).toBeAttached();
+  const preview = page.locator('[data-progressive-image][data-preview-image]').first();
+  await expect(preview).toBeAttached();
+  for (const photo of await photos.or(preview).all()) {
+    await photo.scrollIntoViewIfNeeded();
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    // Kleine Freisteller stehen bereits in Originalgröße im HTML.
+    const width = await photo.evaluate((img: HTMLImageElement) => Number(new URL(img.src).searchParams.get('w')));
+    expect(width).toBeGreaterThan(0);
+    expect(width).toBeLessThanOrEqual(160);
+    if (await photo.getAttribute('data-preview-image') === null) {
+      await expect(photo).toHaveAttribute('srcset', /\d+w/);
+    } else {
+      expect(width).toBe(160);
+      await expect(photo).not.toHaveAttribute('srcset');
+    }
+  }
 });
