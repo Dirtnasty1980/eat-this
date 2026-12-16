@@ -70,8 +70,9 @@ try {
         const path = output + '/' + (grid.x + x) + '-' + (grid.y + y) + '.webp';
         const tile = sharp(pixels).extract({ left: x * tilePixels, top: y * tilePixels, width: tilePixels, height: tilePixels });
         // The middle tile also paints the phone preview before Leaflet starts.
-        if (x === 2 && y === 2) tile.resize(672);
-        await tile.webp({ quality: 80, effort: 6 }).toFile(path);
+        const center = x === 2 && y === 2;
+        if (center) tile.resize(576);
+        await tile.webp({ quality: center ? 70 : 80, effort: 6 }).toFile(path);
       }
     }
     console.log(theme, grid.columns * grid.rows, 'tiles');

@@ -6,9 +6,29 @@ type DocumentSpot = Omit<MapRestaurant, 'searchText'> & { searchText?: string | 
 type DocumentCard = Omit<MapMustEat, 'restaurant'> & { restaurant: CardSpot | number };
 
 type SpotField = keyof DocumentSpot;
+type SpotValue = DocumentSpot[SpotField];
+type SpotColumn = SpotValue[] | { items: SpotValue[]; indices: number[] };
+
+function compactColumn(rows: DocumentSpot[], field: SpotField): SpotColumn {
+  const values = rows.map(row => row[field]);
+  if (!['bezirk', 'categories', 'priceRange', 'district', 'cuisineType'].includes(field)) return values;
+
+  // Send repeated public metadata once. Keep high-cardinality columns as-is.
+  const positions = new Map<string, number>();
+  const items: SpotValue[] = [];
+  const indices = values.map(value => {
+    const key = JSON.stringify(value);
+    const index = positions.get(key);
+    if (index !== undefined) return index;
+    positions.set(key, items.length);
+    return items.push(value) - 1;
+  });
+  return items.length * 2 < values.length ? { items, indices } : values;
+}
+
 interface SpotColumns {
   fields: SpotField[];
-  values: DocumentSpot[SpotField][][];
+  values: SpotColumn[];
   calendars: [row: number, hours: DocumentSpot['specialOpeningHours']][];
 }
 
@@ -26,14 +46,16 @@ function compactSpots(rows: DocumentSpot[]): SpotColumns | DocumentSpot[] {
       return rows;
     }
   }
-  return { fields, values: fields.map(field => rows.map(row => row[field])), calendars };
+  return { fields, values: fields.map(field => compactColumn(rows, field)), calendars };
 }
 
 function readSpotRows(spots: SpotColumns | DocumentSpot[]): DocumentSpot[] {
   if (Array.isArray(spots)) return spots;
   const { fields, values, calendars } = spots;
-  const rows = values[0].map((_, row) =>
-    Object.fromEntries(fields.map((field, column) => [field, values[column][row]])) as DocumentSpot);
+  const columns = values.map(column => Array.isArray(column)
+    ? column : column.indices.map(index => column.items[index]));
+  const rows = columns[0].map((_, row) =>
+    Object.fromEntries(fields.map((field, column) => [field, columns[column][row]])) as DocumentSpot);
   for (const [index, hours] of calendars) rows[index].specialOpeningHours = hours;
   return rows;
 }

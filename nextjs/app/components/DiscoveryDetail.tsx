@@ -30,7 +30,7 @@ export default function DiscoveryDetail({
       {packArt && (
         <div className={styles.categoryPack} data-category-pack={slug} aria-hidden="true">
           <Image src={packArt} alt="" width={240} height={360}
-            sizes="(max-width: 767px) 96px, 140px" priority />
+            sizes="(max-width: 767px) 96px, 140px" loading="eager" fetchPriority="low" />
         </div>
       )}
       <div className={styles.copy}>

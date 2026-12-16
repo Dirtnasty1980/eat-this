@@ -154,7 +154,7 @@
   margin-top: -6px;
 }
 .paper {
-  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104') center / cover;
+  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper-480.webp') center / cover;
   background-blend-mode: multiply;
   padding-bottom: 10px;
 }

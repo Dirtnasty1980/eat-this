@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
+import { preload } from 'react-dom';
 import Image from './SiteImage';
 import { categoryArt } from '@/lib/categoryArt';
 import { Link } from '@/i18n/navigation';
@@ -87,12 +88,14 @@ function Photo({
       </span>
     );
   }
-  const crop = cropToFrame ? sanityCroppedSources(src, widths, aspectRatio) : undefined;
+  const crop = cropToFrame || aspectRatio === 1
+    ? sanityCroppedSources(src, widths, aspectRatio, aspectRatio === 1 ? 65 : 80)
+    : undefined;
   const scale = crop ? 1 : coverImageScale(src, aspectRatio);
   // Only the editorial lead has a fixed 16:10 frame on portrait phones.
   // The desktop grid can grow with the text beside it.
   const phone = eager && !cropToFrame
-    ? sanityCroppedSources(src, [400, 540, 640, 672, 750, 828, 960, 1120, 1320], aspectRatio, 60)
+    ? sanityCroppedSources(src, [400, 540, 640, 672, 750, 828, 960], aspectRatio, 60)
     : undefined;
   const phoneMedia = '(max-width: 767px) and (orientation: portrait)';
   const phoneSizes = 'calc(100vw - 40px)';
@@ -113,17 +116,23 @@ function Photo({
       decoding="async"
     />
   );
-  return phone ? (
-    <>
-      {/* React cannot automatically preload the matching source of a picture. */}
-      <link rel="preload" as="image" media={phoneMedia} imageSrcSet={phone.srcSet} imageSizes={phoneSizes} fetchPriority="high" />
-      <link rel="preload" as="image" media={`not all and ${phoneMedia}`} imageSrcSet={srcSet} imageSizes={imageSizes} fetchPriority="high" />
-      <picture>
-        <source media={phoneMedia} srcSet={phone.srcSet} sizes={phoneSizes} />
-        {image}
-      </picture>
-    </>
-  ) : image;
+  if (!phone) return image;
+  // React skips automatic preloads inside picture. Announce both mutually
+  // exclusive sources in the first head chunk, before the category markup.
+  preload(phone.src, {
+    as: 'image', media: phoneMedia, imageSrcSet: phone.srcSet,
+    imageSizes: phoneSizes, fetchPriority: 'high',
+  });
+  preload(src, {
+    as: 'image', media: `not all and ${phoneMedia}`, imageSrcSet: srcSet,
+    imageSizes, fetchPriority: 'high',
+  });
+  return (
+    <picture>
+      <source media={phoneMedia} srcSet={phone.srcSet} sizes={phoneSizes} />
+      {image}
+    </picture>
+  );
 }
 
 /**
@@ -173,7 +182,7 @@ export function IssueSpots({
                       ? '(max-width: 767px) 92vw, 660px'
                       : layout !== 'grid' ? '(max-width: 767px) 96px, 144px'
                         : '(max-width: 767px) 92vw, (max-width: 1023px) 44vw, 370px'}
-                    widths={layout !== 'grid' && layout !== 'district' && !(layout === 'editorial' && index === 0) ? [240, 400] : [400, 640, 750, 828, 960, 1320]}
+                    widths={layout !== 'grid' && layout !== 'district' && !(layout === 'editorial' && index === 0) ? [192, 288, 432] : [400, 640, 750, 828, 960, 1320]}
                     cropToFrame={layout === 'district'}
                     aspectRatio={layout === 'district' ? 4 / 3
                       : layout === 'grid' || (layout === 'editorial' && index === 0) ? 16 / 10 : 1}
@@ -253,7 +262,7 @@ export function IssueRegister({
                 <HubFilterCard key={r._id} slugs={facetsOf(r)}>
                   <SpotLink href={`/restaurant/${r.slug}`} className={styles.entry}>
                     <span className={styles.entryPhoto} data-spot-photo>
-                      <Photo src={r.photo} name={r.name} sizes="80px" widths={[160, 240]} />
+                      <Photo src={r.photo} name={r.name} sizes="80px" aspectRatio={1} widths={[160, 240]} />
                     </span>
                     <span className={styles.entryCopy}>
                     <span className={styles.entryName}>{normalizeName(r.name)}</span>
