@@ -89,14 +89,23 @@ function Photo({
   }
   const crop = cropToFrame ? sanityCroppedSources(src, widths, aspectRatio) : undefined;
   const scale = crop ? 1 : coverImageScale(src, aspectRatio);
-  return (
+  // Only the editorial lead has a fixed 16:10 frame on portrait phones.
+  // The desktop grid can grow with the text beside it.
+  const phone = eager && !cropToFrame
+    ? sanityCroppedSources(src, [400, 540, 640, 672, 750, 828, 960, 1120, 1320], aspectRatio, 60)
+    : undefined;
+  const phoneMedia = '(max-width: 767px) and (orientation: portrait)';
+  const phoneSizes = 'calc(100vw - 40px)';
+  const srcSet = crop?.srcSet ?? sanitySrcSet(src, widths.map(w => Math.round(w * scale)), 75);
+  const imageSizes = scaleSizes(sizes, scale);
+  const image = (
     /* Sanity liefert die Grössen selbst; der App-Hosting-Proxy rechnete sie
        nur noch einmal. */
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
       src={crop?.src ?? src}
-      srcSet={crop?.srcSet ?? sanitySrcSet(src, widths.map(w => Math.round(w * scale)), 75)}
-      sizes={scaleSizes(sizes, scale)}
+      srcSet={srcSet}
+      sizes={imageSizes}
       style={{ objectPosition: sanityImagePosition(src) }}
       alt=""
       loading={eager ? 'eager' : 'lazy'}
@@ -104,6 +113,17 @@ function Photo({
       decoding="async"
     />
   );
+  return phone ? (
+    <>
+      {/* React cannot automatically preload the matching source of a picture. */}
+      <link rel="preload" as="image" media={phoneMedia} imageSrcSet={phone.srcSet} imageSizes={phoneSizes} fetchPriority="high" />
+      <link rel="preload" as="image" media={`not all and ${phoneMedia}`} imageSrcSet={srcSet} imageSizes={imageSizes} fetchPriority="high" />
+      <picture>
+        <source media={phoneMedia} srcSet={phone.srcSet} sizes={phoneSizes} />
+        {image}
+      </picture>
+    </>
+  ) : image;
 }
 
 /**

@@ -199,9 +199,9 @@
   }
   .openingPlane[data-compact] .openingArt { left: 40%; top: 35.625%; width: 20%; height: 30%; }
   :global(html[data-theme='dark']) .openingPlane[data-compact][data-raster-theme='light'] .openingArt {
-    content: url('/basemap/overview/dark/opening-compact.webp?v=20261216a');
+    content: url('/basemap/overview/dark/opening-compact.webp?v=20261216a-small');
   }
   :global(html:not([data-theme='dark'])) .openingPlane[data-compact][data-raster-theme='dark'] .openingArt {
-    content: url('/basemap/overview/light/opening-compact.webp?v=20261216a');
+    content: url('/basemap/overview/light/opening-compact.webp?v=20261216a-small');
   }
 }

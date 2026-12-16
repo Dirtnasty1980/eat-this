@@ -61,8 +61,10 @@ try {
     await sharp({ create: { width: 480, height: 864, channels: 3, background: '#fff' } })
       .composite([{ input: phone, left: 0, top: 0 }, { input: bottom, left: 0, top: 720 }])
       .webp({ quality: 78, effort: 6 }).toFile(output + '/opening-phone.webp');
+    // The full-resolution middle tile is shared with Leaflet. This is the backdrop.
     await sharp(output + '/opening-phone.webp').extract({ left: 48, top: 84, width: 384, height: 576 })
-      .webp({ quality: 80, effort: 6 }).toFile(output + '/opening-compact.webp');
+      .resize(256)
+      .webp({ quality: theme === 'dark' ? 74 : 80, effort: 6 }).toFile(output + '/opening-compact.webp');
     for (let x = 0; x < grid.columns; x++) {
       for (let y = 0; y < grid.rows; y++) {
         const path = output + '/' + (grid.x + x) + '-' + (grid.y + y) + '.webp';

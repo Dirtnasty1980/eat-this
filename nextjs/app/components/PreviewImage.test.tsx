@@ -42,6 +42,12 @@ it('uses full resolution when observation is unavailable', () => {
   expect(getByAltText('Gericht').getAttribute('srcset')).toBe(srcSet);
 });
 
+it('uses an explicit lightweight preview for local artwork until near the viewport', () => {
+  const html = renderToString(<PreviewImage src="/full.webp" previewSrc="/small.webp" srcSet="/full.webp 720w" alt="Karte" />);
+  expect(html).toContain('src="/small.webp"');
+  expect(html).not.toContain('full.webp');
+});
+
 it('leaves local images and already small Sanity variants unchanged', () => {
   for (const image of ['/photo.webp', 'https://cdn.sanity.io/images/p/d/photo.jpg?w=120']) {
     const html = renderToString(<PreviewImage src={image} alt="Gericht" />);
