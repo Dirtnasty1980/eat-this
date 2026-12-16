@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  uid: '',
   getDb: vi.fn(() => Promise.resolve({})),
   getDocs: vi.fn(),
   openLoginModal: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock('@/lib/auth', () => ({
   useLoginModal: () => ({ open: mocks.openLoginModal }),
 }));
 vi.mock('@/lib/firebase/config', () => ({
-  auth: { currentUser: { getIdToken: mocks.getIdToken } },
+  auth: { currentUser: { get uid() { return mocks.uid; }, getIdToken: mocks.getIdToken } },
   getDb: mocks.getDb,
 }));
 vi.mock('firebase/firestore', () => ({
@@ -25,6 +26,11 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 import { useFavorites } from '../useFavorites';
+
+function mountFavorites(uid: string) {
+  mocks.uid = uid;
+  return renderHook(() => useFavorites(uid));
+}
 
 function pendingSnapshot() {
   return new Promise<never>(() => {});
@@ -42,7 +48,7 @@ describe('useFavorites uid isolation', () => {
     mocks.getDocs.mockResolvedValue({ docs: [] });
     let finish!: (response: Response) => void;
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; })));
-    const first = renderHook(() => useFavorites('shared-user'));
+    const first = mountFavorites('shared-user');
     const second = renderHook(() => useFavorites('shared-user'));
     await waitFor(() => expect(first.result.current.loading || second.result.current.loading).toBe(false));
     expect(mocks.getDocs).toHaveBeenCalledTimes(1);
@@ -87,7 +93,7 @@ describe('useFavorites uid isolation', () => {
       JSON.stringify([{ restaurantId: 'restaurant-a' }, null])
     );
 
-    const { result } = renderHook(() => useFavorites('user-a'));
+    const { result } = mountFavorites('user-a');
 
     await waitFor(() => expect(result.current.loading).toBe(true));
     expect(result.current.favoriteIds.size).toBe(0);
@@ -104,7 +110,7 @@ describe('useFavorites uid isolation', () => {
       ],
     });
 
-    const { result } = renderHook(() => useFavorites('user-a'));
+    const { result } = mountFavorites('user-a');
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.favorites).toEqual([
@@ -203,7 +209,7 @@ describe('useFavorites — Speichern', () => {
     }
     let resolveRead!: (snapshot: { docs: { id: string; data: () => typeof saved }[] }) => void;
     mocks.getDocs.mockImplementation(() => new Promise((resolve) => { resolveRead = resolve; }));
-    const { result } = renderHook(() => useFavorites(uid));
+    const { result } = mountFavorites(uid);
     await waitFor(() => expect(mocks.getDocs).toHaveBeenCalledOnce());
     await act(async () => {
       await expect(result.current.toggle({ _id: 'r-race', name: 'Race Spot' })).resolves.toBe(true);
@@ -224,7 +230,7 @@ describe('useFavorites — Speichern', () => {
     let resolveWrite!: (response: { ok: boolean }) => void;
     mocks.getDocs.mockImplementation(() => new Promise((resolve) => { resolveRead = resolve; }));
     fetchMock.mockImplementation(() => new Promise((resolve) => { resolveWrite = resolve; }));
-    const { result } = renderHook(() => useFavorites(uid));
+    const { result } = mountFavorites(uid);
     await waitFor(() => expect(mocks.getDocs).toHaveBeenCalledOnce());
     let done!: Promise<boolean>;
     act(() => { done = result.current.toggle({ _id: 'r-race', name: 'Race Spot' }); });
@@ -253,7 +259,7 @@ describe('useFavorites — Speichern', () => {
     }
     let resolveRead!: (snapshot: { docs: { id: string; data: () => typeof saved }[] }) => void;
     mocks.getDocs.mockImplementation(() => new Promise((resolve) => { resolveRead = resolve; }));
-    const { result } = renderHook(() => useFavorites(uid));
+    const { result } = mountFavorites(uid);
     await waitFor(() => expect(mocks.getDocs).toHaveBeenCalledOnce());
     await act(async () => {
       await expect(result.current.toggle({ _id: 'r-race', name: 'Race Spot' })).resolves.toBe(true);
@@ -272,7 +278,7 @@ describe('useFavorites — Speichern', () => {
 
   it('sagt beim allerersten Spot einmal, wo die Spots liegen', async () => {
     mocks.getDocs.mockResolvedValue({ docs: [] });
-    const { result } = renderHook(() => useFavorites('user-first'));
+    const { result } = mountFavorites('user-first');
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -296,7 +302,7 @@ describe('useFavorites — Speichern', () => {
     mocks.getDocs.mockResolvedValue({
       docs: [{ id: 'r-0', data: () => ({ name: 'Spot 0' }) }],
     });
-    const { result } = renderHook(() => useFavorites('user-more'));
+    const { result } = mountFavorites('user-more');
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -315,7 +321,7 @@ describe('useFavorites — Speichern', () => {
           answer = resolve;
         })
     );
-    const { result } = renderHook(() => useFavorites('user-optimistic'));
+    const { result } = mountFavorites('user-optimistic');
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     let done: Promise<boolean> = Promise.resolve(false);
@@ -344,7 +350,7 @@ describe('useFavorites — Speichern', () => {
       docs: [{ id: 'r-1', data: () => ({ name: 'Spot 1', note: 'Mittags hin' }) }],
     });
     fetchMock.mockImplementation(() => Promise.resolve({ ok: false }));
-    const { result } = renderHook(() => useFavorites('user-keep-note'));
+    const { result } = mountFavorites('user-keep-note');
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     await act(async () => {
@@ -367,7 +373,7 @@ describe('useFavorites — Speichern', () => {
       docs: [{ id: 'r-9', data: () => ({ name: 'Spot 9' }) }],
     });
 
-    const { result } = renderHook(() => useFavorites('user-pending-first'));
+    const { result } = mountFavorites('user-pending-first');
 
     await waitFor(() => expect(result.current.favoriteIds.has('r-9')).toBe(true));
     expect(fetchMock).toHaveBeenCalledOnce();

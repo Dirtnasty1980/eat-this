@@ -66,7 +66,9 @@ const nextConfig: NextConfig = {
   // Next bündelt den Cache-Handler auch in die Edge-Middleware, wo sich
   // Firestore nicht übersetzen lässt. Dort bleibt es leer; der Node-Server lädt
   // den Handler ungebündelt und mit Firestore.
-  webpack(config, { nextRuntime }) {
+  webpack(config, { nextRuntime, isServer, dev }) {
+    // Limit parallel script requests competing with the first photo.
+    if (!dev && !isServer) config.optimization.splitChunks.maxInitialRequests = 8;
     if (nextRuntime === 'edge') {
       config.resolve.alias = { ...config.resolve.alias, '@google-cloud/firestore': false };
     }

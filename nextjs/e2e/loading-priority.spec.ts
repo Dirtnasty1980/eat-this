@@ -121,3 +121,32 @@ test('later magazine photos remain visible without application JavaScript', asyn
     }
   }
 });
+
+test('the compact map gives the sharp centre precedence over the fallback', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  const centre = page.locator('link[rel="preload"][href*="/2200-1343.webp"]');
+  await expect(centre).toHaveAttribute('fetchpriority', 'high');
+  const tile = await page.request.get((await centre.getAttribute('href'))!);
+  expect(tile.ok()).toBe(true);
+  expect((await tile.body()).length).toBeLessThan(60 * 1024);
+  await expect(page.locator('link[rel="preload"][href*="/opening-compact.webp"]')).toHaveAttribute('fetchpriority', 'low');
+});
+
+test('public pages keep Firebase Auth out of their initial scripts', async ({ page }) => {
+  const inspected = new Set<string>();
+  for (const route of ['/restaurant/bar-basta', '/', '/map', '/news', '/en/kategorie/pizza']) {
+    await page.goto(route, { waitUntil: 'domcontentloaded' });
+    const urls = await page.locator('script[async][src*="/_next/static/chunks/"]').evaluateAll(
+      scripts => scripts.map(script => (script as HTMLScriptElement).src)
+    );
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      if (inspected.has(url)) continue;
+      const response = await page.request.get(url);
+      expect(response.ok(), url).toBe(true);
+      expect((await response.text()).includes('@firebase/auth'), route).toBe(false);
+      inspected.add(url);
+    }
+  }
+});

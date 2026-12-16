@@ -2,12 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  uid: '',
   getIdToken: vi.fn(() => Promise.resolve('token')),
   fetch: vi.fn(),
 }));
 
 vi.mock('@/lib/firebase/config', () => ({
-  auth: { currentUser: { getIdToken: mocks.getIdToken } },
+  auth: { currentUser: { get uid() { return mocks.uid; }, getIdToken: mocks.getIdToken } },
   getDb: vi.fn(),
 }));
 
@@ -21,6 +22,7 @@ function reload(url = 'https://eatthis.test/map') {
 
 beforeEach(() => {
   vi.resetModules();
+  mocks.uid = 'user-1';
   mocks.fetch.mockReset().mockResolvedValue({ ok: true });
   showNotice.mockClear();
   window.showNotice = showNotice;
@@ -74,6 +76,13 @@ describe('pendingHeart', () => {
 
     expect(mocks.fetch).not.toHaveBeenCalled();
     expect(showNotice).not.toHaveBeenCalled();
+  });
+
+  it('does not send a pending heart to another account during the SDK import', async () => {
+    rememberPendingHeart('old-spot');
+    mocks.uid = 'user-2';
+    await expect(freshSettle('user-1')).resolves.toBe(false);
+    expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
   it('loest einmal ein, egal wie viele Listen gleichzeitig lesen', async () => {

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useLocale } from 'next-intl';
-import { auth, getDb } from '@/lib/firebase/config';
+import { loadDb } from '@/lib/firebase/loadDb';
 import { useLoginModal } from '@/lib/auth';
 import { rememberPendingHeart, settlePendingHeart } from './pendingHeart';
 import { notify } from '@/lib/notice';
@@ -211,7 +211,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
         );
 
         // 2) Live read — show as soon as it lands.
-        //    Firestore SDK is code-split (see getDb) so it stays out of first-load.
+        //    Firestore SDK is code-split (see loadDb) so it stays out of first-load.
         let active = true;
         let hearted = false;
         void (async () => {
@@ -223,7 +223,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
             if (!active) return;
             const [{ collection, getDocs }, db] = await Promise.all([
               import('firebase/firestore'),
-              getDb(),
+              loadDb(),
             ]);
             if (!active) return;
             const snap = await getDocs(collection(db, 'users', uid, 'favorites'));
@@ -282,7 +282,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
       photo?: string;
       district?: string;
     }): Promise<boolean> => {
-      if (!uid || !auth.currentUser) {
+      if (!uid) {
         /* Der Tap geht nicht verloren: er wartet auf das Konto und wird
            eingeloest, sobald eines da ist (siehe pendingHeart). Das Modal
            bekommt dieselbe Absicht mit, damit sie auch den Umweg ueber den
@@ -343,7 +343,10 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
       inFlight.current.add(r._id);
       apply(adding);
       try {
-        const token = await auth.currentUser.getIdToken();
+        const { auth } = await import('@/lib/firebase/config');
+        const user = auth.currentUser;
+        if (user?.uid !== uid) throw new Error('Account changed');
+        const token = await user.getIdToken();
         const res = await fetch('/api/heart', {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
@@ -380,7 +383,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
   const updateNote = useCallback(
     async (restaurantId: string, note: string) => {
       if (!uid) return;
-      const [{ doc, updateDoc }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
+      const [{ doc, updateDoc }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
       const ref = doc(db, 'users', uid, 'favorites', restaurantId);
       await updateDoc(ref, { note });
       setState((current) => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitialMapData } from './server-initial-map-data';
 
 const mocks = vi.hoisted(() => ({ readMapCache: vi.fn(), snapshotListeners: [] as (() => void)[] }));
-vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: null }, getDb: vi.fn() }));
+vi.mock('@/lib/firebase/config', () => ({ auth: { currentUser: { uid: 'account', getIdToken: async () => 'token' } }, getDb: vi.fn() }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => ({})),
   onSnapshot: vi.fn((_ref: unknown, listener: () => void) => {
@@ -99,6 +99,18 @@ describe('useMapData signed-in refetches', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
   });
 
+  it('stops an account request if sign-out happens during the SDK import', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => initialMapData });
+    const { result, rerender } = renderHook(
+      ({ uid }) => useMapData({ uid, authLoading: false, initialMapData }),
+      { initialProps: { uid: 'account' as string | null } }
+    );
+    rerender({ uid: null });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith('/api/map-data', { headers: {} });
+  });
+
   it('drops a payload that lands after the account signed out', async () => {
     const first = deferredResponse();
     fetchMock.mockReturnValueOnce(first.promise).mockResolvedValue({ ok: true, json: async () => initialMapData });
@@ -106,6 +118,7 @@ describe('useMapData signed-in refetches', () => {
       ({ uid }) => useMapData({ uid, authLoading: false, initialMapData }),
       { initialProps: { uid: 'account' as string | null } }
     );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     rerender({ uid: null });
     await waitFor(() => expect(result.current.loading).toBe(false));
     first.resolve();

@@ -7,6 +7,7 @@ import type { User } from 'firebase/auth';
    durch vi.hoisted. */
 const mocks = vi.hoisted(() => ({
   getRedirectResult: vi.fn(),
+  subscribe: vi.fn(),
   captureException: vi.fn(),
   /** Der Rückruf, den AuthProvider bei onIdTokenChanged hinterlegt. */
   emitIdToken: null as null | ((user: User | null) => void),
@@ -17,6 +18,7 @@ vi.mock('firebase/auth', () => ({
   getRedirectResult: mocks.getRedirectResult,
   getAdditionalUserInfo: vi.fn(() => ({ isNewUser: false })),
   onIdTokenChanged: (_auth: unknown, cb: (user: User | null) => void) => {
+    mocks.subscribe();
     mocks.emitIdToken = cb;
     return () => {};
   },
@@ -40,6 +42,7 @@ vi.mock('@/lib/map/map-data-cache', () => ({
 vi.mock('./googlePopupWarmup', () => ({ warmGooglePopup: vi.fn() }));
 
 import { AuthProvider, useAuth } from './AuthContext';
+import { SIGNED_IN_EVENT } from './afterSignIn';
 import { auth } from '@/lib/firebase/config';
 import { updateProfile } from 'firebase/auth';
 
@@ -70,8 +73,14 @@ function stubPremiumAccess(outcomes: ('ok' | 'fail')[], { admin = false } = {}) 
   return { calls, fetchMock };
 }
 
-function mountAuth() {
-  return renderHook(() => useAuth(), { wrapper: AuthProvider });
+async function mountAuth() {
+  const previous = mocks.emitIdToken;
+  const hook = renderHook(() => useAuth(), { wrapper: AuthProvider });
+  await waitFor(() => {
+    expect(mocks.emitIdToken).toBeTypeOf('function');
+    expect(mocks.emitIdToken).not.toBe(previous);
+  });
+  return hook;
 }
 
 describe('AuthContext — Sync der Bild-Sitzung', () => {
@@ -87,7 +96,7 @@ describe('AuthContext — Sync der Bild-Sitzung', () => {
       Object.assign(sdkUser, { displayName: profile.displayName ?? null });
     });
     stubPremiumAccess(['ok']);
-    const { result } = mountAuth();
+    const { result } = await mountAuth();
     await act(async () => { mocks.emitIdToken!(sdkUser); });
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => { await result.current.updateDisplayName('Neuer Name'); });
@@ -101,13 +110,28 @@ describe('AuthContext — Sync der Bild-Sitzung', () => {
     mocks.getRedirectResult.mockResolvedValue(null);
   });
 
+  it.each(['online', SIGNED_IN_EVENT])('recovers the token listener once on %s after two failures', async (event) => {
+    const offline = () => { throw new Error('offline'); };
+    mocks.subscribe.mockImplementationOnce(offline).mockImplementationOnce(offline);
+    stubPremiumAccess(['ok']);
+    const { result, unmount } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await waitFor(() => expect(result.current.loading).toBe(false), { timeout: 2500 });
+    expect(mocks.subscribe).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new Event(event));
+    window.dispatchEvent(new Event(event));
+    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    await act(async () => { mocks.emitIdToken!(signedIn); });
+    await waitFor(() => expect(result.current.user?.uid).toBe(signedIn.uid));
+    expect(mocks.subscribe).toHaveBeenCalledTimes(3);
+    unmount();
+  });
+
   /* Der Aufruf fällt typischerweise genau dann aus, wenn er am wichtigsten
      ist: direkt nach dem Magic-Link-Redirect. Ein einzelner Aussetzer darf
      keine Anmeldung kosten. */
   it('wiederholt den Sync einmal und meldet den Aussetzer nicht', async () => {
     const { calls } = stubPremiumAccess(['fail', 'ok']);
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(signedIn);
@@ -125,8 +149,7 @@ describe('AuthContext — Sync der Bild-Sitzung', () => {
      Stunde später. */
   it('behält den angemeldeten Zustand, wenn auch der zweite Versuch scheitert', async () => {
     const { calls } = stubPremiumAccess(['fail', 'fail']);
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(signedIn);
@@ -141,8 +164,7 @@ describe('AuthContext — Sync der Bild-Sitzung', () => {
 
   it('meldet den Fehlschlag an Sentry, statt ihn zu verschlucken', async () => {
     stubPremiumAccess(['fail', 'fail']);
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(signedIn);
@@ -165,8 +187,7 @@ describe('AuthContext — Sync der Bild-Sitzung', () => {
     // Beim Abmelden ist der Sync ein DELETE — hier scheitert also genau der.
     const fetchMock = vi.fn(() => Promise.reject(new Error('offline')));
     global.fetch = fetchMock as unknown as typeof fetch;
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(null);
@@ -191,8 +212,7 @@ describe('AuthContext — Admin-Kennung aus dem Sync', () => {
      serverseitig. */
   it('übernimmt admin: true aus der Antwort', async () => {
     stubPremiumAccess(['ok'], { admin: true });
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(signedIn);
@@ -204,8 +224,7 @@ describe('AuthContext — Admin-Kennung aus dem Sync', () => {
 
   it('ist kein Admin, wenn der Sync scheitert', async () => {
     stubPremiumAccess(['fail', 'fail'], { admin: true });
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(signedIn);
@@ -217,8 +236,7 @@ describe('AuthContext — Admin-Kennung aus dem Sync', () => {
 
   it('verliert die Kennung beim Abmelden', async () => {
     stubPremiumAccess(['ok'], { admin: true });
-    const { result } = mountAuth();
-    await waitFor(() => expect(mocks.emitIdToken).toBeTypeOf('function'));
+    const { result } = await mountAuth();
 
     await act(async () => {
       mocks.emitIdToken!(signedIn);
@@ -250,7 +268,7 @@ describe('session mutation ordering', () => {
       cookie = null;
       return Promise.resolve({ ok: true } as Response);
     }) as typeof fetch;
-    const { result, unmount } = mountAuth();
+    const { result, unmount } = await mountAuth();
     await act(async () => {
       mocks.emitIdToken!(signedIn);
     });
@@ -294,7 +312,7 @@ it('keeps logout suppression when the provider remounts', async () => {
     cookie = null;
     return Promise.resolve({ ok: true } as Response);
   }) as typeof fetch;
-  const original = mountAuth();
+  const original = await mountAuth();
   await act(async () => {
     mocks.emitIdToken!(signedIn);
   });
@@ -304,7 +322,7 @@ it('keeps logout suppression when the provider remounts', async () => {
     logout = original.result.current.signOut();
   });
   original.unmount();
-  const replacement = mountAuth();
+  const replacement = await mountAuth();
   await act(async () => {
     mocks.emitIdToken!(signedIn);
   });
@@ -321,7 +339,7 @@ it('keeps logout suppression when the provider remounts', async () => {
 
 it('keeps cookie cleanup alive when the visitor navigates away', async () => {
   const { fetchMock } = stubPremiumAccess([]);
-  const { result, unmount } = mountAuth();
+  const { result, unmount } = await mountAuth();
   await act(async () => { mocks.emitIdToken!(null); });
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(fetchMock).toHaveBeenCalledWith('/api/auth/premium-access', {
@@ -337,7 +355,7 @@ it('clears the session via POST when the keepalive DELETE gets a 405', async () 
     .mockResolvedValueOnce(new Response(null, { status: 405 }))
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   global.fetch = fetchMock as typeof fetch;
-  const { result } = mountAuth();
+  const { result } = await mountAuth();
 
   await act(async () => { mocks.emitIdToken!(null); });
   await waitFor(() => expect(result.current.loading).toBe(false));

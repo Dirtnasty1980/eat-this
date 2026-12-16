@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { getDb } from '@/lib/firebase/config';
+import { loadDb } from '@/lib/firebase/loadDb';
 import { profileColor, type ProfileColor } from '@/lib/profile/profileColors';
 
 export type AvatarChoice = 1 | 2 | 3;
@@ -78,7 +78,7 @@ export function useUserProfile(uid: string | null) {
     let unsub = () => {};
     let active = true;
     void (async () => {
-      const [{ doc, onSnapshot }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
+      const [{ doc, onSnapshot }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
       if (!active) return;
       const ref = doc(db, 'users', uid);
       unsub = onSnapshot(
@@ -108,7 +108,7 @@ export function useUserProfile(uid: string | null) {
   const setAvatar = useCallback(
     async (choice: AvatarChoice) => {
       if (!uid) return;
-      const [{ doc, setDoc }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
+      const [{ doc, setDoc }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
       await setDoc(doc(db, 'users', uid), { avatar: choice }, { merge: true });
       // Erst nach erfolgreichem Speichern: ein Fehler darf keinen neuen
       // Charakter im lokalen Cache und im Profil zurücklassen.
@@ -121,7 +121,7 @@ export function useUserProfile(uid: string | null) {
   const setColor = useCallback(
     async (color: ProfileColor) => {
       if (!uid) return;
-      const [{ doc, setDoc }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
+      const [{ doc, setDoc }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
       // Firestore liefert lokale Änderungen und bei Ablehnung den letzten gültigen Stand.
       await setDoc(doc(db, 'users', uid), { profileColor: color }, { merge: true });
       cacheColor(uid, color);

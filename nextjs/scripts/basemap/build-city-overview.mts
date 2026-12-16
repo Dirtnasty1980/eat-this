@@ -66,8 +66,10 @@ try {
     for (let x = 0; x < grid.columns; x++) {
       for (let y = 0; y < grid.rows; y++) {
         const path = output + '/' + (grid.x + x) + '-' + (grid.y + y) + '.webp';
-        await sharp(pixels).extract({ left: x * tilePixels, top: y * tilePixels, width: tilePixels, height: tilePixels })
-          .webp({ quality: 80, effort: 6 }).toFile(path);
+        const tile = sharp(pixels).extract({ left: x * tilePixels, top: y * tilePixels, width: tilePixels, height: tilePixels });
+        // The middle tile also paints the phone preview before Leaflet starts.
+        if (x === 2 && y === 2) tile.resize(672);
+        await tile.webp({ quality: 80, effort: 6 }).toFile(path);
       }
     }
     console.log(theme, grid.columns * grid.rows, 'tiles');
