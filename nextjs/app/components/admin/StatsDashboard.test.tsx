@@ -357,7 +357,7 @@ function respondWith(body: unknown, status = 200) {
 /** Einen Bericht in der Seitenleiste öffnen. */
 function openReport(label: string) {
   const nav = screen.getByRole('navigation', { name: 'Berichte' });
-  fireEvent.click(within(nav).getByRole('button', { name: new RegExp(`^${label}`) }));
+  fireEvent.click(within(nav).getByRole('link', { name: new RegExp(`^${label}`) }));
 }
 
 describe('StatsDashboard', () => {
@@ -414,8 +414,8 @@ describe('StatsDashboard', () => {
 
     await waitFor(() => expect(screen.getAllByText('1.147').length).toBeGreaterThan(0));
     expect(screen.getByText('8.629', { selector: 'strong' })).toBeTruthy();
-    expect(screen.getByText(/4 neue Konten/)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith('/api/admin/stats?days=28', {
+    expect(screen.getByText('Neue Konten')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/admin/stats?days=7', {
       headers: { Authorization: `Bearer token-123` },
     });
   });
@@ -478,9 +478,9 @@ describe('StatsDashboard', () => {
     render(<StatsDashboard />);
     await waitFor(() => expect(screen.getAllByText('1.147').length).toBeGreaterThan(0));
 
-    fireEvent.click(screen.getByRole('button', { name: '7 Tage' }));
+    fireEvent.click(screen.getByRole('button', { name: '28 Tage' }));
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenLastCalledWith('/api/admin/stats?days=7', expect.anything())
+      expect(fetchMock).toHaveBeenLastCalledWith('/api/admin/stats?days=28', expect.anything())
     );
 
     fireEvent.click(screen.getByText('Eigener Zeitraum'));
@@ -562,7 +562,7 @@ describe('StatsDashboard', () => {
     expect(await screen.findByText('Entdecken und sammeln')).toBeTruthy();
     expect(screen.getByText('Starter Pack mit bis zu 20 Karten')).toBeTruthy();
     // purchase=0 ist der Befund, nicht eine Luecke.
-    const row = screen.getByText('Gekauft').closest('div');
+    const row = screen.getByText('Kaufereignis im Browser').closest('div');
     expect(row?.textContent).toContain('0');
     // Personen statt Ereignisse, aus Firestore.
     expect(screen.getByText('haben gekauft').closest('li')?.textContent).toContain('2');
@@ -594,6 +594,19 @@ describe('StatsDashboard', () => {
       '18,96\u00a0€'
     );
     expect(screen.getByText('All Berlin').closest('tr')?.textContent).toContain('9,99');
+  });
+
+  it('zählt Käufe auch ohne aktuellen Preis', async () => {
+    vi.stubGlobal(
+      'fetch',
+      respondWith(
+        summary({ accounts: accounts({ revenue: { totalCents: null, inWindowCents: null } }) })
+      )
+    );
+    render(<StatsDashboard />);
+    fireEvent.click(await screen.findByRole('link', { name: /^Käufe / }));
+    expect(screen.queryByText('Kein Kauf im Zeitraum.')).toBeNull();
+    expect(screen.getByText(/Katalogpreis fehlt/)).toBeTruthy();
   });
 
   it('zeigt die Google-Suche mit Anfragen, Geräten, Ländern und Bewegungen', async () => {
@@ -648,5 +661,33 @@ describe('StatsDashboard', () => {
 
     expect(await screen.findByText('Geschätzte Ausstiege')).toBeTruthy();
     expect(screen.getByText(/^Über 4 von 11 Tagen/)).toBeTruthy();
+  });
+
+  it('öffnet Käufe und Tagesdetails direkt und verhindert einen unbemerkten Zuschnitt auf 365 Tage', async () => {
+    const fetchMock = respondWith(summary());
+    vi.stubGlobal('fetch', fetchMock);
+    render(<StatsDashboard />);
+    fireEvent.click(await screen.findByRole('link', { name: /^Käufe / }));
+    expect(screen.getByText('Katalogwert insgesamt')).toBeTruthy();
+    openReport('Übersicht');
+    fireEvent.click(screen.getByRole('link', { name: /^Gestern .*Besucher/ }));
+    expect(screen.getByLabelText('Berichtstag')).toBeTruthy();
+    fireEvent.click(screen.getByText('Eigener Zeitraum'));
+    fireEvent.change(screen.getByLabelText('Von'), { target: { value: '2024-08-01' } });
+    fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '2026-08-01' } });
+    expect(screen.getByRole('alert').textContent).toContain('365 Tage');
+    expect((screen.getByText('Anwenden') as HTMLButtonElement).disabled).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('zeigt auch Ereignisse, die im aktuellen Zeitraum auf null fallen', async () => {
+    const data = summary();
+    data.movers.events.push({ key: 'login_view_heart', before: 9, now: 0, diff: -9 });
+    vi.stubGlobal('fetch', respondWith(data));
+    render(<StatsDashboard />);
+    await screen.findByText('Tagesverlauf');
+    openReport('Messung');
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Ereignisse' }));
+    expect(screen.getByText('login_view_heart').closest('tr')?.textContent).toContain('−9');
   });
 });

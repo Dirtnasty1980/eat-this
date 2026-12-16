@@ -34,12 +34,14 @@ const TARGET_LABELS: Record<string, string> = {
 };
 export default function Insights({
   data,
+  initial = 'article',
   refreshKey = 0,
 }: {
   data: StatsSummary;
+  initial?: Surface;
   refreshKey?: number;
 }) {
-  const [surface, setSurface] = useState<Surface | 'home'>('article');
+  const [surface, setSurface] = useState<Surface | 'home'>(initial);
   const [chosenDevice, setDevice] = useState<InsightDevice | null>(null);
   const [selected, setSelected] = useState('');
   const [showHeat, setShowHeat] = useState(false);
@@ -128,6 +130,29 @@ export default function Insights({
               Telefon und Desktop bezeichnen hier die Breite beim Öffnen: unter 768 px
               beziehungsweise ab 768 px, keine Geräteerkennung.
             </p>
+            {surface === 'map' && (
+              <div className={styles.kpis}>
+                {(['phone', 'desktop'] as const).map((key) => {
+                  const stats = data.engagement.surfaces.map[key];
+                  return (
+                    <Kpi
+                      key={key}
+                      label={
+                        key === 'phone'
+                          ? 'Spot geöffnet · unter 768 px'
+                          : 'Spot geöffnet · ab 768 px'
+                      }
+                      value={
+                        stats.view && stats.spot <= stats.view
+                          ? percent(stats.spot / stats.view)
+                          : '—'
+                      }
+                      hint={`${stats.spot} von ${stats.view} gemessenen Map-Aufrufen · DE und EN`}
+                    />
+                  );
+                })}
+              </div>
+            )}
             <p className={styles.note}>
               Die fünf meistbesuchten Seiten zuerst. Alle weiteren findest du in der Seitenauswahl.
               Detailaufrufe können aus einer kürzeren Messperiode stammen.

@@ -1,7 +1,7 @@
 /* Stats verwenden dieselben Flächen, Schriften und Kontraste wie die App. */
 .app {
   --ground: var(--et-ground);
-  --raised: var(--et-quiet);
+  --raised: color-mix(in srgb, var(--et-ground) 92%, #e9c779);
   --quiet: var(--et-subtle);
   --ink: var(--et-fg);
   --muted: var(--et-copy);
@@ -10,11 +10,11 @@
   --field: var(--et-ground);
   --chart-accent: var(--et-link);
   --red: var(--et-link);
-  --green: color-mix(in srgb, #287044 60%, var(--et-fg));
+  --green: color-mix(in srgb, #008138 76%, var(--et-fg));
   --blue: color-mix(in srgb, #496fb5 75%, var(--et-fg));
   --display: var(--et-font-body);
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   min-height: 100dvh;
   background: var(--ground);
   color: var(--ink);
@@ -29,6 +29,8 @@
   top: 0;
   align-self: start;
   height: 100dvh;
+  border-right: 1px solid var(--hair);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   background: var(--ground);
@@ -38,8 +40,8 @@
    Wörter im Burger — Bewegung statt Opacity. */
 .home {
   display: block;
-  width: 112px;
-  margin: 26px 22px 14px;
+  width: 138px;
+  margin: 31px 24px 32px;
   border-radius: var(--et-radius-control);
   transition: transform 160ms ease;
 }
@@ -84,16 +86,11 @@
   flex-direction: column;
   gap: 2px;
   padding: 6px 12px 12px;
-  overflow-y: auto;
+  flex-shrink: 0;
 }
 
-.navGroup {
-  margin: 14px 10px 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--et-link);
+.side .menuToggle {
+  display: none;
 }
 
 .navItem,
@@ -114,15 +111,15 @@
   cursor: pointer;
 }
 
-/* Gewählte Berichte übernehmen das Kontrastpaar der App. */
 .navItemOn {
-  background: var(--et-solid);
   color: var(--et-on-solid);
+  background: var(--et-solid);
   font-weight: 700;
 }
-
-.navItemOn .navCount {
-  color: inherit;
+.navItem,
+.navItemOn {
+  text-decoration: none;
+  min-height: 44px;
 }
 
 @media (hover: hover) {
@@ -131,14 +128,9 @@
   }
 }
 
-.navCount {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--faint);
-}
-
 .sideFoot {
-  margin: auto 12px 14px;
+  order: 3;
+  margin: 0 12px 14px;
   padding: 12px 14px 14px;
   border-radius: var(--et-radius-photo);
   background: var(--raised);
@@ -151,7 +143,7 @@
 
 .main {
   min-width: 0;
-  padding: 32px clamp(20px, 3vw, 48px) 80px;
+  padding: 25px clamp(20px, 2.5vw, 44px) 64px;
   max-width: 1760px;
   width: 100%;
   margin-inline: auto;
@@ -160,18 +152,18 @@
 .topbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px 22px;
-  margin-bottom: 22px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .title {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(28px, 3vw, 40px);
+  font-size: clamp(27px, 3.45vw, 48px);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.045em;
   line-height: 1.1;
 }
 
@@ -181,45 +173,46 @@
   color: var(--muted);
 }
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  /* Sonst wächst die Leiste auf die Breite der Zeitraum-Knöpfe, statt sie in
-     ihrer eigenen Fläche scrollen zu lassen. */
+.topbar > div:first-child {
+  flex: 1;
   min-width: 0;
-  max-width: 100%;
+  overflow-wrap: anywhere;
 }
-
-/* Zeitraum-Wahl: eine Fläche, der gesetzte Wert gelb darin. Keine
-   Trennstriche zwischen den Knöpfen. */
+.controls,
 .seg {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--raised);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
-
+.controls {
+  flex: 1 0 100%;
+}
 .segBtn,
 .segBtnOn {
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  min-height: 38px;
+  border: 1px solid var(--hair);
+  border-radius: var(--et-radius-control);
+  background: var(--field);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
   line-height: 1.2;
-  white-space: nowrap;
   cursor: pointer;
 }
-
 .segBtnOn {
-  background: var(--et-accent);
-  color: var(--et-on-accent);
+  background: var(--et-solid);
+  color: var(--et-on-solid);
   font-weight: 700;
+}
+.app :is(a, button, summary, select, input):focus-visible {
+  outline: 2px solid var(--chart-accent);
+  outline-offset: 2px;
 }
 
 @media (hover: hover) {
@@ -237,14 +230,22 @@
   background: var(--field);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
+  outline: 1px solid var(--hair);
 }
 
+.meta span {
+  white-space: nowrap;
+}
+:global(html[data-theme='dark']) .app {
+  --green: #73d39a;
+}
 .meta {
   flex-basis: 100%;
   margin: 0;
   font-size: 13px;
-  color: var(--faint);
+  line-height: 1.55;
+  color: var(--muted);
 }
 
 /* ── Raster ───────────────────────────────────────────────────────────── */
@@ -252,7 +253,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 
 .card,
@@ -299,12 +300,10 @@
 
 .cardTitle {
   margin: 0;
-  max-width: 100%;
-}
-
-.cardTitle > span {
-  white-space: normal;
-  line-height: 1.4;
+  font-size: clamp(20px, 1.8vw, 27px);
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
 }
 
 .cardSub {
@@ -331,9 +330,9 @@
 
 .select {
   max-width: 100%;
-  min-height: 32px;
+  min-height: 40px;
   padding: 4px 8px;
-  border: 0;
+  border: 1px solid var(--hair);
   border-radius: var(--et-radius-control);
   background: var(--field);
   color: var(--ink);
@@ -496,6 +495,7 @@
 
 .lineNow,
 .lineSecond,
+.lineThird,
 .lineBefore {
   fill: none;
   stroke-width: 2.25;
@@ -518,9 +518,16 @@
   stroke-width: 1.5;
 }
 
-.areaNow {
-  fill: var(--chart-accent);
-  fill-opacity: 0.12;
+.lineThird {
+  stroke: var(--green);
+  stroke-dasharray: 6 3;
+}
+.dotThird {
+  fill: var(--green);
+}
+.swatchThird {
+  border-top-color: var(--green);
+  border-top-style: dashed;
 }
 
 .dotNow {
@@ -558,6 +565,7 @@
 
 .swatchNow,
 .swatchSecond,
+.swatchThird,
 .swatchBefore {
   width: 14px;
   height: 0;
@@ -987,83 +995,66 @@
 .themeControls {
   display: flex;
   gap: 4px;
-  padding: 0 22px 12px;
+  order: 2;
+  margin-top: auto;
+  padding: 10px 22px;
 }
 
 .muted {
   color: var(--muted);
 }
 
-/* ── Schmal: Leiste wird zur Kopfzeile ────────────────────────────────── */
-
+/* Das Menü bleibt auch am Ende langer Berichte erreichbar. */
 @media (max-width: 900px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
-
   .side {
-    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
     height: auto;
+    max-height: 90dvh;
+    z-index: 4;
+    padding: 5px 14px;
+    border-right: none;
+    border-bottom: 1px solid var(--hair);
   }
-
+  .side .menuToggle {
+    display: inline-flex;
+  }
+  .themeControls {
+    margin: 0;
+    order: 0;
+    padding: 0;
+    gap: 0;
+  }
   .home {
-    width: 112px;
-    margin: 16px 16px 8px;
+    width: min(103px, 100%);
+    margin: 0;
   }
-
-  .nav {
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 6px 12px 10px;
-    gap: 4px;
-    scrollbar-width: none;
-  }
-
-  .navGroup {
-    display: none;
-  }
-
-  .navItem,
-  .navItemOn {
-    flex: none;
-    padding: 7px 12px;
-    background: var(--raised);
-  }
-
-  .navItemOn {
-    background: var(--et-solid);
-  }
-
-  .navCount {
-    display: none;
-  }
-
+  .nav,
   .sideFoot {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .nav {
+    padding: 8px 0;
+  }
+  .side[data-open='false'] :is(.nav, .sideFoot) {
     display: none;
   }
-
   .main {
-    padding: 14px 14px 60px;
+    padding: 14px 14px 56px;
   }
-
-  /* Fünf Zeiträume auf schmalen Telefonen: einzeilig nur mit schmalerem
-     Innenabstand. */
-  .seg {
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .dayCols {
+    grid-template-columns: minmax(0, 1fr);
   }
-
   .segBtn,
   .segBtnOn {
     padding: 7px 9px;
-    font-size: 13px;
-  }
-
-  .dayCols {
-    grid-template-columns: minmax(0, 1fr);
+    min-height: 44px;
   }
 }
 
@@ -1087,18 +1078,44 @@
   }
   .controls {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
   .seg {
-    grid-column: 1 / -1;
-    width: 100%;
+    display: contents;
   }
   .segBtn,
   .segBtnOn {
-    flex: 1;
-    min-height: 44px;
+    padding: 4px 2px;
+    font-size: 13px;
   }
+  .customRange {
+    grid-column: span 2;
+  }
+  .customRange[open] {
+    grid-column: 1/-1;
+  }
+  .customRange p {
+    grid-column: 1/-1;
+  }
+  .meta {
+    font-size: 12px;
+  }
+  .topbar {
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .grid {
+    gap: 12px;
+  }
+  .cardSpan2,
+  .cardSpan3 {
+    padding: 16px 12px;
+  }
+  .select {
+    font-size: 16px;
+  }
+
   .dateInput {
     width: 100%;
     min-width: 0;
@@ -1169,9 +1186,7 @@
   .stages {
     grid-template-columns: minmax(0, 1fr);
   }
-  .customRange {
-    grid-column: 1 / -1;
-  }
+
   .customRange > div {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1215,34 +1230,6 @@
 }
 .chartData summary::-webkit-details-marker {
   display: none;
-}
-@media (max-width: 900px) {
-  .side {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-  }
-  .themeControls {
-    padding: 12px 16px;
-  }
-  .nav {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 600px) {
-  .customRange {
-    grid-column: auto;
-  }
-  .customRange[open] {
-    grid-column: 1 / -1;
-  }
-  .topbar {
-    gap: 14px;
-    margin-bottom: 16px;
-  }
-  .meta {
-    margin: 0;
-  }
 }
 
 .scroll:focus-visible {
@@ -1416,7 +1403,8 @@
   background: var(--field);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
+  outline: 1px solid var(--hair);
 }
 .pageFilters input:focus-visible,
 .pageFilters select:focus-visible {
@@ -1452,8 +1440,8 @@
 }
 .findings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .findings h3 {
   margin: 0 0 8px;
@@ -1505,5 +1493,242 @@
 @media (max-width: 600px) {
   .trafficPage {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Überblick */
+.snapshot,
+.pulse,
+.analysis,
+.rankings,
+.shortcuts {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.snapshot,
+.pulse,
+.findings article {
+  border-radius: var(--et-radius-photo);
+  background: var(--raised);
+}
+.snapshot {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-block: 14px;
+}
+.metric,
+.dayLink {
+  text-decoration: none;
+  color: var(--ink);
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.metric {
+  display: grid;
+  gap: 5px;
+  padding: 4px clamp(12px, 1.7vw, 24px);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.metric + .metric {
+  border-left: 1px solid var(--hair);
+}
+.metric strong {
+  font-size: clamp(28px, 3vw, 44px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.metric small {
+  font-size: 14px;
+}
+@media (hover: hover) {
+  .metric:hover,
+  .dayLink:hover {
+    background: var(--quiet);
+  }
+}
+.pulse,
+.dayLink,
+.live,
+.shortcuts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pulse {
+  padding: 6px 16px;
+  gap: 6px 14px;
+  font-size: 14px;
+}
+.dayLink {
+  gap: 6px 20px;
+  min-height: 40px;
+  padding: 4px 0;
+}
+.dayLink strong {
+  font-size: 17px;
+}
+.live {
+  gap: 5px 8px;
+  margin-left: auto;
+}
+.live .kpiLabel {
+  color: var(--ink);
+  font-size: 14px;
+}
+.live small {
+  color: var(--muted);
+}
+.analysis,
+.rankings {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  border-top: 1px solid var(--hair);
+  padding-top: 18px;
+}
+.rankings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:is(.analysis, .rankings) > .card {
+  grid-column: auto;
+  padding: 0 24px 0 0;
+  background: none;
+  border-radius: 0;
+}
+:is(.analysis, .rankings) > .card + .card {
+  border-left: 1px solid var(--hair);
+  padding: 0 0 0 24px;
+}
+.analysis .chart {
+  display: flex;
+  flex-direction: column;
+}
+.analysis .legend {
+  order: -1;
+  margin: 0 0 14px;
+}
+.analysis .chartData {
+  margin-top: 8px;
+}
+.findings article {
+  padding: 16px;
+}
+.findings h3 {
+  font-size: 16px;
+}
+.findings p {
+  margin-bottom: 10px;
+}
+.rankings .rank {
+  gap: 0;
+  margin-bottom: 14px;
+}
+.rankings .rankRow {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.rankings .rankBarWrap {
+  height: 4px;
+}
+.shortcuts {
+  gap: 8px;
+  border-block: 1px solid var(--hair);
+  padding: 10px 0;
+}
+@media (max-width: 1040px) {
+  .analysis,
+  .rankings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  :is(.analysis, .rankings) > .card {
+    padding: 0;
+  }
+  :is(.analysis, .rankings) > .card + .card {
+    border: 0;
+    border-top: 1px solid var(--hair);
+    padding: 16px 0 0;
+  }
+  .findings {
+    grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .snapshot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .metric {
+    padding: 12px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .metric:nth-child(odd) {
+    border-left: 0;
+  }
+  .metric:nth-child(n + 3) {
+    border-top: 1px solid var(--hair);
+  }
+  .metric small {
+    font-size: 12px;
+  }
+  .pulse {
+    padding: 9px 12px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .dayLink {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    width: 100%;
+  }
+  .dayLink strong {
+    grid-column: 1/-1;
+    font-size: 14px;
+  }
+  .live {
+    margin: 0;
+    border-top: 1px solid var(--hair);
+    width: 100%;
+    padding-top: 7px;
+  }
+  .live small {
+    margin-left: auto;
+    font-size: 12px;
+  }
+  .kpiValue {
+    overflow-wrap: anywhere;
+  }
+  .analysis,
+  .rankings {
+    padding-top: 14px;
+  }
+  .analysis .cardHead {
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .analysis .select {
+    font-size: 14px;
+    max-width: 150px;
+  }
+  .rankings .rankRow {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .rankings .rankBarWrap {
+    display: none;
+  }
+  .shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shortcuts button {
+    white-space: normal;
   }
 }

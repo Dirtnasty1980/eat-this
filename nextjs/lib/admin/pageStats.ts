@@ -54,6 +54,7 @@ const ROUTE_GROUPS: Record<string, PageGroup> = {
   impressum: 'info',
   datenschutz: 'info',
   agb: 'info',
+  widerruf: 'info',
 };
 
 export function pageInfo(key: string): {

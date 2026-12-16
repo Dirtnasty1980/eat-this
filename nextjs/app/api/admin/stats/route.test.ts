@@ -19,7 +19,9 @@ vi.mock('@/lib/firebase/admin', () => ({
       if (name === '_withdrawals') {
         return {
           where: (field: string) => ({
-            count: () => ({ get: async () => ({ data: () => ({ count: field === 'state' ? 3 : 1 }) }) }),
+            count: () => ({
+              get: async () => ({ data: () => ({ count: field === 'state' ? 3 : 1 }) }),
+            }),
           }),
         };
       }
@@ -57,7 +59,6 @@ vi.mock('@/lib/firebase/admin', () => ({
       return query;
     },
     collectionGroup: (name: string) => ({
-      count: () => ({ get: async () => ({ data: () => ({ count: name === 'packs' ? 2 : 0 }) }) }),
       get: () => mocks.collectionGroup(name),
       select: () => ({ get: () => mocks.collectionGroup(name) }),
     }),
@@ -309,12 +310,10 @@ describe('GET /api/admin/stats', () => {
     const body = await (await GET(request({ authorization: 'Bearer abc' }, '?days=7'))).json();
 
     expect(body.totals.visitors).toBe(40);
-    expect(body.period).toEqual({
-      visitors: { now: 40 / 7, before: 10 / 7, change: 3 },
-      pageviews: { now: 0, before: 0, change: null },
-      days: 7,
-      daysNow: 7,
-    });
+    expect(body.period).toBeNull();
+    expect(body.previousDays.find((d: { day: string }) => d.day === '2026-08-20').visitors).toBe(
+      10
+    );
   });
 
   it('deckelt den days-Parameter und fällt bei Unsinn auf 7 zurück', async () => {
@@ -344,7 +343,7 @@ describe('GET /api/admin/stats', () => {
     expect(bounds()).toEqual({ from: '2026-08-08', to: '2026-08-21' });
     expect(body.range).toMatchObject({ start: '2026-08-15', end: '2026-08-21', days: 7 });
     expect(body.totals.visitors).toBe(7);
-    expect(body.period?.visitors.before).toBe(3 / 7);
+    expect(body.period).toBeNull();
   });
 
   it('zählt Konten aus Firebase Auth — ohne das Admin-Konto, mit Karten, Käufen und Favoriten', async () => {
@@ -405,7 +404,14 @@ describe('GET /api/admin/stats', () => {
       if (name === 'unlockedMustEats') {
         return snapshot([
           { id: 'm1', data: { unlockedAt: ts('2026-08-30T12:00:00Z') }, uid: b },
-          { id: 'm2', data: { unlockedAt: ts('2026-07-30T12:00:00Z') }, uid: b },
+          {
+            id: 'm2',
+            data: {
+              firstUnlockedAt: ts('2026-07-30T12:00:00Z'),
+              unlockedAt: ts('2026-08-29T12:00:00Z'),
+            },
+            uid: b,
+          },
           { id: 'm3', data: { unlockedAt: ts('2026-08-30T12:00:00Z') }, uid: chef },
         ]);
       }
@@ -431,7 +437,7 @@ describe('GET /api/admin/stats', () => {
       return snapshot([
         {
           id: 'category-pizza',
-          data: { createdAt: ts('2026-08-30T12:00:00Z'), status: 'open' },
+          data: { createdAt: ts('2026-08-30T12:00:00Z'), status: 'open', sessionId: 'cs_1' },
           uid: a,
         },
         {
@@ -462,7 +468,7 @@ describe('GET /api/admin/stats', () => {
         byPack: [{ packId: 'category-pizza', name: 'Pizza', count: 1, revenueCents: 299 }],
       },
       revenue: { totalCents: 299, inWindowCents: 299 },
-      checkouts: { inWindow: 1, open: 1, completed: 0 },
+      checkouts: { inWindow: 1, open: 0, completed: 1 },
       people: { accounts: 2, withStarterPack: 1, withReveal: 1, withReferral: 1, buyers: 1 },
     });
   });
@@ -553,7 +559,14 @@ describe('GET /api/admin/stats — gerade aktiv', () => {
     expect(since).toBeLessThanOrEqual(after - 30 * 60_000);
   });
 
-  it('reports outstanding orders using only administrative counts', async () => {
+  it('counts only pending guest packs, never legacy packs belonging to users', async () => {
+    mocks.collectionGroup.mockResolvedValueOnce({
+      docs: [
+        'users/test/packs/a',
+        '_pendingGuestPacks/hash/packs/b',
+        '_pendingGuestPacks/hash/packs/c',
+      ].map((path) => ({ ref: { path } })),
+    });
     const res = await GET(request({ authorization: 'Bearer abc' }, '?only=orders'));
     expect(await res.json()).toEqual({ pendingGuest: 2, open: 3, unsent: 1 });
     expect(res.headers.get('cache-control')).toBe('no-store');
