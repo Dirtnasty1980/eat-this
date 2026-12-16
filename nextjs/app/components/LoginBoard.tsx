@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Image from '@/app/components/SiteImage';
 import { useLocale, useTranslations } from 'next-intl';
 import { useGoogleSignIn, useMagicLink } from '@/lib/auth';
@@ -18,9 +18,10 @@ const PACK_HEIGHT = 1491;
 const PACK_SIZES = '(max-width: 820px) 160px, 260px';
 
 interface LoginBoardProps {
-  /** Die Szene links (LoginSceneArt) — reine Dekoration. */
+  /** Die Szene neben dem Formular (LoginSceneArt). */
   art: ReactNode;
   editorial?: boolean;
+  firstPack?: boolean;
   title: string;
   lead?: string | null;
   accountNote?: string;
@@ -42,27 +43,43 @@ interface LoginBoardProps {
  * erklären den Einstieg. Das Formular und der Ablauf nach dem Absenden sind
  * an beiden Stellen gleich.
  *
- * Links die Szene, rechts Überschrift und Formular. Die Szene bleibt stehen,
+ * Die Szene bleibt stehen,
  * wenn die Mail raus ist: Das, worauf man wartet, verschwindet nicht.
  *
  * „Anmelden" steht nur auf dem Knopf, nie als Überschrift. Der Titel sagt, was
  * man bekommt; der Knopf, was man tut.
  */
-export default function LoginBoard({
+export interface LoginControls {
+  mail: ReturnType<typeof useMagicLink>;
+  google: ReturnType<typeof useGoogleSignIn>;
+  openInbox?: () => void;
+}
+
+export default function LoginBoard(props: LoginBoardProps) {
+  const mail = useMagicLink();
+  const google = useGoogleSignIn(props.intent?.starterMustEatId);
+  return <LoginForm {...props} mail={mail} google={google} />;
+}
+
+export function LoginForm({
+  mail,
+  google,
+  openInbox,
   art,
   editorial = false,
+  firstPack = false,
   title,
   lead,
   accountNote,
   intent = null,
   googleWarmup,
-}: LoginBoardProps) {
+}: LoginBoardProps & LoginControls) {
   const t = useTranslations('modals.login');
   const tRoot = useTranslations();
   const locale = useLocale();
-  const { sendLink, state, errorMessage, reset } = useMagicLink();
+  const { sendLink, state, errorMessage, reset } = mail;
   /* Phasen, Abbruch-Zeile und Ereignisse des Google-Knopfs: lib/auth/useGoogleSignIn.ts. */
-  const google = useGoogleSignIn(intent?.starterMustEatId);
+
   const { prepare: prepareGoogle } = google;
   useEffect(() => {
     if (googleWarmup === 'mount') prepareGoogle();
@@ -80,6 +97,10 @@ export default function LoginBoard({
   const [invalid, setInvalid] = useState('');
 
   const sent = state === 'sent';
+  const sentHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (sent) sentHeading.current?.focus({ preventScroll: true });
+  }, [sent]);
   const googleNote = google.noteKey ? tRoot(google.noteKey) : '';
   const feedback = invalid || (state === 'error' ? errorMessage : '') || googleNote;
   // Ein selbst zugeklicktes Google-Fenster ist eine Entscheidung, kein Fehler.
@@ -101,13 +122,25 @@ export default function LoginBoard({
   const dsHref = locale === routing.defaultLocale ? '/datenschutz' : `/${locale}/datenschutz`;
 
   return (
-    <div className={`${styles.board} ${editorial ? styles.editorial : ''} `} data-sent={sent ? '' : undefined}>
-      {art}
+    <div
+      className={`${styles.board} ${editorial ? styles.editorial : ''} `}
+      data-sent={sent ? '' : undefined}
+    >
+      {firstPack && !lead ? (
+        <figure className={styles.packIntro}>
+          {art}
+          {!sent && <figcaption className={styles.lead}>{t('firstPackCaption')}</figcaption>}
+        </figure>
+      ) : (
+        art
+      )}
 
       <div className={styles.side}>
         {sent ? (
           <section className={styles.sent} aria-live="polite">
-            <h2 className={styles.title}>{t('sentH1')}</h2>
+            <h2 className={styles.title} ref={sentHeading} tabIndex={-1}>
+              {t('sentH1')}
+            </h2>
 
             <div className={styles.toBlock}>
               <span className={styles.toLabel}>{t('sentToLabel')}</span>
@@ -118,12 +151,25 @@ export default function LoginBoard({
             <p className={styles.spam}>{t('spamHint')}</p>
 
             <div className={styles.actions}>
-              <button type="button" className={`et-btn ${styles.ctaPrimary}`} onClick={submit}>
+              {openInbox && (
+                <button type="button" className="et-btn et-btn-alt" onClick={openInbox}>
+                  {locale === 'en' ? 'Open demo email' : 'Demo-Mail öffnen'}
+                </button>
+              )}
+              <button
+                type="button"
+                className={
+                  firstPack
+                    ? `et-btn et-btn-text ${styles.textlink}`
+                    : `et-btn ${styles.ctaPrimary}`
+                }
+                onClick={submit}
+              >
                 <span>{t('resendBtn')}</span>
               </button>
               <button
                 type="button"
-                className={`et-btn et-btn-alt ${styles.textlink}`}
+                className={`et-btn ${firstPack ? 'et-btn-text' : 'et-btn-alt'} ${styles.textlink}`}
                 onClick={() => {
                   reset();
                   setEmail('');
@@ -142,79 +188,85 @@ export default function LoginBoard({
             </div>
 
             <div className={styles.credentials}>
-            <form
-              className={styles.form}
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                submit();
-              }}
-            >
-              <label className={styles.srOnly} htmlFor={emailId}>
-                {t('emailLabel')}
-              </label>
-              <input
-                id={emailId}
-                className={styles.input}
-                type="email"
-                inputMode="email"
-                placeholder={t('emailPlaceholder')}
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setInvalid('');
-                  if (state === 'error') reset();
+              <form
+                className={styles.form}
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submit();
                 }}
-                aria-invalid={Boolean(feedback) && !quiet}
-                aria-describedby={feedback ? feedbackId : undefined}
-              />
-              {/* Kompakte Querformate reservieren nur bei einer Meldung Platz. */}
-              <p
-                id={feedbackId}
-                className={[styles.feedback, quiet ? styles.feedbackQuiet : '']
-                  .filter(Boolean)
-                  .join(' ')}
-                role={feedback ? (quiet ? 'status' : 'alert') : undefined}
-                aria-live="polite"
               >
-                {feedback}
-              </p>
-              <button type="submit" className={`et-btn ${styles.ctaPrimary}`} disabled={state === 'sending'}>
-                <span>{t('sendLinkBtn')}</span>
+                <label className={editorial ? styles.srOnly : styles.address} htmlFor={emailId}>
+                  {t(firstPack ? 'firstPackEmail' : 'emailLabel')}
+                </label>
+                <input
+                  id={emailId}
+                  className={styles.input}
+                  type="email"
+                  inputMode="email"
+                  placeholder={t('emailPlaceholder')}
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setInvalid('');
+                    if (state === 'error') reset();
+                  }}
+                  aria-invalid={Boolean(feedback) && !quiet}
+                  aria-describedby={feedback ? feedbackId : undefined}
+                />
+                {/* Kompakte Querformate reservieren nur bei einer Meldung Platz. */}
+                <p
+                  id={feedbackId}
+                  className={[styles.feedback, quiet ? styles.feedbackQuiet : '']
+                    .filter(Boolean)
+                    .join(' ')}
+                  role={feedback ? (quiet ? 'status' : 'alert') : undefined}
+                  aria-live="polite"
+                >
+                  {feedback}
+                </p>
+                <button
+                  type="submit"
+                  className={`et-btn ${styles.ctaPrimary}`}
+                  disabled={state === 'sending'}
+                >
+                  <span>{t(editorial ? 'sendLinkBtn' : 'requestLink')}</span>
+                </button>
+              </form>
+
+              {editorial && (
+                <p className={styles.or} aria-hidden="true">
+                  {t('dividerOr')}
+                </p>
+              )}
+
+              <button
+                type="button"
+                className={`et-btn et-btn-alt ${styles.ctaGoogle}`}
+                onClick={google.start}
+                onPointerEnter={warmOnIntent}
+                onPointerDown={warmOnIntent}
+                onFocus={warmOnIntent}
+                disabled={google.phase === 'busy'}
+                aria-busy={google.phase === 'busy'}
+              >
+                <GoogleMark />
+                <span>{t('googleBtn')}</span>
               </button>
-            </form>
 
-            <p className={styles.or} aria-hidden="true">
-              {t('dividerOr')}
-            </p>
-
-            <button
-              type="button"
-              className={`et-btn et-btn-alt ${styles.ctaGoogle}`}
-              onClick={google.start}
-              onPointerEnter={warmOnIntent}
-              onPointerDown={warmOnIntent}
-              onFocus={warmOnIntent}
-              disabled={google.phase === 'busy'}
-              aria-busy={google.phase === 'busy'}
-            >
-              <GoogleMark />
-              <span>{t('googleBtn')}</span>
-            </button>
-
-            <p className={styles.legal}>
-              {t('legalLead')}{' '}
-              <a className={styles.legalLink} href={agbHref}>
-                {t('termsLink')}
-              </a>{' '}
-              {t('legalAnd')}{' '}
-              <a className={styles.legalLink} href={dsHref}>
-                {t('privacyLink')}
-              </a>
-              .
-            </p>
+              <p className={styles.legal}>
+                {t('legalLead')}{' '}
+                <a className={styles.legalLink} href={agbHref}>
+                  {t('termsLink')}
+                </a>{' '}
+                {t('legalAnd')}{' '}
+                <a className={styles.legalLink} href={dsHref}>
+                  {t('privacyLink')}
+                </a>
+                .
+              </p>
             </div>
           </>
         )}
@@ -223,11 +275,77 @@ export default function LoginBoard({
   );
 }
 
-/** In jeder Anmeldevariante dasselbe Starter Pack, ohne weitere Motive. */
-export function LoginSceneArt() {
+/** Die animierte Variante zeigt zwei öffentliche Must Eats hinter dem Starter Pack. */
+export function LoginSceneArt({
+  animated = false,
+  alt = '',
+}: { animated?: boolean; alt?: string } = {}) {
+  if (animated)
+    return (
+      <div
+        className={styles.art}
+        aria-hidden={alt ? undefined : true}
+        onPointerMove={(event) => {
+          if (
+            event.pointerType !== 'mouse' ||
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          )
+            return;
+          const el = event.currentTarget;
+          const rect = el.getBoundingClientRect();
+          el.style.setProperty(
+            '--tilt-x',
+            (0.5 - (event.clientY - rect.top) / rect.height) * 10 + 'deg'
+          );
+          el.style.setProperty(
+            '--tilt-y',
+            ((event.clientX - rect.left) / rect.width - 0.5) * 14 + 'deg'
+          );
+        }}
+        onPointerLeave={(event) => {
+          event.currentTarget.style.removeProperty('--tilt-x');
+          event.currentTarget.style.removeProperty('--tilt-y');
+        }}
+      >
+        {['008', '009'].map((id) => (
+          <Image
+            key={id}
+            className={styles.peek}
+            src={`/pics/home/must-eat-${id}-360.webp`}
+            width={360}
+            height={495}
+            alt=""
+            draggable={false}
+            unoptimized
+            loading="eager"
+          />
+        ))}
+        <div className={styles.pack}>
+          <Image
+            src={PACK_ART}
+            unoptimized
+            loading="eager"
+            fetchPriority="high"
+            alt={alt}
+            width={PACK_WIDTH}
+            height={PACK_HEIGHT}
+            draggable={false}
+            onLoad={(event) => event.currentTarget.parentElement?.setAttribute('data-loaded', '')}
+            onError={(event) => event.currentTarget.parentElement?.setAttribute('data-loaded', '')}
+          />
+        </div>
+      </div>
+    );
   return (
-    <div className={`${styles.art} ${styles.artPack}`} aria-hidden="true">
-      <Image src={PACK_ART} alt="" width={PACK_WIDTH} height={PACK_HEIGHT} sizes={PACK_SIZES} />
+    <div className={`${styles.art} ${styles.artPack}`} aria-hidden={alt ? undefined : true}>
+      <Image
+        src={PACK_ART}
+        loading="eager"
+        alt={alt}
+        width={PACK_WIDTH}
+        height={PACK_HEIGHT}
+        sizes={PACK_SIZES}
+      />
     </div>
   );
 }

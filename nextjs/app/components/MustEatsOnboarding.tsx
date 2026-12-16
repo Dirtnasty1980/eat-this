@@ -239,13 +239,11 @@ export default function MustEatsOnboarding({
 
       {open &&
         createPortal(
-          /* Dieselbe Hülle wie die Tour nach der Anmeldung (Tour.module.css):
-             Kopfzeile, Bild und Text, Fortschritt, Zurück und Weiter. */
           <div className={tour.layer}>
             <div
               ref={panelRef}
               tabIndex={-1}
-              className={tour.panel}
+              className={`homeV2 ${tour.panel}`}
               data-must-eats-onboarding=""
               data-red-sheet=""
               role="dialog"

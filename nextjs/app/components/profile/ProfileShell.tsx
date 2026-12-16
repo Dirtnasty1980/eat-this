@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth';
 import { useUnlockedMustEats, useMapData } from '@/lib/map';
+import { useStarterCover } from '@/lib/profile/useStarterCover';
 import { FALLBACK_DISTRICT } from '@/lib/profile/mustEatAlbum';
 import {
   defaultAvatarFromUid,
@@ -55,6 +56,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
   const { unlockedIds: storedUnlockedIds, unlockedAt } = useUnlockedMustEats(
     authLoading ? null : (user?.uid ?? null)
   );
+  const coverFaces = useStarterCover(user?.uid ?? null);
   const { profile, setAvatar, setColor } = useUserProfile(user?.uid ?? null);
   // Owned spots (the user's map tier) → drives which must-eats appear in the
   // collected grid. Fetches /api/map-data on mount; cached for instant repaint.
@@ -204,6 +206,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
           tabIndex={0}
         >
           <ProfileAlbum
+            coverFaces={coverFaces}
             mustEats={ownedMustEats}
             faceUpIds={unlockedIds}
             groupOf={(m) =>

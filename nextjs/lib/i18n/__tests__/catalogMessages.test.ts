@@ -39,7 +39,7 @@ for (const locale of ['de', 'en'] as const) {
         locale === 'de' ? 'zeigt dir die ersten' : 'shows you the first ones'
       );
       expect(message).toContain(locale === 'de' ? 'entdeckst du vor Ort' : 'Discover the rest');
-      const starterCount = locale === 'de' ? '20 weitere' : '20 more';
+      const starterCount = locale === 'de' ? 'einmalig 20' : '20 more';
       expect(getLandingFaqs(locale, 137).filter(({ a }) => a.includes(starterCount))).toHaveLength(
         1
       );

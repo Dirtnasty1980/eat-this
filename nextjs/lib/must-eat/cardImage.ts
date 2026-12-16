@@ -41,3 +41,8 @@ export function mustEatCardSrcSet(url: string | undefined): string | undefined {
   if (!isMustEatRouteImage(url)) return undefined;
   return CARD_WIDTHS.map((w) => `${mustEatCardSrc(url, w)} ${w}w`).join(', ');
 }
+
+/** Fächer und Cover nutzen dasselbe bereits geladene Motiv. */
+export function starterFace(id: string) {
+  return mustEatCardSrc('/api/must-eat-image/' + encodeURIComponent(id), 540);
+}

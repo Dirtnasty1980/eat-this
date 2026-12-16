@@ -3,7 +3,13 @@ import { afterEach, beforeAll, beforeEach, describe, it, expect, vi } from 'vite
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 /* Exercise the real arrival event and the user-controlled introduction. */
-vi.mock('next-intl', () => ({ useLocale: () => 'de' }));
+vi.mock('next-intl', () => ({
+  useLocale: () => 'de',
+  useTranslations: () => (key: string) =>
+    ({ avatarChoice1: 'Spot Scout', avatarChoice2: 'Spice Diva', avatarChoice3: 'Chef Slice' })[
+      key
+    ] ?? key,
+}));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({
     children,
@@ -14,7 +20,13 @@ vi.mock('@/i18n/navigation', () => ({
     href: string;
     onClick: () => void;
   }) => (
-    <a href={href} onClick={onClick}>
+    <a
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        onClick();
+      }}
+    >
       {children}
     </a>
   ),
@@ -36,7 +48,9 @@ vi.mock('@/lib/auth/identityStep', () => identityStep);
 import SignInReward from './SignInReward';
 
 // These cases exercise the ready surface; loading-boundary behavior is checked separately.
-beforeAll(async () => { await import('./SignInRewardPanel'); });
+beforeAll(async () => {
+  await import('./SignInRewardPanel');
+});
 import { announceStarterPackGranted } from '@/lib/auth/signInArrival';
 
 /* Das Modul haelt seinen Zustand pro Seitenleben — zwischen zwei Faellen muss
@@ -56,7 +70,9 @@ beforeEach(() => {
 /* Die Tour geht erst auf, wenn feststeht, ob sie nach Name und Charakter
    fragt — das ist ein Promise, also asynchron warten. */
 async function arrive() {
-  await act(async () => announceStarterPackGranted());
+  await act(async () =>
+    announceStarterPackGranted(['a', 'b', 'c'], { a: 'Pizza, Roma', b: 'Sushi, Maki' })
+  );
 }
 
 afterEach(() => {
@@ -66,141 +82,46 @@ afterEach(() => {
 });
 
 describe('Ankunft nach der Anmeldung', () => {
-  it('erscheint, wenn das Starter Pack vergeben wurde — ohne Zustandswechsel im Dokument', async () => {
+  it('behält das Pack bis zum Öffnen und zeigt sofort die eigenen Karten und beide Wege', async () => {
     render(<SignInReward />);
-    expect(screen.queryByText(/Willkommen bei Eat This/)).toBeNull();
-
-    /* Genau das, was nach einem Magic-Link passiert: frisch geladene Seite,
-       niemand war hier je abgemeldet, die Vergabe meldet sich. */
-    await act(async () => {
-      announceStarterPackGranted();
-    });
-
-    expect(screen.getByRole('img', { name: 'Willkommen bei Eat This' })).toBeTruthy();
-  });
-
-  it('bleibt sichtbar, bis der Nutzer selbst weitergeht', async () => {
-    render(<SignInReward />);
+    expect(screen.queryByRole('dialog')).toBeNull();
     await arrive();
     act(() => void vi.advanceTimersByTime(60000));
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('heading').textContent).toBe('Öffne dein Starter Pack.');
-  });
-
-  it('öffnet zuerst das Pack, führt dann durch die Funktionen und endet an zwei Türen', async () => {
-    render(<SignInReward />);
-    await arrive();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Dein Starter Pack.');
     expect(document.body.style.overflow).toBe('hidden');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
-    expect((screen.getByRole('button', { name: 'Öffnet …' }) as HTMLButtonElement).disabled).toBe(
-      true
+    fireEvent.click(screen.getByRole('button', { name: 'Pack öffnen' }));
+    expect(screen.queryByText(/1 von/)).toBeNull();
+    expect(screen.getByText(/Deine Karten sind im Deck/).textContent).toContain(
+      'Auf der Map findest du die Spots dazu.'
     );
-    /* Waehrend die Karten fliegen, bleibt der Text stehen ... */
-    act(() => void vi.advanceTimersByTime(3600));
-    expect(screen.getByRole('heading').textContent).toBe('Öffne dein Starter Pack.');
-    expect(screen.queryByText('10 offen')).toBeNull();
-
-    /* ... und kurz nachdem die Stapel liegen, kommt die Erklaerung von selbst. */
-    act(() => void vi.advanceTimersByTime(700));
-    expect(screen.getByRole('heading').textContent).toBe('20 zusätzliche Must Eats.');
-    expect(screen.queryByText('10 offen')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    expect(screen.getByRole('heading').textContent).toBe('Antippen. Aufdecken.');
-    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    expect(screen.getByRole('heading').textContent).toBe('Die Berlin Food Map.');
-    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
-    expect(screen.getByRole('heading').textContent).toBe('Antippen. Aufdecken.');
-    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-
-    expect(screen.getByRole('heading').textContent).toBe('Wohin zuerst?');
-    expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Deck Deine Must Eats ansehen' }).getAttribute('href')).toBe('/profile');
-    fireEvent.click(screen.getByRole('link', { name: 'Map Spots entdecken' }));
+    const card = () => screen.getByRole('button', { name: 'Vergrößern' });
+    expect(card().querySelector('img')?.src).toContain('/api/must-eat-image/a?w=540');
+    fireEvent.click(screen.getByRole('button', { name: 'Nächste Karte' }));
+    expect(card().querySelector('img')?.src).toContain('/api/must-eat-image/b?w=540');
+    expect(document.getElementById(card().getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Sushi, Maki'
+    );
+    fireEvent.keyDown(card(), { key: 'ArrowLeft' });
+    fireEvent.click(card());
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Verkleinern' }), { key: 'Escape' });
+    expect(card().querySelector('img')?.src).toContain('/api/must-eat-image/a?w=540');
+    expect(screen.getByRole('link', { name: 'Mein Deck' }).getAttribute('href')).toBe('/profile');
+    fireEvent.click(screen.getByRole('link', { name: 'Map öffnen' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.body.style.overflow).not.toBe('hidden');
   });
-
-  it('legt die gezogenen offenen Karten ins Pack — dieselben, die im Deck offen liegen', async () => {
-    /* jsdom laedt keine Bilder — dieses Image meldet sich sofort als geladen. */
-    class LoadingImage {
-      onload: (() => void) | null = null;
-      set src(_value: string) {
-        queueMicrotask(() => this.onload?.());
-      }
-    }
-    vi.stubGlobal('Image', LoadingImage);
+  it('zeigt auch eine einzelne vergebene Karte ohne Verzögerung', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
     render(<SignInReward />);
-    const faceUp = Array.from({ length: 20 }, (_, i) => `me-${i}`);
-    await act(async () => announceStarterPackGranted(faceUp));
-    await act(async () => {});
-    vi.unstubAllGlobals();
-
-    const sources = [...document.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    for (const id of faceUp)
-      expect(sources).toContain(`/api/must-eat-image/${id}?w=440&auto=format&q=80`);
-    expect(sources.filter((src) => src?.startsWith('/pics/card-back'))).toHaveLength(0);
+    await act(async () => announceStarterPackGranted(['wanted']));
+    fireEvent.click(screen.getByRole('button', { name: 'Pack öffnen' }));
+    expect(screen.getByText('1 neues Must Eat.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Vergrößern' })).toBeTruthy();
+    expect(screen.getByText(/Deine Karte ist im Deck/).textContent).toContain(
+      'Auf der Map findest du den Spot dazu.'
+    );
+    expect(screen.queryByRole('button', { name: 'Nächste Karte' })).toBeNull();
   });
-
-  it('zeigt beim Öffnen die eigenen Karten auch bevor die Bilder geladen sind', async () => {
-    // Kalter Bildcache: kein Image.onload vor oder während des Öffnens.
-    render(<SignInReward />);
-    const faceUp = Array.from({ length: 20 }, (_, i) => `cold-${i}`);
-    await act(async () => announceStarterPackGranted(faceUp));
-    fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
-
-    const sources = [...document.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    for (const id of faceUp)
-      expect(sources).toContain(`/api/must-eat-image/${id}?w=440&auto=format&q=80`);
-    expect(sources).not.toContain('/pics/card-front.webp?v=8');
-  });
-
-  it('fuehrt nach den Stapeln das Aufdecken vor: verdeckt, dann umgedreht, antippbar', async () => {
-    render(<SignInReward />);
-    await arrive();
-    fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
-    act(() => void vi.advanceTimersByTime(3600));
-    act(() => void vi.advanceTimersByTime(700));
-    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-
-    expect(screen.getByRole('heading').textContent).toBe('Antippen. Aufdecken.');
-    const flipper = screen.getByTestId('tour-flipper');
-    expect(flipper.className).toContain('flipped');
-    act(() => void vi.advanceTimersByTime(800));
-    expect(screen.getByTestId('tour-tap-cue')).toBeTruthy();
-    expect(flipper.className).toContain('flipped');
-    act(() => void vi.advanceTimersByTime(650));
-    expect(screen.queryByTestId('tour-tap-cue')).toBeNull();
-    expect(flipper.className).not.toContain('flipped');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Karte umdrehen' }));
-    expect(flipper.className).toContain('flipped');
-  });
-
-  it('zeigt die Empfehlung bei Reduced Motion ohne verzögerte Tap-Vorführung', async () => {
-    vi.stubGlobal('matchMedia', () => ({matches: true}));
-    render(<SignInReward />);
-    await arrive();
-    fireEvent.click(screen.getByRole('button', {name: 'Öffnen'}));
-    act(() => void vi.advanceTimersByTime(3600));
-    act(() => void vi.advanceTimersByTime(700));
-    fireEvent.click(screen.getByRole('button', {name: 'Weiter'}));
-    expect(screen.getByTestId('tour-flipper').className).not.toContain('flipped');
-    expect(screen.queryByTestId('tour-tap-cue')).toBeNull();
-  });
-
-  it('ueberspringt nichts, wenn jemand vor der Automatik selbst weiterklickt', async () => {
-    render(<SignInReward />);
-    await arrive();
-    fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }));
-    act(() => void vi.advanceTimersByTime(3600));
-    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
-    act(() => void vi.advanceTimersByTime(700));
-    expect(screen.getByRole('heading').textContent).toBe('20 zusätzliche Must Eats.');
-  });
-
   /* Hinter der Tour wechselt die Seite ins Profil; das soll man erst danach
      sehen. */
   it('verdeckt das Profil während der Namensabfrage ohne sichtbaren Ladetext', async () => {
@@ -212,27 +133,38 @@ describe('Ankunft nach der Anmeldung', () => {
     expect(screen.getByRole('dialog', { name: 'Dein Einstieg in Eat This' }).textContent).toBe('');
 
     await act(async () => answer(null));
-    expect(screen.getByRole('dialog').parentElement?.className).toContain('layerSolid');
+    expect(screen.getByRole('dialog').dataset.step).toBe('pack');
   });
 
   it('laesst sich vorher wegklicken', async () => {
     render(<SignInReward />);
     await arrive();
-    fireEvent.click(screen.getByRole('button', { name: 'Überspringen' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Direkt ins Deck' }));
     act(() => void vi.advanceTimersByTime(240));
-    expect(screen.queryByText(/Willkommen bei Eat This/)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
-describe('Wer bist du? — fuer jedes Konto ohne Charakter, Magic-Link wie Google', () => {
+describe('Dein Sammelalbum. — fuer jedes Konto ohne Charakter, Magic-Link wie Google', () => {
+  it('lässt nur die Personalisierung aus und verwirft den Entwurf', async () => {
+    identityStep.identityStepPrefill.mockResolvedValue({ name: '' });
+    render(<SignInReward />);
+    await arrive();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Alex' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Später einrichten' }));
+    expect(identityStep.saveIdentity).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog').dataset.step).toBe('pack');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Dein Starter Pack.');
+  });
+
   it('fragt zuerst nach Name und Charakter, speichert und oeffnet dann das Pack', async () => {
     identityStep.identityStepPrefill.mockResolvedValue({ name: 'Alex' });
     render(<SignInReward />);
     await arrive();
 
-    expect(screen.getByRole('heading').textContent).toBe('Wer bist du?');
-    expect(screen.getByLabelText('Schritt 1 von 6')).toBeTruthy();
-    const name = screen.getByLabelText('Dein Name') as HTMLInputElement;
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Dein Sammelalbum.');
+
+    const name = screen.getByLabelText('Wie heißt du?') as HTMLInputElement;
     expect(name.value).toBe('Alex');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Chef Slice' }));
@@ -240,36 +172,37 @@ describe('Wer bist du? — fuer jedes Konto ohne Charakter, Magic-Link wie Googl
       'true'
     );
     fireEvent.change(name, { target: { value: '  Alexa ' } });
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Weiter' })));
+    await act(
+      async () => void fireEvent.click(screen.getByRole('button', { name: 'Zum Starter Pack' }))
+    );
 
     expect(identityStep.saveIdentity).toHaveBeenCalledWith('Alexa', 3);
-    expect(screen.getByRole('heading').textContent).toBe('Öffne dein Starter Pack.');
-    expect(screen.getByLabelText('Schritt 2 von 6')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Alexa');
   });
 
   it('wählt den Charakter per Tastatur und hält nur die Auswahl in der Tab-Reihenfolge', async () => {
-    identityStep.identityStepPrefill.mockResolvedValue({name: 'Alex'});
+    identityStep.identityStepPrefill.mockResolvedValue({ name: 'Alex' });
     render(<SignInReward />);
     await arrive();
-    const selected = screen.getByRole('radio', {name: 'Spice Diva'});
+    const selected = screen.getByRole('radio', { name: 'Spice Diva' });
     selected.focus();
-    fireEvent.keyDown(selected, {key: 'ArrowRight'});
-    const next = screen.getByRole('radio', {name: 'Chef Slice'});
+    fireEvent.keyDown(selected, { key: 'ArrowRight' });
+    const next = screen.getByRole('radio', { name: 'Chef Slice' });
     expect(document.activeElement).toBe(next);
     expect(next.getAttribute('aria-checked')).toBe('true');
     expect(next.tabIndex).toBe(0);
     expect(selected.tabIndex).toBe(-1);
-    fireEvent.keyDown(next, {key: 'Home'});
-    expect(document.activeElement).toBe(screen.getByRole('radio', {name: 'Spot Scout'}));
+    fireEvent.keyDown(next, { key: 'Home' });
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Spot Scout' }));
   });
 
   it('startet beim Magic-Link leer und laesst ohne Namen nicht weiter', async () => {
     identityStep.identityStepPrefill.mockResolvedValue({ name: '' });
     render(<SignInReward />);
     await arrive();
-    expect((screen.getByRole('button', { name: 'Weiter' }) as HTMLButtonElement).disabled).toBe(
-      true
-    );
+    expect(
+      (screen.getByRole('button', { name: 'Zum Starter Pack' }) as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 
   it('bleibt auf der Seite und sagt es, wenn das Speichern scheitert', async () => {
@@ -277,9 +210,11 @@ describe('Wer bist du? — fuer jedes Konto ohne Charakter, Magic-Link wie Googl
     identityStep.saveIdentity.mockRejectedValue(new Error('offline'));
     render(<SignInReward />);
     await arrive();
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Weiter' })));
+    await act(
+      async () => void fireEvent.click(screen.getByRole('button', { name: 'Zum Starter Pack' }))
+    );
 
-    expect(screen.getByRole('heading').textContent).toBe('Wer bist du?');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Dein Sammelalbum.');
     expect(screen.getByRole('alert').textContent).toMatch(/schiefgelaufen/);
   });
 
@@ -287,8 +222,7 @@ describe('Wer bist du? — fuer jedes Konto ohne Charakter, Magic-Link wie Googl
     identityStep.identityStepPrefill.mockRejectedValue(new Error('offline'));
     render(<SignInReward />);
     await arrive();
-    expect(screen.getByRole('heading').textContent).toBe('Öffne dein Starter Pack.');
-    expect(screen.getByLabelText('Schritt 1 von 5')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Dein Starter Pack.');
   });
 });
 
@@ -307,7 +241,7 @@ describe('Meldung der Vergabe', () => {
     arrival.announceStarterPackGranted(['a', 'b']);
     const seen = vi.fn();
     arrival.subscribeStarterPackGranted(seen);
-    expect(seen).toHaveBeenCalledWith(['a', 'b']);
+    expect(seen).toHaveBeenCalledWith(['a', 'b'], {}, undefined);
   });
 });
 

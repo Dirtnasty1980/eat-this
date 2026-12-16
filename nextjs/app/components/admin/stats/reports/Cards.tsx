@@ -95,7 +95,7 @@ export default function Cards({ data }: { data: StatsSummary }) {
             </div>
             <p className={styles.note}>
               Aktuell sind {deck.publicCards} Karten öffentlich sichtbar. Das Starter Pack enthält
-              bis zu {deck.starterCards} Karten. Weitere Karten lassen sich vor Ort aufdecken oder
+              {deck.starterCards} Karten. Weitere Karten lassen sich vor Ort aufdecken oder
               über Booster Packs freischalten; die Auswahl kann sich überschneiden.
             </p>
           </Card>

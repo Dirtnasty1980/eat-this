@@ -187,6 +187,7 @@ export default function MustEatDetail({
         position={position}
         state={state}
         guest={!uid}
+        showCollectHint={Boolean(uid) && !demo}
         onboardingData={onboardingData}
       />
       {r && (

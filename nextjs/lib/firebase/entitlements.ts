@@ -12,6 +12,8 @@ export interface Entitlement {
   slug: string | null;
   /** Karten, die offen liegen. */
   mustEatIds: string[];
+  /** Vorderste Karte des Starter-Packs beim Wechsel ins Album. */
+  coverFrontId?: string;
   purchasedAt: FirebaseFirestore.Timestamp;
   stripeSessionId: string | null;
   source: 'stripe' | 'manual' | 'signup';

@@ -1,14 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useEffect, useCallback, useContext, useMemo, useState } from 'react';
 import { pauseStarterPrompt } from './starterPromptCooldown';
 import type { LoginIntent } from './loginContinueUrl';
 
 /**
  * Wonach der Gast gegriffen hat, als der Login dazwischenkam.
  *
- * Das Modal zeigt genau das: die angetippte Karte, den Spot mit dem Herz. Ohne
- * Grund (Burger-Menü, Starter-Pack-Tafel) steht das Starter Pack da.
+ * Das Modal zeigt das Starter Pack. Die Texte beziehen sich auf die
+ * angetippte Karte oder das Herz, wenn es einen konkreten Anlass gibt.
  *
  * Einen eigenen Einloggen-Modus gibt es nicht. Der Server weiß beim Absenden,
  * ob die Adresse schon ein Konto hat, und schickt entsprechend die Anmelde-
@@ -45,6 +45,12 @@ function intentFor(reason: LoginReason | null): LoginIntent | null {
   return null;
 }
 
+// Der E-Mail-Dialog sitzt im Sprachlayout oberhalb des seitengebundenen Providers.
+const RETRY_LOGIN = 'eatthis:retry-login';
+export function retryLogin(reason?: LoginReason) {
+  window.dispatchEvent(new CustomEvent(RETRY_LOGIN, { detail: reason }));
+}
+
 export function LoginModalProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState<LoginReason | null>(null);
@@ -60,6 +66,11 @@ export function LoginModalProvider({ children }: { children: React.ReactNode }) 
     setIsOpen(false);
     setReason(null);
   }, []);
+  useEffect(() => {
+    const retry = (event: Event) => open((event as CustomEvent<LoginReason>).detail ?? undefined);
+    window.addEventListener(RETRY_LOGIN, retry);
+    return () => window.removeEventListener(RETRY_LOGIN, retry);
+  }, [open]);
   const value = useMemo(
     () => ({ isOpen, reason, intent: intentFor(reason), open, close }),
     [isOpen, reason, open, close]

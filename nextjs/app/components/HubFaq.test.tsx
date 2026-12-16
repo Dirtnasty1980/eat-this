@@ -16,7 +16,7 @@ describe('HubFaq', () => {
     expect(html).toContain('Was kostet Eat This?');
     expect(html).toContain('Was ist ein Must Eat?');
     expect(html).toContain('Von aktuell 137 Must Eats');
-    expect(html.match(/bekommst du 20 weitere/g)).toHaveLength(1);
+    expect(html.match(/bekommst du einmalig 20 weitere/g)).toHaveLength(1);
   });
 
   it.each([
