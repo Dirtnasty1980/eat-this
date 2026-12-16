@@ -19,10 +19,30 @@ for (const route of ['/news', '/en/news']) {
       if (request.resourceType() === 'script') scripts.push(decodeURIComponent(request.url()));
     });
     await page.goto(route);
-    await expect(page.locator('[data-current-issue]')).toBeVisible();
+    const current = page.locator('[data-current-issue]');
+    await expect(current).toBeVisible();
+    const fan = page.locator('[data-insight-header] [data-magazine-cover]');
+    await expect(fan.first()).toBeVisible();
+    await expect(current.locator('[data-magazine-cover]')).toHaveCount(1);
+    for (const photo of await current.locator('img[fetchpriority="high"]').all()) {
+      await expect(photo).toHaveAttribute('loading', 'eager');
+    }
+    await expect(page.locator('[data-insight-header] a:not([data-current-issue]) img[fetchpriority="high"]')).toHaveCount(0);
     expect(scripts.filter(url => /\/\(spa\)\/page-[^/]+\.js/.test(url))).toEqual([]);
   });
 }
+
+test('magazine animation CSS stays out of the initial page', async ({ page }) => {
+  for (const route of ['/news', '/en/kategorie/pizza', '/restaurant/engelbecken']) {
+    const response = await page.goto(route);
+    expect(response?.headers().link).toContain('<https://use.typekit.net>; rel=preconnect; crossorigin');
+    const css = await page.evaluate(() => Array.from(document.styleSheets)
+      .filter(sheet => sheet.href?.startsWith(location.origin + '/_next/static/css/'))
+      .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText)).join('\n'));
+    expect(css).toContain('MagazineCover_cover');
+    expect(css.includes('MagazineOpen_overlay'), route).toBe(false);
+  }
+});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(`footer lettering with JavaScript ${javaScriptEnabled ? 'enabled' : 'disabled'}`, () => {

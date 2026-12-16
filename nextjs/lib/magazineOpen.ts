@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import classes from '@/app/components/MagazineOpen.module.css';
 import { BRAND_WORDMARK } from '@/lib/constants';
 /**
  * Ein Heft aufschlagen (02.10.2026, Ansage: „wenn man auf einen Artikel
@@ -28,23 +29,6 @@ import { BRAND_WORDMARK } from '@/lib/constants';
  * direkt zum Artikel.
  */
 
-interface MagazineOpenClasses {
-  overlay: string;
-  table: string;
-  edge: string;
-  book: string;
-  paper: string;
-  shadow: string;
-  gutter: string;
-  strip: string;
-  front: string;
-  back: string;
-  skin: string;
-  inside: string;
-  backFolio: string;
-  backMark: string;
-}
-
 interface Options {
   link: HTMLElement;
   cover: HTMLElement;
@@ -53,7 +37,6 @@ interface Options {
   /** Change the route only once the table covers the page, else the article
    *  would show around the rising cover. */
   navigate: () => void;
-  classes: MagazineOpenClasses;
 }
 
 const IDENTITY = 'matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)';
@@ -296,7 +279,7 @@ export function openMagazine(options: Options): boolean {
   return true;
 }
 
-async function run({ link, cover, slug, navigate, classes }: Options) {
+async function run({ link, cover, slug, navigate }: Options) {
   const landing = `[data-page="news-article"][data-article-slug="${CSS.escape(slug)}"]`;
   const overlay = document.createElement('div');
   overlay.className = classes.overlay;

@@ -62,6 +62,9 @@ describe('NewsSection — current issue', () => {
     const html = render();
     const eagerPhotos = html.match(/<img[^>]*story-\d\.webp[^>]*loading="eager"/g) ?? [];
     expect(eagerPhotos).toHaveLength(3);
+    expect(eagerPhotos[0]).toContain('story-1.webp');
+    expect(html.match(/<img[^>]*story-1\.webp[^>]*fetchPriority="high"/g)).toHaveLength(1);
+    expect(html).not.toMatch(/<img[^>]*story-[23]\.webp[^>]*fetchPriority="high"/);
     for (const n of [1, 2, 3]) expect(eagerPhotos.some(photo => photo.includes(`story-${n}.webp`))).toBe(true);
   });
 

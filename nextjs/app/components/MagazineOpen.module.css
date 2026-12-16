@@ -3,22 +3,6 @@
    Ein Magazin, kein Buch (Ansage 02.10.2026): dünn, ohne Seitenblock, der
    Umschlag biegt sich beim Umblättern. */
 
-/* Ein gedrücktes Heft bleibt deckend, damit die Ausgaben darunter nicht
-   durchscheinen. Die Helligkeit am Umschlag lässt den Hover-Schatten am Link. */
-a.link:has([data-magazine-cover]):is(:active, [data-et-pressed]) {
-  opacity: 1;
-}
-
-.link:is(:active, [data-et-pressed]) [data-magazine-cover] {
-  filter: brightness(0.85);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .link:is(:active, [data-et-pressed]) [data-magazine-cover] {
-    transition-property: none;
-  }
-}
-
 .overlay {
   position: fixed;
   inset: 0;

@@ -63,11 +63,6 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
           {current ? (
             <section className={styles.lead} aria-labelledby="news-current">
               <div className={styles.fan}>
-                {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
-                  <MagazineCover pageCurl title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
-                    locale={locale} cover={article.cover} priority
-                    sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
-                </MagazineLink>)}
                 <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="">
                   <MagazineCover
                     pageCurl
@@ -76,6 +71,11 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                     sizes={fanSizes(0.46)} widths={FAN_WIDTHS}
                   />
                 </MagazineLink>
+                {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
+                  <MagazineCover pageCurl title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
+                    locale={locale} cover={article.cover} eager
+                    sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
+                </MagazineLink>)}
               </div>
               <div className={styles.leadCopy}>
                 <p className={styles.leadMeta}><span className="et-label">{de ? 'Aktuelle Ausgabe' : 'Current issue'} · Issue {issueOf(0)}</span></p>

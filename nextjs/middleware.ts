@@ -105,10 +105,11 @@ export default async function middleware(req: NextRequest) {
   let stagingCookieToSet: string | null = null;
 
   const finalizeResponse = (response: NextResponse): NextResponse => {
-    // Start the category photo connection before the parser discovers its responsive preload.
-    if (/^\/(?:en\/)?kategorie\/[^/]+\/?$/.test(pathname)
+    // Set up the image and type connections while the browser receives the document.
+    if (/^\/(?:en\/)?(?:kategorie\/[^/]+|news|restaurant\/[^/]+)\/?$/.test(pathname)
       && !req.headers.has('rsc') && !response.headers.has('location')) {
       response.headers.append('Link', '<https://cdn.sanity.io>; rel=preconnect');
+      response.headers.append('Link', '<https://use.typekit.net>; rel=preconnect; crossorigin');
     }
     if (!isStaging) return response;
 

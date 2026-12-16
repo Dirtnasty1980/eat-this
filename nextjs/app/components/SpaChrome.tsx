@@ -8,6 +8,8 @@ import { afterOpeningPaint } from './map/afterOpeningPaint';
 import './SiteNav.module.css';
 import './BurgerDrawer.module.css';
 import './ThemeSwitch.module.css';
+// Bundle the overlay with the shell so the dynamic frame needs no separate stylesheet.
+import './LoginModalOverlay.module.css';
 
 const Chrome = dynamic(() => import('./SiteChromeFrame'));
 const MapChrome = lazy(async () => {
