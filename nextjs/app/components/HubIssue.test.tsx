@@ -92,6 +92,8 @@ describe('IssueSpots on a category page', () => {
     const photos = html.match(/<img [^>]+>/g)!;
     expect(photos[0]).toContain('fetchPriority="high"');
     expect(photos[0]).toContain('640w');
+    // On portrait phones only the actual 16:10 frame should cross the network.
+    expect(html).toMatch(/<source [^>]*media="[^"]*portrait[^"]*"[^>]+w=640&amp;h=400/);
     expect(photos[0]).toContain('sizes="(max-width: 767px) calc(92vw * 1), calc(660px * 1)"');
     expect(photos[1]).toContain('loading="lazy"');
     expect(photos[1]).toContain('fetchPriority="low"');

@@ -101,7 +101,7 @@ export default async function HomePage({ params }: PageProps) {
       <link
         rel="preload"
         as="image"
-        href="/pics/home/silver-hero/hero-paper-phone.webp?v=20261104"
+        href="/pics/home/silver-hero/hero-paper-480.webp"
         media="(max-width: 767px) and (orientation: portrait)"
         fetchPriority="high"
       />

@@ -58,12 +58,12 @@
   background-position: center;
 }
 /* Hochformat-Telefone zeigen wegen `cover` nur die Mitte des Papiers. Diese
-   Datei ist genau diese Mitte, in denselben Pixeln wie das Original. */
+   Variante behält den Ausschnitt bei und reduziert die Textur auf 480 px. */
 @media (max-width: 767.98px) and (orientation: portrait) {
   .hero,
   :global(html[data-theme='dark']) .hero::before,
   :global(html[data-vintage] .homeV2) > .hero {
-    background-image: url('/pics/home/silver-hero/hero-paper-phone.webp?v=20261104');
+    background-image: url('/pics/home/silver-hero/hero-paper-480.webp');
   }
 }
 .heroInner { position: relative; padding: clamp(20px, 4svh, 48px) 56px; height: 100%; max-width: 1440px; margin: auto; box-sizing: border-box; }

@@ -98,11 +98,11 @@
 @media (max-width: 319.98px) {
  .archiveLink { grid-template-columns: minmax(0, 1fr); }
 }
-/* Mitte der Textur, 640 x 800: `cover` richtet sich hier nach der Höhe und
+/* Mitte der Textur, 480 x 600: `cover` richtet sich hier nach der Höhe und
    zeigt höchstens 576 der 1200 Pixel Breite. Muss zum Preload in
    NewsSection.tsx passen. */
 @media (max-width: 599.98px) and (orientation: portrait) {
- .hero::before { background-image: url('/pics/magazine-paper-phone.webp'); }
+ .hero::before { background-image: url('/pics/magazine-paper-480.webp'); }
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
   .shell { padding-inline: max(28px, calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 16px)); }

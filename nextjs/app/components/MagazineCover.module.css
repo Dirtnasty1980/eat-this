@@ -474,10 +474,13 @@
 :global(html[data-vintage][data-spot-paper-later] [data-page='restaurant']) .wear {
   background-image: none;
 }
+:global(html[data-paper-later] [data-hub-magazine]) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo),
 :global(html[data-paper-later][data-active-page='kategorie']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo),
 :global(html[data-spot-paper-later] [data-page='restaurant']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo) {
   display: none;
 }
+:global(html[data-vintage][data-paper-later] [data-hub-magazine]) .cover,
+:global(html[data-vintage][data-paper-later][data-active-page='kategorie']) .cover,
 :global(html[data-vintage][data-spot-paper-later] [data-page='restaurant']) .cover {
   mask: none;
 }

@@ -1201,8 +1201,8 @@ ol {
   border: 0;
   border-radius: var(--et-radius-pill);
   background-color: var(--et-btn-bg, var(--et-solid));
-  background-image: url('/pics/vintage/button-wear-soft.webp');
-  background-size: 200px auto;
+  background-image: url('/pics/vintage/button-grain.webp');
+  background-size: 80px 64px;
   background-position: center;
   color: var(--et-btn-fg, var(--et-on-solid));
   font: 700 var(--et-btn-font) / 1.25 var(--et-font-body);

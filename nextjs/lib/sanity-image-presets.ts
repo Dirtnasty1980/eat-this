@@ -159,7 +159,7 @@ function responsiveSources(src: string, widths: number[], quality: number) {
 }
 
 /** Crop a fixed-ratio slot around the editorial focal point, inside its crop. */
-export function sanityCroppedSources(url: string, widths: number[], ratio: number) {
+export function sanityCroppedSources(url: string, widths: number[], ratio: number, quality = 80) {
   const size = sanityImageSize(url);
   if (!url.startsWith('https://cdn.sanity.io/images/') || !size) return undefined;
   const [base, query] = url.split('?');
@@ -185,7 +185,7 @@ export function sanityCroppedSources(url: string, widths: number[], ratio: numbe
   params.set('fit', 'crop');
   params.set('crop', 'center');
   const source = `${base}?${params.toString()}`;
-  return responsiveSources(source, widths.map(w => Math.max(1, Math.round(w))), 80);
+  return responsiveSources(source, widths.map(w => Math.max(1, Math.round(w))), quality);
 }
 
 /** Resize without dropping rect, focal point, quality-independent transforms or aspect ratio. */

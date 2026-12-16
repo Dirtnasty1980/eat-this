@@ -7,6 +7,7 @@ import { armMustEatsDeal } from '@/lib/home/mustEatsDeal';
 import { guardSwipeClick } from '@/lib/home/guardSwipeClick';
 import { Link } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
+import PreviewImage from './PreviewImage';
 import MustEatsOnboarding from './MustEatsOnboarding';
 import { GUEST_SHAKE_MS, prefersReducedMotion } from '@/lib/guestCardShake';
 import { useTranslation } from '@/lib/i18n';
@@ -237,9 +238,9 @@ export default function HubMustEatsTeaser() {
                           aria-label={cardAria}
                         >
                           <span data-stack-photo="open" className={styles.photo}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                            <PreviewImage
                               key={m._id}
+                              previewSrc={image.startsWith('/pics/home/') ? optimizedImageSrc(image, 128) : undefined}
                               className={styles.card}
                               src={mustEatCardSrc(image, 360)}
                               srcSet={cardSrcSet(image)}
@@ -249,7 +250,6 @@ export default function HubMustEatsTeaser() {
                               width={760}
                               height={1044}
                               loading="lazy"
-                              fetchPriority="auto"
                               decoding="async"
                             />
 
