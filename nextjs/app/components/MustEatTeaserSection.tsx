@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type MouseEvent } from 'react';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 import { useVisibleMustEats } from '@/lib/must-eat/useVisibleMustEats';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
+import type { MapMustEat } from '@/lib/types';
 import type { MustEatPreview } from '@/lib/sanity.server';
 import { useRouter } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
@@ -11,12 +12,14 @@ import InViewArtwork from './InViewArtwork';
 import { MustEatCardZoomProvider, MustEatZoomCard } from './MustEatCardZoom';
 import styles from './MustEatTeaserSection.module.css';
 
+type OpenCard = MapMustEat & { image: string };
+
 interface Props {
   mustEats: MustEatPreview[];
   initialData: InitialMapData;
+  mapHref: string;
   name: string;
   locale: 'de' | 'en';
-  mapHref: string;
 }
 
 function CardBack() {
@@ -24,15 +27,17 @@ function CardBack() {
   return <img src="/pics/card-back-360.webp?v=20261104" alt="" width={360} height={495} loading="lazy" decoding="async" />;
 }
 
-export default function MustEatTeaserSection({ mustEats, initialData, name, locale, mapHref }: Props) {
+export default function MustEatTeaserSection({ mustEats, initialData, mapHref, name, locale }: Props) {
   const [shakingId, setShakingId] = useState<string | null>(null);
   const router = useRouter();
   const visible = useVisibleMustEats(initialData);
   const revealed = new Set(visible.revealedMustEatIds);
-  const open = new Map(visible.mustEats
-    .filter(card => revealed.has(card._id) && card.image)
+  const byId = new Map(visible.mustEats
+    .filter((card): card is OpenCard => revealed.has(card._id) && !!card.image)
     .map(card => [card._id, card]));
-  const featured = mustEats.map(card => open.get(card._id)).find(Boolean);
+  const open = mustEats.map(card => byId.get(card._id)).filter(card => card !== undefined);
+  const covered = mustEats.filter(card => !byId.has(card._id));
+  const multiple = open.length > 1;
   const count = mustEats.length;
   if (!count) return null;
   const de = locale === 'de';
@@ -59,84 +64,118 @@ export default function MustEatTeaserSection({ mustEats, initialData, name, loca
       ? `One dish from ${name} made it onto our cards.`
       : `${countWord} dishes from ${name} made it onto our cards.`;
 
-  if (!featured?.image) {
+  const renderArt = (card: OpenCard) => {
+    const title = card.dish?.trim() || 'Must Eat';
     return (
-      <section id="must-eat" className={styles.stage} aria-labelledby="spot-must-eats">
-        <h2 id="spot-must-eats" className={styles.heading}>Must Eats</h2>
-        <p className={styles.sentence}>{sentence}</p>
-        <ul className={styles.grid}>
-          {mustEats.map(({ _id }) => (
-            <li key={_id}>
-              <InViewArtwork once className={styles.art}>
-                <MapIntentLink
-                  href={`/map?me=${encodeURIComponent(_id)}`}
-                  className={shakingId === _id ? styles.shake : undefined}
-                  onClick={event => handleClick(event, _id)}
-                  data-card-state="covered"
-                  aria-label={de ? 'Karte auf der Map aufdecken' : 'Reveal this card on the map'}
-                >
-                  <CardBack />
-                </MapIntentLink>
-              </InViewArtwork>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <InViewArtwork once className={styles.art}>
+        <MustEatZoomCard
+          card={card}
+          imageUrl={card.image}
+          imageAlt={`${title} · ${name}`}
+          aria-label={de ? `${title} vergrößern` : `Enlarge ${title}`}
+          data-card-state="open"
+        >
+          {/* Die Bildroute prüft die Freigabe mit den Cookies dieses Browsers. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mustEatCardSrc(card.image, 440)} srcSet={mustEatCardSrcSet(card.image)}
+            sizes={multiple
+              ? '(max-width: 600px) 38vw, (max-width: 767px) 220px, (max-width: 1080px) 25vw, 268px'
+              : '(max-width: 767px) 69vw, (max-width: 960px) 40vw, 342px'}
+            width={760} height={1044} alt="" loading="lazy" decoding="async" />
+        </MustEatZoomCard>
+      </InViewArtwork>
     );
-  }
+  };
 
-  const dish = featured.dish?.trim() || 'Must Eat';
-  const lastWord = dish.lastIndexOf(' ');
-  const longestWord = Math.max(...dish.split(/\s+/).map(word => word.length), 1);
-  const description = (de ? featured.description : featured.descriptionEn || featured.description)?.trim();
-  const more = count - 1;
-  const otherCards = mustEats.filter(card => card._id !== featured._id);
+  const renderCopy = (card: OpenCard) => {
+    const dish = card.dish?.trim() || 'Must Eat';
+    const parts = dish.split(/\s+/);
+    const split = multiple && parts.length > 1 ? Math.ceil(parts.length / 2) : parts.length - 1;
+    const longestWord = Math.max(...parts.map(word => word.length), 1);
+    const description = (de ? card.description : card.descriptionEn || card.description)?.trim();
+    const Heading = multiple ? 'h3' : 'h2';
+    return (
+      <div className={styles.copy}>
+        {!multiple && card.dish && <strong className="et-label et-label-must-eat">Must Eat.</strong>}
+        <Heading id={multiple ? undefined : 'spot-must-eats'} className={styles.dish}
+          style={{ '--dish-fit': `${180 / longestWord}cqi` } as CSSProperties}>
+          {split > 0 && <>{parts.slice(0, split).join(' ')}<br /></>}
+          <span>{parts.slice(split).join(' ')}</span>
+        </Heading>
+        {description && <p>{/[.!?…]$/.test(description) ? description : description + '.'}</p>}
+      </div>
+    );
+  };
+
+  const hint = (
+    <span className={styles.hint}>
+      {de ? <>Auf der Map <span>aufdecken</span></> : <>Reveal on the <span>map</span></>}
+    </span>
+  );
+  const backs = covered.map(({ _id }, index) => (
+    <li key={_id}>
+      <MapIntentLink
+        href={`/map?me=${encodeURIComponent(_id)}`}
+        rel="nofollow"
+        className={styles.backLink}
+        onClick={event => handleClick(event, _id)}
+        data-card-state="covered"
+        aria-label={de
+          ? `Karte ${open.length + index + 1} von ${count} auf der Map aufdecken`
+          : `Reveal card ${open.length + index + 1} of ${count} on the map`}
+      >
+        <InViewArtwork once className={styles.art}>
+          <span className={shakingId === _id ? styles.shake : undefined}><CardBack /></span>
+        </InViewArtwork>
+        {covered.length === 1 && hint}
+      </MapIntentLink>
+    </li>
+  ));
+  const sharedHint = covered.length > 1 && (
+    <MapIntentLink href={mapHref} rel="nofollow" className={styles.sharedHint}>{hint}</MapIntentLink>
+  );
+  const backGrid = !multiple && backs.length > 0 && (
+    <div className={styles.backs}>
+      <ul className={styles.grid}>{backs}</ul>
+      {sharedHint}
+    </div>
+  );
+
+  const [first] = open;
   return (
     <section id="must-eat" className={styles.stage} aria-labelledby="spot-must-eats">
-      <div className={styles.feature}>
-        <div className={styles.copy}>
-          {featured.dish && <strong className="et-label et-label-must-eat">Must Eat.</strong>}
-          <h2 id="spot-must-eats" className={styles.dish}
-            style={{ '--dish-fit': `${180 / longestWord}cqi` } as CSSProperties}>
-            {lastWord > 0 && <>{dish.slice(0, lastWord)}<br /></>}
-            <span>{dish.slice(lastWord + 1)}</span>
-          </h2>
-          {description && <p>{/[.!?…]$/.test(description) ? description : description + '.'}</p>}
-        </div>
-        <InViewArtwork once className={styles.art}>
-          <MustEatCardZoomProvider>
-            <MustEatZoomCard
-              card={featured}
-              imageUrl={featured.image}
-              imageAlt={`${dish} · ${name}`}
-              aria-label={de ? `${dish} vergrößern` : `Enlarge ${dish}`}
-              data-card-state="open"
-            >
-              {/* Die Bildroute prüft die Freigabe mit den Cookies dieses Browsers. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={mustEatCardSrc(featured.image, 440)} srcSet={mustEatCardSrcSet(featured.image)}
-                sizes="(max-width: 767px) 69vw, (max-width: 960px) 40vw, 342px" width={760} height={1044}
-                alt="" loading="lazy" decoding="async" />
-            </MustEatZoomCard>
-          </MustEatCardZoomProvider>
-        </InViewArtwork>
-        {more > 0 && (
-          <MapIntentLink href={mapHref} rel="nofollow" className={styles.more}>
-            <span aria-hidden="true">
-              {otherCards.slice(0, 2).map(card => {
-                const image = open.get(card._id)?.image;
-                return image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={card._id} src={mustEatCardSrc(image, 180)} alt="" loading="lazy" />
-                ) : <CardBack key={card._id} />;
-              })}
-            </span>
-            {de
-              ? `${more} weitere ${more === 1 ? 'Karte' : 'Karten'} auf der Map`
-              : `${more} more ${more === 1 ? 'card' : 'cards'} on the map`}
-          </MapIntentLink>
-        )}
-      </div>
+      {open.length !== 1 && (
+        <h2 id="spot-must-eats" className={`et-label et-label-must-eat ${styles.heading}`}>Must Eats.</h2>
+      )}
+      {!first ? (
+        <>
+          <p className={styles.sentence}>{sentence}</p>
+          {backGrid}
+        </>
+      ) : (
+        <MustEatCardZoomProvider>
+          {multiple ? (
+            <>
+              <ul className={styles.dishes}>
+                {open.map(card => (
+                  <li key={card._id}>
+                    {renderArt(card)}
+                    {renderCopy(card)}
+                  </li>
+                ))}
+                {backs}
+              </ul>
+              {sharedHint}
+            </>
+          ) : (
+            <div className={styles.feature}>
+              {renderCopy(first)}
+              {renderArt(first)}
+              {backGrid}
+            </div>
+          )}
+        </MustEatCardZoomProvider>
+      )}
     </section>
   );
 }

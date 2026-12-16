@@ -85,6 +85,28 @@ const CRITICAL_BOOTSTRAP = `(function(){
   // kommen erst nach dem Laden oder beim ersten Scrollen (data-paper-later:
   // globals.css, MagazineCover, HubIssue, KategorieBoost).
   if(slug==='start'||slug==='kategorie'){var de=document.documentElement;de.setAttribute('data-paper-later','');var paperNow=function(){de.removeAttribute('data-paper-later');removeEventListener('load',paperNow);document.removeEventListener('scroll',paperNow,true);};addEventListener('load',paperNow);document.addEventListener('scroll',paperNow,{capture:true,passive:true});}
+  // Auf Restaurantseiten beginnt das Papier erst bei Must Eat oder Steckbrief.
+  // Direktlinks und kurze Artikel bekommen die Texturen auch ohne Scrollen.
+  if(slug==='restaurant'&&!location.hash){
+    var root=document.documentElement;
+    root.setAttribute('data-spot-paper-later','');
+    var showPaper=function(){
+      root.removeAttribute('data-spot-paper-later');
+      document.removeEventListener('scroll',showPaper,true);
+      document.removeEventListener('click',showPaper,true);
+      removeEventListener('resize',checkPaper);
+      removeEventListener('load',checkPaper);
+    };
+    document.addEventListener('scroll',showPaper,{capture:true,passive:true});
+    document.addEventListener('click',showPaper,true);
+    // Mobile Browser passen den Viewport schon beim Öffnen an.
+    var checkPaper=function(){
+      var first=document.querySelector('#must-eat,[aria-labelledby="spot-facts"]');
+      if((!first&&document.readyState==='complete')||(first&&first.getBoundingClientRect().top<=innerHeight+120))showPaper();
+    };
+    addEventListener('resize',checkPaper);
+    addEventListener('load',checkPaper,{once:true});
+  }
   try{if(slug==='start'&&'scrollRestoration' in history)history.scrollRestoration='manual';}catch(_){}
   try{if(slug==='start'&&location.hash){var nv=performance.getEntriesByType('navigation')[0];if(nv&&nv.type==='reload')history.replaceState(history.state,'',location.pathname+location.search);}}catch(_){}
   try{var ah=JSON.parse(localStorage.getItem('_authHint')||'null');if(ah&&ah.n)document.documentElement.setAttribute('data-auth','1');}catch(_){}
