@@ -27,10 +27,10 @@ for (const motion of ['no-preference', 'reduce'] as const) {
       // Ein Spot ohne Foto zeigt nur seinen Anfangsbuchstaben; geprüft wird der
       // Weg über ein Foto.
       const card = page.locator('[data-spot-card]')
-        .filter({ has: page.locator('[data-spot-photo] > img') })
+        .filter({ has: page.locator('[data-spot-photo] img') })
         .nth(index);
       const path = (await card.locator('h3 a').getAttribute('href'))!;
-      const photo = card.locator('[data-spot-photo] > img').first();
+      const photo = card.locator('[data-spot-photo] img').first();
       await card.scrollIntoViewIfNeeded();
       await expect.poll(() => photo.evaluate(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)).toBe(true);
       const box = (await photo.boundingBox())!;
@@ -55,10 +55,10 @@ test('district recommendation and directory photos all enter their own spot', as
       ? page.getByRole('region', { name: 'Weitere Spots', exact: true })
       : page;
     // Spots ohne freigegebenes Foto zeigen nur ihre Initiale.
-    const card = scope.locator('[data-spot-card]').filter({ has: page.locator('[data-spot-photo] > img') }).first();
+    const card = scope.locator('[data-spot-card]').filter({ has: page.locator('[data-spot-photo] img') }).first();
     const link = card.locator('h3 a');
     const path = (await link.getAttribute('href'))!;
-    const photo = card.locator('[data-spot-photo] > img').first();
+    const photo = card.locator('[data-spot-photo] img').first();
     await photo.scrollIntoViewIfNeeded();
     await expect.poll(() => photo.evaluate(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)).toBe(true);
     // Click the image centre, including the stretched link on a recommendation.
@@ -96,7 +96,7 @@ test('brand description, recommendations, accessible image links and English nav
 
 test('changing reduced motion leaves the destination fully visible', async ({ page }) => {
   await page.goto('/kategorie/sweets');
-  const photo = page.locator('[data-spot-card] [data-spot-photo] > img').first();
+  const photo = page.locator('[data-spot-card] [data-spot-photo] img').first();
   await photo.scrollIntoViewIfNeeded();
   await expect.poll(() => photo.evaluate(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)).toBe(true);
   await page.locator('[data-spot-card] h3 a').first().click();
@@ -250,9 +250,9 @@ test('breakfast opens the real spot page without overlays, fading or photo scali
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/kategorie/breakfast');
   const card = page.locator('[data-spot-card]').first();
-  const photo = card.locator('[data-spot-photo] > img');
+  const photo = card.locator('[data-spot-photo] img');
   await photo.scrollIntoViewIfNeeded();
-  await expect.poll(() => photo.evaluate(node => (node as HTMLImageElement).complete)).toBe(true);
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   const href = (await card.locator('h3 a').getAttribute('href'))!;
   await card.locator('h3 a').click();
   await expect(page).toHaveURL(new RegExp(`${href}$`));

@@ -92,7 +92,7 @@ function Photo({
   // Only the editorial lead has a fixed 16:10 frame on portrait phones.
   // The desktop grid can grow with the text beside it.
   const phone = eager && !cropToFrame
-    ? sanityCroppedSources(src, [400, 540, 640, 672, 750, 828, 960, 1120, 1320], aspectRatio, 75)
+    ? sanityCroppedSources(src, [400, 540, 640, 672, 750, 828, 960, 1120, 1320], aspectRatio, 60)
     : undefined;
   const phoneMedia = '(max-width: 767px) and (orientation: portrait)';
   const phoneSizes = 'calc(100vw - 40px)';

@@ -152,6 +152,7 @@ test('the phone loads only the matching cropped lead on a category page', async 
   const width = Number(url.searchParams.get('w'));
   expect(width).toBeGreaterThan(0);
   expect(Number(url.searchParams.get('h'))).toBe(Math.round(width / 1.6));
+  expect(url.searchParams.get('q')).toBe('60');
   expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
 });
 
