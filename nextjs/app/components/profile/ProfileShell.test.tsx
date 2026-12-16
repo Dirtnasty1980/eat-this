@@ -63,6 +63,7 @@ vi.mock('@/lib/map', () => ({
     refetch: state.refetch,
   }),
 }));
+vi.mock('@/lib/profile/useStarterCover', () => ({ useStarterCover: () => undefined }));
 vi.mock('@/lib/firebase/useUserProfile', () => ({
   defaultAvatarFromUid: () => 1,
   useUserProfile: () => ({

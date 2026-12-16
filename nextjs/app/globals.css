@@ -1358,6 +1358,16 @@ html[data-theme='dark'] .et-btn-text {
   --et-btn-fg: var(--et-muted);
   --et-btn-hover-fg: var(--et-white);
 }
+.homeV2[data-login-panel] .et-btn-text,
+.homeV2[data-step='pack'] .et-btn-text {
+  --et-btn-fg: var(--et-fg);
+  --et-btn-hover-fg: var(--et-ink);
+}
+.homeV2:is([data-login-panel], [data-step]) .et-btn.et-btn-text:focus-visible {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 3px;
+  color: var(--et-fg);
+}
 .et-btn-light-hover {
   --et-btn-hover: var(--et-white);
   --et-btn-hover-fg: var(--et-ink);

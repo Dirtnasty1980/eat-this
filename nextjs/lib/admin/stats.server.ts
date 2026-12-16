@@ -518,7 +518,7 @@ export function buildFunnel(
     {
       key: 'account',
       title: 'Konto',
-      offer: `Starter Pack mit bis zu ${STARTER_PACK_CARDS} Karten`,
+      offer: `Starter Pack mit ${STARTER_PACK_CARDS} Karten`,
       steps: [
         step('must_eat_reveal_login_required', count('must_eat_reveal_login_required')),
         step('login_view', count('login_view')),

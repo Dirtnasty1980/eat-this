@@ -53,8 +53,8 @@ test('dark map guest login remains readable', async ({ page }) => {
   await page.getByRole('button', { name: 'Verdecktes Must Eat', exact: true }).click();
   // Der erste Tipp öffnet das Must-Eat-Detail, erst die Karte dort fragt nach dem Konto.
   await page.getByRole('img', { name: 'Verdeckt', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Deck diese Karte auf.', exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'E-Mail', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entdecke dein Starter Pack.', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'E-Mail-Adresse', exact: true })).toBeVisible();
   const check = async () => {
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(results.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);

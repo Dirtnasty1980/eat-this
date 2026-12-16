@@ -10,6 +10,7 @@ import { PROFILE_PATH, SIGNED_IN_EVENT, shouldGoToProfile } from '@/lib/auth/aft
 import { finishEmailLink } from '@/lib/auth/emailLinkPending';
 import { arrivalDecided } from '@/lib/auth/signInArrival';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { retryLogin } from '@/lib/auth/LoginModalContext';
 import { trackEvent } from '@/lib/analytics';
 
 const EmailLinkSignInPanel = dynamic(() => import('./EmailLinkSignInPanel'), {
@@ -165,6 +166,17 @@ export default function EmailLinkSignIn() {
       claimingCard={claimingCard}
       signIn={signIn}
       close={close}
+      retry={() => {
+        close();
+        const { starterId, heartId } = intentRef.current;
+        retryLogin(
+          starterId
+            ? { kind: 'card', mustEatId: starterId }
+            : heartId
+              ? { kind: 'heart', restaurantId: heartId, name: '' }
+              : undefined
+        );
+      }}
     />
   );
 }

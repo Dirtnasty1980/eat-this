@@ -2,7 +2,6 @@
 
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import SiteImage from '../SiteImage';
 import { BRAND_WORDMARK } from '@/lib/constants';
 import { DISTRICT_PATHS } from '@/lib/home/districtPaths';
 import type { AlbumSlot } from '@/lib/profile/mustEatAlbum';
@@ -30,7 +29,13 @@ function AlbumMark() {
   );
 }
 
-function Cover({ name, open }: { name: string; open: () => void }) {
+const BACK = '/pics/card-back-360.webp?v=20261104';
+
+function Cover({
+  name,
+  open,
+  coverFaces,
+}: Pick<Props, 'name' | 'coverFaces'> & { open: () => void }) {
   const locale = useLocale();
   const t = useTranslations('profile');
   const first = name.trim().split(/\s+/)[0];
@@ -48,14 +53,18 @@ function Cover({ name, open }: { name: string; open: () => void }) {
         <span>Must Eats</span>
         <span>Berlin</span>
       </div>
-      <div className={styles.art} aria-hidden="true">
-        {[11, 8, 9].map((n) => (
-          <SiteImage
-            key={n}
-            src={'/pics/home/must-eat-' + String(n).padStart(3, '0') + '.webp?v=20261103'}
+      <div className={styles.art} data-album-fan="" aria-hidden="true">
+        {(['left', 'right', 'front'] as const).map((position, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={position}
+            data-cover-position={position}
+            src={coverFaces?.[i] ?? BACK}
+            onError={(event) => {
+              if (event.currentTarget.getAttribute('src') !== BACK) event.currentTarget.src = BACK;
+            }}
             width={360}
             height={495}
-            sizes="(max-width: 500px) 40vw, 190px"
             alt=""
             draggable={false}
             loading="eager"
@@ -89,11 +98,12 @@ function DistrictMap({ district }: { district: string }) {
 
 interface Props {
   name: string;
+  coverFaces?: (string | null)[];
   groups: { group: string; slots: AlbumSlot[] }[];
   renderSlot: (slot: AlbumSlot) => ReactNode;
 }
 
-export default function AlbumBook({ name, groups, renderSlot }: Props) {
+export default function AlbumBook({ name, groups, renderSlot, coverFaces }: Props) {
   const t = useTranslations('profile');
   // Das Heft beginnt beim Bezirk der ersten Kartennummer. Die öffentliche
   // Deckansicht behält ihre alphabetische Bezirksliste.
@@ -184,7 +194,7 @@ export default function AlbumBook({ name, groups, renderSlot }: Props) {
             <AlbumMark />
           </div>
         ) : !page ? (
-          <Cover name={name} open={() => turn(1)} />
+          <Cover name={name} coverFaces={coverFaces} open={() => turn(1)} />
         ) : (
           <section
             className={styles.paper}

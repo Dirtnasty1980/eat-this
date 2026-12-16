@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  starterCover,
   STARTER_PACK_CARDS,
   placeWantedFirst,
   starterPackPool,
@@ -49,10 +50,25 @@ describe('placeWantedFirst', () => {
 
 describe('starterPackPool', () => {
   it('nimmt nur, was das Konto noch nicht sieht', () => {
-    expect(starterPackPool(['a', 'b', 'c'], new Set(['b']))).toEqual(['a', 'c']);
+    expect(starterPackPool(['a', 'b', 'c', 'a'], new Set(['b']))).toEqual(['a', 'c']);
   });
 });
 
 it('opens all twenty starter cards', () => {
   expect(STARTER_PACK_CARDS).toBe(20);
+});
+
+describe('starterCover', () => {
+  it('uses the exact card to the left, right and front including both ends', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    expect(starterCover(ids)).toEqual(['d', 'b', 'a']);
+    expect(starterCover(ids, 1)).toEqual(['a', 'c', 'b']);
+    expect(starterCover(ids, 3)).toEqual(['c', 'a', 'd']);
+    expect(starterCover(ids, -1)).toEqual(['d', 'b', 'a']);
+  });
+  it('leaves unavailable positions face down for partial packs', () => {
+    expect(starterCover([])).toEqual([null, null, null]);
+    expect(starterCover(['a'])).toEqual([null, null, 'a']);
+    expect(starterCover(['a', 'b'], 1)).toEqual([null, 'a', 'b']);
+  });
 });

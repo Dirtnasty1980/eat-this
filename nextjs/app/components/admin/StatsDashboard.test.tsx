@@ -169,7 +169,7 @@ function summary(overrides: Partial<StatsSummary> = {}): StatsSummary {
       {
         key: 'account',
         title: 'Konto',
-        offer: 'Starter Pack mit bis zu 20 Karten',
+        offer: 'Starter Pack mit 20 Karten',
         steps: [
           step('must_eat_reveal_login_required', 40),
           step('login_view', 60),
@@ -560,7 +560,7 @@ describe('StatsDashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Produktaktionen' }));
 
     expect(await screen.findByText('Entdecken und sammeln')).toBeTruthy();
-    expect(screen.getByText('Starter Pack mit bis zu 20 Karten')).toBeTruthy();
+    expect(screen.getByText('Starter Pack mit 20 Karten')).toBeTruthy();
     // purchase=0 ist der Befund, nicht eine Luecke.
     const row = screen.getByText('Kaufereignis im Browser').closest('div');
     expect(row?.textContent).toContain('0');

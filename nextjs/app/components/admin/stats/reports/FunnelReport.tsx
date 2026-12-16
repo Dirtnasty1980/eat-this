@@ -76,7 +76,7 @@ export default function FunnelReport({ data }: { data: StatsSummary }) {
           <p className={styles.empty}>Konten nicht geladen.</p>
         )}
         <p className={styles.note}>
-          Das Starter Pack enthält bis zu {data.deck?.starterCards ?? 20} Karten. Öffentlich
+          Das Starter Pack enthält {data.deck?.starterCards ?? 20} Karten. Öffentlich
           sichtbare Karten und die persönliche Sammlung können sich überschneiden.
         </p>
       </Card>

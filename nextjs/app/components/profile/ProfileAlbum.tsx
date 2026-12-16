@@ -17,6 +17,7 @@ const GRID_SIZES = 'auto, (max-width: 480px) 48vw, 249px';
 interface Props {
   mustEats: MapMustEat[];
   faceUpIds: Set<string>;
+  coverFaces?: (string | null)[];
   /** Der Bezirk eines Platzes, wie ihn die Seite zählt. Ohne: das freie
    *  `district` des Lokals. */
   groupOf?: (m: MapMustEat) => string;
@@ -24,7 +25,14 @@ interface Props {
   countReady: boolean;
 }
 
-export default function ProfileAlbum({ mustEats, faceUpIds, groupOf, name, countReady }: Props) {
+export default function ProfileAlbum({
+  mustEats,
+  faceUpIds,
+  coverFaces,
+  groupOf,
+  name,
+  countReady,
+}: Props) {
   const t = useTranslations('profile');
   const { slots, groups } = useMemo(
     () => buildAlbum(mustEats, faceUpIds, groupOf),
@@ -136,7 +144,12 @@ export default function ProfileAlbum({ mustEats, faceUpIds, groupOf, name, count
       ) : (
         <>
           <div hidden={collection}>
-            <AlbumBook name={name} groups={groups} renderSlot={renderSlot} />
+            <AlbumBook
+              coverFaces={coverFaces}
+              name={name}
+              groups={groups}
+              renderSlot={renderSlot}
+            />
           </div>
           {collection && (
             <section className={styles.collection}>

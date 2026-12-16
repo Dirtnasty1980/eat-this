@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
-import { PROFILE_COLORS, type ProfileColor } from '@/lib/profile/profileColors';
+import type { ProfileColor } from '@/lib/profile/profileColors';
 import { useDialogFocus } from '@/lib/useDialogFocus';
-import { avatarSrc } from '../avatarChoices';
+import AvatarChoices from './AvatarChoices';
 import styles from './AvatarPickerModal.module.css';
 
 interface Props {
@@ -15,8 +15,6 @@ interface Props {
   onApply: (c: AvatarChoice) => Promise<void> | void;
   onClose: () => void;
 }
-
-const CHOICES: AvatarChoice[] = [1, 2, 3];
 
 export default function AvatarPickerModal({ current, color, onApply, onClose }: Props) {
   const t = useTranslations('profile');
@@ -95,50 +93,15 @@ export default function AvatarPickerModal({ current, color, onApply, onClose }: 
             </svg>
           </button>
         </header>
-        <div
-          className={styles.avatars}
-          style={{ backgroundColor: PROFILE_COLORS[color] }}
-          role="radiogroup"
-          aria-label={t('avatarModalTitle')}
-        >
-          {CHOICES.map((c) => {
-            const checked = selected === c;
-            return (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={checked}
-                disabled={saving}
-                tabIndex={checked ? 0 : -1}
-                onKeyDown={(event) => {
-                  const index = CHOICES.indexOf(c);
-                  let next: number;
-                  if (event.key === 'Home') next = 0;
-                  else if (event.key === 'End') next = CHOICES.length - 1;
-                  else if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
-                    next = (index + 1) % CHOICES.length;
-                  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
-                    next = (index - 1 + CHOICES.length) % CHOICES.length;
-                  else return;
-                  event.preventDefault();
-                  setSelected(CHOICES[next]);
-                  setError(false);
-                  event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
-                }}
-                className={styles.avatar}
-                onClick={() => {
-                  setSelected(c);
-                  setError(false);
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={avatarSrc(c)} width={196} height={226} alt="" />
-                <span>{t(`avatarChoice${c}`)}</span>
-              </button>
-            );
-          })}
-        </div>
+        <AvatarChoices
+          selected={selected}
+          color={color}
+          disabled={saving}
+          onChange={(value) => {
+            setSelected(value);
+            setError(false);
+          }}
+        />
         {error && <p role="alert">{t('avatarError')}</p>}
         <button type="button" className="et-btn" disabled={saving} onClick={() => void apply()}>
           {t('avatarApply')}

@@ -52,7 +52,7 @@ function board(props: Props = {}, locale: 'de' | 'en' = 'de') {
 }
 
 const email = () => screen.getByLabelText('E-Mail');
-const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Anmelden' });
+const submit = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Anmeldelink senden' });
 const googleButton = () =>
   screen.getByRole<HTMLButtonElement>('button', { name: 'Mit Google anmelden' });
 
@@ -83,7 +83,7 @@ describe('LoginBoard — Aufbau', () => {
     cleanup();
     board({}, 'en');
     expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send sign-in link' })).toBeTruthy();
   });
 
   it('nennt AGB und Datenschutz', () => {
@@ -151,11 +151,7 @@ describe('LoginBoard — nach dem Absenden', () => {
     magic.state = 'sent';
     view.rerender(
       <NextIntlClientProvider locale="de" messages={translations.de} timeZone="Europe/Berlin">
-        <LoginBoard
-          art={<LoginSceneArt />}
-          title="Starter Pack"
-          googleWarmup="intent"
-        />
+        <LoginBoard art={<LoginSceneArt />} title="Starter Pack" googleWarmup="intent" />
       </NextIntlClientProvider>
     );
     return view;
@@ -163,7 +159,7 @@ describe('LoginBoard — nach dem Absenden', () => {
 
   it('zeigt, dass die Mail raus ist, an wen, und wo sie sonst liegen koennte', () => {
     const { container } = sendThenSent();
-    expect(container.textContent).toContain('Mail ist raus');
+    expect(document.activeElement?.textContent).toBe('Mail ist raus.');
     expect(container.textContent).toContain('lukas@example.com');
     expect(container.textContent).toContain('Spam-Ordner');
     expect(container.querySelector('input[type="email"]')).toBeNull();
@@ -179,7 +175,7 @@ describe('LoginBoard — nach dem Absenden', () => {
 
   it('schickt dieselbe Adresse noch einmal los', () => {
     sendThenSent();
-    fireEvent.click(screen.getByRole('button', { name: 'Nochmal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Link erneut senden' }));
     expect(magic.sendLink).toHaveBeenCalledWith(
       'lukas@example.com',
       expect.stringContaining('/map')

@@ -10,28 +10,36 @@
  * Google-Popup; Magic-Link und Redirect laden hart neu.
  */
 
-/** Bekommt die offenen Karten des frisch vergebenen Packs (Must-Eat-IDs). */
-type GrantedListener = (faceUpIds: string[]) => void;
+/** Bekommt die offenen Karten des frisch vergebenen Packs mit Gericht und Spot. */
+type GrantedListener = (
+  faceUpIds: string[],
+  labels: Record<string, string>,
+  chooseCover?: (front: number) => void
+) => void;
 
 /** Die Meldung kam, bevor jemand zuhörte; der erste Abonnent bekommt sie. */
-let grantedLatched: string[] | null = null;
+let grantedLatched: Parameters<GrantedListener> | null = null;
 const listeners = new Set<GrantedListener>();
 
 /** Nach einer Antwort `granted: true` von `/api/starter-pack`. */
-export function announceStarterPackGranted(faceUpIds: string[] = []): void {
+export function announceStarterPackGranted(
+  faceUpIds: string[] = [],
+  labels: Record<string, string> = {},
+  chooseCover?: (front: number) => void
+): void {
   if (listeners.size === 0) {
-    grantedLatched = faceUpIds;
+    grantedLatched = [faceUpIds, labels, chooseCover];
     return;
   }
-  for (const listener of listeners) listener(faceUpIds);
+  for (const listener of listeners) listener(faceUpIds, labels, chooseCover);
 }
 
 export function subscribeStarterPackGranted(listener: GrantedListener): () => void {
   listeners.add(listener);
   if (grantedLatched) {
-    const faceUpIds = grantedLatched;
+    const grant = grantedLatched;
     grantedLatched = null;
-    listener(faceUpIds);
+    listener(...grant);
   }
   return () => {
     listeners.delete(listener);

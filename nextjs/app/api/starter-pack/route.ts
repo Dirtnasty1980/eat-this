@@ -20,8 +20,52 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function starterRef(uid: string) {
+  return getAdminFirestore()
+    .collection('users')
+    .doc(uid)
+    .collection('entitlements')
+    .doc(STARTER_PACK_DOC_ID);
+}
+
+/** Nur die Cover-Auswahl speichern. Die Ziehung bleibt in ihrer ursprünglichen Reihenfolge. */
+export async function PATCH(req: Request) {
+  const auth = await verifyBearer(req);
+  if (auth.status !== 'ok') return NextResponse.json({ error: 'auth_required' }, { status: 401 });
+  const raw = await readBody(req, 2048);
+  if (raw === null) return new Response(null, { status: 413 });
+  let body;
+  try {
+    body = raw ? JSON.parse(raw) : null;
+  } catch {
+    return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
+  }
+  const front = body?.coverFrontId;
+  if (typeof front !== 'string' || !front || front.length > 120) {
+    return NextResponse.json({ error: 'invalid_card' }, { status: 400 });
+  }
+  const ref = starterRef(auth.uid);
+  const snapshot = await ref.get();
+  const pack = snapshot.data() as Entitlement | undefined;
+  if (pack?.type !== 'starter' || pack.source !== 'signup' || !Array.isArray(pack.mustEatIds) || !pack.mustEatIds.includes(front)) {
+    return NextResponse.json({ error: 'not_in_pack' }, { status: 400 });
+  }
+  if ((pack.coverFrontId ?? pack.mustEatIds[0]) !== front) {
+    try {
+      await ref.update({ coverFrontId: front }, { lastUpdateTime: snapshot.updateTime });
+    } catch (error) {
+      if ((error as { code?: number }).code === 9) {
+        return NextResponse.json({ error: 'pack_changed' }, { status: 409 });
+      }
+      Sentry.captureException(error, { extra: { source: 'starter-cover' } });
+      return NextResponse.json({ error: 'write_failed' }, { status: 500 });
+    }
+  }
+  return new NextResponse(null, { status: 204 });
+}
+
 /**
- * Das Starter Pack einlösen — einmal pro Konto, für immer.
+ * Das Starter Pack einlösen und unvollständige Ziehungen bis auf 20 ergänzen.
  *
  * Aufgerufen nach jeder Anmeldung (ReferralToastListener, derselbe
  * Auth-Listener wie die Einladungsbestätigung). Die Route ist absichtlich
@@ -61,19 +105,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
   }
 
-  const ref = getAdminFirestore()
-    .collection('users')
-    .doc(uid)
-    .collection('entitlements')
-    .doc(STARTER_PACK_DOC_ID);
+  const ref = starterRef(uid);
 
-  /* Billiger Vorab-Blick: die allermeisten Aufrufe sind Wiederkehrer, und für
-     die soll die Route nicht erst Sanity und Firestore befragen. Der
-     verbindliche Riegel ist trotzdem das `create()` unten — zwei Tabs, die
-     sich gleichzeitig anmelden, kommen beide bis hierher. */
-  if ((await ref.get()).exists) {
-    return NextResponse.json({ granted: false, reason: 'already_claimed' });
+  // Unvollständige Packs wachsen mit dem Katalog. Nur die erste Vergabe
+  // startet das Onboarding, spätere Ergänzungen landen direkt im Deck.
+  const snapshot = await ref.get();
+  const previous = snapshot.data() as Entitlement | undefined;
+  const claimed = () => NextResponse.json({ granted: false, reason: 'already_claimed' });
+  if (snapshot.exists && (previous?.type !== 'starter' || previous.source !== 'signup')) {
+    return claimed();
   }
+  const received = new Set(previous?.mustEatIds ?? []);
+  const remaining = STARTER_PACK_CARDS - received.size;
+  if (remaining <= 0) return claimed();
 
   const wanted =
     typeof body?.mustEatId === 'string' && body.mustEatId.length <= 120 ? body.mustEatId : null;
@@ -93,42 +137,56 @@ export async function POST(req: Request) {
      öffentliche Schaufenster, gekaufte Karten, eigene Aufdeckungen. Ein Pack
      aus Karten, die der Beschenkte längst hat, ist um diese Karten kleiner. */
   const surface = await composeAccountSurface({ all, allMustEats, ent, unlockedIds });
-  const alreadyHas = surface.faceUpIds;
   const pool = starterPackPool(
     allMustEats.map((m) => m._id),
-    alreadyHas
+    new Set([...surface.faceUpIds, ...received])
   );
-  const drawn = placeWantedFirst(sampleN(pool, STARTER_PACK_CARDS), pool, wanted);
-  const mustEatIds = drawn;
-
-  const doc: WithFieldValue<Entitlement> = {
-    type: 'starter',
-    slug: null,
-    mustEatIds,
-    purchasedAt: FieldValue.serverTimestamp(),
-    stripeSessionId: null,
-    source: 'signup',
-  };
+  const drawn = placeWantedFirst(sampleN(pool, remaining), pool, wanted);
+  if (previous && !drawn.length) return claimed();
+  const mustEatIds = [...received, ...drawn];
 
   try {
-    await ref.create(doc);
+    if (previous) {
+      // Bei zwei zeitgleichen Anmeldungen darf nur die erste ergänzen.
+      await ref.update({ mustEatIds }, { lastUpdateTime: snapshot.updateTime });
+    } else {
+      const doc: WithFieldValue<Entitlement> = {
+        type: 'starter',
+        slug: null,
+        mustEatIds,
+        purchasedAt: FieldValue.serverTimestamp(),
+        stripeSessionId: null,
+        source: 'signup',
+      };
+      await ref.create(doc);
+    }
   } catch (err) {
-    if ((err as { code?: number }).code === 6 /* ALREADY_EXISTS */) {
-      return NextResponse.json({ granted: false, reason: 'already_claimed' });
+    const code = (err as { code?: number }).code;
+    if (code === 6 /* ALREADY_EXISTS */ || (previous && code === 9) /* FAILED_PRECONDITION */) {
+      return claimed();
     }
     Sentry.captureException(err, { extra: { uid, source: 'starter-pack' } });
     return NextResponse.json({ error: 'write_failed' }, { status: 500 });
   }
 
-  const res = NextResponse.json({
-    granted: true,
-    count: drawn.length,
-    /* Die offenen Karten selbst: die Tour zeigt beim Öffnen genau die, die
-       danach im Deck offen liegen — nicht irgendein Beispielgericht. */
-    faceUpIds: mustEatIds,
-    /* Ob das Versprechen der Anmelde-Tafel eingelöst wurde. */
-    wanted: wanted !== null && mustEatIds[0] === wanted,
-  });
+  const res = NextResponse.json(
+    previous
+      ? { granted: false, reason: 'topped_up', count: drawn.length }
+      : {
+          granted: true,
+          count: drawn.length,
+          faceUpIds: mustEatIds,
+          cardLabels: Object.fromEntries(
+            allMustEats
+              .filter((card) => mustEatIds.includes(card._id))
+              .map(({ _id, dish, restaurant }) => [
+                _id,
+                [dish, restaurant.name].filter(Boolean).join(', '),
+              ])
+          ),
+          wanted: wanted !== null && mustEatIds[0] === wanted,
+        }
+  );
   res.headers.set('Cache-Control', 'private, no-store');
   /* Ihre Bilder sind nicht öffentlich — die Bild-Route liefert sie nur mit
      der Capability. Dieselbe Menge, die /api/map-data jetzt setzen würde:
@@ -136,7 +194,7 @@ export async function POST(req: Request) {
   try {
     setPremiumAccessCookie(res, [...surface.faceUpIds, ...mustEatIds], uid);
   } catch (err) {
-    /* Das Pack liegt schon — ohne Cookie zeigt die Tour Beispielkarten, und
+    /* Das Pack liegt schon — ohne Cookie zeigt die Tour Rückseiten, und
        /api/map-data setzt die Capability beim naechsten Laden. Kein 500er
        fuer ein vergebenes Pack. */
     Sentry.captureException(err, { extra: { uid, source: 'starter-pack-capability' } });

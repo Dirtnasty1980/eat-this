@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { existsSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MapMustEat } from '@/lib/types';
@@ -238,14 +237,17 @@ describe('ProfileAlbum', () => {
     );
     expect(screen.getByRole('heading').textContent).toBe(title + ' tab_deck');
     expect(container.querySelector('img[src*="/avatar/"]')).toBeNull();
-    const cards = container.querySelectorAll<HTMLImageElement>('img[src*="must-eat-"]');
-    expect(cards).toHaveLength(3);
-    for (const card of cards) {
-      const url = new URL(card.src);
-      const path = new URL(url.searchParams.get('url') ?? card.src, url).pathname;
-      expect(existsSync('public' + path), path).toBe(true);
-    }
+    expect(container.querySelectorAll('[data-album-fan] img[src*="card-back"]')).toHaveLength(3);
     expect(screen.getByText('albumImprint')).toBeTruthy();
+  });
+
+  it('renders the three selected starter cards in cover order', () => {
+    const faces = ['c', 'a', 'b'].map(id => '/api/must-eat-image/' + id);
+    const { container } = render(
+      <ProfileAlbum {...base} coverFaces={faces} mustEats={[spot('i', 'Spot', 1, 'r')]} faceUpIds={new Set()} />
+    );
+    const cover = container.querySelectorAll('[data-album-fan] img');
+    expect(Array.from(cover, img => new URL((img as HTMLImageElement).src).pathname)).toEqual(faces);
   });
 
   it('only lists open cards in the collection and preserves the page on return', () => {

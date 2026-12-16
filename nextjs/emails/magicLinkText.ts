@@ -10,24 +10,22 @@ const TEXT = {
     signOff: ['—', 'Du hast keine Anmeldung angefordert? Dann kannst du diese E-Mail ignorieren.'],
     validity: 'Dein Anmeldelink ist eine Stunde gültig und gilt nur für deine E-Mail-Adresse.',
     loginIntro: 'Hier ist dein Login-Link:',
-    signupLead:
-      'Mit deiner Anmeldung kommen 20 zusätzliche Must Eats in dein Deck.',
+    signupLead: 'Mit deiner Anmeldung kommen 20 zusätzliche Must Eats in dein Deck.',
     signupIntro: 'Bei Eat This anmelden:',
     signupAfter: [
       'Jede Karte zeigt dir ein Gericht und den passenden Spot dazu.',
-      'Alle 20 Karten liegen sofort offen in deinem Deck.',
+      'Die Karten aus deinem Starter Pack liegen sofort offen in deinem Deck.',
     ],
   },
   en: {
     signOff: ['—', 'Didn’t request a sign-in? Then you can ignore this email.'],
     validity: 'Your sign-in link is valid for one hour and only works for your email address.',
     loginIntro: 'Here’s your sign-in link:',
-    signupLead:
-      'Sign up and add 20 additional Must Eats to your deck.',
+    signupLead: 'Sign up and add 20 additional Must Eats to your deck.',
     signupIntro: 'Sign up for Eat This:',
     signupAfter: [
       'Each card pairs a dish with the spot where you can try it.',
-      'All 20 cards go straight into your deck face up.',
+      'The cards in your Starter Pack go straight into your deck face up.',
     ],
   },
 } as const;
