@@ -70,7 +70,8 @@
 }
 
 .spot:only-child { grid-column: 1 / -1; width: min(100%, 415px); justify-self: center; }
-.spot img { z-index: -1; object-fit: cover; }
+.spot picture { position: absolute; inset: 0; z-index: -1; }
+.spot img { object-fit: cover; }
 .spot strong, .spot span {
   max-width: 100%;
   overflow-wrap: anywhere;

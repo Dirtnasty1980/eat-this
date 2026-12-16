@@ -9,8 +9,20 @@ import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import { normalizeName } from '@/lib/normalizeName';
 import CategoryPackLink from './CategoryPackLink';
 import Image from './SiteImage';
+import { sanityCroppedSources } from '@/lib/sanity-image-presets';
 import section from './RestaurantSection.module.css';
 import styles from './RestaurantCategories.module.css';
+
+function RecommendationPhoto({ src }: { src: string }) {
+  // The phone layout shows one wide crop. Keep the original framing for columns.
+  const phone = sanityCroppedSources(src, [360, 480, 640, 672, 750, 828, 1080, 1200], 1.8, 75);
+  return (
+    <picture>
+      {phone && <source media="(max-width: 599.98px)" srcSet={phone.srcSet} sizes="calc(100vw - 40px)" />}
+      <Image src={src} fill sizes="(max-width: 599.98px) calc(100vw - 40px), (max-width: 900px) 46vw, 415px" alt="" />
+    </picture>
+  );
+}
 
 type Category = CategoryRef & {
   spots: Pick<RestaurantCard, 'slug' | 'name' | 'district' | 'photo'>[];
@@ -71,7 +83,7 @@ export default function RestaurantCategories({ categories, locale }: {
               <div className={styles.spots}>
                 {category.spots.map(spot => (
                   <Link key={spot.slug} href={`/restaurant/${spot.slug}`} prefetch={false} className={styles.spot}>
-                    {spot.photo && <Image src={spot.photo} fill sizes="(max-width: 599.98px) calc(100vw - 40px), (max-width: 900px) 46vw, 415px" alt="" />}
+                    {spot.photo && <RecommendationPhoto src={spot.photo} />}
                     <strong className="et-label-title et-label-tape">{normalizeName(spotNameWithoutDistrict(spot.name, spot.district))}</strong>
                     {spot.district && <span className="et-label et-label-paper et-label-tape">{spot.district}</span>}
                   </Link>

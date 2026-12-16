@@ -204,6 +204,12 @@ describe('HubMustEatsTeaser', () => {
     expect(html).toContain('src="/api/must-eat-image/m1?v=0123456789ab&amp;w=360');
   });
 
+  it('starts the public examples below the fold with a small preview', () => {
+    const html = render(dataRevealed([me({ _id: 'mustead-main-14' })]));
+    expect(html).toMatch(/must-eat-007[^"]*w=128&amp;q=80/);
+    expect(html).not.toMatch(/must-eat-007[^"]*w=480/);
+  });
+
   it('asks the image route for a card-sized variant, not the original', () => {
     const html = render(dataRevealed([me()]));
     // Each tile needs a srcset: `sanitySrcSet` returns undefined for the

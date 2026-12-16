@@ -5,7 +5,8 @@ import type { Theme } from '@/lib/theme';
 export const BASEMAP_REVISION = '20261216a';
 
 export function overviewAsset(theme: Theme, file: string) {
-  return '/basemap/overview/' + theme + '/' + file + '?v=' + BASEMAP_REVISION;
+  const revision = file === 'opening-compact.webp' ? BASEMAP_REVISION + '-small' : BASEMAP_REVISION;
+  return '/basemap/overview/' + theme + '/' + file + '?v=' + revision;
 }
 
 export const OVERVIEW_GRID = { zoom: 12, x: 2198, y: 1341, columns: 5, rows: 5, tileSize: 512 };

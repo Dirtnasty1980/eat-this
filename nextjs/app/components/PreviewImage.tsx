@@ -15,10 +15,10 @@ function previewSource(src: ImgHTMLAttributes<HTMLImageElement>['src']) {
 }
 
 /** A real SSR photo remains visible while the full resolution waits for its viewport. */
-export default function PreviewImage({ src, srcSet, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
+export default function PreviewImage({ src, srcSet, previewSrc, ...props }: ImgHTMLAttributes<HTMLImageElement> & { previewSrc?: string }) {
   const image = useRef<HTMLImageElement>(null);
   const [ready, setReady] = useState(false);
-  const preview = previewSource(src);
+  const preview = previewSrc ?? previewSource(src);
   const full = ready || preview === src;
 
   useEffect(() => {

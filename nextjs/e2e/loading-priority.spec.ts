@@ -122,6 +122,40 @@ test('later magazine photos remain visible without application JavaScript', asyn
   }
 });
 
+for (const path of ['/', '/news']) {
+  test(`loads one compact paper texture on ${path}`, async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (/\/(hero|magazine)-paper[^/]*\.webp/.test(request.url())) requests.push(request.url());
+    });
+    await page.goto(path);
+    expect(requests).toHaveLength(1);
+    const paper = await page.request.get(requests[0]);
+    expect(paper.ok()).toBe(true);
+    expect((await paper.body()).length).toBeLessThan(12 * 1024);
+    await expect(page.locator('link[rel="preload"][as="image"]').evaluateAll(
+      links => links.map(link => (link as HTMLLinkElement).href)
+    )).resolves.toContain(requests[0]);
+  });
+}
+
+test('the phone loads only the matching cropped lead on a category page', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (request.url().startsWith('https://cdn.sanity.io/images/')) requests.push(request.url());
+  });
+  await page.goto('/en/kategorie/pizza');
+  const lead = page.locator('[data-spot-card] [data-spot-photo] img').first();
+  const url = new URL(await lead.evaluate((img: HTMLImageElement) => img.currentSrc));
+  const width = Number(url.searchParams.get('w'));
+  expect(width).toBeGreaterThan(0);
+  expect(Number(url.searchParams.get('h'))).toBe(Math.round(width / 1.6));
+  expect(url.searchParams.get('q')).toBe('60');
+  expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
+});
+
 test('the compact map gives the sharp centre precedence over the fallback', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/map', { waitUntil: 'domcontentloaded' });
@@ -130,7 +164,16 @@ test('the compact map gives the sharp centre precedence over the fallback', asyn
   const tile = await page.request.get((await centre.getAttribute('href'))!);
   expect(tile.ok()).toBe(true);
   expect((await tile.body()).length).toBeLessThan(60 * 1024);
-  await expect(page.locator('link[rel="preload"][href*="/opening-compact.webp"]')).toHaveAttribute('fetchpriority', 'low');
+  const preview = page.locator('link[rel="preload"][href*="/opening-compact.webp"]');
+  await expect(preview).toHaveAttribute('fetchpriority', 'low');
+  const href = (await preview.getAttribute('href'))!;
+  for (const theme of ['light', 'dark']) {
+    const url = href.replace(/\/(light|dark)\//, `/${theme}/`);
+    expect(url).toContain(`/overview/${theme}/`);
+    const fallback = await page.request.get(url);
+    expect(fallback.ok()).toBe(true);
+    expect((await fallback.body()).length).toBeLessThan(20 * 1024);
+  }
 });
 
 test('public pages keep Firebase Auth out of their initial scripts', async ({ page }) => {
