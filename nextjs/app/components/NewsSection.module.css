@@ -98,11 +98,9 @@
 @media (max-width: 319.98px) {
  .archiveLink { grid-template-columns: minmax(0, 1fr); }
 }
-/* Mitte der Textur, 480 x 600: `cover` richtet sich hier nach der Höhe und
-   zeigt höchstens 576 der 1200 Pixel Breite. Muss zum Preload in
-   NewsSection.tsx passen. */
+/* Nahtlose 144px-Kachel aus scripts/build-mobile-paper.mts. */
 @media (max-width: 599.98px) and (orientation: portrait) {
- .hero::before { background-image: url('/pics/magazine-paper-480.webp'); }
+ .hero::before { background: url('data:image/webp;base64,UklGRlADAABXRUJQVlA4IEQDAACQDQCdASqQAJAAPm00lkmkIqGhIbQJIIANiWloR+utXGxQCLCNDrAw2GUHRPAJ63qXzpUfXyYxLkMgl08MfOqda6Ik349U2f5aFCWfbHh7t7wmXUw6G1EhejobJ6B/J59JGOZ2HVphg+fFELf88BNPm4jEXkAA/vn1r4Sjx5nxhyXDrfgYwSa9ES3rSFd2Gs//10//AQBRLBxUuYI48GCfgG8zFuU1NR4TpHsjDePepAjK0lOEEgwYNnTMlmdShVk6K3lTYuWaKXqOsTH5irwnJTD5FN6w8UK3XDss2lNbnYy9YE8QaOCHcJFWpaer8nDmGR6/zi/uditv/wcv90oOZOyiBUMoWiEW6HQ7zOo6pIWOFVJxzelhYFX3a3S37R5Tp4LqkQYPsfmCa8ff/NSrYVMnELGLr7NIx38Dk0LEj0mmUJ7dnUtxAKDh4WbIM/dK2WFFA3Zj4lDtHwNLyfBtXb/XWK9ehFbTO0S/agyl3txBgL5kW/nGWQstarjFMNJz+XjxSbS+6tFvaX+hzoqMdO3nCREfK6YFbUZRvVPHOkcFXx7HtQK9kS7mqMgy4r44yhfzq0LPEXdSS3/hUoPLdeyWn4u+C2o3R18qRkA8j9/5F2XSSzJy0Kw7aG0zcqMunbggXpb6vzj3v+Br1V+5t6buOIt8kaGDYcWyDaShGcN00bJGGIe2+0YUG+yv67Nx7qJ9yz0DIkGeC19GuvEa1DBg9XApu2ODLvD/1IHWWq6jCMMo82INzQ8uNjYjlch9d3HnjO9JfRjpKPc5bmELBjoEfLqQNPrr9JSbzwjypOGS09wBM6KKtWVHpOgL3+un3qcOP63g/mVrfryWNJTprjxNA6Q37oP11TWTDud2vRP7MlnqbVIvyXyRoLxcvlINVaP9UK1GCr8VZ3hl3eWnxlvL/Hs3lAI1bv6rntSjqDOdmLfYl6svGyjh5rPySW8hnmSKQqormMCNOy49kSIB0ISpOMGLqc5Uw0B1X3jdffAcZW91H2MK+K+bawoVsmwL6hna9za/wS/b1SJHpWMJAQwDuCXwvfvR6Jzv1cBLT6utQ7EUprKRPrrfYFlUtko4u8zQDoDnoCF24KFVa8AIz2gAAA==') center top repeat; }
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
   .shell { padding-inline: max(28px, calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 16px)); }

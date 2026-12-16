@@ -97,6 +97,7 @@ describe('IssueSpots on a category page', () => {
     expect(photos[0]).toContain('sizes="(max-width: 767px) calc(92vw * 1), calc(660px * 1)"');
     expect(photos[1]).toContain('loading="lazy"');
     expect(photos[1]).toContain('fetchPriority="low"');
+    expect(photos[1]).toContain('w=192&amp;h=192');
   });
 
   it('renders a localized ordering tip as public text in editorial cards', () => {

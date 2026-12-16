@@ -51,3 +51,14 @@ it.each([0, 2])('keeps columns with a calendar first appearing at row %i', index
   expect(Array.isArray(document.restaurants)).toBe(false);
   expect(unpackMapDocument(JSON.parse(JSON.stringify(document)))).toStrictEqual(data);
 });
+
+it('sends shared neighbourhoods once and restores them in spot order', () => {
+  const restaurants = Array.from({ length: 6 }, (_, index) => ({
+    _id: String(index), _createdAt: '', name: 'S', slug: String(index), lat: 52.51, lng: 13.41,
+    mustEatCount: 0, district: index % 2 ? 'Mitte' : 'Wedding',
+  }));
+  const data = { restaurants, mustEats: [], categories: [], totalCount: 6, revealedMustEatIds: [] };
+  const encoded = JSON.stringify(packMapDocument(data));
+  expect(encoded.match(/Mitte/g)).toHaveLength(1);
+  expect(unpackMapDocument(JSON.parse(encoded))).toStrictEqual(data);
+});
