@@ -382,12 +382,15 @@ main.page .head {
   margin: 0;
   font: 500 15px/1.25 var(--et-font-body);
 }
-.mapBanner > :global(.et-btn) {
+.mapLink {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  white-space: nowrap;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.mapLink:focus-visible {
+  outline: 3px solid var(--et-fg);
+  outline-offset: -3px;
 }
 .spotMap {
   display: block;

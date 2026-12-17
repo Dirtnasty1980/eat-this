@@ -55,13 +55,14 @@ it('keeps the banner and opens the full map when the last favorite is removed', 
     <ProfileSpotsContent {...props} favorites={[{ restaurantId: 'a', name: 'SOFI' }]} />
   );
   const banner = screen.getByRole('link', { name: 'spotsMap' });
-  expect(banner.textContent).toContain('SOFI');
+  expect(banner.parentElement?.textContent).toContain('SOFI');
 
   rerender(<ProfileSpotsContent {...props} favorites={[]} />);
   expect(screen.getByRole('link', { name: 'spotsMap' })).toBe(banner);
   expect(banner.getAttribute('href')).toBe('/map');
-  expect(banner.textContent).toContain('OpenStreetMap');
-  expect(banner.textContent).not.toContain('SOFI');
+  expect(banner.textContent).toBe('spotsMap');
+  expect(banner.parentElement?.textContent).toContain('OpenStreetMap');
+  expect(banner.parentElement?.textContent).not.toContain('SOFI');
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByRole('heading', { name: 'emptySpots' })).toBeTruthy();
   expect(screen.getByRole('status').textContent).toContain('emptySpotsHint');
@@ -202,8 +203,8 @@ it('labels nearby spots separately in the banner', () => {
     />
   );
   const banner = screen.getByRole('link', { name: 'spotsMap' });
-  expect(banner.textContent).toContain('SOFI');
-  expect(banner.textContent).toContain('Bar Basta');
+  expect(banner.parentElement?.textContent).toContain('SOFI');
+  expect(banner.parentElement?.textContent).toContain('Bar Basta');
 });
 
 it('keeps the latest edit when a previous note is still saving', async () => {

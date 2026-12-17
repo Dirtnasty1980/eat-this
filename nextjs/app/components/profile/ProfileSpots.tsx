@@ -141,29 +141,30 @@ export function ProfileSpotsContent({
         </div>
       ) : (
         <>
-          <MapIntentLink
-            href={hasSpots ? '/map?saved=1' : '/map'}
-            rel={hasSpots ? 'nofollow' : undefined}
-            className={styles.mapBanner}
-            aria-label={t('spotsMap')}
-          >
+          <div className={styles.mapBanner}>
             <SpotMap spots={shown} />
-            <span className="et-btn et-btn-sm">
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              >
-                <path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" />
-              </svg>
-              {t('spotsMap')}
-            </span>
-          </MapIntentLink>
+            <MapIntentLink
+              href={hasSpots ? '/map?saved=1' : '/map'}
+              rel={hasSpots ? 'nofollow' : undefined}
+              className={styles.mapLink}
+            >
+              <span className="et-btn et-btn-sm">
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                >
+                  <path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" />
+                </svg>
+                {t('spotsMap')}
+              </span>
+            </MapIntentLink>
+          </div>
           {hasSpots ? (
             <div className={styles.spotsCards}>
               {shown.map((spot) => (
