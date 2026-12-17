@@ -91,7 +91,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 
 test('news keeps visible covers eager and loads later covers at low priority', async ({ page }) => {
   await page.goto('/news');
-  const hero = page.locator('[data-current-issue] img').first();
+  const hero = page.locator('[data-current-issue] [data-magazine-cover] > [data-cover-look] img').first();
   await expect(hero).toBeVisible();
   await expect(hero).toHaveAttribute('loading', 'eager');
   const later = page.locator('[data-recent-issues] img[loading="lazy"]').first();

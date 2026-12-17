@@ -170,14 +170,17 @@ for (const [filter, name, value] of [
     const grid = page.locator(`[data-filter-grid="${filter}"]`);
     await chip.click();
     await expect(grid).toHaveRole(isMobile ? 'dialog' : 'group');
-    const option = grid.getByRole('button', { name, exact: true });
+    const option = grid.getByRole('button', {
+      name: filter === 'bezirk' ? /^Kreuzberg \d+ Spots?$/ : name, exact: true,
+    });
+    const all = grid.getByRole('button', { name: filter === 'bezirk' ? /^Alle \d+$/ : 'Alle', exact: true });
     await expect(option).toBeInViewport({ ratio: 1 });
-    await expect(grid.getByRole('button', { name: 'Alle', exact: true }).locator('svg')).toHaveCount(0);
+    await expect(all.locator('svg')).toHaveCount(0);
     if (filter === 'bezirk') {
       await expect(option.locator('use')).toHaveAttribute('href', '/district-icons.svg#kreuzberg');
       const expected = await option.locator('[class*="hitCount"]').innerText();
       expect(expected).toMatch(/^\d+ Spots?$/);
-      await expect(option).toHaveAccessibleDescription(expected);
+      await expect(option).toHaveAccessibleName(`${name} ${expected}`);
       const areas = grid.locator('[data-illustrated] svg');
       await expect.poll(() => areas.evaluateAll(elements =>
         elements.length > 0 && elements.every(el => {
@@ -201,7 +204,7 @@ for (const [filter, name, value] of [
     await chip.click();
     await expect(option).toHaveAttribute('aria-current', 'true');
     await expect(option).toBeFocused();
-    await grid.getByRole('button', { name: 'Alle', exact: true }).click();
+    await all.click();
     await expect(grid).toHaveCount(0);
     await expect.poll(() => new URL(page.url()).searchParams.has(filter)).toBe(false);
   });

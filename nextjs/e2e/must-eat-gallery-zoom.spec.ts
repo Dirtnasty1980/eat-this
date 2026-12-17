@@ -153,7 +153,10 @@ test('automatic Must Eats walkthrough demonstrates a visit without requesting lo
   const spot = dialog.locator('img[src$="kitten-deli-detail-de.webp"]');
   await expect(spot).toHaveCSS('opacity', '0');
   await expect(spot).toHaveCSS('opacity', '1');
-  await expect(dialog.getByTestId('onb-flipper').locator('img').first()).toHaveAttribute('alt', 'Sabich');
+  // The emulator seeds a synthetic dish name for the same Kitten Deli card.
+  const demo = dialog.getByTestId('onb-flipper').locator('img').first();
+  await expect(demo).toHaveAttribute('src', /mustead-main-14[?]/);
+  await expect(demo).toHaveAttribute('alt', /^(Sabich|CI Testgericht)$/);
   await expect(dialog.getByTestId('onb-flipper')).toHaveClass(/flipped/);
   await expect(dialog.getByTestId('onb-flipper')).not.toHaveClass(/flipped/);
   await expect(dialog.getByRole('heading', { name: 'Dein Starter Pack' })).toBeVisible();

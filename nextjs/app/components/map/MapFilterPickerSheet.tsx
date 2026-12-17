@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './MapFilters.module.css';
 import { categoryArt } from '@/lib/categoryArt';
@@ -64,7 +64,6 @@ export default function MapFilterPickerSheet({
 }: Props) {
   // Callback-ref into state so the touchmove and focus effects re-run the
   // moment the sheet element actually attaches.
-  const id = useId();
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -192,8 +191,6 @@ export default function MapFilterPickerSheet({
           <button
             type="button"
             className={`${styles.pickerItem} ${selectedValue === null ? styles.pickerItemActive : ''}`}
-            aria-label={allLabel}
-            aria-describedby={allCount == null ? undefined : `${id}-all`}
             aria-current={selectedValue === null ? 'true' : undefined}
             onClick={() => {
               onSelect(null);
@@ -201,10 +198,10 @@ export default function MapFilterPickerSheet({
             }}
           >
             <span className={styles.pickerItemLabel}>{allLabel}</span>
-            {allCount != null && <span id={`${id}-all`} className={styles.hitCount}>{allCount}</span>}
+            {allCount != null && <span className={styles.hitCount}>{allCount}</span>}
           </button>
         )}
-        {items.map((item, index) => {
+        {items.map((item) => {
           const active = item.value === selectedValue;
           const mustEats = grid === 'category' && item.value === MUST_EATS_CATEGORY;
           const art = grid === 'category' && !mustEats ? categoryArt(item.value) : null;
@@ -221,8 +218,6 @@ export default function MapFilterPickerSheet({
               className={`${styles.pickerItem} ${active ? styles.pickerItemActive : ''} ${
                 dead ? styles.pickerItemDead : ''
               }`}
-              aria-label={item.label}
-              aria-describedby={item.count == null ? undefined : `${id}-count-${index}`}
               aria-current={active ? 'true' : undefined}
               onClick={() => {
                 onSelect(item.value);
@@ -237,7 +232,7 @@ export default function MapFilterPickerSheet({
               {art && <Image src={art} alt="" width={48} height={76} draggable={false} />}
               <span className={styles.pickerItemLabel}>{item.label}</span>
               {item.count != null && (
-                <span id={`${id}-count-${index}`} className={styles.hitCount}>{spotCount(item.count)}</span>
+                <span className={styles.hitCount}>{spotCount(item.count)}</span>
               )}
             </button>
           );

@@ -1,6 +1,6 @@
 import { whileVisible } from './whileVisible';
 import gsap from 'gsap';
-import { makeSheet, sheetPose } from '@/lib/magazineOpen';
+import { makeSheet, sheetPose } from '@/lib/magazineSheet';
 import articleStyles from './NewsArticleShell.module.css';
 import styles from './MagazineCover.module.css';
 

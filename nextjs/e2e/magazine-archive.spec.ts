@@ -20,7 +20,7 @@ for (const [theme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(21
     await expect(backdrop).toHaveCSS('background-color', ground);
     const zoom = await page.waitForFunction(() => {
       const book = document.querySelector('[class*="MagazineOpen_book"]');
-      const inside = book?.querySelector(':scope > [class*="MagazineOpen_inside"]');
+      const inside = book?.querySelector(':scope > [class*="MagazineSheet_inside"]');
       if (!inside || !book?.getAnimations().some((animation) =>
         animation.playState === 'running' && animation.effect?.getTiming().duration === 480
       )) return;

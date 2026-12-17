@@ -148,7 +148,7 @@ test('restaurant article aligns visit hours, credits and sections across viewpor
     await expect(categories.locator('a[href="/kategorie/' + slug + '"]')).toBeVisible();
     await expect(categories.locator('a[href="/restaurant/bar-basta"]')).toHaveCount(0);
   }
-  await expect(magazines.locator('time')).toHaveCount(3);
+  await expect(magazines.locator('time[datetime]')).toHaveCount(3);
   const covers = magazines.locator('[data-magazine-cover]');
   await expect(covers).toHaveCount(3);
   for (const cover of await covers.all()) {
