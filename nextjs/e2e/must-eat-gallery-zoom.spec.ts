@@ -60,6 +60,27 @@ for (const locale of ['de', 'en'] as const) {
 test.describe('catalogue recommendations with JavaScript disabled', () => {
   test.use({ javaScriptEnabled: false });
 
+  test('German booster poster keeps the packs and both actions inside the page', async ({ page, isMobile }) => {
+    await page.setViewportSize(isMobile ? { width: 320, height: 700 } : { width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/must-eats');
+    // Both offers are server-rendered. Show the account version without a login.
+    await page.evaluate(() => { document.documentElement.dataset.auth = '1'; });
+    const poster = page.locator('[data-pack-poster][data-offer="booster"]');
+    await poster.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(poster.getByRole('link')).toHaveCount(2);
+    for (const link of await poster.getByRole('link').all()) {
+      await expect(link).toBeInViewport({ ratio: 1 });
+    }
+    if (!isMobile) {
+      const frame = (await poster.boundingBox())!;
+      const pack = (await poster.locator('[data-pack]').boundingBox())!;
+      expect(pack.y - frame.y).toBeGreaterThan(40);
+      expect(frame.y + frame.height - pack.y - pack.height).toBeGreaterThan(40);
+    }
+  });
+
   for (const locale of ['de', 'en'] as const) {
     test(`serves ordering tips and spot links in the initial ${locale} page`, async ({ page }) => {
       const prefix = locale === 'en' ? '/en' : '';

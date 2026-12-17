@@ -31,8 +31,15 @@ export default function PackCheckout({ pack, locale }: { pack: PackDef; locale: 
 
   return (
     <div className={styles.checkout}>
-      <PackPrice amountCents={pack.amountCents} locale={locale} />
       <PackBuyButton
+        price={<PackPrice amountCents={pack.amountCents} locale={locale} />}
+        paymentMarks={
+          <PaymentMarks
+            height={24}
+            label={`${bundle ? t.trust : t.payment}: ${PAYMENT_MARK_NAMES.join(', ')}`}
+            className={styles.payment}
+          />
+        }
         className={styles.button}
         packId={pack.packId}
         packName={pack.displayName}
@@ -43,11 +50,6 @@ export default function PackCheckout({ pack, locale }: { pack: PackDef; locale: 
         ownedLabel={t.owned}
         ownedHref="/map"
         errorLabel={t.error}
-      />
-      <PaymentMarks
-        height={24}
-        label={`${bundle ? t.trust : t.payment}: ${PAYMENT_MARK_NAMES.join(', ')}`}
-        className={styles.payment}
       />
     </div>
   );

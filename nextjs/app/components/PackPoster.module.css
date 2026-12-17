@@ -148,11 +148,29 @@
   gap: 12px;
 }
 
+@container pack-poster (width < 720px) {
+  [data-must-eats] .poster[data-offer='booster'] .copy {
+    padding-block: 10px 16px;
+  }
+  [data-must-eats] .poster[data-offer='booster'] .actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  [data-must-eats] .poster[data-offer='booster'] .actions > a {
+    flex: 1 0 auto;
+  }
+}
+
 @container pack-poster (min-width: 720px) {
   .inner {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     align-items: end;
     column-gap: 48px;
+  }
+  /* Der Fächer braucht auch bei einer einzeiligen Überschrift Luft. */
+  .poster[data-offer='booster'] .inner {
+    min-height: 488px;
+    align-items: center;
   }
   /* Die Abbildung hat eine eigene Bühne. Ihre Größe hängt von der
      verfügbaren Spaltenbreite ab, nicht von der Länge des Seitentexts. */

@@ -1,5 +1,22 @@
 import { expect, test } from './test';
 
+test('English FAQ heading fits above its portrait', async ({ page, isMobile }) => {
+  await page.goto('/en');
+  const heading = page.locator('[data-hub-faq] h2');
+  await expect(heading).toHaveText('Any questions?');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of isMobile ? [320, 390] : [768, 1024, 1440, 1800]) {
+    await page.setViewportSize({ width, height: 900 });
+    const right = await heading.evaluate(el => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return text.getBoundingClientRect().right;
+    });
+    const frame = (await page.locator('[data-faq-portrait]').boundingBox())!;
+    expect(right).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  }
+});
+
 for (const reduced of [false, true]) {
   test(`FAQ opens quietly and keeps keyboard focus visible (${reduced})`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });

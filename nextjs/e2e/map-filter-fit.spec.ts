@@ -143,6 +143,8 @@ test('category packs select a spot filter and reset to all', async ({ page, isMo
   const grid = page.locator('[data-filter-grid="category"]');
   await chip.click();
   await expect(grid).toHaveRole(isMobile ? 'dialog' : 'group');
+  await expect(grid).toHaveCSS('background-image', 'none');
+  await expect(grid).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(grid.getByRole('button', { name: 'Alle', exact: true }).locator('svg')).toHaveCount(0);
   await expect(grid.locator('[class*="hitCount"]')).toHaveCount(0);
   const pizza = grid.getByRole('button', { name: 'Pizza', exact: true });
