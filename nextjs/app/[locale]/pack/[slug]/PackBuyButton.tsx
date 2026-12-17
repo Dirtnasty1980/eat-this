@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { usePackOwnership } from '@/app/components/PackOwnership';
 import { useAuth } from '@/lib/auth';
@@ -16,6 +16,8 @@ interface Props {
   ownedLabel: string;
   ownedHref: string;
   errorLabel: string;
+  price: ReactNode;
+  paymentMarks: ReactNode;
   className?: string;
 }
 
@@ -33,6 +35,8 @@ export default function PackBuyButton({
   ownedLabel,
   ownedHref,
   errorLabel,
+  price,
+  paymentMarks,
   className,
 }: Props) {
   const { user } = useAuth();
@@ -110,7 +114,9 @@ export default function PackBuyButton({
   if (counts?.additional === 0 || alreadyOwned || (state === 'owned' && conflictUid === (user?.uid ?? null))) {
     return (
       <>
-        <p>{de ? 'Alle aktuellen Karten sind für dich offen.' : 'You have every current card in this pack.'}</p>
+        <p className={styles.ownedNote}>
+          {de ? 'Alle aktuellen Karten sind für dich offen.' : 'You have every current card in this pack.'}
+        </p>
         <Link className={className ? `et-btn et-btn-lg ${className}` : 'et-btn et-btn-lg'} href={ownedHref}>
           {ownedLabel}
         </Link>
@@ -120,6 +126,7 @@ export default function PackBuyButton({
 
   return (
     <>
+      {price}
       {summary}
       <button
         type="button"
@@ -138,6 +145,7 @@ export default function PackBuyButton({
           </button>
         </p>
       )}
+      {paymentMarks}
     </>
   );
 }

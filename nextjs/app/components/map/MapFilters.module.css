@@ -184,8 +184,7 @@
   width: min(360px, calc(100vw - 24px));
   max-height: 70vh;
   padding: 12px;
-  /* Paper keeps its scale as the panel grows; tape is reserved for controls. */
-  background: var(--et-map-filter-paper);
+  background: var(--et-list-paper);
   background-blend-mode: multiply;
   border: 0;
   box-shadow: none;
