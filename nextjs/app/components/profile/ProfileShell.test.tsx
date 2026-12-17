@@ -67,9 +67,8 @@ vi.mock('@/lib/profile/useStarterCover', () => ({ useStarterCover: () => undefin
 vi.mock('@/lib/firebase/useUserProfile', () => ({
   defaultAvatarFromUid: () => 1,
   useUserProfile: () => ({
-    profile: { avatar: 1, color: 'lilac' },
+    profile: { avatar: 1 },
     setAvatar: vi.fn(),
-    setColor: vi.fn(),
   }),
 }));
 vi.mock('./ProfileSpots', () => ({

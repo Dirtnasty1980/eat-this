@@ -6,7 +6,6 @@ import { useLocale } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { identityStepPrefill, saveIdentity } from '@/lib/auth/identityStep';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
-import type { ProfileColor } from '@/lib/profile/profileColors';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import { useDialogViewport } from '@/lib/useDialogViewport';
 import { flyToCover } from './flyToCover';
@@ -68,7 +67,7 @@ const copy = {
   },
 };
 
-type Identity = { name: string; color?: ProfileColor };
+type Identity = { name: string };
 type Preview = {
   identity: Identity | null;
   faces: string[];
@@ -257,7 +256,6 @@ function Welcome({
                 selected={avatar}
                 onChange={setAvatar}
                 disabled={busy}
-                color={identity?.color ?? 'lilac'}
               />
             </div>
             <div className={styles.continue}>

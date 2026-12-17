@@ -34,7 +34,7 @@ export default function ProfileInvite({ uid, cards }: Props) {
   const fan = [...cards, CARD_BACK, CARD_BACK, CARD_BACK].slice(0, FAN_SIZE);
 
   return (
-    <div className={styles.banner}>
+    <div className={styles.banner} data-red-sheet>
       <span className={styles.art} aria-hidden="true">
         {fan.map((src, i) => (
           // eslint-disable-next-line @next/next/no-img-element
@@ -58,7 +58,7 @@ export default function ProfileInvite({ uid, cards }: Props) {
           <p>{joined === 1 ? t('inviteJoinedOne') : t('inviteJoinedMany', { count: joined })}</p>
         )}
         <ShareButton
-          className="et-btn et-btn-sm"
+          className="et-btn et-btn-ink et-btn-fit"
           url={url}
           title={t('inviteShareTitle')}
           slug={uid}

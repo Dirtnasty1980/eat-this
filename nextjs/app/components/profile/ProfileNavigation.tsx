@@ -1,6 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
+import { avatarSrc } from '../avatarChoices';
 import SiteImage from '../SiteImage';
 import styles from './Profile.module.css';
 
@@ -14,7 +16,7 @@ export default function ProfileNavigation({
 }: {
   tab: ProfileTab;
   onChange: (tab: ProfileTab) => void;
-  avatar: number;
+  avatar: AvatarChoice;
 }) {
   const t = useTranslations('profile');
   return (
@@ -53,14 +55,12 @@ export default function ProfileNavigation({
   );
 }
 
-function TabArt({ id, avatar }: { id: ProfileTab; avatar: number }) {
+function TabArt({ id, avatar }: { id: ProfileTab; avatar: AvatarChoice }) {
   if (id === 'spots') return <span className={styles.heart} />;
   if (id === 'account')
     return (
-      <span className={styles.face} data-avatar={avatar}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img width={128} height={128} src={`/pics/avatar/${avatar}.webp?v=4`} alt="" />
-      </span>
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className={styles.character} width={36} height={40} src={avatarSrc(avatar)} alt="" />
     );
   const deck = id === 'deck';
   const images = deck

@@ -238,7 +238,7 @@ export default function Preview({
         />
       )}
       {page === 'deck' && (
-        <main className={`homeV2 ${styles.deck}`}>
+        <main className={`homeV2 ${styles.deck}`} data-red-sheet>
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={avatarSrc(avatar)} width={50} height={58} alt="" />

@@ -44,6 +44,29 @@ it('searches saved spots by name, district and personal note', () => {
   expect(screen.getByText('SOFI')).toBeTruthy();
 });
 
+it('keeps the banner and opens the full map when the last favorite is removed', () => {
+  const props = {
+    restaurantsById: new Map([['a', { slug: 'sofi', lat: 52.52, lng: 13.4 }]]),
+    loading: false,
+    toggle: vi.fn(),
+    updateNote: vi.fn(),
+  };
+  const { rerender } = render(
+    <ProfileSpotsContent {...props} favorites={[{ restaurantId: 'a', name: 'SOFI' }]} />
+  );
+  const banner = screen.getByRole('link', { name: 'spotsMap' });
+  expect(banner.textContent).toContain('SOFI');
+
+  rerender(<ProfileSpotsContent {...props} favorites={[]} />);
+  expect(screen.getByRole('link', { name: 'spotsMap' })).toBe(banner);
+  expect(banner.getAttribute('href')).toBe('/map');
+  expect(banner.textContent).toContain('OpenStreetMap');
+  expect(banner.textContent).not.toContain('SOFI');
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByRole('heading', { name: 'emptySpots' })).toBeTruthy();
+  expect(screen.getByRole('status').textContent).toContain('emptySpotsHint');
+});
+
 it('links to the saved map and spot, saves notes on blur and confirms removal', async () => {
   const updateNote = vi.fn().mockResolvedValue(undefined);
   const toggle = vi.fn().mockResolvedValue(true);

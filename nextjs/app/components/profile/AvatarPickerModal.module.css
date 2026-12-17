@@ -47,6 +47,7 @@
   cursor: pointer;
 }
 .avatars {
+  background: var(--et-white);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: clamp(16px, 6cqw, 30px) 3.5cqw clamp(14px, 5cqw, 22px);

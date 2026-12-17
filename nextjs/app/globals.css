@@ -1201,8 +1201,8 @@ ol {
   border: 0;
   border-radius: var(--et-radius-pill);
   background-color: var(--et-btn-bg, var(--et-solid));
-  background-image: url('/pics/vintage/button-grain.webp');
-  background-size: 80px 64px;
+  background-image: var(--et-grain, none);
+  background-size: 200px auto;
   background-position: center;
   color: var(--et-btn-fg, var(--et-on-solid));
   font: 700 var(--et-btn-font) / 1.25 var(--et-font-body);
@@ -1234,27 +1234,84 @@ html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-square {
   padding-inline: var(--et-btn-pad-lg);
   font-size: var(--et-btn-font-lg);
 }
+.et-btn-ink {
+  --et-btn-bg: var(--et-ink);
+  --et-btn-fg: var(--et-white);
+  --et-btn-hover: color-mix(in srgb, var(--et-ink) 82%, var(--et-white));
+  --et-btn-hover-fg: var(--et-white);
+}
 .et-btn-accent {
   --et-btn-bg: var(--et-accent);
   --et-btn-fg: var(--et-on-accent);
   --et-btn-hover: color-mix(in srgb, var(--et-accent) 82%, var(--et-ink));
   --et-btn-hover-fg: var(--et-on-accent);
 }
-.et-btn-toggle[aria-pressed='true'] {
-  --et-btn-bg: var(--et-red);
-  --et-btn-fg: var(--et-white);
-  --et-btn-hover: var(--et-btn-bg);
-  --et-btn-hover-fg: var(--et-btn-fg);
+.et-btn-raised,
+.et-btn-fit {
+  --et-btn-pad: clamp(12px, 4vw, 24px);
+  white-space: normal;
 }
-.et-btn-toggle[aria-pressed='false'] {
-  --et-btn-hover: color-mix(in srgb, var(--et-solid) 85%, var(--et-on-solid));
-  --et-btn-hover-fg: var(--et-on-solid);
+.et-btn.et-btn-raised {
+  border: 1px solid color-mix(in srgb, currentColor 32%, var(--et-btn-bg, var(--et-solid)));
+  border-radius: 7px;
+  box-shadow: inset 0 1px rgb(255 255 255 / 12%), 0 3px 0 rgb(0 0 0 / 80%);
+}
+.et-btn.et-btn-raised:not(:disabled):is(:active, [data-et-pressed]) {
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 30%);
+  translate: 0 3px;
+}
+.et-btn-choice {
+  --et-btn-pad: 4px;
+}
+.et-btn-choice[aria-pressed='false'] {
+  --et-btn-bg: var(--et-quiet);
+  --et-btn-fg: var(--et-fg);
+  background-image: none;
+}
+.et-btn.et-btn-stacked {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 60px;
+}
+.et-btn.et-btn-disclosure {
+  --et-btn-bg: transparent;
+  --et-btn-fg: var(--et-fg);
+  --et-btn-hover: var(--et-quiet);
+  --et-btn-hover-fg: var(--et-fg);
+  width: 100%;
+  min-height: 58px;
+  padding: 0;
+  background-image: none;
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  gap: 12px;
+  justify-content: flex-start;
+  list-style: none;
+}
+@media (min-width: 768px) {
+  .et-btn.et-btn-disclosure {
+    min-height: 68px;
+    font-size: clamp(19px, 2vw, 22px);
+  }
+}
+.et-btn-disclosure::-webkit-details-marker { display: none; }
+.et-btn-disclosure::after {
+  content: '';
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+details[open] > .et-btn-disclosure::after {
+  background-size: 100% 2px, 0 0;
 }
 .et-btn-alt {
   --et-btn-bg: var(--et-field, #fff);
   --et-btn-fg: var(--et-field-fg, var(--et-ink));
 }
-:where([data-hub-starter], [data-login-panel]) .et-btn.et-btn-alt {
+:where([data-hub-starter], [data-red-sheet]) .et-btn.et-btn-alt {
   --et-btn-hover: color-mix(in srgb, var(--et-field) 88%, var(--et-field-fg));
   --et-btn-hover-fg: var(--et-field-fg);
 }

@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +31,7 @@ vi.mock('@/lib/firebase/admin', () => ({
       file: (path: string) => ({
         exists: async () => [mocks.exists(path)],
         save: async (data: Buffer, options: unknown) => mocks.save(path, data, options),
-        download: async () => [await mocks.download(path)],
+        createReadStream: () => Readable.from([mocks.download(path)]),
       }),
     }),
   }),

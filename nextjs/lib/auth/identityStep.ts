@@ -1,6 +1,5 @@
 'use client';
 
-import { profileColor, type ProfileColor } from '@/lib/profile/profileColors';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
 
 /**
@@ -19,7 +18,7 @@ import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
  */
 
 /** Der Vorname, mit dem das Feld startet — `null` heißt: kein Schritt nötig. */
-export async function identityStepPrefill(): Promise<{ name: string; color: ProfileColor } | null> {
+export async function identityStepPrefill(): Promise<{ name: string } | null> {
   const [{ auth, getDb }, { doc, getDoc }] = await Promise.all([
     import('@/lib/firebase/config'),
     import('firebase/firestore'),
@@ -34,7 +33,6 @@ export async function identityStepPrefill(): Promise<{ name: string; color: Prof
   const avatar = snap.data()?.avatar;
   if (avatar === 1 || avatar === 2 || avatar === 3) return null;
   return {
-    color: profileColor(snap.data()?.profileColor),
     name: (user.displayName ?? '').trim().split(/\s+/)[0] ?? '',
   };
 }

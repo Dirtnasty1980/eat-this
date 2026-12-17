@@ -130,26 +130,20 @@ export function ProfileSpotsContent({
         <p className={styles.emptyLine} role="status">
           {t('dataLoading')}
         </p>
-      ) : shown.length === 0 ? (
+      ) : hasSpots && shown.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyLine} role="status">
-            {t(hasSpots ? 'searchEmpty' : 'emptySpots')}
+            {t('searchEmpty')}
           </p>
-          {hasSpots ? (
-            <button className="et-btn" type="button" onClick={closeSearch}>
-              {t('spotsReset')}
-            </button>
-          ) : (
-            <MapIntentLink href="/map" className="et-btn">
-              {t('toMap')}
-            </MapIntentLink>
-          )}
+          <button className="et-btn" type="button" onClick={closeSearch}>
+            {t('spotsReset')}
+          </button>
         </div>
       ) : (
         <>
           <MapIntentLink
-            href="/map?saved=1"
-            rel="nofollow"
+            href={hasSpots ? '/map?saved=1' : '/map'}
+            rel={hasSpots ? 'nofollow' : undefined}
             className={styles.mapBanner}
             aria-label={t('spotsMap')}
           >
@@ -170,16 +164,24 @@ export function ProfileSpotsContent({
               {t('spotsMap')}
             </span>
           </MapIntentLink>
-          <div className={styles.spotsCards}>
-            {shown.map((spot) => (
-              <SpotTile
-                key={spot.restaurantId}
-                spot={spot}
-                toggle={toggle}
-                updateNote={updateNote}
-              />
-            ))}
-          </div>
+          {hasSpots ? (
+            <div className={styles.spotsCards}>
+              {shown.map((spot) => (
+                <SpotTile
+                  key={spot.restaurantId}
+                  spot={spot}
+                  toggle={toggle}
+                  updateNote={updateNote}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptySpots} role="status">
+              <span className={styles.heart} aria-hidden="true" />
+              <h3>{t('emptySpots')}</h3>
+              <p>{t('emptySpotsHint')}</p>
+            </div>
+          )}
         </>
       )}
     </div>

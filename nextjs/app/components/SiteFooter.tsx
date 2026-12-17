@@ -24,7 +24,7 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
       role="contentinfo"
       aria-label="Site footer"
     >
-      <PaperPhoto className={styles.sheet} />
+      <PaperPhoto />
       <div className={styles.top} data-artwork={artwork ? '' : undefined}>
         <div className={styles.brand}>
           <h2 className={styles.mega} aria-label="Eat This">
