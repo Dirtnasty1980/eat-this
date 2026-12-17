@@ -84,6 +84,14 @@
   justify-items: start;
 }
 
+.ownedNote {
+  margin: 0;
+  color: var(--et-copy);
+  font-size: 13px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
 .ctaError {
   margin: 0;
   color: var(--et-link);

@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import PackCheckout from '@/app/components/PackCheckout';
+import { CATALOG } from '@/lib/stripe-catalog';
 import PackBuyButton from './PackBuyButton';
 
 const auth = vi.hoisted(() => ({ user: null as { uid: string } | null }));
@@ -29,7 +31,35 @@ const props = {
   ownedLabel: 'Öffnen',
   ownedHref: '/profile',
   errorLabel: 'Fehler',
+  price: null,
+  paymentMarks: null,
 };
+
+describe('PackCheckout payment details', () => {
+  const checkout = () => renderToStaticMarkup(<PackCheckout pack={CATALOG['category-breakfast']} locale="de" />);
+
+  it('shows price and payment methods for a pack with new cards', () => {
+    const html = checkout();
+    expect(html).toContain('€');
+    expect(html).toContain('Einmalzahlung, kein Abo');
+    expect(html).toContain('Apple Pay');
+    expect(html).toContain('Pack kaufen');
+  });
+
+  it.each(['category-breakfast', 'all-berlin', 'collected'])('omits the purchase details for %s', (access) => {
+    auth.user = { uid: 'member' };
+    if (access === 'collected') ownership.additional = 0;
+    else ownership.owned = new Set([access]);
+    const html = checkout();
+    expect(html).toContain('Alle aktuellen Karten');
+    expect(html).toContain('href="/map"');
+    expect(html).not.toContain('€');
+    expect(html).not.toContain('Einmalzahlung');
+    expect(html).not.toContain('Apple Pay');
+    expect(html).not.toContain('<svg');
+    expect(html).not.toContain('<button');
+  });
+});
 
 describe('PackBuyButton styling contract', () => {
   // Der Kauf ist immer der große Hausknopf (et-btn, globals.css); eine

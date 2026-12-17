@@ -19,7 +19,7 @@
   50% { transform: translateY(0) scale(1.02); }
   to { transform: translateY(2.6%) scale(1.055); }
 }
-.board :global(.hv-title) { max-width: 6ch; margin: 0; }
+.board :global(.hv-title) { max-width: min-content; margin: 0; }
 .item { border-top: 0; padding-block: 4px; }
 .question { position: relative; display: block; padding: 21px 36px 21px 0; cursor: pointer; list-style: none; font-size: 18px; font-weight: 700; line-height: 1.25; -webkit-tap-highlight-color: transparent; transition: color 160ms ease; }
 .question::-webkit-details-marker { display: none; }
@@ -36,6 +36,8 @@
   /* Align the first and last lines to the type and portrait in the left column. */
   .board { gap: clamp(32px, 4.45vw, 64px); }
   .intro { align-self: start; }
+  /* „questions?“ braucht knapp fünf Geviert in der linken Spalte. */
+  .intro:lang(en) :global(.hv-head) :global(.hv-title) { font-size: min(var(--hv-display), 20cqi); }
   .intro + div { display: flex; flex-direction: column; justify-content: space-between; }
   .item { padding-block: 0; }
   .question { padding-block: clamp(11px, 1.1vw, 17px); }
