@@ -25,13 +25,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Private profile with a fixed set of characters and background colors.
+    // Private profile with a fixed set of characters.
     match /users/{uid} {
       allow read: if verifiedOwner(uid);
-      allow write: if verifiedOwner(uid)
-        && request.resource.data.keys().hasOnly(['avatar', 'onboardedAt', 'profileColor'])
-        && (!('profileColor' in request.resource.data)
-            || request.resource.data.profileColor in ['lilac', 'pink', 'yellow', 'orange', 'blue'])
+      allow create, update: if verifiedOwner(uid)
+        && (resource == null
+            ? request.resource.data.keys()
+            : request.resource.data.diff(resource.data).affectedKeys()).hasOnly(['avatar', 'onboardedAt'])
         && (!('avatar' in request.resource.data)
             || request.resource.data.avatar == null
             || request.resource.data.avatar in [1, 2, 3])

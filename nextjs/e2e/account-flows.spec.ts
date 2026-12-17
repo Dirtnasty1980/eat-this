@@ -216,3 +216,87 @@ for (const retry of [false, true]) {
     await next.close();
   });
 }
+
+test('the profile loads a private starter card through the signed-in browser', async ({ context, page, request }) => {
+  const account = await createAccount(request);
+  const grant = await request.post('/api/starter-pack', {
+    headers: { Authorization: 'Bearer ' + account.idToken },
+    data: {},
+  });
+  expect(grant.ok()).toBe(true);
+  const { faceUpIds } = await grant.json();
+  expect(faceUpIds.length).toBeGreaterThan(0);
+  await restoreAccount(context, account);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Alle Karten' }).click();
+  const image = page.locator(`#profile-panel-deck section img[src*="/api/must-eat-image/${encodeURIComponent(faceUpIds[0])}?"]`).first();
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test('the cover turns around the spine without moving the cards underneath', async ({ context, page, request, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 375, height: 667 } : { width: 1183, height: 804 });
+  await restoreAccount(context, await createAccount(request));
+  await page.goto('/profile');
+  const cover = page.getByRole('button', { name: 'Album öffnen' });
+  await cover.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const box = (await cover.boundingBox())!;
+  const y = box.y + box.height * 0.25;
+  const scroll = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(box.x + box.width * 0.9, y);
+  await page.mouse.down();
+  const deck = page.locator('#profile-panel-deck');
+  const fixedPage = isMobile ? deck : deck.locator('[data-side=right]');
+  const positions = () => fixedPage.locator('[data-slots] > button img').evaluateAll(cards =>
+    cards.map(card => {
+      const { x, y, width, height } = card.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round);
+    })
+  );
+  await page.mouse.move(box.x + box.width * (isMobile ? 0.6 : 0.78), y, { steps: 4 });
+  await expect(deck.locator('[data-dragging="true"]')).toBeAttached();
+  const during = await positions();
+  expect(during.length).toBeGreaterThan(0);
+  if (isMobile) {
+    // The cover pivots at the page edge. Its reverse only appears after the front has turned away.
+    const front = (await deck.locator('[data-fold="front"]').boundingBox())!;
+    const paper = (await deck.locator('[data-dragging="true"] section').boundingBox())!;
+    expect(Math.abs(front.x - paper.x)).toBeLessThan(1);
+    const reverse = deck.locator('[data-dragging="true"] > button');
+    await expect(reverse).toHaveCSS('visibility', 'hidden');
+    await page.mouse.move(box.x + box.width * 0.02, y, { steps: 6 });
+    await expect(reverse).toHaveCSS('visibility', 'visible');
+    expect(await positions()).toEqual(during);
+  } else {
+    // The closed magazine starts centred. Nothing should appear beside it.
+    await expect(fixedPage).toHaveCSS('visibility', 'hidden', { timeout: 1500 });
+    await page.mouse.move(box.x + box.width * 0.56, y, { steps: 5 });
+    await expect(fixedPage).toHaveCSS('visibility', 'visible');
+    await expect(fixedPage).toHaveCSS('opacity', '1');
+    await expect(fixedPage).toHaveCSS('clip-path', 'none');
+    const front = (await deck.locator('[data-side=cover]').boundingBox())!;
+    const flat = (await fixedPage.boundingBox())!;
+    expect(Math.abs(front.x - flat.x)).toBeLessThan(1);
+    expect(front.width).toBeGreaterThanOrEqual(flat.width);
+    // Just past the spine, the printed inside of the cover is still foreshortened.
+    await page.mouse.move(box.x + box.width * 0.11, y, { steps: 6 });
+    const left = deck.locator('[data-side=left]');
+    const raised = (await left.boundingBox())!;
+    expect(raised.width).toBeGreaterThan(0);
+    expect(raised.width).toBeLessThan(flat.width * 0.95);
+    expect(raised.height).toBeGreaterThan(flat.height);
+    expect(Math.abs(raised.x + raised.width - flat.x)).toBeLessThan(1);
+    expect(await positions()).toEqual(during);
+  }
+  await page.mouse.up();
+  await expect(deck.locator('[data-open="true"][data-cover="false"]')).toBeAttached();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  expect(await positions()).toEqual(during);
+  if (isMobile) {
+    const paper = (await deck.locator('[data-open="true"] section').boundingBox())!;
+    const edge = (await deck.getByRole('button', { name: 'Zurückblättern' }).boundingBox())!;
+    expect(Math.abs(paper.x + paper.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(1);
+    expect(edge.width).toBeLessThan(paper.width / 10);
+  }
+});

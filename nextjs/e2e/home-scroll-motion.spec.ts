@@ -69,47 +69,49 @@ test('card backs load lazily without priority on a narrow viewport', async ({ pa
   expect(hydrationErrors).toEqual([]);
 });
 
-test('touch foil follows scroll in either direction and respects reduced motion', async ({ page, isMobile }) => {
+test('touch scrolling leaves the hero and Must Eats without reflections', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch only');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
+  const hero = page.locator('[data-hero-card]');
+  await expect(hero).toHaveCount(3);
+  for (const card of await hero.all()) {
+    await card.dispatchEvent('pointerenter', { pointerType: 'touch' });
+    await card.dispatchEvent('pointermove', { pointerType: 'touch' });
+    await expect(card).not.toHaveAttribute('data-tilted');
+  }
+
   const deck = page.locator('[data-hub-musteats] ul');
-  const card = deck.locator('[data-stack-photo="open"]').first();
-  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect.poll(() => deck.evaluate(el => el.style.getPropertyValue('--deal-back-display'))).toBe('');
-  const position = () => card.evaluate(el => parseFloat(getComputedStyle(el, '::after').backgroundPositionX));
-  await expect.poll(position).toBeGreaterThan(25);
-  expect(await card.evaluate(el => getComputedStyle(el, '::after').pointerEvents)).toBe('none');
-  const before = await position();
-  await page.evaluate(() => window.scrollBy({ top: 170, behavior: 'instant' }));
-  await expect.poll(position).toBeLessThan(before - 8);
-  await page.evaluate(() => window.scrollBy({ top: -170, behavior: 'instant' }));
-  await expect.poll(position).toBeGreaterThan(before - 4);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect.poll(() => card.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+  const photos = deck.locator('[data-stack-photo]');
+  await expect(photos).toHaveCount(6);
+  await deck.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  for (const top of [170, -170]) {
+    await page.evaluate(top => window.scrollBy({ top, behavior: 'instant' }), top);
+    expect(await photos.evaluateAll(items =>
+      items.every(el => getComputedStyle(el, '::after').content === 'none')
+    )).toBe(true);
+  }
 });
 
-test('only the lead magazine bends on scroll and closes on exit', async ({ page, isMobile }) => {
+test('the mobile homepage keeps the selected magazine closed on scroll', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch only');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const section = page.locator('[data-hub-magazine]');
   const cover = section.locator('li[data-selected="true"] > a');
-  const sheets = section.locator('[data-sheet]');
+  const href = await cover.getAttribute('href');
   await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(sheets).toHaveCount(1);
-  const print = cover.locator('[data-print]');
-  expect(await cover.getAttribute('href')).toContain(await print.getAttribute('data-print'));
-  const turn = async () => Number(await cover.locator('[data-issue-preview]').getAttribute('data-turn'));
-  await expect.poll(turn).toBeGreaterThan(.13);
-  await page.evaluate(() => window.scrollBy({ top: innerHeight * .19, behavior: 'instant' }));
-  await expect.poll(turn).toBeLessThan(.11);
-  await page.evaluate(() => window.scrollBy({ top: innerHeight * .24, behavior: 'instant' }));
-  await expect(sheets).toHaveCount(0);
-  await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(sheets).toHaveCount(1);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(sheets).toHaveCount(0);
+  await expect(cover).toBeInViewport();
+  for (const direction of [1, -1]) {
+    await page.evaluate(async sign => {
+      for (let i = 0; i < 16; i++) {
+        window.scrollBy({ top: sign * 12, behavior: 'instant' });
+        await new Promise(requestAnimationFrame);
+      }
+    }, direction);
+    await expect(section.locator('[data-print], [data-sheet]')).toHaveCount(0);
+    await expect(cover).toHaveAttribute('href', href!);
+  }
 });
 
 test('mobile header responds to slow swipes and ignores small reversals', async ({ page, isMobile }) => {

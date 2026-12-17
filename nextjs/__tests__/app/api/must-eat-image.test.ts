@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream'
 import { NextRequest } from 'next/server'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,10 +26,10 @@ const getMetadata = vi.fn()
 // im Test, damit eine frische Instanz sie wiederfindet.
 const storedVariants = new Map<string, { body: Buffer; contentType: string; originalEtag?: string }>()
 const variantFile = (path: string) => ({
-  download: async () => {
+  createReadStream: () => {
     const stored = storedVariants.get(path)
-    if (!stored) throw Object.assign(new Error('No such object'), { code: 404 })
-    return [stored.body]
+    if (!stored) return Readable.from([Promise.reject(Object.assign(new Error('No such object'), { code: 404 }))])
+    return Readable.from([stored.body])
   },
   getMetadata: async () => {
     const stored = storedVariants.get(path)
@@ -47,7 +48,9 @@ const variantFile = (path: string) => ({
   },
 })
 const file = vi.fn((path: string) =>
-  path.startsWith('premium/must-eat-variants/') ? variantFile(path) : { download, getMetadata }
+  path.startsWith('premium/must-eat-variants/')
+    ? variantFile(path)
+    : { createReadStream: () => Readable.from([download()]), getMetadata }
 )
 vi.mock('@/lib/firebase/admin', () => ({
   getAdminStorage: () => ({ bucket: () => ({ file }) }),
@@ -122,7 +125,7 @@ beforeEach(() => {
     imageObjectPath: 'premium/must-eats/m1/hash.webp',
     imageContentType: 'image/webp',
   })
-  download.mockResolvedValue([Buffer.from('private-image')])
+  download.mockResolvedValue(Buffer.from('private-image'))
   getMetadata.mockResolvedValue([{ contentType: 'image/webp', etag: 'etag-1' }])
 })
 
@@ -250,7 +253,7 @@ describe('/api/must-eat-image/[id]', () => {
   // Ignorierte die Route das, lud ein 69x90-Daumennagel die Originaldatei.
   it('resizes to the requested width and converts to WebP', async () => {
     const original = await pngFixture()
-    download.mockResolvedValue([original])
+    download.mockResolvedValue(original)
     getMetadata.mockResolvedValue([{ contentType: 'image/png', etag: 'etag-1' }])
     getPublicMustEatIds.mockResolvedValue(new Set(['m1']))
 
@@ -268,7 +271,7 @@ describe('/api/must-eat-image/[id]', () => {
   })
 
   it('serves a fresh instance the stored variant, byte-identical and without the original', async () => {
-    download.mockResolvedValue([await pngFixture()])
+    download.mockResolvedValue(await pngFixture())
     getMetadata.mockResolvedValue([{ contentType: 'image/png', etag: 'etag-1' }])
     getPublicMustEatIds.mockResolvedValue(new Set(['m1']))
     const get = () =>
@@ -289,7 +292,7 @@ describe('/api/must-eat-image/[id]', () => {
 
   it('snaps the width to the allowed ladder and leaves oversized requests alone', async () => {
     const original = await pngFixture()
-    download.mockResolvedValue([original])
+    download.mockResolvedValue(original)
     getMetadata.mockResolvedValue([{ contentType: 'image/png', etag: 'etag-1' }])
     getPublicMustEatIds.mockResolvedValue(new Set(['m1']))
 
@@ -310,7 +313,7 @@ describe('/api/must-eat-image/[id]', () => {
      freie Stufe waere ein Cache-Fehlschlag mit Bucket-Download plus sharp-Lauf. */
   it('snaps the quality to two rungs', async () => {
     const original = await pngFixture()
-    download.mockResolvedValue([original])
+    download.mockResolvedValue(original)
     getMetadata.mockResolvedValue([{ contentType: 'image/png', etag: 'etag-1' }])
     getPublicMustEatIds.mockResolvedValue(new Set(['m1']))
 

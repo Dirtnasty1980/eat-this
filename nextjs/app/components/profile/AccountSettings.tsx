@@ -5,11 +5,43 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { useTranslation } from '@/lib/i18n';
 import { setTheme, subscribeTheme, themePreference, type ThemePreference } from '@/lib/theme';
+import { ThemeIcon } from '../ThemeSwitch';
 import faq from '../HubFaq.module.css';
 import styles from './Profile.module.css';
 
-const supportLink = (subject: string) =>
-  `mailto:hello@eatthisdot.com?subject=${encodeURIComponent(subject)}`;
+const supportEmail = 'hello@eatthisdot.com';
+const supportLink = (subject?: string) =>
+  `mailto:${supportEmail}${subject ? '?subject=' + encodeURIComponent(subject) : ''}`;
+
+const actionClass = 'et-btn et-btn-fit';
+
+const icons = {
+  check: <path d="m4 12 5 5L20 6" />,
+  mail: (
+    <>
+      <rect x="2" y="4" width="20" height="16" rx="2" />
+      <path d="m3 6 9 7 9-7" />
+    </>
+  ),
+};
+
+function SettingIcon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {icons[name]}
+    </svg>
+  );
+}
 
 export default function AccountSettings({
   email,
@@ -51,88 +83,98 @@ export default function AccountSettings({
         {t('accountSettings')}
       </h2>
       <div className={styles.accountOptions}>
-        <div>
+        <div className={styles.preferences}>
+          <div role="group" aria-labelledby="profile-theme">
+            <h3 id="profile-theme">{t('accountTheme')}</h3>
+            <div className={styles.preference}>
+              {(['light', 'dark', 'system'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="et-btn et-btn-choice et-btn-stacked"
+                  aria-pressed={theme === id}
+                  onClick={() => setTheme(id)}
+                >
+                  <ThemeIcon mode={id} />
+                  {themes[id]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div role="group" aria-labelledby="profile-language">
+            <h3 id="profile-language">{t('accountLanguage')}</h3>
+            <div className={styles.preference}>
+              {(['de', 'en'] as const).map((id) => (
+                <button
+                  key={id}
+                  lang={id}
+                  type="button"
+                  className="et-btn et-btn-choice"
+                  aria-pressed={lang === id}
+                  onClick={() => setLang(id)}
+                >
+                  {lang === id && <SettingIcon name="check" />}
+                  {languages[id]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className={styles.disclosures}>
           <details className={faq.item} name="profile-settings">
-            <summary className={faq.question}>{t('accountLogin')}</summary>
-            <div className={styles.settingContent}>
+            <summary className="et-btn et-btn-disclosure">{t('accountLogin')}</summary>
+            <div className={styles.loginSettings}>
               {email && (
                 <div className={styles.accountField}>
                   <h3 className={styles.accountLabel}>{t('fieldEmail')}</h3>
                   <p className={styles.accountValue}>{email}</p>
                 </div>
               )}
-              <button
-                type="button"
-                className="et-btn et-btn-alt et-btn-sm"
-                disabled={signingOut}
-                aria-busy={signingOut}
-                onClick={signOut}
-              >
-                {t('signOut')}
-              </button>
+              <div className={styles.settingActions}>
+                <button
+                  type="button"
+                  className={actionClass}
+                  disabled={signingOut}
+                  aria-busy={signingOut}
+                  onClick={signOut}
+                >
+                  {t('signOut')}
+                </button>
+                <a className={actionClass} href={supportLink(t('accountDelete'))}>
+                  {t('accountDelete')}
+                </a>
+              </div>
               {failed && (
                 <p className={styles.formError} role="alert">
                   {auth('errGeneric')}
                 </p>
               )}
-              <a href={supportLink(t('accountDelete'))}>{t('accountDelete')}</a>
             </div>
           </details>
           <details className={faq.item} name="profile-settings">
-            <summary className={faq.question}>
-              {t('accountTheme')}
-              <span>{themes[theme]}</span>
-            </summary>
-            <div className={styles.preference} role="group" aria-label={t('accountTheme')}>
-              {(['light', 'dark', 'system'] as const).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={theme === id ? 'et-btn et-btn-sm' : 'et-btn et-btn-sm et-btn-alt'}
-                  aria-pressed={theme === id}
-                  onClick={() => setTheme(id)}
-                >
-                  {themes[id]}
-                </button>
-              ))}
+            <summary className="et-btn et-btn-disclosure">{t('accountHelp')}</summary>
+            <div className={styles.settingActions}>
+              <a className={actionClass} href={supportLink()}>
+                <SettingIcon name="mail" />
+                {supportEmail}
+              </a>
+              <a className={actionClass} href={supportLink(t('accountIssue'))}>
+                {t('accountIssue')}
+              </a>
             </div>
           </details>
           <details className={faq.item} name="profile-settings">
-            <summary className={faq.question}>
-              {t('accountLanguage')}
-              <span>{languages[lang]}</span>
-            </summary>
-            <div className={styles.preference} role="group" aria-label={t('accountLanguage')}>
-              {(['de', 'en'] as const).map((id) => (
-                <button
-                  key={id}
-                  lang={id}
-                  type="button"
-                  className={lang === id ? 'et-btn et-btn-sm' : 'et-btn et-btn-sm et-btn-alt'}
-                  aria-pressed={lang === id}
-                  onClick={() => setLang(id)}
-                >
-                  {languages[id]}
-                </button>
-              ))}
-            </div>
-          </details>
-        </div>
-        <div>
-          <details className={faq.item} name="profile-settings">
-            <summary className={faq.question}>{t('accountHelp')}</summary>
-            <div className={styles.settingContent}>
-              <Link href="/contact">{footer('contact')}</Link>
-              <a href="mailto:hello@eatthisdot.com">hello@eatthisdot.com</a>
-              <a href={supportLink(t('accountIssue'))}>{t('accountIssue')}</a>
-            </div>
-          </details>
-          <details className={faq.item} name="profile-settings">
-            <summary className={faq.question}>{t('accountLegal')}</summary>
-            <div className={styles.settingContent}>
-              <Link href="/datenschutz">{footer('datenschutz')}</Link>
-              <Link href="/agb">{footer('agb')}</Link>
-              <Link href="/impressum">{footer('impressum')}</Link>
+            <summary className="et-btn et-btn-disclosure">{t('accountLegal')}</summary>
+            <div className={styles.settingActions}>
+              <Link className={actionClass} href="/datenschutz">
+                {footer('datenschutz')}
+              </Link>
+              <Link className={actionClass} href="/agb">
+                {footer('agb')}
+              </Link>
+              <Link className={actionClass} href="/impressum">
+                {footer('impressum')}
+              </Link>
             </div>
           </details>
         </div>

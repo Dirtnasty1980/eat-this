@@ -128,7 +128,7 @@ function ProfilePacksContent({
             <p className={styles.inviteLine}>{t('packsMoreLine')}</p>
           </div>
           <div className={styles.inviteAction}>
-            <Link href="/packs" className="et-btn et-btn-lg">
+            <Link href="/packs" className="et-btn et-btn-ink et-btn-fit">
               {t('packsMore')}
             </Link>
           </div>

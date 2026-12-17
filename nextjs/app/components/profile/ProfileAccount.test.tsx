@@ -17,16 +17,13 @@ function openEditor() {
 function renderAccount(
   onSaveName: (name: string) => Promise<void>,
   name = 'Alex',
-  memberSince: string | null = null,
-  onSaveColor = vi.fn()
+  memberSince: string | null = null
 ) {
   return render(
     <ProfileAccount
       name={name}
       email="alex@example.test"
       memberSince={memberSince}
-      color="lilac"
-      onSaveColor={onSaveColor}
       avatarIdx={3}
       onSaveName={onSaveName}
       onPickAvatar={() => {}}
@@ -43,26 +40,10 @@ it('shows the edit and done labels on the profile button', () => {
   fireEvent.click(edit);
   expect(screen.getByRole('button', { name: 'accountDone' })).toBe(edit);
   expect(edit.textContent).toBe('accountDone');
+  expect(screen.queryByRole('radiogroup')).toBeNull();
   expect(edit.getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(edit);
   expect(edit.getAttribute('aria-expanded')).toBe('false');
-});
-
-it('previews the selection immediately and restores the saved color on failure', async () => {
-  const pending = Promise.withResolvers<void>();
-  const save = vi.fn(() => pending.promise);
-  renderAccount(vi.fn(), 'Alex', null, save);
-  expect(screen.queryByRole('radiogroup')).toBeNull();
-  openEditor();
-  expect(screen.getAllByRole('radio')).toHaveLength(5);
-  const header = screen.getByRole('region', { name: 'Alex' });
-  const initial = header.style.backgroundColor;
-  fireEvent.click(screen.getByRole('radio', { name: 'accountColors.blue' }));
-  expect(save).toHaveBeenCalledWith('blue');
-  expect(header.style.backgroundColor).not.toBe(initial);
-  await act(async () => pending.reject(new Error('offline')));
-  expect(screen.getByRole('alert').textContent).toBe('accountColorError');
-  expect(header.style.backgroundColor).toBe(initial);
 });
 
 describe('Dabei seit', () => {
@@ -73,6 +54,25 @@ describe('Dabei seit', () => {
     renderAccount(vi.fn(), 'Alex', null);
     expect(screen.queryByText(/accountSince/)).toBeNull();
   });
+});
+
+it('keeps appearance and language directly accessible with the current choices marked', () => {
+  renderAccount(vi.fn());
+  for (const [label, selected] of [
+    ['accountTheme', 'accountLight'],
+    ['accountLanguage', 'Deutsch'],
+  ]) {
+    const group = screen.getByRole('group', { name: label });
+    expect(group.closest('details')).toBeNull();
+    expect(group.contains(screen.getByRole('button', { name: selected, pressed: true }))).toBe(true);
+    expect(group.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+  }
+  for (const name of ['accountLight', 'accountDark', 'accountSystem']) {
+    const button = screen.getByRole('button', { name });
+    expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(button.textContent).toBe(name);
+  }
+  expect(screen.getByRole('button', { name: 'English', pressed: false }).lang).toBe('en');
 });
 
 it('groups the address, sign-out and deletion request inside the account disclosure', () => {
@@ -191,8 +191,6 @@ it('zeigt den Charakter frei mit dem Namen als Überschrift und wechselt ihn per
   render(
     <ProfileAccount
       name="Alex"
-      color="lilac"
-      onSaveColor={vi.fn()}
       email="alex@example.test"
       avatarIdx={3}
       onSaveName={async () => {}}
@@ -212,9 +210,13 @@ it('zeigt den Charakter frei mit dem Namen als Überschrift und wechselt ihn per
   expect(onPickAvatar).toHaveBeenCalledTimes(2);
 });
 
-it('offers a general support address for account requests', () => {
+it('offers direct email and problem reporting without a duplicate contact link', () => {
   renderAccount(vi.fn());
   fireEvent.click(screen.getByText('accountHelp'));
   const contact = screen.getByRole('link', { name: /hello@eatthisdot.com/ });
   expect(contact.getAttribute('href')).toBe('mailto:hello@eatthisdot.com');
+  expect(screen.getByRole('link', { name: 'accountIssue' }).getAttribute('href')).toBe(
+    'mailto:hello@eatthisdot.com?subject=accountIssue'
+  );
+  expect(contact.closest('details')?.querySelectorAll('a')).toHaveLength(2);
 });

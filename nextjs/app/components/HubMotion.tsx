@@ -198,30 +198,11 @@ function armPortrait() {
   };
 }
 
-function armCardFoil() {
-  if (typeof CSS !== 'undefined' && CSS.supports('animation-timeline: view()')) return;
-  const deck = document.querySelector<HTMLElement>('[data-hub-musteats] ul');
-  if (!deck || typeof IntersectionObserver === 'undefined') return;
-  const slides = Array.from(deck.children) as HTMLElement[];
-  const stop = whileVisible(deck, () => {
-    // Match view() from first entry to full exit, reading before writing.
-    const height = window.innerHeight;
-    const positions = slides.map(slide => {
-      const rect = slide.getBoundingClientRect();
-      return Math.max(0, Math.min(1, rect.bottom / (height + rect.height)));
-    });
-    slides.forEach((slide, i) => slide.style.setProperty('--glint-x', `${100 * positions[i]}%`));
-  });
-  return () => {
-    stop();
-    slides.forEach(slide => slide.style.removeProperty('--glint-x'));
-  };
-}
-
 /** Measure the fixed card, rotate only its face so the hit area stays put. */
 function armHeroTilt() {
   const cards = document.querySelectorAll<HTMLElement>('[data-hero-card]');
   const move = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
     const card = event.currentTarget as HTMLElement;
     const rect = card.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
@@ -255,10 +236,10 @@ export default function HubMotion() {
     const stopPreload = armPreload();
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const stops = [armHeroTilt(), armPortrait(), armDistrictsDeal(), armSignupDemo()];
+      const stops = [armPortrait(), armDistrictsDeal(), armSignupDemo()];
       return () => stops.forEach((stop) => stop());
     });
-    mm.add('(hover: none) and (prefers-reduced-motion: no-preference)', armCardFoil);
+    mm.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', armHeroTilt);
     return () => {
       stopPreload();
       mm.revert();

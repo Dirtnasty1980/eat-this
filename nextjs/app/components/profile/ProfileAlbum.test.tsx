@@ -2,10 +2,10 @@
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import geography from '@/lib/berlin-discovery-map.json';
 import type { MapMustEat } from '@/lib/types';
 
 vi.mock('next-intl', () => ({
-  useLocale: () => 'de',
   useTranslations: () => (key: string, values?: Record<string, string>) =>
     values ? `${key}:${Object.values(values).join(',')}` : key,
 }));
@@ -58,10 +58,10 @@ describe('ProfileAlbum', () => {
       openAlbum()
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label'))
-    ).toEqual(['albumCoveredCard', 'Second', 'Third']);
+    ).toEqual(['albumMissingCard:001', 'Second', 'Third']);
   });
 
-  it('shows only the red back without a number or a spot name', () => {
+  it('shows a card back without a visible number or spot name', () => {
     const covered: MapMustEat = {
       _id: 'c1',
       order: 31,
@@ -74,15 +74,37 @@ describe('ProfileAlbum', () => {
     const page = openAlbum();
     expect(page.queryByText('Bar Basta')).toBeNull();
     expect(page.getByRole('heading').textContent).toBe('Mitte');
-    const back = page.getByRole('button', { name: 'albumCoveredCard' });
-    expect(back.textContent).toBe('');
-    expect(back.querySelector('img')?.getAttribute('src')).toContain('/pics/card-back-360.webp');
+    const slot = page.getByRole('button', { name: 'albumMissingCard:031' });
+    expect(slot.textContent).toBe('');
+    expect(slot.querySelector('img')?.getAttribute('src')).toContain('/pics/card-back-360.webp');
   });
 
   const spot = (id: string, name: string, order: number, restaurantId: string): MapMustEat => ({
     _id: id,
     order,
     restaurant: { _id: restaurantId, name, slug: name.toLowerCase(), lat: 52.5, lng: 13.4 },
+  });
+
+  it.each(['Mitte', 'Schöneberg', 'Steglitz'])('shows only the outline of %s', (district) => {
+    render(
+      <ProfileAlbum
+        {...base}
+        mustEats={[spot('i', 'Spot', 1, 'r')]}
+        faceUpIds={new Set()}
+        groupOf={() => district}
+      />
+    );
+    openAlbum();
+    const page = screen.getByRole('region', { name: district });
+    expect(page.querySelector('img[src*="berlin.svg"]')).toBeNull();
+    const outline = page.querySelector('svg')!;
+    const bounds = outline.getAttribute('viewBox')!.split(' ').map(Number);
+    expect(bounds[2]).toBeLessThan(geography.viewBox[2]);
+    expect(bounds[3]).toBeLessThan(geography.viewBox[3]);
+    expect(outline.querySelectorAll('path')).toHaveLength(1);
+    expect(outline.querySelector('path')?.getAttribute('d')).toBe(
+      geography.regions.find((region) => region.name === district)?.path
+    );
   });
 
   it('pairs desktop pages, jumps to a district on the right and keeps the final odd page', () => {
@@ -100,7 +122,12 @@ describe('ProfileAlbum', () => {
     click('albumOpen');
     expect(screen.getAllByRole('region')).toHaveLength(2);
     expect(screen.getAllByRole('heading', { name: 'Mitte' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'albumCoveredCard' })).toHaveLength(12);
+    expect(screen.queryByText(/collectionProgress/)).toBeNull();
+    const [left, right] = screen.getAllByRole('region');
+    expect(left.querySelector('svg')).toBeNull();
+    expect(right.querySelector('svg path')).toBeTruthy();
+    expect(right.textContent).toBe('');
+    expect(screen.getAllByRole('button', { name: /albumMissingCard:/ })).toHaveLength(12);
     click('Kreuzberg');
     expect(screen.getByRole('region', { name: 'Schöneberg' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Kreuzberg' })).toBeTruthy();
@@ -114,6 +141,40 @@ describe('ProfileAlbum', () => {
     expect(screen.getByRole('button', { name: 'albumOpen' })).toBeTruthy();
   });
 
+  it('turns the cover and left page together in both directions on desktop', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width') }));
+    const { container } = render(
+      <ProfileAlbum {...base} mustEats={[spot('i', 'Spot', 1, 'r')]} faceUpIds={new Set()} />
+    );
+    for (const [action, direction] of [['albumOpen', 'forward'], ['albumPrevious', 'back']]) {
+      click(action);
+      const book = container.querySelector(`[data-cover="true"][data-direction="${direction}"]`)!;
+      const cover = book.querySelector('[data-side="cover"][data-fold="front"]')!;
+      expect(book.querySelector('[data-side="left"][data-fold="reverse"]')).toBeTruthy();
+      expect(book.querySelector('[data-side="right"]:not([data-fold])')).toBeTruthy();
+      fireEvent.animationEnd(cover);
+      expect(container.querySelector('[data-fold]')).toBeNull();
+    }
+    expect(screen.getByRole('button', { name: 'albumOpen' })).toBeTruthy();
+  });
+
+  it('keeps the mobile facing page blank and tappable when turning pages', () => {
+    const cards = Array.from({ length: 7 }, (_, i) => spot('id' + i, 'Stop ' + i, i + 1, 'r' + i));
+    cards[2].image = '/api/must-eat-image/id2';
+    render(<ProfileAlbum {...base} mustEats={cards} faceUpIds={new Set(['id2'])} />);
+    const back = () => screen.getByRole('button', { name: 'albumPrevious' });
+    expect(screen.queryByRole('button', { name: 'albumPrevious' })).toBeNull();
+    openAlbum();
+    expect(back().querySelector('img')).toBeNull();
+    click('albumPage:2');
+    expect(back().querySelector('img')).toBeNull();
+    fireEvent.click(back());
+    expect(screen.getByRole('region', { name: /albumPage:1/ })).toBeTruthy();
+    fireEvent.click(back());
+    expect(screen.getByRole('button', { name: 'albumOpen' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'albumPrevious' })).toBeNull();
+  });
+
   it('previews a turn during a drag and keeps the selected page on cancellation', () => {
     const cards = Array.from({ length: 7 }, (_, i) => spot('id' + i, 'Stop ' + i, i + 1, 'r' + i));
     const { container } = render(<ProfileAlbum {...base} mustEats={cards} faceUpIds={new Set()} />);
@@ -125,22 +186,31 @@ describe('ProfileAlbum', () => {
     };
     pointer('pointerdown', 280);
     pointer('pointermove', 120);
-    expect(container.querySelector('[data-turn="forward"]')).toBeTruthy();
+    expect(container.querySelector('[data-fold="front"]')).toBeTruthy();
+    expect(container.querySelector('[data-cover="true"][data-direction="forward"]')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'albumPrevious' })).toBeNull();
     expect(cover.closest('[inert]')).toBeNull();
     pointer('pointercancel', 120);
-    expect(container.querySelector('[data-turn]')).toBeNull();
+    expect(container.querySelector('[data-fold]')).toBeNull();
     expect(screen.queryByRole('region')).toBeNull();
+
+    pointer('pointerdown', 280);
+    pointer('pointermove', 256);
+    pointer('pointerup', 256);
+    expect(container.querySelector('[data-dragging="false"][data-direction="back"]')).toBeTruthy();
+    fireEvent.animationEnd(container.querySelector('[data-fold="front"]')!);
+    expect(screen.getByRole('button', { name: 'albumOpen' })).toBe(cover);
 
     pointer('pointerdown', 280);
     pointer('pointermove', 120);
     pointer('pointerup', 120);
-    fireEvent.animationEnd(container.querySelector('[data-turn="forward"]')!);
+    fireEvent.animationEnd(container.querySelector('[data-fold="front"]')!);
     expect(screen.queryByRole('button', { name: 'albumOpen' })).toBeNull();
     click('albumPage:2');
-    fireEvent.animationEnd(container.querySelector('[data-turn="forward"]')!);
-    expect(screen.getAllByRole('button', { name: 'albumCoveredCard' })).toHaveLength(1);
+    fireEvent.animationEnd(container.querySelector('[data-fold="front"]')!);
+    expect(screen.getAllByRole('button', { name: /albumMissingCard:/ })).toHaveLength(1);
     expect(container.querySelectorAll('section[aria-label]')).toHaveLength(1);
-    expect(container.querySelectorAll('img[src*="card-back"]')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'albumMissingCard:007' })).toBeTruthy();
   });
 
   it('shows each district title and skips page dots for single-page districts', () => {
@@ -157,7 +227,7 @@ describe('ProfileAlbum', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Mikas tab_deck');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Mika Eats');
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.queryByText(/collectionProgress/)).toBeNull();
     expect(openAlbum().getByRole('heading').textContent).toBe('Mitte');
@@ -203,7 +273,7 @@ describe('ProfileAlbum', () => {
     expect(screen.queryByRole('button', { name: /albumPage:/ })).toBeNull();
     const first = openAlbum();
     expect(first.getAllByRole('button')).toHaveLength(6);
-    expect(first.queryByText('01')).toBeNull();
+    expect(first.queryByText(/^\d+ \/ \d+$/)).toBeNull();
     const dots = within(screen.getByRole('group', { name: 'Schöneberg' }));
     expect(dots.getAllByRole('button').map((b) => b.textContent)).toEqual(['', '']);
     click('albumPage:2');
@@ -213,7 +283,7 @@ describe('ProfileAlbum', () => {
     expect(districts.getByRole('button', { pressed: true }).textContent).toBe('Schöneberg');
     const page = within(screen.getByRole('region', { name: 'Schöneberg, albumPage:2' }));
     expect(page.getAllByRole('button')).toHaveLength(2);
-    expect(page.queryByText('02')).toBeNull();
+    expect(page.queryByText(/^\d+ \/ \d+$/)).toBeNull();
     expect(page.queryByText(/collectionProgress/)).toBeNull();
     click('Mitte');
     expect(screen.getByRole('region', { name: 'Mitte' })).toBeTruthy();
@@ -223,9 +293,9 @@ describe('ProfileAlbum', () => {
   });
 
   it.each([
-    ['Alex Meier', 'Alex’'],
-    ['', 'albumYour'],
-    ['local@example.com', 'albumYour'],
+    ['Alex Meier', 'Alex Eats'],
+    ['', 'albumYour tab_deck'],
+    ['local@example.com', 'albumYour tab_deck'],
   ])('uses a personal title without displaying email addresses (%s)', (name, title) => {
     const { container } = render(
       <ProfileAlbum
@@ -235,10 +305,25 @@ describe('ProfileAlbum', () => {
         faceUpIds={new Set()}
       />
     );
-    expect(screen.getByRole('heading').textContent).toBe(title + ' tab_deck');
+    expect(screen.getByRole('heading').textContent).toBe(title);
     expect(container.querySelector('img[src*="/avatar/"]')).toBeNull();
     expect(container.querySelectorAll('[data-album-fan] img[src*="card-back"]')).toHaveLength(3);
     expect(screen.getByText('albumImprint')).toBeTruthy();
+  });
+
+  it('shows Remy only on the first inside page, outside the card grid', () => {
+    const cards = Array.from({ length: 7 }, (_, i) => spot('id' + i, 'Stop ' + i, i + 1, 'r' + i));
+    const { container } = render(<ProfileAlbum {...base} mustEats={cards} faceUpIds={new Set()} />);
+    const remy = '[data-mood="greeting"]';
+    expect(container.querySelector(remy)).toBeNull();
+    openAlbum();
+    const first = screen.getByRole('region');
+    expect(first.querySelector(remy)).toBeTruthy();
+    expect(first.querySelector('[data-slots] ' + remy)).toBeNull();
+    click('albumPage:2');
+    fireEvent.animationEnd(container.querySelector('[data-fold="front"]')!);
+    expect(screen.getByRole('region', { name: /albumPage:2/ })).toBeTruthy();
+    expect(container.querySelector(remy)).toBeNull();
   });
 
   it('renders the three selected starter cards in cover order', () => {
@@ -258,15 +343,14 @@ describe('ProfileAlbum', () => {
     const props = { ...base, mustEats: cards, faceUpIds: new Set(['j']) };
     const { rerender } = render(<ProfileAlbum {...props} countReady={false} />);
     openAlbum();
+    click('albumCollection');
     expect(screen.queryByText(/collectionProgress/)).toBeNull();
     rerender(<ProfileAlbum {...props} />);
-    expect(screen.queryByText(/collectionProgress/)).toBeNull();
-    click('albumCollection');
-    expect(screen.getByText('collectionProgress:1,2')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'albumCoveredCard' })).toBeNull();
+    expect(screen.getByRole('strong').textContent).toBe('collectionProgress:1,2');
+    expect(screen.queryByRole('button', { name: /albumMissingCard:/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Ramen' })).toBeTruthy();
     click('albumView');
-    expect(screen.getByRole('button', { name: 'albumCoveredCard' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'albumMissingCard:001' })).toBeTruthy();
   });
 
   it('shows no spot labels on an open card', () => {
@@ -311,17 +395,13 @@ describe('ProfileAlbum', () => {
       'button img[src="/api/must-eat-image/m1?w=360&auto=format&q=80"]'
     );
     expect(image).not.toBeNull();
-    expect(image?.getAttribute('loading')).toBe('lazy');
+    expect(image?.getAttribute('loading')).toBe('eager');
     expect(image?.getAttribute('srcset')).toContain('/api/must-eat-image/m1?w=720');
+    click('albumCollection');
+    expect(screen.getByRole('button', { name: 'Ramen' }).querySelector('img')?.getAttribute('loading')).toBe('lazy');
   });
 
-  /* Safari wählt die srcset-Variante bei jeder Attributänderung neu. Verwendete
-     React beim Aufdecken das <img> der Rückseite weiter und setzte nacheinander
-     `src`, `srcset`, `sizes`, holte WebKit die 360er und (srcset ohne sizes =
-     100vw) die 720er, ein iPhone lüde so jede Karte doppelt. Ein neues Element
-     setzt React in der richtigen Reihenfolge (sizes, srcset, src). */
-  it('baut beim Aufdecken ein neues <img>, statt das der Rueckseite umzuschreiben', () => {
-    // Verdeckt kommt die Karte ohne Bild (die Nutzlast streift es ab), offen mit.
+  it('replaces an unnumbered slot with a responsive image when collected', () => {
     const card = (image?: string): MapMustEat[] => [
       {
         _id: 'm1',
@@ -330,43 +410,33 @@ describe('ProfileAlbum', () => {
         restaurant: { _id: 'r1', name: 'Restaurant', slug: 'restaurant', lat: 52.5, lng: 13.4 },
       },
     ];
-    const props = {
-      faceUpIds: new Set<string>(),
-    };
-    const slotImage = () =>
-      [...container.querySelectorAll<HTMLImageElement>('button img')].find((img) =>
-        /card-back|must-eat-image/.test(img.getAttribute('src') ?? '')
-      );
-
-    const { container, rerender } = render(<ProfileAlbum {...base} {...props} mustEats={card()} />);
-    openAlbum();
-    const back = slotImage();
-    expect(back?.getAttribute('src')).toContain('card-back');
-    rerender(<ProfileAlbum {...base} {...props} mustEats={card('/api/must-eat-image/m1')} />);
-    const open = slotImage();
-
+    const props = { ...base, faceUpIds: new Set<string>() };
+    const { rerender } = render(<ProfileAlbum {...props} mustEats={card()} />);
+    const page = openAlbum();
+    const back = page.getByRole('button', { name: 'albumCoveredCard' });
+    expect(back.textContent).toBe('');
+    expect(back.querySelector('img')?.getAttribute('srcset')).toContain('/pics/card-back.webp');
+    rerender(<ProfileAlbum {...props} mustEats={card('/api/must-eat-image/m1')} />);
+    const open = page.getByRole('button', { name: 'Ramen' }).querySelector('img');
     expect(open?.getAttribute('src')).toContain('/api/must-eat-image/m1');
-    expect(open).not.toBe(back);
     const order = [...open!.attributes].map((a) => a.name);
     expect(order.indexOf('sizes')).toBeLessThan(order.indexOf('srcset'));
     expect(order.indexOf('srcset')).toBeLessThan(order.indexOf('src'));
   });
 
-  it('zeigt auf einer verdeckten Karte nur den Rücken, nie Gericht oder Bild', () => {
-    const covered: MapMustEat = {
-      _id: 'm2',
-      order: 26,
-      restaurant: { _id: 'r2', name: 'Cafe Kranzler', slug: 'kranzler', lat: 0, lng: 0 },
-    };
-
-    const { container } = render(
-      <ProfileAlbum {...base} mustEats={[covered]} faceUpIds={new Set()} />
-    );
-
+  it('shows only the four remaining slots on the last page', () => {
+    const cards = Array.from({ length: 10 }, (_, i) => spot('id' + i, 'Stop ' + i, i + 10, 'r' + i));
+    cards[0].image = '/api/must-eat-image/id0';
+    render(<ProfileAlbum {...base} mustEats={cards} faceUpIds={new Set(['id0'])} />);
     openAlbum();
-    const slot = screen.getByLabelText('albumCoveredCard');
-    expect(slot.querySelector('img')?.getAttribute('src')).toContain('/pics/card-back-360.webp');
-    expect(container.querySelector('img[src^="/api/must-eat-image"]')).toBeNull();
+    click('albumPage:2');
+    const page = within(screen.getByRole('region', { name: /albumPage:2/ }));
+    const remaining = page.getAllByRole('button');
+    expect(remaining).toHaveLength(4);
+    for (const slot of remaining) {
+      expect(slot.textContent).toBe('');
+      expect(slot.querySelector('img')?.getAttribute('src')).toContain('/pics/card-back-360.webp');
+    }
   });
 
   it('öffnet aus einer verdeckten Karte das zugehörige Must-Eat-Detail', () => {
@@ -386,7 +456,7 @@ describe('ProfileAlbum', () => {
     render(<ProfileAlbum {...base} mustEats={[covered, open]} faceUpIds={new Set(['m4'])} />);
 
     openAlbum();
-    fireEvent.click(screen.getByLabelText('albumCoveredCard'));
+    fireEvent.click(screen.getByLabelText('albumMissingCard:004'));
     expect(screen.getByTestId('zoom').textContent).not.toContain('Atelier Dough');
     expect(screen.getByRole('link', { name: 'albumOpenMap' }).getAttribute('href')).toBe(
       '/map?me=m3'

@@ -15,7 +15,11 @@
   --profile-radius: var(--et-radius-control);
   --profile-motion: var(--et-motion-card);
   min-height: 100svh;
-  padding: calc(var(--site-nav-h) + 20px) 0 clamp(56px, 8vw, 104px);
+  padding-bottom: clamp(56px, 8vw, 104px);
+}
+.loading,
+main.page > :global(.hv-wrap):first-child {
+  padding-top: calc(var(--site-nav-h) + 20px);
 }
 
 /* Grund und Schrift mit dem Element qualifiziert: `.homeV2` (globals.css)
@@ -378,12 +382,15 @@ main.page .head {
   margin: 0;
   font: 500 15px/1.25 var(--et-font-body);
 }
-.mapBanner > :global(.et-btn) {
+.mapLink {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  white-space: nowrap;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.mapLink:focus-visible {
+  outline: 3px solid var(--et-fg);
+  outline-offset: -3px;
 }
 .spotMap {
   display: block;
@@ -488,6 +495,31 @@ main.page .head {
   max-width: 46ch;
 }
 
+.emptySpots {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding-block: clamp(10px, 2vw, 22px);
+}
+.emptySpots .heart {
+  color: var(--et-heart);
+  transform: rotate(-9deg);
+  margin: 0 0 3px;
+}
+.emptySpots h3 {
+  margin: 0;
+  font: 700 clamp(24px, 6.7vw, 36px) / 1.05 var(--et-font-display);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.emptySpots p {
+  margin: 0;
+  max-width: 39ch;
+  font: 400 var(--et-type-lead) / 1.35 var(--et-font-body);
+  color: var(--profile-muted);
+  text-wrap: balance;
+}
 .emptyLine {
   margin: 0;
   color: var(--profile-muted);
@@ -497,26 +529,20 @@ main.page .head {
   line-height: 1.3;
 }
 
-/* ── packs: Trophäenreihe ──────────────────────────────────
-   Nur der Besitz, kein Laden. Die Packs hängen wie Poster an der Wand: jedes
-   mit einem Streifen Gewebeband oben, abwechselnd schief, die geraden
-   Spalten ein Stück tiefer. Der Name klebt als Band darunter, in der
-   Umkehrfarbe der Seite (hell schwarz, dunkel weiß), damit er auf dem
-   Papier steht. */
-
+/* Jede Reihe steht für sich mittig, auch wenn am Ende Plätze frei bleiben. */
 .trophies {
-  display: grid;
-  /* Die Spalten teilen sich die volle Breite, jede Packung steht mittig in
-     ihrer: feste 190er-Spalten liessen rechts einen Rest leer. */
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
   gap: 40px 32px;
-  margin: 0;
+  margin: 0 auto;
   padding: 18px 6px 6px;
   list-style: none;
 }
 
 .trophy {
+  flex: 0 0 190px;
   --profile-pack-height: 276px;
   --trophy-tape: url('/pics/tape/gaffer-2-black.webp');
   position: relative;
@@ -585,7 +611,6 @@ main.page .head {
 
 .packsCta {
   margin-top: 40px;
-  transform: rotate(-0.6deg);
 }
 .packsCta .inviteFan img {
   width: clamp(54px, 7vw, 76px);
@@ -631,7 +656,7 @@ main.page .head {
 .tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: 480px;
+  max-width: 520px;
   width: 100%;
   margin-inline: auto;
 }
@@ -639,8 +664,8 @@ main.page .head {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 5px;
-  font: 700 clamp(14px, 4vw, 16px)/1 var(--et-font-display);
+  gap: 9px;
+  font: 700 clamp(14px, 4.4vw, 19px)/1 var(--et-font-display);
   letter-spacing: -0.035em;
   color: var(--et-fg);
   background: none;
@@ -650,28 +675,48 @@ main.page .head {
   min-width: 0;
 }
 .tabInner {
-  padding: 5px clamp(6px, 2.4vw, 11px);
-  border-radius: 4px;
+  padding: 8px clamp(5px, 2vw, 14px);
+  border-radius: 2px;
 }
 .tab[aria-selected='true'] .tabInner {
-  color: var(--et-ground);
-  background: var(--et-fg) url('/pics/vintage/button-wear-soft.webp') center/180px;
+  color: var(--et-on-solid);
+  background: var(--et-solid) var(--et-grain, none) center/180px;
 }
 .tab:focus-visible {
-  outline: 2px solid currentColor;
+  outline: none;
+}
+.tab:focus-visible .tabInner {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 3px;
 }
 .tabArt {
   display: grid;
   place-items: center;
-  height: 32px;
+  height: 40px;
+  transform: scale(1.16);
+  transform-origin: center bottom;
+}
+.tab[aria-selected='true'] .tabArt {
+  transform: translateY(-2px) rotate(-5deg) scale(1.38);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tabArt {
+    transition: transform 230ms cubic-bezier(0.2, 1.65, 0.4, 1);
+  }
+  @media (hover: hover) {
+    .tab:hover .tabArt {
+      transform: translateY(-4px) rotate(6deg) scale(1.36);
+    }
+  }
 }
 .heart {
   width: 38px;
   height: 38px;
   margin-block: -3px;
-  background: var(--et-red);
+  background: currentColor;
   mask-image: linear-gradient(black, black), url('/pics/profile-heart.webp');
-  mask-size: contain;
+  mask-size: 100% 100%;
+  clip-path: inset(2px);
   mask-mode: alpha, luminance;
   mask-composite: exclude;
 }
@@ -711,25 +756,10 @@ main.page .head {
 .boosters img:last-child {
   transform: translateX(6px) rotate(10deg);
 }
-.face {
-  width: 32px;
-  height: 32px;
-  overflow: hidden;
-  position: relative;
-}
-.face img {
-  position: absolute;
-  width: 128px;
-  max-width: none;
-  top: -5px;
-  left: -48px;
+.character {
+  object-fit: contain;
   image-rendering: pixelated;
-}
-.face[data-avatar='1'] img {
-  left: -51px;
-}
-.face[data-avatar='2'] img {
-  left: -59px;
+  filter: drop-shadow(0 2px 1px #32170e40);
 }
 /* ── invite ─────────────────────────────────────────────── */
 
@@ -747,13 +777,7 @@ main.page .head {
   /* Etwas mehr Luft als die uebrigen Leisten: links liegt ein Kartenfaecher,
      und der braucht Rand, sonst stossen die gedrehten Ecken an die Kanten. */
   padding: clamp(26px, 3.2vw, 42px) clamp(20px, 2.6vw, 36px);
-  transform: rotate(-0.6deg);
-  /* Ein rotes Blatt wie das Starter Pack der Startseite: die Rollenfarben
-     setzt data-red-sheet (globals.css). */
   background-color: var(--et-ground);
-  background-image: var(--et-sheet);
-  background-size: var(--et-sheet-size);
-  background-repeat: var(--et-sheet-repeat);
   border-radius: var(--et-radius-photo);
   color: var(--et-fg);
 }
@@ -802,11 +826,10 @@ main.page .head {
   margin: 0;
   color: var(--et-fg);
   font-family: var(--et-font-display);
-  font-size: clamp(28px, 7.4vw, 44px);
+  font-size: clamp(34px, 8vw, 62px);
   font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1;
-  text-transform: none;
+  letter-spacing: -0.06em;
+  line-height: 0.96;
 }
 
 .inviteLine {
@@ -822,8 +845,6 @@ main.page .head {
 .inviteAction {
   grid-area: action;
   min-width: 0;
-}
-.inviteAction {
   display: grid;
 }
 
@@ -855,11 +876,35 @@ main.page .head {
 
 .profileTop {
   display: grid;
-  gap: 24px;
+  gap: clamp(22px, 3.6svh, 38px);
+  padding: calc(var(--site-nav-h) + clamp(8px, 2svh, 24px)) 12px clamp(18px, 2.6svh, 30px);
 }
-main.page .tabPanel {
-  margin-top: 20px;
+.profileTop h1 {
+  margin: 0;
+  text-align: center;
+  font: 700 clamp(44px, min(15vw, 9.6svh), 90px)/0.95 var(--et-font-display);
+  letter-spacing: -0.06em;
+}
+@media (max-height: 700px) {
+  .profileTop {
+    padding-block: calc(var(--site-nav-h) + 6px) 14px;
+    gap: 20px;
+  }
+  .profileTop h1 {
+    font-size: clamp(40px, 7svh, 48px);
+  }
+  .tab {
+    gap: 4px;
+  }
+}
+.albumStage {
+  padding-bottom: clamp(16px, 3svh, 36px);
+}
+.tabPanel {
   min-height: 40vh;
+}
+main.page .tabPanel:global(.hv-wrap) {
+  margin-top: clamp(22px, 3vw, 44px);
 }
 .tabPanel[hidden] {
   display: none;
@@ -871,25 +916,14 @@ main.page .tabPanel {
 .sectionTitle {
   margin: 0;
   color: var(--profile-fg);
-  font: 700 clamp(28px, 3.6vw, 44px) / 1.05 var(--et-font-display);
-  letter-spacing: -0.03em;
+  font: 700 clamp(34px, 4.4vw, 60px) / 0.98 var(--et-font-display);
+  letter-spacing: -0.06em;
 }
 .deckInvite {
   width: 100%;
   max-width: 640px;
-  margin: 32px auto 0;
+  margin: clamp(20px, 3vw, 36px) auto 0;
   container-type: inline-size;
-}
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 /* ── Konto ───────────────────────────────────────────────── */
 .account {
@@ -907,38 +941,83 @@ main.page .tabPanel {
   max-width: 640px;
   justify-self: center;
 }
-.accountMain {
+.accountProfile {
+  display: grid;
   container-type: inline-size;
 }
 @media (min-width: 768px) {
   .account {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(24px, 3vw, 48px);
+    gap: 0 clamp(24px, 3vw, 48px);
+  }
+  /* Profil und Einladung teilen die erste Zeile, Editor und Freunde die zweite. */
+  .accountMain,
+  .accountAside {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+  }
+  .accountAside .deckInvite {
+    display: grid;
+  }
+  .accountIntro,
+  .accountAside .bannerCopy {
+    align-self: stretch;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+  }
+  .accountAside .bannerCopy:has(p + p) {
+    grid-template-rows: auto 1fr auto auto;
   }
 }
-.accountCard {
-  --et-solid: var(--et-ink);
-  --et-on-solid: var(--et-white);
+.accountCard,
+.banner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 36%;
   align-items: center;
-  gap: 2cqw;
-  padding: clamp(16px, 5cqw, 26px);
+  padding: clamp(18px, 5cqw, 32px);
+  background-color: var(--et-ground);
+  background-image: var(--et-sheet);
+  background-size: var(--et-sheet-size);
+  background-repeat: var(--et-sheet-repeat);
   border-radius: var(--et-radius-photo);
-  color: var(--et-ink);
+  color: var(--et-fg);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .accountCard {
-    transition: background-color 180ms ease-out;
+.accountCard {
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 36%);
+  gap: 2cqw;
+}
+@container (max-width: 339px) {
+  .accountProfile .accountCard {
+    grid-template-columns: minmax(0, 1fr) 36%;
+    gap: 12px;
+  }
+  .accountProfile .accountIntro {
+    display: contents;
+  }
+  .accountProfile .accountName {
+    align-self: end;
+  }
+  .accountProfile .accountSince {
+    align-self: start;
+    margin: 0;
+  }
+  .accountIntro button {
+    grid-column: 1 / -1;
+  }
+  .accountProfile .accountFigure {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    height: 100px;
   }
 }
 .accountFigure {
+  background: transparent;
   position: relative;
   width: 100%;
   height: clamp(136px, 40cqw, 216px);
   padding: 0;
   border: 0;
-  background: transparent;
   cursor: pointer;
 }
 .accountFigure::after {
@@ -964,7 +1043,7 @@ main.page .tabPanel {
   filter: drop-shadow(0 4px 2px #0002);
 }
 .accountFigure:focus-visible {
-  outline: 2px solid var(--et-ink);
+  outline: 2px solid var(--et-fg);
   outline-offset: 4px;
 }
 .accountIntro {
@@ -985,101 +1064,92 @@ main.page .tabPanel {
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
-.accountEditor,
-.accountSettings {
-  --et-field: var(--et-quiet);
-  --et-field-fg: var(--et-fg);
-}
 .accountEditor {
   margin-top: 20px;
 }
-.palette {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin: 8px 0 20px;
-}
-.palette label {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: clamp(44px, 13cqw, 56px);
-  border-radius: var(--et-radius-control);
-  color: var(--et-ink);
-}
-.palette input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.palette label:has(:focus-visible) {
-  outline: 2px solid var(--et-fg);
-  outline-offset: 2px;
-}
-.palette input:not(:checked) + svg {
-  visibility: hidden;
-}
 .accountSettings {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   max-width: 640px;
   justify-self: center;
-  margin-top: 16px;
-  gap: 8px;
+  margin-top: 4px;
+}
+.accountOptions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  margin-top: clamp(16px, 2vw, 24px);
 }
 @media (min-width: 768px) {
   .accountSettings {
     max-width: none;
-    margin-top: 0;
+    margin-top: clamp(32px, 4vw, 52px);
   }
   .accountOptions {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: clamp(24px, 3vw, 48px);
     align-items: start;
   }
+  .preferences h3 {
+    min-height: 26px;
+  }
+  .disclosures {
+    border-bottom: 1px solid var(--et-line);
+  }
 }
-.accountOptions summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-  padding-block: 14px;
-  font: 700 clamp(18px, 4vw, 22px) / 1.15 var(--et-font-display);
+.preferences,
+.disclosures {
+  min-width: 0;
+}
+.preferences {
+  display: grid;
+  gap: 24px;
+}
+.preferences h3 {
+  margin: 0;
+  font: 700 clamp(19px, 2vw, 22px) / 1.15 var(--et-font-display);
   letter-spacing: -0.035em;
 }
-.accountOptions summary span {
-  color: var(--et-copy);
-  font: 500 14px / 1.2 var(--et-font-body);
-  letter-spacing: -0.015em;
-}
 .preference {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-block: 2px 12px;
-}
-.settingContent {
   display: grid;
-  justify-items: start;
-  gap: 6px;
-  padding-block: 2px 12px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 12px;
 }
-.settingContent a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
-  color: var(--et-fg);
-  font: 500 16px / 1.25 var(--et-font-body);
+.disclosures {
+  display: grid;
+  container-type: inline-size;
 }
-.settingContent a:is(:hover, :focus-visible) {
-  color: var(--et-link);
+.disclosures details {
+  min-width: 0;
+  border-top: 1px solid var(--et-line);
+  padding: 0;
+}
+.loginSettings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.loginSettings,
+.disclosures details > .settingActions {
+  padding-block: 18px 6px;
+}
+@media (min-width: 768px) {
+  .loginSettings,
+  .disclosures details > .settingActions {
+    padding-block: 2px 20px;
+  }
+}
+.settingActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr));
+  gap: 14px;
+}
+@container (min-width: 480px) {
+  .settingActions:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .accountField {
   display: grid;
@@ -1093,26 +1163,31 @@ main.page .tabPanel {
 .accountLabel {
   margin: 0;
   color: var(--profile-muted);
-  font: 700 11px / 1 var(--et-font-body);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 700 16px / 1.2 var(--et-font-body);
+  letter-spacing: -0.02em;
+}
+.loginSettings .accountField {
+  gap: 4px;
+}
+.loginSettings .accountLabel {
+  font-size: 14px;
 }
 .accountValue {
   margin: 0;
-  font: 500 clamp(14px, 3.8cqw, 17px) / 1.3 var(--et-font-body);
+  font: 500 18px / 1.3 var(--et-font-body);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .accountField input,
 .searchField input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 14px;
+  min-height: var(--et-btn-h);
+  padding: 10px 15px;
   background: var(--profile-raised);
   color: var(--profile-fg);
   border: 0;
   border-radius: 0;
-  font: 700 16px / 1.3 var(--et-font-display);
+  font: 400 17px / 1.3 var(--et-font-display);
 }
 /* Eine Fläche statt eines Rahmens, auch im Fokus: sie wird dunkler und der Grund
    bekommt einen kräftigen Strich unten. Kein Ring um das Feld. */
@@ -1150,15 +1225,12 @@ main.page .tabPanel {
 }
 
 @media (max-width: 767.98px) {
-  main.page .tabPanel {
-    margin-top: 16px;
-  }
   .trophies {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 36px 20px;
     max-width: 420px;
   }
   .trophy {
+    flex-basis: calc(50% - 10px);
     --profile-pack-height: clamp(210px, 52vw, 268px);
     gap: 14px;
   }
@@ -1213,21 +1285,8 @@ main.page .tabPanel {
   border-radius: 50%;
 }
 .banner {
-  --et-solid: var(--et-ink);
-  --et-on-solid: var(--et-white);
-  display: grid;
-  grid-template-columns: 52% 48%;
-  align-items: center;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  color: var(--et-ink);
-  background:
-    url('/pics/vintage/cover-wear-a.webp') center/100% 100%,
-    url('/pics/vintage/paper-grain.webp') center/330px,
-    #ffd330;
-  border-radius: var(--et-radius-photo);
-  padding: clamp(16px, 5cqw, 26px);
+  grid-template-columns: minmax(148px, 1.15fr) minmax(0, 1fr);
+  gap: 3cqw;
 }
 .bannerCopy {
   display: grid;
@@ -1251,7 +1310,6 @@ main.page .tabPanel {
   justify-self: center;
   width: min(100%, 226px);
   aspect-ratio: 1 / 0.79;
-  transform: translateX(3%);
   filter: drop-shadow(2px 5px 3px #4e320225);
 }
 .art img {
