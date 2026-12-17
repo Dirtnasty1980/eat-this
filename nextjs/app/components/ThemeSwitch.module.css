@@ -6,7 +6,7 @@
   justify-content: center;
 }
 
-.icon svg {
+svg.symbol {
   width: 18px;
   height: 18px;
   fill: none;
@@ -16,6 +16,6 @@
   stroke-width: 2;
 }
 
-.icon[aria-pressed='true'] svg {
+[aria-pressed='true'] .symbol {
   fill: currentColor;
 }

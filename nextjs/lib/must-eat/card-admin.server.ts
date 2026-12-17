@@ -5,6 +5,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import sharp from 'sharp';
 
 import { getAdminFirestore, getAdminProjectId, getAdminStorage } from '@/lib/firebase/admin';
+import { readStorageFile } from '@/lib/firebase/readStorageFile';
 import { PRIVATE_MUST_EATS_COLLECTION } from './private-store';
 import { mustEatContentKey } from './contentKey';
 
@@ -72,7 +73,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 async function previewOf(objectPath: string): Promise<string | null> {
   try {
-    const [original] = await getAdminStorage().bucket().file(objectPath).download();
+    const original = await readStorageFile(getAdminStorage().bucket().file(objectPath));
     const small = await sharp(original)
       .resize({ width: PREVIEW_WIDTH })
       .webp({ quality: 70 })

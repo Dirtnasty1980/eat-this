@@ -4,19 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
-import type { ProfileColor } from '@/lib/profile/profileColors';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import AvatarChoices from './AvatarChoices';
 import styles from './AvatarPickerModal.module.css';
 
 interface Props {
   current: AvatarChoice;
-  color: ProfileColor;
   onApply: (c: AvatarChoice) => Promise<void> | void;
   onClose: () => void;
 }
 
-export default function AvatarPickerModal({ current, color, onApply, onClose }: Props) {
+export default function AvatarPickerModal({ current, onApply, onClose }: Props) {
   const t = useTranslations('profile');
   const [selected, setSelected] = useState<AvatarChoice>(current);
   const [saving, setSaving] = useState(false);
@@ -65,6 +63,7 @@ export default function AvatarPickerModal({ current, color, onApply, onClose }: 
       <div
         ref={panelRef}
         className={`homeV2 ${styles.picker}`}
+        data-red-sheet
         role="dialog"
         aria-modal="true"
         aria-labelledby="avatar-picker-title"
@@ -95,7 +94,6 @@ export default function AvatarPickerModal({ current, color, onApply, onClose }: 
         </header>
         <AvatarChoices
           selected={selected}
-          color={color}
           disabled={saving}
           onChange={(value) => {
             setSelected(value);
@@ -103,7 +101,7 @@ export default function AvatarPickerModal({ current, color, onApply, onClose }: 
           }}
         />
         {error && <p role="alert">{t('avatarError')}</p>}
-        <button type="button" className="et-btn" disabled={saving} onClick={() => void apply()}>
+        <button type="button" className="et-btn et-btn-raised" disabled={saving} onClick={() => void apply()}>
           {t('avatarApply')}
         </button>
       </div>

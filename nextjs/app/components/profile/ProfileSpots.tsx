@@ -130,56 +130,59 @@ export function ProfileSpotsContent({
         <p className={styles.emptyLine} role="status">
           {t('dataLoading')}
         </p>
-      ) : shown.length === 0 ? (
+      ) : hasSpots && shown.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyLine} role="status">
-            {t(hasSpots ? 'searchEmpty' : 'emptySpots')}
+            {t('searchEmpty')}
           </p>
-          {hasSpots ? (
-            <button className="et-btn" type="button" onClick={closeSearch}>
-              {t('spotsReset')}
-            </button>
-          ) : (
-            <MapIntentLink href="/map" className="et-btn">
-              {t('toMap')}
-            </MapIntentLink>
-          )}
+          <button className="et-btn" type="button" onClick={closeSearch}>
+            {t('spotsReset')}
+          </button>
         </div>
       ) : (
         <>
-          <MapIntentLink
-            href="/map?saved=1"
-            rel="nofollow"
-            className={styles.mapBanner}
-            aria-label={t('spotsMap')}
-          >
+          <div className={styles.mapBanner}>
             <SpotMap spots={shown} />
-            <span className="et-btn et-btn-sm">
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              >
-                <path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" />
-              </svg>
-              {t('spotsMap')}
-            </span>
-          </MapIntentLink>
-          <div className={styles.spotsCards}>
-            {shown.map((spot) => (
-              <SpotTile
-                key={spot.restaurantId}
-                spot={spot}
-                toggle={toggle}
-                updateNote={updateNote}
-              />
-            ))}
+            <MapIntentLink
+              href={hasSpots ? '/map?saved=1' : '/map'}
+              rel={hasSpots ? 'nofollow' : undefined}
+              className={styles.mapLink}
+            >
+              <span className="et-btn et-btn-sm">
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                >
+                  <path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" />
+                </svg>
+                {t('spotsMap')}
+              </span>
+            </MapIntentLink>
           </div>
+          {hasSpots ? (
+            <div className={styles.spotsCards}>
+              {shown.map((spot) => (
+                <SpotTile
+                  key={spot.restaurantId}
+                  spot={spot}
+                  toggle={toggle}
+                  updateNote={updateNote}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptySpots} role="status">
+              <span className={styles.heart} aria-hidden="true" />
+              <h3>{t('emptySpots')}</h3>
+              <p>{t('emptySpotsHint')}</p>
+            </div>
+          )}
         </>
       )}
     </div>

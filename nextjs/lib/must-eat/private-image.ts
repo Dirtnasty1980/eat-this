@@ -3,6 +3,7 @@ import 'server-only';
 import sharp from 'sharp';
 
 import { getAdminStorage } from '@/lib/firebase/admin';
+import { readStorageFile } from '@/lib/firebase/readStorageFile';
 import { getPrivateMustEatContent, type PrivateMustEatContent } from './private-store';
 
 /* Der Prozess behält, was sich nicht ändert; sonst holte die Bild-Route je
@@ -234,7 +235,7 @@ export function createPrivateMustEatImageRenderer(deps: PrivateMustEatImageDeps)
 
 async function downloadFromBucket(objectPath: string): Promise<StoredImage> {
   const file = getAdminStorage().bucket().file(objectPath);
-  const [[body], [metadata]] = await Promise.all([file.download(), file.getMetadata()]);
+  const [body, [metadata]] = await Promise.all([readStorageFile(file), file.getMetadata()]);
   return {
     body,
     contentType: metadata.contentType ?? 'application/octet-stream',
@@ -248,7 +249,7 @@ async function downloadFromBucket(objectPath: string): Promise<StoredImage> {
 async function readVariantFromBucket(objectPath: string): Promise<StoredImage | null> {
   const file = getAdminStorage().bucket().file(objectPath);
   try {
-    const [[body], [metadata]] = await Promise.all([file.download(), file.getMetadata()]);
+    const [body, [metadata]] = await Promise.all([readStorageFile(file), file.getMetadata()]);
     const originalEtag = metadata.metadata?.originalEtag;
     return {
       body,

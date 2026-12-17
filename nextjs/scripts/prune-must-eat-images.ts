@@ -21,6 +21,7 @@ import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin
 import { getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import crypto from 'node:crypto';
+import { readStorageFile } from '../lib/firebase/readStorageFile';
 
 const COLLECTION = 'privateMustEats';
 const OBJECT_PREFIX = 'premium/must-eats/';
@@ -136,7 +137,7 @@ async function main() {
   let verified = 0;
   for (const document of documents) {
     const data = document.data();
-    const [buffer] = await bucket.file(data.imageObjectPath).download();
+    const buffer = await readStorageFile(bucket.file(data.imageObjectPath));
     if (crypto.createHash('sha256').update(buffer).digest('hex') !== data.imageSha256) {
       throw new Error(`Nach dem Aufraeumen stimmt ${document.id} nicht mehr`);
     }

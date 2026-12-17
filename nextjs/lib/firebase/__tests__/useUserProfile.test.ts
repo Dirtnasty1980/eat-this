@@ -21,7 +21,7 @@ describe('useUserProfile', () => {
   it('returns avatar from snapshot', async () => {
     vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
       (onNext as (s: { data: () => unknown }) => void)({
-        data: () => ({ avatar: 2, profileColor: 'pink' }),
+        data: () => ({ avatar: 2 }),
       });
       return () => {};
     });
@@ -29,8 +29,6 @@ describe('useUserProfile', () => {
     const { result } = renderHook(() => useUserProfile('u1'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.profile.avatar).toBe(2);
-    expect(result.current.profile.color).toBe('pink');
-    expect(localStorage.getItem('eatthis_profile_color_u1')).toBe('pink');
   });
 
   it('returns avatar as null when missing', async () => {
@@ -44,30 +42,6 @@ describe('useUserProfile', () => {
     const { result } = renderHook(() => useUserProfile('u1'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.profile.avatar).toBeNull();
-    expect(result.current.profile.color).toBe('lilac');
-  });
-
-  it('saves only the selected color and preserves it when changing the avatar', async () => {
-    vi.mocked(onSnapshot).mockImplementation((_ref, onNext) => {
-      (onNext as (s: { data: () => unknown }) => void)({
-        data: () => ({ avatar: 1, profileColor: 'orange' }),
-      });
-      return () => {};
-    });
-    const { result } = renderHook(() => useUserProfile('u1'));
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    await act(() => result.current.setAvatar(2));
-    expect(result.current.profile.color).toBe('orange');
-    vi.mocked(setDoc).mockRejectedValueOnce(new Error('offline'));
-    await expect(result.current.setColor('yellow')).rejects.toThrow('offline');
-    expect(localStorage.getItem('eatthis_profile_color_u1')).toBe('orange');
-    await result.current.setColor('blue');
-    expect(setDoc).toHaveBeenLastCalledWith(
-      expect.objectContaining({ path: 'users/u1' }),
-      { profileColor: 'blue' },
-      { merge: true }
-    );
-    expect(localStorage.getItem('eatthis_profile_color_u1')).toBe('blue');
   });
 
   it('setAvatar writes via merge', async () => {

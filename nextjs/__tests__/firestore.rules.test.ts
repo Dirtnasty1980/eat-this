@@ -154,23 +154,21 @@ describeRules('firestore.rules', () => {
     await assertFails(setDoc(owner, {heartCount: 99}));
   });
 
-  it('denies profile colors and notes to an unverified owner', async () => {
+  it('denies avatar changes and notes to an unverified owner', async () => {
     const db = testEnv.authenticatedContext('owner', {email_verified: false}).firestore();
-    await assertFails(setDoc(doc(db, 'users/owner'), {profileColor: 'pink'}));
+    await assertFails(setDoc(doc(db, 'users/owner'), {avatar: 1}));
     await assertFails(updateDoc(doc(db, 'users/owner/favorites/restaurant-1'), {note: 'Test'}));
   });
 
-  it('allows only the owner to choose a profile color from the palette', async () => {
+  it('updates the avatar without overwriting fields managed by the server', async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'users/owner'), {extra: 'keep'});
+    });
     const owner = doc(testEnv.authenticatedContext('owner', {email_verified: true}).firestore(), 'users/owner');
-    const other = doc(testEnv.authenticatedContext('other', {email_verified: true}).firestore(), 'users/owner');
-    await assertSucceeds(setDoc(owner, {avatar: 2, onboardedAt: new Date()}));
-    for (const profileColor of ['lilac', 'pink', 'yellow', 'orange', 'blue']) {
-      await assertSucceeds(updateDoc(owner, {profileColor}));
-    }
-    await assertFails(updateDoc(owner, {profileColor: '#ffffff'}));
-    await assertFails(updateDoc(owner, {profileColor: null}));
-    await assertFails(updateDoc(other, {profileColor: 'pink'}));
-    expect((await getDoc(owner)).data()?.avatar).toBe(2);
+    await assertSucceeds(updateDoc(owner, {avatar: 2}));
+    await assertFails(updateDoc(owner, {extra: 'change'}));
+    await assertFails(setDoc(owner, {avatar: 1}));
+    expect((await getDoc(owner)).data()).toEqual({extra: 'keep', avatar: 2});
   });
 
   it('limits profile access to its owner and validates avatar and onboardedAt', async () => {

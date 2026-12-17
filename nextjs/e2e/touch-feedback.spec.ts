@@ -224,8 +224,8 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     for (const theme of ['light', 'dark']) {
       await footer.getByRole('button', { name: theme === 'dark' ? 'Dunkel' : 'Hell', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(footer.getByRole('link', { name: 'Kontakt', exact: true })).toHaveCSS('color',
-        theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(21, 18, 14)');
+      await expect(footer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(footer.getByRole('link', { name: 'Kontakt', exact: true })).toHaveCSS('color', 'rgb(21, 18, 14)');
       for (const control of [
         footer.getByRole('link', { name: 'Kontakt', exact: true }),
         footer.getByRole('button', { name: 'EN — English', exact: true }),

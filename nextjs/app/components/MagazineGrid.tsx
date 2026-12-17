@@ -37,14 +37,13 @@ function ArticleMeta({ article, locale }: { article: HubArticle; locale: 'de' | 
 }
 
 /** The link keeps its full hit area while the cover pivots at the spine. */
-function Issue({ article, locale, compact = false, lead = false }: {
+function Issue({ article, locale, compact = false }: {
   article: HubArticle;
   locale: 'de' | 'en';
   compact?: boolean;
-  lead?: boolean;
 }) {
   return (
-    <MagazineLink href={`/news/${article.slug}`} className={styles.cover} scrollPeek={lead}>
+    <MagazineLink href={`/news/${article.slug}`} className={styles.cover}>
       <MagazineCover
         title={article.title} image={article.image} issue={article.issue} date={article.date}
         locale={locale} cover={article.cover}
@@ -245,7 +244,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
       <ol ref={coversRef} className={styles.covers} aria-label={en ? 'Magazine' : 'Magazin'}>
         {list.map((a, index) => (
           <li key={a.slug} data-selected={index === selected} onFocus={() => setSelected(index)}>
-            <Issue article={a} locale={locale} lead={index === 0 && selected === 0} />
+            <Issue article={a} locale={locale} />
             <div className={styles.desktopMeta}><ArticleMeta article={a} locale={locale} /></div>
             <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
           </li>

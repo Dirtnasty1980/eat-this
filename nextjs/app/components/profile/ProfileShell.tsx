@@ -57,7 +57,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
     authLoading ? null : (user?.uid ?? null)
   );
   const coverFaces = useStarterCover(user?.uid ?? null);
-  const { profile, setAvatar, setColor } = useUserProfile(user?.uid ?? null);
+  const { profile, setAvatar } = useUserProfile(user?.uid ?? null);
   // Owned spots (the user's map tier) → drives which must-eats appear in the
   // collected grid. Fetches /api/map-data on mount; cached for instant repaint.
   // The same per-user payload also feeds the deck itself — covered cards come
@@ -192,39 +192,42 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
             oben seine eigene Seite, und dort ist die Meldung der Inhalt. */}
         <MapDataNotice error={mapDataError} hasData={hasMapData} onRetry={refetchMapData} />
 
-        <h1 className={styles.srOnly}>{t('pageTitle')}</h1>
-
-        <div className={`hv-wrap ${styles.profileTop}`}>
+        <header className={styles.profileTop}>
+          <h1>{t('pageTitle')}</h1>
           <ProfileNavigation tab={tab} onChange={pickTab} avatar={avatarIdx} />
-        </div>
+        </header>
         <div
-          className={`hv-wrap ${styles.tabPanel}`}
+          className={styles.tabPanel}
           id="profile-panel-deck"
           role="tabpanel"
           aria-labelledby="profile-tab-deck"
           hidden={tab !== 'deck'}
           tabIndex={0}
         >
-          <ProfileAlbum
-            coverFaces={coverFaces}
-            mustEats={ownedMustEats}
-            faceUpIds={unlockedIds}
-            groupOf={(m) =>
-              districtByRest.get(m.restaurant._id) ?? m.restaurant.district ?? FALLBACK_DISTRICT
-            }
-            countReady={freshData}
-            name={user.displayName ?? ''}
-          />
+          <div className={styles.albumStage}>
+            <div className="hv-wrap">
+              <ProfileAlbum
+                coverFaces={coverFaces}
+                mustEats={ownedMustEats}
+                faceUpIds={unlockedIds}
+                groupOf={(m) =>
+                  districtByRest.get(m.restaurant._id) ?? m.restaurant.district ?? FALLBACK_DISTRICT
+                }
+                countReady={freshData}
+                name={user.displayName ?? ''}
+              />
+            </div>
+          </div>
           {tab === 'deck' && (
-            <section className={styles.deckInvite}>
-              <ProfileInvite uid={user.uid} cards={inviteCards} />
-            </section>
-          )}
-          {tab === 'deck' && (
-            <ProfileRecentReveals
-              mustEats={ownedMustEats.filter((card) => !card.archived)}
-              unlockedAt={unlockedAt}
-            />
+            <div className="hv-wrap">
+              <section className={styles.deckInvite}>
+                <ProfileInvite uid={user.uid} cards={inviteCards} />
+              </section>
+              <ProfileRecentReveals
+                mustEats={ownedMustEats.filter((card) => !card.archived)}
+                unlockedAt={unlockedAt}
+              />
+            </div>
           )}
         </div>
         <div
@@ -267,8 +270,6 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
             <ProfileAccount
               name={user.displayName ?? ''}
               avatarIdx={avatarIdx}
-              color={profile.color}
-              onSaveColor={setColor}
               email={user.email}
               memberSince={user.metadata?.creationTime ?? null}
               onSaveName={updateDisplayName}
@@ -292,7 +293,6 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
       {pickerOpen && (
         <AvatarPickerModal
           current={avatarIdx}
-          color={profile.color}
           onApply={handleAvatarChange}
           onClose={() => setPickerOpen(false)}
         />

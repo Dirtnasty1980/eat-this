@@ -10,8 +10,8 @@ import { buildAlbum, type AlbumSlot } from '@/lib/profile/mustEatAlbum';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
 import styles from './ProfileAlbum.module.css';
 
-const CARD_BACK_THUMB = '/pics/card-back-360.webp?v=20261104';
 const CARD_BACK = '/pics/card-back.webp?v=20261028';
+const CARD_BACK_THUMB = '/pics/card-back-360.webp?v=20261104';
 const GRID_SIZES = 'auto, (max-width: 480px) 48vw, 249px';
 
 interface Props {
@@ -66,9 +66,6 @@ export default function ProfileAlbum({
     const open = slot.collected && !!slot.mustEat?.image;
     setExpanded({
       imageUrl: (open && slot.mustEat?.image) || CARD_BACK,
-      /* Das Raster laedt nur Daumennaegel — der Zoom fliegt
-         mit dem, was schon auf dem Schirm liegt, und holt
-         das Original nach. */
       placeholderUrl: element.querySelector('img')?.currentSrc || null,
       alt: open ? (slot.mustEat?.dish ?? '') : t('albumCoveredCard'),
       rect: element.getBoundingClientRect(),
@@ -79,8 +76,12 @@ export default function ProfileAlbum({
   };
 
   const renderSlot = (slot: AlbumSlot) => {
-    const open = slot.collected && !!slot.mustEat?.image;
-    const label = open ? slot.mustEat?.dish || t('albumCard') : t('albumCoveredCard');
+    const image = slot.collected && slot.mustEat?.image;
+    const label = image
+      ? slot.mustEat?.dish || t('albumCard')
+      : slot.no
+        ? t('albumMissingCard', { number: slot.no })
+        : t('albumCoveredCard');
     return (
       <button
         key={slot.id}
@@ -90,33 +91,17 @@ export default function ProfileAlbum({
         style={{ visibility: hiddenId === slot.id ? 'hidden' : undefined }}
         onClick={(e) => openZoom(slot, e.currentTarget)}
       >
-        {open && slot.mustEat?.image ? (
-          <>
-            {/* The protected image route authorizes the browser's
-                HttpOnly capability cookie. next/image's internal
-                optimizer does not forward that cookie, so private
-                album art must load directly. */}
-            {/* Eigener `key`, damit React beim Aufdecken ein NEUES <img> baut, statt das
-                der Rückseite umzuschreiben: sonst setzt es nacheinander src,
-                srcset, sizes, und Safari wählt bei jedem Schritt neu — erst die
-                360er, dann (srcset ohne sizes = 100vw) die 720er, und lädt jede
-                Karte doppelt. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key="card"
-              src={mustEatCardSrc(slot.mustEat.image, 360)}
-              srcSet={mustEatCardSrcSet(slot.mustEat.image)}
-              sizes={collection ? '(max-width: 650px) 29vw, 192px' : GRID_SIZES}
-              alt=""
-              className={styles.img}
-              loading="lazy"
-              decoding="async"
-            />
-          </>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key="back" className={styles.img} src={CARD_BACK_THUMB} alt="" loading="lazy" />
-        )}
+        {/* Die geschützte Route braucht das Cookie des Browsers. Safari liest sizes vor srcSet. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          sizes={collection ? '(max-width: 650px) 29vw, 192px' : GRID_SIZES}
+          srcSet={image ? mustEatCardSrcSet(image) : `${CARD_BACK_THUMB} 360w, ${CARD_BACK} 1026w`}
+          src={image ? mustEatCardSrc(image, 360) : CARD_BACK_THUMB}
+          alt=""
+          className={styles.img}
+          loading={collection ? 'lazy' : 'eager'}
+          decoding="async"
+        />
       </button>
     );
   };
@@ -130,7 +115,7 @@ export default function ProfileAlbum({
             <button
               key={view}
               type="button"
-              className="et-btn et-btn-sm et-btn-toggle"
+              className={collection === isCollection ? 'et-btn' : 'et-btn et-btn-text'}
               aria-pressed={collection === isCollection}
               onClick={() => setCollection(isCollection)}
             >

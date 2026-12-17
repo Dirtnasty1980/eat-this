@@ -6,6 +6,7 @@ import {
   setTheme,
   subscribeTheme,
   type Theme,
+  type ThemePreference,
 } from '@/lib/theme';
 import styles from './ThemeSwitch.module.css';
 
@@ -21,6 +22,23 @@ const SUN = (
   </>
 );
 
+const SYSTEM = (
+  <>
+    <rect x="2" y="3.5" width="20" height="13" rx="1.5" />
+    <path d="M12 16.5v4M8 20.5h8" />
+  </>
+);
+
+const symbols = { light: SUN, dark: MOON, system: SYSTEM };
+
+export function ThemeIcon({ mode }: { mode: ThemePreference }) {
+  return (
+    <svg className={styles.symbol} viewBox="0 0 24 24" aria-hidden="true">
+      {symbols[mode]}
+    </svg>
+  );
+}
+
 export function ThemeSwitch({ de, className = '', textOnly = false }: {
   de: boolean;
   className?: string;
@@ -33,10 +51,10 @@ export function ThemeSwitch({ de, className = '', textOnly = false }: {
   return (
     <>
       <button type="button" className={buttonClass} aria-pressed={theme === 'light'} aria-label={light} onClick={() => setTheme('light')}>
-        {textOnly ? light : <svg viewBox="0 0 24 24" aria-hidden="true">{SUN}</svg>}
+        {textOnly ? light : <ThemeIcon mode="light" />}
       </button>
       <button type="button" className={buttonClass} aria-pressed={theme === 'dark'} aria-label={dark} onClick={() => setTheme('dark')}>
-        {textOnly ? dark : <svg viewBox="0 0 24 24" aria-hidden="true">{MOON}</svg>}
+        {textOnly ? dark : <ThemeIcon mode="dark" />}
       </button>
     </>
   );

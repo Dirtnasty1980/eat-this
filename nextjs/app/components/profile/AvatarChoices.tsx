@@ -1,18 +1,15 @@
 import { useTranslations } from 'next-intl';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
-import { PROFILE_COLORS, type ProfileColor } from '@/lib/profile/profileColors';
 import { avatarSrc } from '../avatarChoices';
 import styles from './AvatarPickerModal.module.css';
 
 const CHOICES: AvatarChoice[] = [1, 2, 3];
 export default function AvatarChoices({
   selected,
-  color,
   disabled,
   onChange,
 }: {
   selected: AvatarChoice;
-  color: ProfileColor;
   disabled: boolean;
   onChange: (value: AvatarChoice) => void;
 }) {
@@ -20,7 +17,6 @@ export default function AvatarChoices({
   return (
     <div
       className={styles.avatars}
-      style={{ backgroundColor: PROFILE_COLORS[color] }}
       role="radiogroup"
       aria-label={t('avatarModalTitle')}
     >

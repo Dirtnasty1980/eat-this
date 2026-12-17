@@ -23,9 +23,3 @@ const css = await readFile(file, 'utf8');
 const grain = /data:image\/webp;base64,[A-Za-z0-9+/=]+/;
 if (!grain.test(css)) throw new Error('Missing inline news paper');
 await writeFile(file, css.replace(grain, 'data:image/webp;base64,' + tile.toString('base64')));
-
-// Tile the original grain at 1:1, preserving its density and transparency.
-await sharp('public/pics/vintage/button-wear-soft.webp')
-  .extract({ left: 60, top: 48, width: 80, height: 64 })
-  .webp({ quality: 80, effort: 6 })
-  .toFile('public/pics/vintage/button-grain.webp');
