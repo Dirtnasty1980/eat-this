@@ -5,13 +5,13 @@ import Image from '@/app/components/SiteImage';
 import { useTranslation } from '@/lib/i18n';
 import { Link } from '@/i18n/navigation';
 import styles from './SiteFooter.module.css';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { prefersReducedMotion } from '@/lib/guestCardShake';
 import BrandSlogan from './BrandSlogan';
 import PaperPhoto from './PaperPhoto';
 import { ThemeSwitch } from './ThemeSwitch';
 
-export default function SiteFooter() {
+export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
   const { t, lang, setLang } = useTranslation();
   const de = lang === 'de';
   const logoAnimation = useRef<Animation | null>(null);
@@ -19,17 +19,19 @@ export default function SiteFooter() {
   return (
     <footer
       className={styles.footer}
+      id={artwork ? 'hub-footer' : undefined}
       data-site-footer
       role="contentinfo"
       aria-label="Site footer"
     >
       <PaperPhoto className={styles.sheet} />
-      <div className={styles.top}>
+      <div className={styles.top} data-artwork={artwork ? '' : undefined}>
         <div className={styles.brand}>
           <h2 className={styles.mega} aria-label="Eat This">
             <Link
               href="/"
               className={styles.homeLink}
+              draggable={artwork ? false : undefined}
               aria-label={de ? 'Eat This — Zur Startseite' : 'Eat This — Back to home'}
               onClick={(event) => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -56,13 +58,14 @@ export default function SiteFooter() {
               <Image
                 {...BRAND_WORDMARK}
                 alt="Eat This"
-                sizes="(min-width: 768px) 420px, 238px"
+                sizes={artwork ? '(min-width: 1800px) 1640px, 92vw' : '(min-width: 768px) 420px, 238px'}
                 loading="lazy"
                 decoding="async"
                 className={styles.megaImg}
               />
             </Link>
           </h2>
+          {artwork}
           <p className={styles.tagline}>
             <span className={styles.accessible}>We tell you what to eat</span>
             <BrandSlogan />

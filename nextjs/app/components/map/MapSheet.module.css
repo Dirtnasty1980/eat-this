@@ -14,7 +14,12 @@
   color: var(--map-collage-ink, #111);
 }
 
+.handle:focus-visible { outline: 2px solid var(--et-fg); outline-offset: -2px; }
 .handle {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  color: inherit;
   flex-shrink: 0;
   display: flex;
   justify-content: center;
@@ -41,7 +46,7 @@
 .handle::before {
   content: '';
   border-radius: 2px;
-  background: color-mix(in srgb, var(--et-fg) 22%, transparent);
+  background: color-mix(in srgb, var(--et-fg) 38%, transparent);
 }
 
 .listScroll {
@@ -131,8 +136,17 @@
   }
 
   .handle::before {
-    width: 36px;
-    height: 4px;
+    width: 46px;
+    height: 5px;
+    border-radius: 3px;
+  }
+  .handle:active::before, .list[data-dragging='true'] .handle::before,
+  .list[data-sheet-touch-dragging] .handle::before {
+    background: var(--et-fg);
+    scale: 1.15 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .handle::before { transition: scale 120ms ease, background-color 120ms ease; }
   }
 
   .listScroll {
@@ -290,8 +304,7 @@
   /* Grab zone 26px → ~45px without padding, which would push the sheet
      down. It reaches further up than down: above the edge is map, and a
      thumb aiming at a thin pill lands high (Google Maps takes the same
-     band). Pointer events on ::after target the handle. In the list the
-     whole filter bar drags as well (MapFilters.module.css). */
+     band). Pointer events on ::after target the handle. */
   .handle::after {
     content: '';
     position: absolute;

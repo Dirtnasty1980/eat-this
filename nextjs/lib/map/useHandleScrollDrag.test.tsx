@@ -146,6 +146,27 @@ describe('in the list', () => {
     render(<Harness />);
   });
 
+  it('accepts a new tap on a filter immediately after releasing the grip', () => {
+    drag(-100);
+    const content = sheet().querySelector<HTMLElement>('[data-sheet-content]')!;
+    const tap = vi.fn();
+    content.addEventListener('click', tap);
+    content.dispatchEvent(pointer('pointerdown', 510, 225, 'touch'));
+    content.dispatchEvent(pointer('pointerup', 510, 265, 'touch'));
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+    Object.defineProperty(click, 'timeStamp', { value: 270 });
+    content.dispatchEvent(click);
+    expect(tap).toHaveBeenCalledOnce();
+  });
+
+  it('toggles with keyboard or assistive activation without pointer input', () => {
+    const handle = sheet().querySelector<HTMLElement>('[data-sheet-handle]')!;
+    handle.click();
+    expect(window.scrollY).toBe(REST_OFFSET);
+    handle.click();
+    expect(window.scrollY).toBe(0);
+  });
+
   describe('pulling the list off the map', () => {
     it('leaves the bar where the finger let go, with the list back at its top', async () => {
       window.scrollY = DEEP;

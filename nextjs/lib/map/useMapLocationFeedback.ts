@@ -22,6 +22,7 @@ import { trackEvent, trackEventOnce } from '@/lib/analytics';
 interface Options {
   locale: string;
   isActive: boolean;
+  searchOpen: boolean;
   sheetView: SheetView;
   location: UserLocation | null;
   locationError: UserLocationError | null;
@@ -32,7 +33,7 @@ interface Options {
 }
 
 /** One owner for the invitation, delayed locating notice, retries and dismissal. */
-export function useMapLocationFeedback({ locale, isActive, sheetView, location,
+export function useMapLocationFeedback({ locale, isActive, sheetView, searchOpen, location,
   locationError, locateLoading, mapDataLoading, mapDataError, onLocateMe }: Options) {
   const rawLocationStatus = getLocationStatus({
     locale,
@@ -61,7 +62,7 @@ export function useMapLocationFeedback({ locale, isActive, sheetView, location,
   // Invite only after the visitor has explored the map or list and let go.
   const explored = useExplorationSettled();
   const isRealInvite =
-    invited && explored && isActive && !locationError && !locateLoading && sheetView !== 'detail';
+    invited && explored && isActive && !searchOpen && !locationError && !locateLoading && sheetView !== 'detail';
   const locationStatusKey = locationStatus.copy
     ? `${locationStatus.copy}:${locationStatus.isError ? 'error' : 'ok'}:${locatingVisible ? 'loading' : 'idle'}`
     : null;

@@ -5,39 +5,59 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import HubMapIntro from './HubMapIntro';
 
-vi.mock('gsap', () => ({ default: { to: vi.fn(), set: vi.fn(), killTweensOf: vi.fn() } }));
 vi.mock('./MapIntentLink', () => ({ default: (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} /> }));
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it('ships the first phone screen in HTML without downloading the hidden slides', () => {
-  const html = renderToString(<HubMapIntro locale="de" />);
-  expect(html).toContain('iphone-screen-4.webp');
-  for (const id of [1, 2, 3]) expect(html).not.toContain(`iphone-screen-${id}.webp`);
+it.each(['de', 'en'] as const)('ships only the %s poster before hydration', locale => {
+  const html = renderToString(<HubMapIntro locale={locale} />);
+  expect(html).toContain(`map-demo-${locale}.webp`);
+  expect(html).not.toContain('.mp4');
+  expect(html).toContain('preload="none"');
 });
 
-it('prepares nearby slides once and waits for the next image before autoplay', async () => {
-  vi.useFakeTimers();
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  const observers: { notify: IntersectionObserverCallback; options: IntersectionObserverInit }[] = [];
+function setup(reduce = false) {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduce, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  let notify: IntersectionObserverCallback;
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(notify: IntersectionObserverCallback, options: IntersectionObserverInit) { observers.push({ notify, options }); }
+    constructor(callback: IntersectionObserverCallback) { notify = callback; }
     observe() {}
     disconnect() {}
   });
-  const { container, getByRole } = render(<HubMapIntro locale="de" />);
-  const notify = (observer: typeof observers[number], isIntersecting: boolean) => {
-    act(() => observer.notify([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver));
-  };
-  expect(container.querySelectorAll('img')).toHaveLength(1);
-  notify(observers.find(o => o.options.rootMargin === '300px 0px')!, true);
-  expect(container.querySelectorAll('img')).toHaveLength(4);
-  notify(observers.find(o => o.options.threshold === .35)!, true);
-  act(() => vi.advanceTimersByTime(2500));
-  expect(getByRole('button', { name: 'Die Spot-Liste mit Slice Society, Gazzo und Romeo’s Sandwiches' }).getAttribute('aria-pressed')).toBe('true');
-  await act(async () => { fireEvent.load(container.querySelector('img[src*="iphone-screen-1"]')!); });
-  act(() => vi.advanceTimersByTime(2500));
-  expect(getByRole('button', { name: 'Bar Basta im Detail' }).getAttribute('aria-pressed')).toBe('true');
-  notify(observers.find(o => o.options.rootMargin === '300px 0px')!, false);
-  expect(container.querySelectorAll('img')).toHaveLength(4);
+  const result = render(<HubMapIntro locale="de" />);
+  const show = (intersectionRatio: number) => act(() => {
+    notify([{ intersectionRatio } as IntersectionObserverEntry], {} as IntersectionObserver);
+  });
+  return { ...result, play, pause, show, video: result.container.querySelector('video')! };
+}
+
+it('loads in view, pauses offscreen and respects a manual pause on return', () => {
+  const { video, play, pause, show, getByRole } = setup();
+  show(.15);
+  expect(video.hasAttribute('src')).toBe(false);
+  show(.5);
+  expect(video.src).toContain('map-demo-de.mp4');
+  expect(play).toHaveBeenCalledOnce();
+  pause.mockClear();
+  show(0);
+  expect(pause).toHaveBeenCalledOnce();
+  show(1);
+  fireEvent.playing(video);
+  fireEvent.click(getByRole('button', { name: 'Video pausieren' }));
+  show(0);
+  show(1);
+  expect(play).toHaveBeenCalledTimes(2);
+});
+
+it('waits for a click with reduced motion and keeps the map usable on error', () => {
+  const { video, play, show, getByRole, queryByRole } = setup(true);
+  show(1);
+  expect(video.hasAttribute('src')).toBe(false);
+  fireEvent.click(getByRole('button', { name: 'Video abspielen' }));
+  expect(play).toHaveBeenCalledOnce();
+  fireEvent.error(video);
+  expect(queryByRole('button')).toBeNull();
+  expect(getByRole('link', { name: 'Food Map öffnen' }).getAttribute('href')).toBe('/map');
 });

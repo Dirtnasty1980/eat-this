@@ -89,7 +89,7 @@ export default function MapListHeader({
   const pickerOption = useCallback(
     (value: string, label: string, dim: FilterDimension): PickerItem => {
       const hits = optionCounts.byValue[dim].get(value) ?? 0;
-      return { value, label, disabled: hits === 0 };
+      return { value, label, count: dim === 'bezirk' ? hits : undefined, disabled: hits === 0 };
     },
     [optionCounts]
   );
@@ -197,6 +197,7 @@ export default function MapListHeader({
       {openChip === 'category' && (
         <MapFilterPickerSheet
           title={t('map.pickerCategoryTitle')}
+          grid="category"
           items={categoryItems}
           selectedValue={category === 'All' ? null : category}
           allLabel={t('map.filterAll')}
@@ -210,6 +211,8 @@ export default function MapListHeader({
       {openChip === 'bezirk' && (
         <MapFilterPickerSheet
           title={t('map.pickerBezirkTitle')}
+          grid="bezirk"
+          allCount={optionCounts.allDistricts}
           items={bezirkItems}
           selectedValue={bezirk}
           allLabel={t('map.filterAll')}
@@ -223,6 +226,7 @@ export default function MapListHeader({
       {openChip === 'price' && (
         <MapFilterPickerSheet
           title={t('map.pickerPriceTitle')}
+          grid="price"
           items={priceItems}
           selectedValue={price}
           allLabel={t('map.filterAll')}

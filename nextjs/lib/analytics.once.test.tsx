@@ -81,7 +81,7 @@ describe('document-scoped measurement without browser storage', () => {
 
   it('counts an eligible location invitation once across Strict Mode, remount and navigation; acceptance counts actions', async () => {
     const options = {
-      locale: 'de', isActive: false, sheetView: 'list' as 'list' | 'detail',
+      locale: 'de', isActive: false, searchOpen: false, sheetView: 'list' as 'list' | 'detail',
       location: null, locationError: null, locateLoading: false,
       mapDataLoading: false, mapDataError: null, onLocateMe: vi.fn(),
     };

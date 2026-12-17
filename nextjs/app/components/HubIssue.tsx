@@ -297,10 +297,10 @@ export function IssueGuides({
   return (
     <section className={interlude ? styles.guideInterlude : undefined} aria-label={locale === 'de' ? 'Magazin' : 'Magazine'}>
       <div className={styles.guides}>
-      {shown.map((g) => {
+      {shown.map((g, index) => {
         const date = formatArticleDate(g.date, locale);
         return (
-          <MagazineLink key={g.slug} href={`/news/${g.slug}`} className={styles.guide}>
+          <MagazineLink key={g.slug} href={`/news/${g.slug}`} className={styles.guide} scrollPeek={index === 0}>
             <span className={styles.guideCover}>
               <MagazineCover
                 title={g.title}
@@ -353,9 +353,9 @@ export function IssueMagazine({
       </h2>
       {intro && <p className={styles.magazineDescription}>{intro}</p>}
       <ul className={styles.shelf}>
-        {issues.map((a) => (
+        {issues.map((a, index) => (
           <li key={a.slug}>
-            <MagazineLink href={`/news/${a.slug}`} className={styles.shelfIssue}>
+            <MagazineLink href={`/news/${a.slug}`} className={styles.shelfIssue} scrollPeek={index === 0}>
               <MagazineCover
                 title={a.title}
                 image={a.image}

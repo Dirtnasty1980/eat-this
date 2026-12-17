@@ -1,51 +1,35 @@
-/** What the map should do with the browser history when the open detail changes. */
-type DetailHistoryAction = 'none' | 'push' | 'replace' | 'back';
+export type DetailView = 'list' | 'restaurant' | 'mustEat' | 'nestedCard';
+
+type DetailHistoryAction = 'none' | 'push' | 'replace' | 'back' | 'backToSpot' | 'backToList';
 
 interface DetailHistoryState {
-  /** A detail is open in this render. */
-  detailOpen: boolean;
-  /** A detail was open in the previous one — a swap, not an opening. */
-  wasOpen: boolean;
-  /** The URL the map wants differs from the one in the bar. */
+  view: DetailView;
+  previous: DetailView;
   urlChanged: boolean;
-  /** The entry on top of the stack is one WE pushed, so ours to unwind. */
+  /** Did we push the base detail above the list? Deep links belong to the caller. */
   pushed: boolean;
-  /** A search query closed the detail — see MapSection. */
   closedBySearch: boolean;
 }
 
-/**
- * The map keeps the open detail in the URL (?r=<slug> / ?me=<id>) so a reload
- * reopens it and an open spot is shareable. Which history operation that takes
- * is not obvious, and getting it wrong sends people out of the map:
- *
- * - Opening a detail from the list pushes, so the phone's back gesture closes
- *   the detail instead of leaving the map.
- * - Every change while a detail is already open replaces: pager swipes, marker
- *   taps, and a must-eat handing over to its restaurant. Keyed on "was one
- *   open?", not "did we push?": a deep-linked ?me=… closing to its restaurant
- *   would otherwise push a second entry, and the X would pop back into the
- *   must-eat. The X is not a back button: it goes to the list.
- * - Closing unwinds only what we pushed ourselves. A deep-linked or reloaded
- *   URL is somebody else's entry and is only ever replaced; going back there
- *   leaves the map entirely.
- */
+/** Pins share a spot entry. Cards opened from that spot share one more entry,
+ *  so even after paging, Back returns to the spot that opened the stack. */
 export function resolveDetailHistory({
-  detailOpen,
-  wasOpen,
+  view,
+  previous,
   urlChanged,
   pushed,
   closedBySearch,
 }: DetailHistoryState): DetailHistoryAction {
-  if (detailOpen) {
-    if (!urlChanged) return 'none';
-    return pushed || wasOpen ? 'replace' : 'push';
+  // Browser Back/Forward has already moved to the requested URL.
+  if (!urlChanged) return 'none';
+  if (view === 'list') {
+    // Traversing would restore the old filters over the newly typed query.
+    if (closedBySearch) return 'replace';
+    if (previous === 'nestedCard') return pushed ? 'backToList' : 'backToSpot';
+    return pushed ? 'back' : 'replace';
   }
-  /* Closing. The pushed entry is popped rather than replaced — otherwise the
-     forward stack keeps a detail the user just dismissed, and one back press
-     would re-open it. The one exception is a close caused by typing in the
-     search box: popping re-applies the OLD filter state, which would wipe the
-     query in the same moment it brought the list back. */
-  if (pushed) return closedBySearch ? 'replace' : 'back';
-  return urlChanged ? 'replace' : 'none';
+  if (previous === 'restaurant' && view === 'nestedCard') return 'push';
+  if (previous === 'nestedCard' && view === 'restaurant') return 'backToSpot';
+  // A standalone ?me= link hands over its own entry to the restaurant.
+  return previous === 'list' && !pushed ? 'push' : 'replace';
 }

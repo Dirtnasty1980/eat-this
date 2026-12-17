@@ -1,0 +1,56 @@
+.board {
+  grid-area: 1/1; position: relative; align-self: stretch; width: 100%;
+  pointer-events: none; isolation: isolate;
+}
+.card {
+  --et-press-opacity: 1; position: absolute; width: 11.6%; aspect-ratio: 760 / 1044;
+  top: 36%; left: 14%; translate: -50% -50%; rotate: -14deg;
+  padding: 0; border: 0; border-radius: 6% / 4.4%; background: transparent;
+  pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.card:nth-child(2) { left: 49%; top: 27%; rotate: 7deg; }
+.card:nth-child(3) { left: 87%; top: 33%; rotate: 13deg; }
+.card img {
+  display: block; width: 100%; height: auto; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 1px 2px #1c100d33, 0 4px 8px -2px #21171333;
+}
+/* Preserve centering instead of the global button press translation. */
+.board .card:active { translate: -50% -50%; cursor: grabbing; }
+@media (max-width: 767.98px) {
+  .card { width: max(44px, 17.5%); top: 39%; }
+  .card:nth-child(2) { top: 30%; }
+}
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  /* Slide each card up by its full height, clipping the part still behind
+     the lettering. Open a little extra space for the paper shadow as it rises. */
+  .card:not([data-placed]):not(:focus-visible) {
+    --phase: clamp(0, (var(--spread, 0) - var(--start, 0)) / var(--duration, .54), 1);
+    --time: calc(var(--phase) + var(--bias, .18) * var(--phase) * (1 - var(--phase)));
+    --rise: calc(var(--time) * var(--time) * (3 - 2 * var(--time)));
+    --tuck: calc(1 - var(--rise));
+    --arc: calc(4 * var(--rise) * var(--tuck));
+    transform:
+      translate(calc(var(--arc) * var(--drift, -7%)), calc(var(--tuck) * var(--depth, 100%)))
+      rotate(calc(var(--tuck) * var(--turn, 12deg) + var(--arc) * var(--bank, -4deg)));
+    --shadow-gap: max(0%, 25% - 400% * var(--tuck));
+    clip-path: inset(calc(-25% * var(--rise)) -35% calc(100% * var(--tuck) - var(--shadow-gap)));
+  }
+  .card:nth-child(2) {
+    --start: .18; --duration: .63; --bias: -.21;
+    --depth: 110%; --drift: 4%; --turn: -14deg; --bank: -3deg;
+  }
+  .card:nth-child(3) {
+    --start: .53; --duration: .47; --bias: .08;
+    --depth: 112%; --drift: 6%; --turn: -9deg; --bank: 5deg;
+  }
+  .card[data-slide] { transition: left .45s cubic-bezier(.22,.78,.22,1), top .4s ease; }
+  .card img { transition: transform .24s cubic-bezier(.2,.8,.2,1.3), box-shadow .22s; }
+  @media (hover: hover) {
+    .card:hover img { transform: translateY(-4%) rotate(3deg); }
+  }
+  .card:active img {
+    transform: translateY(-5%) scale(1.09) rotate(-5deg);
+    box-shadow: 0 4px 8px #1c100d33, 2px 18px 26px -4px #2117134a;
+  }
+}

@@ -25,7 +25,7 @@ interface ZoomContext {
 }
 const Zoom = createContext<ZoomContext | null>(null);
 
-/** Ein gemeinsamer Profil-Zoom für Fächer und Galerie der Must-Eat-Seite. */
+/** Großansicht der ausgewählten Originalkarte. */
 export function MustEatCardZoomProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const uid = user?.uid ?? null;

@@ -9,12 +9,7 @@
 .intro .kicker { font-size: var(--et-type-caption); font-weight: 700; letter-spacing: .01em; margin-bottom: 16px; }
 .covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; max-width: 1400px; margin: 64px auto 0; padding: 0; list-style: none; }
 .covers li { min-width: 0; }
-@media (min-width: 600px), (orientation: landscape) {
-  .covers li:nth-child(2) { --curl-delay: 440ms; }
-  .covers li:nth-child(3) { --curl-delay: 720ms; }
-}
-.moreCovers li:nth-child(even) { --curl-delay: 440ms; }
-.cover { display: block; width: 100%; color: inherit; }
+.cover { display: block; position: relative; width: 100%; color: inherit; }
 .cover:focus-visible { outline: 3px solid #d9382a; outline-offset: 5px; }
 .section.section .mobileLink { display: none; }
 @media (max-width: 599.98px) and (orientation: portrait) {
@@ -29,8 +24,8 @@
      (MagazineGrid.tsx). Unten Luft für die Hefte, die darunter hervorschauen. */
   .covers { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 32px; padding: 0 16px 36px; -webkit-user-select: none; user-select: none; }
   .covers li { grid-area: 1 / 1; transform-origin: 50% 80%; will-change: transform; }
-  .covers li[data-selected='true'] { z-index: 1; --curl-delay: 440ms; }
-  .covers li:not([data-selected='true']) { pointer-events: none; --curl-display: none; }
+  .covers li[data-selected='true'] { z-index: 1; }
+  .covers li:not([data-selected='true']) { pointer-events: none; }
   .covers img { -webkit-user-drag: none; }
   .section.section .mobileLink { display: inline-flex; margin-top: 32px; }
 }

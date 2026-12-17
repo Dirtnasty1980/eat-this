@@ -28,6 +28,8 @@ describe('MagazineGrid', () => {
     expect(html).toContain('/news/beste-pizza');
     expect(html).toContain('Beste Pizza 2026');
     expect(html).toContain('Teller.');
+    expect(html).toContain('data-issue-preview');
+    expect(html).not.toContain('Nächste Ausgabe');
     expect(html).not.toContain('Alle Artikel');
     expect(html).not.toContain('href="/news" class="hv-link"');
   });

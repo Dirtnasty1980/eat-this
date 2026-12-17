@@ -57,6 +57,7 @@ describe('StarterPackSignup', () => {
     expect(html).toContain('Zum Start erwarten dich 20 weitere Must Eats.');
     expect(html).toContain('type="email"');
     expect(html).toContain('Mit Google anmelden');
+    expect(html).not.toContain('>oder<');
     expect(html).not.toContain('Anmeldung per E-Mail-Link oder mit Google.');
   });
 

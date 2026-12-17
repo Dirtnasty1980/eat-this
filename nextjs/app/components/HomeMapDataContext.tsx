@@ -7,9 +7,7 @@ import { useMapData } from '@/lib/map';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 
 interface HomeMapDataValue {
-  initialMapData: InitialMapData;
   visibleMapData: InitialMapData;
-  live: ReturnType<typeof useMapData>;
   uid: string | null;
 }
 
@@ -28,7 +26,7 @@ export function HomeMapDataProvider({
   const visibleMapData = selectVisibleMustEats(initialMapData, { uid, authLoading, live });
 
   return (
-    <HomeMapDataContext.Provider value={{ initialMapData, visibleMapData, live, uid }}>
+    <HomeMapDataContext.Provider value={{ visibleMapData, uid }}>
       {children}
     </HomeMapDataContext.Provider>
   );

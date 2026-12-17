@@ -135,3 +135,77 @@ test('Fast Food, Charlottenburg and under €10 leave the entire open filter vis
   await expect(row.getByRole('button', { name: 'Charlottenburg', exact: true })).toBeVisible();
   await expect(row.locator('[value=category]')).toHaveText(/Fast Food/i);
 });
+
+test('category packs select a spot filter and reset to all', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 441, height: 804 });
+  await page.goto('/map');
+  const chip = page.locator('[data-filter-chip-row] button[value=category]');
+  const grid = page.locator('[data-filter-grid="category"]');
+  await chip.click();
+  await expect(grid).toHaveRole(isMobile ? 'dialog' : 'group');
+  await expect(grid.getByRole('button', { name: 'Alle', exact: true }).locator('svg')).toHaveCount(0);
+  await expect(grid.locator('[class*="hitCount"]')).toHaveCount(0);
+  const pizza = grid.getByRole('button', { name: 'Pizza', exact: true });
+  await expect(pizza).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => pizza.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await pizza.click();
+  await expect(grid).toHaveCount(0);
+  await expect(chip).toHaveText(/Pizza/i);
+  await chip.click();
+  await expect(pizza).toHaveAttribute('aria-current', 'true');
+  await expect(pizza).toBeFocused();
+  await grid.getByRole('button', { name: 'Alle', exact: true }).click();
+  await expect(chip).toHaveText(/Kategorie/i);
+  await expect(grid).toHaveCount(0);
+});
+
+for (const [filter, name, value] of [
+  ['bezirk', 'Kreuzberg', 'kreuzberg'],
+  ['price', '20–40 €', '20'],
+] as const) {
+  test(`illustrated ${filter} grid selects, restores focus and resets`, async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 441, height: 804 });
+    await page.goto('/map');
+    const chip = page.locator(`[data-filter-chip-row] button[value="${filter}"]`);
+    const grid = page.locator(`[data-filter-grid="${filter}"]`);
+    await chip.click();
+    await expect(grid).toHaveRole(isMobile ? 'dialog' : 'group');
+    const option = grid.getByRole('button', {
+      name: filter === 'bezirk' ? /^Kreuzberg \d+ Spots?$/ : name, exact: true,
+    });
+    const all = grid.getByRole('button', { name: filter === 'bezirk' ? /^Alle \d+$/ : 'Alle', exact: true });
+    await expect(option).toBeInViewport({ ratio: 1 });
+    await expect(all.locator('svg')).toHaveCount(0);
+    if (filter === 'bezirk') {
+      await expect(option.locator('use')).toHaveAttribute('href', '/district-icons.svg#kreuzberg');
+      const expected = await option.locator('[class*="hitCount"]').innerText();
+      expect(expected).toMatch(/^\d+ Spots?$/);
+      await expect(option).toHaveAccessibleName(`${name} ${expected}`);
+      const areas = grid.locator('[data-illustrated] svg');
+      await expect.poll(() => areas.evaluateAll(elements =>
+        elements.length > 0 && elements.every(el => {
+          const shape = el.querySelector('use:only-child');
+          return shape && shape.getBoundingClientRect().width > 0;
+        })
+      )).toBe(true);
+    } else {
+      await expect(grid.locator('img')).toHaveCount(0);
+      await expect(grid.locator('[class*="hitCount"]')).toHaveCount(0);
+      const symbols = grid.locator('[data-illustrated] [aria-hidden="true"]');
+      await expect(symbols).toHaveText(['€', '€€', '€€€', '€€€€', '€€€€€']);
+      expect(await symbols.evaluateAll(els => els.every(el =>
+        el.getBoundingClientRect().width <= el.parentElement!.getBoundingClientRect().width
+      ))).toBe(true);
+    }
+    await option.click();
+    await expect(page.locator('[data-sheet-content] > [data-list-row]:first-child')).toBeVisible();
+    await expect(grid).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.get(filter)).toBe(value);
+    await chip.click();
+    await expect(option).toHaveAttribute('aria-current', 'true');
+    await expect(option).toBeFocused();
+    await all.click();
+    await expect(grid).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.has(filter)).toBe(false);
+  });
+}

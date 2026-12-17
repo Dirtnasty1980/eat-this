@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import type { DistrictArea } from './districtArea';
 import type { DetailMap } from './useDetailMap';
 import type { MapRestaurant } from '@/lib/types';
 import { flyToSpots, SAVED_SET_MAX_ZOOM } from './cameraFit';
@@ -14,6 +15,7 @@ const SEARCH_REFIT_DELAY_MS = 300;
 type Camera = ReturnType<typeof useMapCamera>;
 
 interface Args {
+  district: DistrictArea | null | undefined;
   run: DetailMap['run'];
   navigationRef: DetailMap['navigationRef'];
   savedOnly: boolean;
@@ -30,6 +32,7 @@ interface Args {
 
 /** Moves the camera onto the result set whenever the filters or the search change it. */
 export function useMapCameraRefit({
+  district,
   run,
   navigationRef,
   savedOnly,
@@ -43,22 +46,28 @@ export function useMapCameraRefit({
   /* Move the camera onto a match set. Shared by the structured-filter refit
      and the search refit below. */
   const fitCameraToSpots = useCallback(
-    (list: MapRestaurant[]) => run(map => {
-      /* Closing a phone detail expands the CSS container from the compact peek
-         back to 100dvh. Resize synchronously before applying list padding;
-         MapLibre's ResizeObserver otherwise updates one tick later and briefly
-         tries to fit the large list bounds into the old 170–215px transform. */
-      map.resize();
-      // Filter chips can be used while the list covers the map or the picker
-      // is restoring document scroll. Fit the result set for the stable phone
-      // middle stop, not those transient/fully covered DOM coordinates.
-      const padding = getFlyPaddingRef.current(isPhoneViewport() ? 'mid' : undefined);
-      flyToSpots(map, list, padding, {
-        duration: 500,
-        maxZoom: savedOnly ? SAVED_SET_MAX_ZOOM : undefined,
+    (list: MapRestaurant[]) => {
+      // A late district deep link must never take the camera from a spot.
+      if (detailOpen || district === undefined) return;
+      run(map => {
+        /* Closing a phone detail expands the CSS container from the compact peek
+           back to 100dvh. Resize synchronously before applying list padding;
+           MapLibre's ResizeObserver otherwise updates one tick later and briefly
+           tries to fit the large list bounds into the old 170–215px transform. */
+        map.resize();
+        // Filter chips can be used while the list covers the map or the picker
+        // is restoring document scroll. Fit the result set for the stable phone
+        // middle stop, not those transient/fully covered DOM coordinates.
+        const padding = getFlyPaddingRef.current(isPhoneViewport() ? 'mid' : undefined);
+        // Include the complete boundary even when only one spot matches.
+        const points = district ? [...district.points, ...list] : list;
+        flyToSpots(map, points, padding, {
+          duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+          maxZoom: savedOnly ? SAVED_SET_MAX_ZOOM : undefined,
+        });
       });
-    }),
-    [run, getFlyPaddingRef, savedOnly]
+    },
+    [run, getFlyPaddingRef, savedOnly, district, detailOpen]
   );
 
   /* Refit the map whenever a structured filter narrows or widens the visible
@@ -86,7 +95,7 @@ export function useMapCameraRefit({
      if it changed while a detail was open. */
   const lastFittedFilterKeyRef = useRef(filterKey);
   useEffect(() => {
-    if (detailOpen) return;
+    if (detailOpen || district === undefined) return;
     if (filterKey === lastFittedFilterKeyRef.current) return;
     const fit = () => {
       lastFittedFilterKeyRef.current = filterKey;
@@ -100,7 +109,7 @@ export function useMapCameraRefit({
     // starting the street renderer, let consecutive chip taps settle.
     const timer = window.setTimeout(fit, SEARCH_REFIT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [filterKey, detailOpen, fitCameraToSpots, navigationRef]);
+  }, [filterKey, detailOpen, fitCameraToSpots, navigationRef, district]);
 
   /* Search refit: pins get a DOM node only near the current camera, so a match
      far from the view would sit invisible next to a filled list.
@@ -119,7 +128,7 @@ export function useMapCameraRefit({
     const query = search.trim();
     const hadQuery = hadSearchQueryRef.current;
     hadSearchQueryRef.current = Boolean(query);
-    if (detailOpen) return;
+    if (detailOpen || district === undefined) return;
     if (!query) {
       if (hadQuery) fitCameraToSpots(displayedRestaurantsRef.current);
       return;
@@ -128,7 +137,7 @@ export function useMapCameraRefit({
       fitCameraToSpots(displayedRestaurantsRef.current);
     }, SEARCH_REFIT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [search, detailOpen, fitCameraToSpots]);
+  }, [search, detailOpen, fitCameraToSpots, district]);
 
   return { fitCameraToSpots, getInitialCamera };
 }

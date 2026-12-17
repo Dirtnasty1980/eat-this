@@ -46,7 +46,8 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
   const { detailEntryPushedRef, detailClosedBySearchRef, listAnchorPendingRef } = history;
   const origin = useRef<DetailOrigin>('list');
   const offset = useRef(0);
-  const rowTop = useRef<number | null>(null);
+  // One departure per list visit. Switching pins only changes the open detail.
+  const departure = useRef<{ id: string; top: number; height: number; phone: boolean } | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const focusRef = useRef(focusId);
   focusRef.current = focusId;
@@ -54,22 +55,34 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
 
   const remember = useCallback((from: DetailOrigin, rowId: string | null) => {
     origin.current = from;
+    if (from === 'search' && sheetView === 'detail') {
+      // A new suggestion picked over a detail keeps the underlying list offset.
+      departure.current = null;
+      return;
+    }
     const phone = isPhoneViewport();
     offset.current = phone ? window.scrollY : (contentRef.current?.scrollTop ?? 0);
     const row = rowId ? document.querySelector<HTMLElement>(`[data-list-row="${rowId}"]`) : null;
-    rowTop.current = row
-      ? row.getBoundingClientRect().top - (phone ? 0 : (contentRef.current?.getBoundingClientRect().top ?? 0))
-      : null;
-  }, [contentRef]);
+    const port = phone ? null : contentRef.current;
+    departure.current = from === 'list' && row && rowId ? {
+      id: rowId,
+      top: row.getBoundingClientRect().top - (port?.getBoundingClientRect().top ?? 0),
+      height: port?.clientHeight ?? window.innerHeight,
+      phone,
+    } : null;
+  }, [contentRef, sheetView]);
   const getOrigin = useCallback(() => origin.current, []);
-  const returnToRow = useCallback((id: string | null) => {
-    setFocusId(origin.current === 'map' ? null : id);
+  const returnToRow = useCallback((fallbackId: string | null) => {
+    const id = origin.current === 'list' ? departure.current?.id ?? fallbackId : null;
+    setFocusId(id);
+    return id;
   }, []);
 
   // Re-aim while appended/re-sorted rows settle. Touch or wheel immediately
   // returns control to the visitor; a bounded loop cannot fight scrolling.
   const revealRow = useCallback((id: string | null): boolean => {
     if (!id) return false;
+    const saved = departure.current?.id === id ? departure.current : null;
     const find = () => document.querySelector<HTMLElement>(`[data-list-row="${id}"]`);
     if (!find()) return false;
     cancelReveal.current?.();
@@ -90,18 +103,25 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
       if (!row) return cancel();
       const phone = isPhoneViewport();
       const port = phone ? null : contentRef.current;
+      // History forward and search can reopen a spot while its row is off
+      // screen. Only reuse a position that actually showed the departure card.
+      const bounds = row.getBoundingClientRect();
+      const exact = saved && saved.phone === phone &&
+        saved.height === (port?.clientHeight ?? window.innerHeight) &&
+        saved.top < saved.height && saved.top + bounds.height > 0;
       let target: number;
       let current: number;
       if (port) {
-        const top = row.getBoundingClientRect().top - port.getBoundingClientRect().top + port.scrollTop;
-        target = Math.max(0, Math.round(top - rowRevealTop(port.clientHeight, rowTop.current)));
+        const top = bounds.top - port.getBoundingClientRect().top + port.scrollTop;
+        target = Math.max(0, top - (exact ? saved.top : rowRevealTop(port.clientHeight, saved?.top)));
         current = port.scrollTop;
       } else {
         if (!phone) return cancel();
         const minY = anchorY(sheetElRef.current, 'mid');
         if (minY === null) return cancel();
-        target = rowRevealOffset(row.getBoundingClientRect().top + window.scrollY,
-          window.innerHeight, minY, rowTop.current);
+        const top = bounds.top + window.scrollY;
+        target = exact ? Math.max(0, top - saved.top)
+          : rowRevealOffset(top, window.innerHeight, minY, saved?.top);
         current = window.scrollY;
       }
       if (Math.abs(current - target) > 1) {
@@ -123,7 +143,9 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
     const changed = previousFilter.current !== filterKey;
     previousFilter.current = filterKey;
     if (!changed) return;
+    cancelReveal.current?.();
     offset.current = 0;
+    departure.current = null;
     setFocusId(null);
     if (isPhoneViewport()) {
       const top = anchorY(sheetElRef.current, 'full');
@@ -136,7 +158,7 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
     const cameFromDetail = previousView.current === 'detail';
     previousView.current = sheetView;
     if (sheetView !== 'list') return;
-    const action = resolveListReturn(offset.current, cameFromDetail, origin.current);
+    const action = resolveListReturn(offset.current, cameFromDetail, origin.current, departure.current !== null);
     if (action === 'stay') return;
     if (action === 'toMap') {
       listAnchorPendingRef.current = false;
@@ -154,7 +176,7 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
         scrollToAnchor('mid', 'instant');
         return;
       }
-      if (!revealRow(focusRef.current)) window.scrollTo(0, offset.current);
+      if (!revealRow(focusRef.current)) window.scrollTo({ top: offset.current, behavior: 'instant' });
       return;
     }
     const port = contentRef.current;

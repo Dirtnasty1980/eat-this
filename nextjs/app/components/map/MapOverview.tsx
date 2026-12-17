@@ -213,6 +213,15 @@ export default function MapOverview(props: OverviewProps & {
       map.remove();
     };
   }, []);
+  useEffect(() => {
+    const map = leaflet.current;
+    if (!map || !props.district) return;
+    const outline = L.geoJSON(props.district.geometry, {
+      interactive: false,
+      style: { color: '#d9382a', opacity: .82, weight: 2, fillOpacity: .07 },
+    }).addTo(map);
+    return () => { outline.remove(); };
+  }, [props.district]);
   useEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId]);
   useEffect(() => {
     const map = leaflet.current;

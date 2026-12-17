@@ -3,16 +3,11 @@
 .title { padding-block: .08em .18em; margin: -.08em 0 14px; font-size: clamp(56px, 6.8vw, 108px); font-weight: 700; line-height: .95; letter-spacing: -.065em; }
 .copy { max-width: 440px; }
 .copy p { margin: 0 0 28px; font-size: clamp(18px, 1.8vw, 26px); line-height: 1.4; letter-spacing: -.025em; }
-.showcase { width: min(100%, 360px); justify-self: center; perspective: 1400px; }
-.viewport { overflow: clip; flex: 1; min-height: 0; }
-.track { display: flex; width: 400%; height: 100%; touch-action: pan-y; }
-.slide { width: 25%; flex: 0 0 25%; overflow: clip; }
-.screen { display: block; width: 100%; height: auto; }
-.controls { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 34px; }
-.dot, .pause { width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: transparent; color: var(--et-fg); cursor: pointer; }
-.dot::after { content: ''; width: 6px; height: 6px; border-radius: 10px; background: currentColor; opacity: .3; }
-.dot[aria-pressed='true']::after { width: 22px; opacity: 1; }
-.dot:focus-visible, .pause:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 5px; }
+.showcase { container-type: inline-size; --phone-unit: min(1px, .333333cqw); width: min(100%, 360px); justify-self: center; perspective: 1400px; }
+.screen { display: block; width: 100%; min-height: 0; flex: 1; object-fit: cover; object-position: top; pointer-events: none; }
+.controls { display: flex; justify-content: center; height: 44px; margin-top: 20px; }
+.pause { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--et-fg); cursor: pointer; }
+.pause:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 2px; }
 /* Wie der Hero: eine Bildschirmhöhe, mit vollständig sichtbarem Telefon und CTA. */
 @media (min-width: 600px) {
   .section { box-sizing: border-box; min-height: 570px; height: 100svh; padding-block: clamp(24px, 5svh, 56px); }

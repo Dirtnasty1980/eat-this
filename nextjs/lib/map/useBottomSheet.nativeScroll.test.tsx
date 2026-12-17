@@ -7,7 +7,7 @@ function Harness() {
   const sheet = useBottomSheet();
   sheet.configure({ inflow: true });
   return <div ref={sheet.sheetRef} data-test-sheet data-snap={sheet.snap}>
-    <div ref={sheet.handleRef} data-test-handle />
+    <button type="button" ref={sheet.handleRef} data-test-handle />
     <div ref={sheet.setHeaderRef} />
     <div ref={sheet.setContentRef} />
   </div>;

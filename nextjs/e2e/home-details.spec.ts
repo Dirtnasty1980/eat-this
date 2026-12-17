@@ -7,11 +7,12 @@ for (const reduced of [false, true]) {
     const magazine = page.locator('[data-hub-magazine]');
     const cover = magazine.locator("ol > li[data-selected='true'] > a");
     await cover.scrollIntoViewIfNeeded();
-    const corner = cover.locator('[data-page-curl]');
-    await expect(corner).toHaveCSS('animation-name', reduced ? 'none' : /liftCorner/);
+    await expect(magazine.locator('[data-issue-preview]')).toHaveCount(await magazine.locator('[data-magazine-cover]').count());
+    let printedTitle = '';
     if (page.viewportSize()!.width < 768) {
       // Am Telefon ein Stapel: das oberste Heft zur Seite wischen.
-      await expect(magazine.locator('li[data-selected="false"] [data-page-curl]:visible')).toHaveCount(0);
+      const next = magazine.getByRole('button', { name: /Nächste Ausgabe/ });
+      await expect(next).toHaveCount(0);
       const first = await cover.getAttribute('href');
       const box = (await cover.boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
@@ -19,13 +20,36 @@ for (const reduced of [false, true]) {
       await page.mouse.move(box.x + box.width * 0.05, box.y + box.height / 2, { steps: 8 });
       await page.mouse.up();
       await expect(cover).not.toHaveAttribute('href', first!);
-      await expect(corner).toBeVisible();
       await expect(page).toHaveURL(/\/$/);
+    } else if (reduced) {
+      await cover.hover();
+      await expect(cover.locator('[data-issue-preview]')).toBeHidden();
+    } else {
+      await cover.hover();
+      const pageInside = cover.locator('[data-issue-preview]');
+      await expect(pageInside).toBeVisible();
+      const print = pageInside.locator('[data-print]');
+      expect(await cover.getAttribute('href')).toContain(await print.getAttribute('data-print'));
+      printedTitle = await print.locator('header > div > span').first().innerText();
+      expect(printedTitle.length).toBeGreaterThan(0);
+      await expect(magazine.locator('[data-issue-preview]:visible')).toHaveCount(1);
+      await expect.poll(async () => Number(await pageInside.getAttribute('data-turn'))).toBeGreaterThan(.19);
+      const strips = cover.locator('[data-sheet] > div');
+      const tilt = () => strips.evaluateAll(items => items.map(el => new DOMMatrix(getComputedStyle(el).transform).m11));
+      const angles = await tilt();
+      expect(angles[0]).toBeGreaterThan(.5);
+      expect(angles.at(-1)).toBeLessThan(.12);
+      expect(angles.at(-1)).toBeGreaterThan(0);
+      await page.mouse.move(2, 2);
+      await expect(pageInside).toBeHidden();
+      await cover.hover();
+      await expect(pageInside).toBeVisible();
     }
     const href = await cover.getAttribute('href');
     await cover.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(page.locator('h1')).toBeVisible();
+    if (printedTitle) await expect(page.locator('h1')).toHaveText(printedTitle);
   });
   test(`Remy enters and settles on the red surface (${reduced})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
