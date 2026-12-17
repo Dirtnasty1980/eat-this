@@ -100,7 +100,7 @@ type Drag =
  * Mouse movement is batched once per frame. Tablets use useBottomSheet instead.
  */
 export function useHandleScrollDrag(
-  handleRef: RefObject<HTMLDivElement | null>,
+  handleRef: RefObject<HTMLElement | null>,
   // Also re-binds the listeners — the handle element is swapped between views.
   view: 'list' | 'detail'
 ): void {
@@ -213,7 +213,10 @@ export function useHandleScrollDrag(
 
     const onDown = (e: PointerEvent) => {
       // Tablets/desktop still use the real transform sheet in useBottomSheet.
-      if (!isPhone() || busy) return;
+      if (!isPhone()) return;
+      // A new press owns its own click, even right after a drag.
+      suppressClickUntil = 0;
+      if (busy) return;
       /* A new first finger while a gesture is still open: that gesture's
          release never arrived (iOS Safari can drop it). Left open, it would
          hold the sheet and swallow every swipe until the view changes. Finish
@@ -467,7 +470,19 @@ export function useHandleScrollDrag(
     };
 
     const onClick = (e: MouseEvent) => {
-      if (e.timeStamp > suppressClickUntil) return;
+      // Pointer taps already toggled on release. Keyboard and assistive
+      // technology activate the native button without pointer events.
+      if (e.detail === 0 && e.target === handle && isPhone() && !drag && !busy) {
+        const { sheet, sheetStop, mapY } = geometry();
+        if (!slides(sheet)) return;
+        if (isLowered()) settleBelow(sheet, mapY - heldOffset(sheet), mapY, mapY);
+        else window.scrollTo({
+          top: window.scrollY >= sheetStop - AT_STOP_PX ? mapY : sheetStop,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        });
+        return;
+      }
+      if (!suppressClickUntil || e.timeStamp > suppressClickUntil) return;
       suppressClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();

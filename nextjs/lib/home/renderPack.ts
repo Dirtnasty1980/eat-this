@@ -42,13 +42,19 @@ varying vec2 vUv;
 varying vec3 vNormal;
 varying float vSide;
 
+// Both meshes meet at the printed side folds. The seals flare out to
+// full width, while the body has about 14 transparent pixels per side.
+float fold(float y) {
+  return (14.0 / 945.0) * smoothstep(0.05, 0.107, y) * smoothstep(0.034, 0.09, 1.0 - y);
+}
 float thick(vec2 uv) {
-  float across = pow(max(sin(3.14159 * uv.x), 0.0), 0.55);
+  float across = pow(max(sin(3.14159 * min(uv.x, 1.0 - uv.x)), 0.0), 0.55);
   float along = smoothstep(0.03, 0.16, uv.y) * smoothstep(0.03, 0.16, 1.0 - uv.y);
   return ${BULGE.toFixed(3)} * across * along;
 }
 vec3 surface(vec2 uv, float side) {
-  return vec3(uv.x - 0.5, (0.5 - uv.y) * ${HEIGHT.toFixed(4)}, side * thick(uv));
+  float x = (uv.x - 0.5) * (1.0 - 2.0 * fold(uv.y));
+  return vec3(x, (0.5 - uv.y) * ${HEIGHT.toFixed(4)}, side * thick(uv));
 }
 void main() {
   float e = 0.004;
@@ -58,13 +64,16 @@ void main() {
   vec3 normal = -normalize(cross(du, dv)) * aSide;
   vec4 world = uModel * vec4(surface(aUv, aSide), 1.0);
   vNormal = mat3(uModel) * normal;
-  vUv = aUv;
+  // The mirrored back has 4 extra transparent columns on each side
+  // and 10 extra rows below the seal. Stay just inside the printed edge.
+  float inset = fold(aUv.y) + (aSide > 0.0 ? 3.0 : 7.0) / 945.0;
+  vUv = vec2(mix(inset, 1.0 - inset, aUv.x), aUv.y * (aSide > 0.0 ? 1.0 : 1481.0 / 1491.0));
   vSide = aSide;
   gl_Position = uProj * world;
 }`;
 
 const FRAGMENT = `
-precision mediump float;
+precision highp float;
 uniform sampler2D uArt;
 uniform sampler2D uBack;
 varying vec2 vUv;
@@ -72,18 +81,15 @@ varying vec3 vNormal;
 varying float vSide;
 
 void main() {
-  vec4 art = texture2D(uArt, vUv);
-  if (art.a < 0.5) discard;
+  vec4 ink = vSide > 0.0 ? texture2D(uArt, vUv) : texture2D(uBack, vUv);
+  if (ink.a < 0.2) discard;
   // The pack keeps the colours of its picture (Ansage 01.10.2026: „bei der
   // Farbe bleiben, die das Starter Pack hat", white foil, no glitter) — the
   // light only lets the bulge read: a little darker where the foil turns
   // away, never brighter than the print.
-  // The back picture is stored mirrored, so the same uv reads right way
-  // round from behind; it has the front's silhouette (starter-pack-back.webp).
-  vec3 base = vSide > 0.0 ? art.rgb : texture2D(uBack, vUv).rgb;
   vec3 n = normalize(vNormal);
   float facing = max(dot(n, normalize(vec3(-0.3, 0.45, 1.0))), 0.0);
-  gl_FragColor = vec4(base * (0.86 + 0.14 * facing), 1.0);
+  gl_FragColor = vec4(ink.rgb * (0.86 + 0.14 * facing), ink.a);
 }`;
 
 type Mat4 = Float32Array;
@@ -143,12 +149,15 @@ export function renderPack(
   art: TexImageSource,
   back: TexImageSource
 ): PackRenderer | null {
-  const gl = canvas.getContext('webgl', {
+  const options: WebGLContextAttributes = {
     alpha: true,
     antialias: true,
     premultipliedAlpha: true,
     powerPreference: 'low-power',
-  });
+  };
+  // WebGL 2 can filter the original non-power-of-two artwork at every scale.
+  const gl2 = canvas.getContext('webgl2', options);
+  const gl = gl2 ?? canvas.getContext('webgl', options);
   if (!gl) return null;
   const shaders: WebGLShader[] = [];
   const program = gl.createProgram()!;
@@ -194,7 +203,11 @@ export function renderPack(
           uvs[i * 2 + 1] = y / ROWS;
           sides[i] = side === 0 ? 1 : -1;
           if (x < COLS && y < ROWS) {
-            indices.push(i, i + 1, i + COLS + 1, i + 1, i + COLS + 2, i + COLS + 1);
+            // Opposite winding keeps the flat seals from drawing both prints.
+            const right = i + 1;
+            const below = i + COLS + 1;
+            if (side === 0) indices.push(i, below, right, right, below, below + 1);
+            else indices.push(i, right, below, right, below + 1, below);
           }
         }
     }
@@ -210,20 +223,24 @@ export function renderPack(
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
 
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    // Filter the ink and the transparent silhouette together. Carry partial
+    // coverage through to the composited canvas at the crimped edges.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     const upload = (unit: number, target: WebGLTexture, image: TexImageSource, name: string) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, target);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl2 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      if (gl2) gl.generateMipmap(gl.TEXTURE_2D);
       gl.uniform1i(gl.getUniformLocation(program, name), unit);
     };
     upload(0, texture, art, 'uArt');
     upload(1, backTexture, back, 'uBack');
 
+    gl.enable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(0, 0, 0, 0);
     const projLocation = gl.getUniformLocation(program, 'uProj');

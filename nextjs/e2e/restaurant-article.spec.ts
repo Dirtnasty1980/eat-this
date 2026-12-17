@@ -148,7 +148,7 @@ test('restaurant article aligns visit hours, credits and sections across viewpor
     await expect(categories.locator('a[href="/kategorie/' + slug + '"]')).toBeVisible();
     await expect(categories.locator('a[href="/restaurant/bar-basta"]')).toHaveCount(0);
   }
-  await expect(magazines.locator('time')).toHaveCount(3);
+  await expect(magazines.locator('time[datetime]')).toHaveCount(3);
   const covers = magazines.locator('[data-magazine-cover]');
   await expect(covers).toHaveCount(3);
   for (const cover of await covers.all()) {
@@ -216,26 +216,23 @@ for (const locale of ['de', 'en']) {
   });
 }
 
-test('restaurant article lifts the magazine corner and opens the issue from that corner', async ({ page, isMobile }) => {
+test('restaurant article previews the issue and opens it from the exposed page', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/restaurant/bar-basta');
   const link = page.getByRole('region', { name: 'Im Magazin' }).getByRole('link').first();
   const cover = link.locator('[data-magazine-cover]');
-  const corner = link.locator('[data-page-curl]');
-  await cover.scrollIntoViewIfNeeded();
-  await expect(corner).toHaveCSS('animation-name', /liftCorner/);
-  await expect(corner).toHaveCSS('pointer-events', 'none');
-  // Lage im ungedrehten Heft prüfen, der äußere Rahmen ist durch die Neigung größer.
-  expect(await corner.evaluate(el => el instanceof HTMLElement && el.offsetTop === 0 &&
-    Math.abs(el.offsetLeft + el.offsetWidth - el.offsetParent!.clientWidth) <= 1)).toBe(true);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(corner).toHaveCSS('animation-name', 'none');
-  expect(await corner.evaluate(el => el.getAnimations().length)).toBe(0);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  if (!isMobile) await cover.hover();
+  const inside = cover.locator('[data-issue-preview]');
+  await expect(inside).toBeVisible();
+  await expect(inside).toHaveCSS('pointer-events', 'none');
+  await expect(cover.locator('[data-sheet]')).toHaveCSS('pointer-events', 'none');
+  await expect.poll(async () => Number(await inside.getAttribute('data-turn'))).toBeGreaterThan(.14);
   const href = await link.getAttribute('href');
-  const fold = (await corner.boundingBox())!;
-  const x = fold.x + fold.width / 2;
-  const y = fold.y + fold.height / 2;
+  expect(href).toContain(await inside.locator('[data-print]').getAttribute('data-print'));
+  const box = (await cover.boundingBox())!;
+  const x = box.x + box.width * .88;
+  const y = box.y + box.height / 2;
   if (isMobile) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
   await expect(page).toHaveURL(new RegExp(`${href}$`));

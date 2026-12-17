@@ -46,7 +46,7 @@ test('Must Eats landscape sizes use the short viewport',async({page})=>{
  await expect.poll(()=>card.locator('img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
  expect((await card.boundingBox())!.height).toBeLessThan(210);
  expect((await card.boundingBox())!.height).toBeGreaterThan(100);
- await section.locator('h2').scrollIntoViewIfNeeded();
+ await card.scrollIntoViewIfNeeded();
  for(const img of (await section.locator('ol button img').all()).slice(0,4)) await expect.poll(()=>img.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
  await page.screenshot({path:'/tmp/eat-this-musteats-landscape-scale.png'});
 });

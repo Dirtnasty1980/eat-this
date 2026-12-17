@@ -54,6 +54,7 @@ export type FilterDimension = 'category' | 'bezirk' | 'price';
 
 /** Treffer je Option unter Berücksichtigung der anderen Filter und der Suche. */
 export interface MapOptionCounts {
+  allDistricts: number;
   byValue: Record<FilterDimension, Map<string, number>>;
 }
 
@@ -67,6 +68,7 @@ function countOptions(
     bezirk: new Map(),
     price: new Map(),
   };
+  let allDistricts = 0;
   const bump = (into: Map<string, number>, key: string) => into.set(key, (into.get(key) ?? 0) + 1);
 
   for (const r of list) {
@@ -74,10 +76,13 @@ function countOptions(
     // Each dimension is counted with its own chip lifted — otherwise every
     // row but the active one reads 0.
     if (matchesChips(r, { ...base, category: 'All' })) {
-      for (const c of r.categories ?? []) if (c.slug) bump(byValue.category, c.slug);
+      for (const slug of new Set(r.categories?.map(c => c.slug))) {
+        if (slug && slug !== MUST_EATS_CATEGORY) bump(byValue.category, slug);
+      }
       if (r.mustEatCount > 0) bump(byValue.category, MUST_EATS_CATEGORY);
     }
     if (matchesChips(r, { ...base, bezirk: null })) {
+      allDistricts++;
       const d = districtOf(r);
       if (d) bump(byValue.bezirk, d);
     }
@@ -86,7 +91,7 @@ function countOptions(
       if (bucket) bump(byValue.price, bucket);
     }
   }
-  return { byValue };
+  return { byValue, allDistricts };
 }
 
 /** Pulled out of `filterRestaurant` so the same rules can answer a

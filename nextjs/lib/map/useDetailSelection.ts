@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { MapMustEat, MapRestaurant } from '@/lib/types';
 import type { SheetView } from './useMapSheet';
 import { freshestMustEat } from './freshestMustEat';
 import { resolveAdjacent } from './pager';
 import { currentUrl, urlWithParams } from './mapFilterParams';
-import { resolveDetailHistory } from './detailHistory';
+import { resolveDetailHistory, type DetailView } from './detailHistory';
 
 /** How a spot named by the URL gets opened: MapSection's own open handlers. */
 export interface DetailOpeners {
@@ -65,10 +65,10 @@ export function useDetailSelection({
      useMapDeepLinks leaves the params; its consumed-guards prevent same-session
      re-triggers.
 
-     Which history operation each change takes lives in resolveDetailHistory;
-     detailEntryPushedRef is the one bit of state it needs: whether the entry on
-     top of the stack is ours to unwind. */
+     The base spot and a card opened from it can be unwound independently.
+     Only the base entry determines whether we can pop back to the list. */
   const detailEntryPushedRef = useRef(false);
+  const pendingSpotUrlRef = useRef<string | null>(null);
   /* Gesetzt, wenn eine Sucheingabe das Detail schließt (siehe
      handleSearchChange in MapSection). Der normale Schließweg poppt unseren History-Eintrag,
      und der popstate wendet den ALTEN Filterzustand wieder an — die gerade
@@ -76,11 +76,11 @@ export function useDetailSelection({
      zurückholt. In diesem einen Fall wird der Eintrag deshalb ersetzt statt
      gepoppt. */
   const detailClosedBySearchRef = useRef(false);
-  const prevSheetViewRef = useRef<'list' | 'detail'>(initialRestaurant ? 'detail' : 'list');
+  const previousViewRef = useRef<DetailView>(initialRestaurant ? 'restaurant' : 'list');
   useEffect(() => {
     if (!isActive || typeof window === 'undefined') return;
-    const wasDetail = prevSheetViewRef.current === 'detail';
-    prevSheetViewRef.current = sheetView;
+    const previous = previousViewRef.current;
+    const wasDetail = previous !== 'list';
     const params = new URLSearchParams(window.location.search);
     const hasPendingDetailParam = params.has('r') || params.has('me');
     /* List view + a detail param + nothing selected is ambiguous: either a
@@ -96,18 +96,26 @@ export function useDetailSelection({
     ) {
       return;
     }
-    params.delete('r');
-    params.delete('me');
-    if (sheetView === 'detail') {
-      if (selectedMustEat?._id) params.set('me', selectedMustEat._id);
-      else if (selectedRestaurant?.slug) params.set('r', selectedRestaurant.slug);
+    let view: DetailView = 'list';
+    if (sheetView === 'detail' && selectedMustEat?._id) {
+      view = previous === 'restaurant' || previous === 'nestedCard' ? 'nestedCard' : 'mustEat';
+      params.delete('r');
+      params.set('me', selectedMustEat._id);
+    } else if (sheetView === 'detail' && selectedRestaurant?.slug) {
+      view = 'restaurant';
+      params.delete('me');
+      params.set('r', selectedRestaurant.slug);
+    } else {
+      params.delete('r');
+      params.delete('me');
     }
+    previousViewRef.current = view;
     const next = urlWithParams(params);
     const current = currentUrl();
     const closedBySearch = detailClosedBySearchRef.current;
     const action = resolveDetailHistory({
-      detailOpen: sheetView === 'detail',
-      wasOpen: wasDetail,
+      view,
+      previous,
       urlChanged: next !== current,
       pushed: detailEntryPushedRef.current,
       closedBySearch,
@@ -118,14 +126,21 @@ export function useDetailSelection({
       detailClosedBySearchRef.current = false;
       /* Only a real traversal can undo the trip to the list — see the popstate
          handler, which is where the scroll then happens. */
-      if (action !== 'back') listAnchorPendingRef.current = false;
-    } else if (action === 'push') {
+      if (action !== 'back' && action !== 'backToList') listAnchorPendingRef.current = false;
+    } else if (action === 'push' && previous === 'list') {
       detailEntryPushedRef.current = true;
     }
 
     if (action === 'push') window.history.pushState(window.history.state, '', next);
     else if (action === 'replace') window.history.replaceState(window.history.state, '', next);
     else if (action === 'back') window.history.back();
+    else if (action === 'backToList') window.history.go(-2);
+    else if (action === 'backToSpot') {
+      // The restaurant row may target a different spot after paging.
+      // Reuse the parent entry without adding a duplicate spot.
+      pendingSpotUrlRef.current = next;
+      window.history.back();
+    }
   }, [isActive, sheetView, selectedRestaurant?.slug, selectedMustEat?._id]);
 
   /* Die offene Sheet hält ein Objekt aus der Payload, die beim Öffnen da war.
@@ -175,12 +190,8 @@ export function useDetailSelection({
     [mustEats, unlockedIds]
   );
 
-  /* The other half of the pushed detail entry: a back gesture / back button
-     lands on the list URL, and the open detail has to follow it shut. Clearing
-     detailEntryPushedRef first is what stops the URL-sync effect from calling
-     history.back() a second time on the state change we're reacting to.
-     Going forward again re-opens the spot the URL names — useMapDeepLinks
-     only fires once per session, so it can't do this for us. */
+  /* Browser navigation can change levels within the detail sheet. Keep
+     the original list, camera and search untouched until the base closes. */
   const popStateHandlersRef = useRef({ restaurants, mustEats });
   popStateHandlersRef.current = { restaurants, mustEats };
   const openFromUrl = (slug: string | null, mustEatId: string | null) => {
@@ -200,6 +211,14 @@ export function useDetailSelection({
   useEffect(() => {
     if (!isActive || typeof window === 'undefined') return;
     const onPopState = () => {
+      const pendingSpotUrl = pendingSpotUrlRef.current;
+      if (pendingSpotUrl) {
+        pendingSpotUrlRef.current = null;
+        if (pendingSpotUrl !== currentUrl()) {
+          window.history.replaceState(window.history.state, '', pendingSpotUrl);
+        }
+        return;
+      }
       const params = new URLSearchParams(window.location.search);
       const slug = params.get('r');
       const mustEatId = params.get('me');
@@ -221,14 +240,30 @@ export function useDetailSelection({
         dismissDetailRef.current();
         return;
       }
-      if (detailOpen) return;
+      // A gallery or another overlay may have closed on the same detail.
+      if (detailOpen && (previousViewRef.current === 'restaurant') === Boolean(slug)) return;
       openFromUrlRef.current(slug, mustEatId);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [isActive, scrollListToAnchor, dismissDetailRef]);
 
+  const viewCardRestaurant = useCallback(() => {
+    if (!selectedMustEat) return;
+    const target = restaurants.find(r => r._id === selectedMustEat.restaurant._id);
+    if (target) openRef.current.restaurant(target);
+  }, [openRef, restaurants, selectedMustEat]);
+
+  const closeCard = useCallback(() => {
+    // All swipes share one entry above the original spot. A standalone
+    // card has no parent on the map, so its X opens the visible spot.
+    if (previousViewRef.current === 'nestedCard') window.history.back();
+    else viewCardRestaurant();
+  }, [viewCardRestaurant]);
+
   return {
+    closeCard,
+    viewCardRestaurant,
     selectedRestaurant,
     setSelectedRestaurant,
     selectedMustEat,

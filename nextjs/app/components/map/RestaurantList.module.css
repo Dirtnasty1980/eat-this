@@ -13,8 +13,28 @@
   margin-inline: -14px;
 }
 .rcardSlot + .rcardSlot {
-  margin-top: 10px;
+  position: relative;
+  --spot-gap: 16px;
+  --spot-shade: var(--et-line);
+  margin-top: var(--spot-gap);
 }
+
+:global(html[data-theme='dark']) .rcardSlot + .rcardSlot {
+  --spot-shade: var(--et-quiet);
+}
+
+.rcardSlot + .rcardSlot::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--spot-gap);
+  pointer-events: none;
+  background: linear-gradient(
+    color-mix(in srgb, var(--spot-shade) 68%, var(--et-ground)),
+    color-mix(in srgb, var(--spot-shade) 20%, var(--et-ground)) 85%
+  );
+}
+
 .rcard {
   /* Die ganze Karte bleibt beim Ansetzen einer Wischgeste deckend. */
   --et-press-opacity: 1;

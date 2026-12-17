@@ -10,7 +10,59 @@ type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onClick' | 'prefetch'> 
   /** For a link without its own cover („Lesen"): selector of the link that
    *  holds the cover to open. */
   coverFrom?: string;
+  /** Only selected issues peek automatically on phones. */
+  scrollPeek?: boolean;
 };
+
+const TOUCH = '(max-width: 599.98px) and (orientation: portrait) and (hover: none) and (prefers-reduced-motion: no-preference)';
+const HOVER = '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+
+function useMagazinePeek(slug: string, scrollPeek: boolean, requested: boolean) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (!scrollPeek && !requested) return;
+    const frame = ref.current?.querySelector<HTMLElement>('[data-magazine-cover]');
+    const page = frame?.querySelector<HTMLElement>('[data-issue-preview]');
+    if (!frame || !page) return;
+
+    const touch = window.matchMedia(TOUCH);
+    const hover = window.matchMedia(HOVER);
+    let observer: IntersectionObserver | undefined;
+    let controller: AbortController | undefined;
+    const prepare = (onScroll: boolean) => {
+      controller = new AbortController();
+      const { signal } = controller;
+      void import('./magazinePeek').then(({ preparePeek }) => {
+        if (!signal.aborted) return preparePeek(page, slug, signal, onScroll);
+      }).catch(() => { /* Keep the ordinary cover and link on a network failure. */ });
+    };
+    const stop = () => {
+      controller?.abort();
+      observer?.disconnect();
+    };
+    const sync = () => {
+      stop();
+      if (requested && hover.matches) prepare(false);
+      else if (scrollPeek && touch.matches && typeof IntersectionObserver !== 'undefined') {
+        observer = new IntersectionObserver(([entry], current) => {
+          if (!entry.isIntersecting) return;
+          current.disconnect();
+          prepare(true);
+        }, { rootMargin: '360px 0px' });
+        observer.observe(frame);
+      }
+    };
+    sync();
+    touch.addEventListener('change', sync);
+    hover.addEventListener('change', sync);
+    return () => {
+      stop();
+      touch.removeEventListener('change', sync);
+      hover.removeEventListener('change', sync);
+    };
+  }, [slug, scrollPeek, requested]);
+  return ref;
+}
 
 /**
  * Der Link um ein Heft (MagazineCover): ein Tipp schlägt das Heft auf und
@@ -26,9 +78,12 @@ type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onClick' | 'prefetch'> 
  * den dieser Handler durchlässt — so bleibt es Nexts eigene Navigation
  * (Prefetch, Scroll nach oben, Locale), ohne einen zweiten Weg daneben.
  */
-export default function MagazineLink({ href, coverFrom, children, className, onPointerEnter, onPointerDown, onFocus, ...rest }: Props) {
+export default function MagazineLink({ href, coverFrom, scrollPeek = false, children, className, onPointerEnter, onPointerDown, onFocus, ...rest }: Props) {
   const passOn = useRef(false);
   const [prefetch, setPrefetch] = useState(false);
+  const slug = href.split('/').filter(Boolean).pop() ?? '';
+  const [requested, setRequested] = useState(false);
+  const ref = useMagazinePeek(slug, scrollPeek, requested);
   const active = useRef(true);
   const opening = useRef(false);
   useEffect(() => {
@@ -40,6 +95,11 @@ export default function MagazineLink({ href, coverFrom, children, className, onP
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       void import('@/lib/magazineOpen').catch(() => {});
     }
+  };
+
+  const preview = () => {
+    prepare();
+    if (!coverFrom && window.matchMedia(HOVER).matches) setRequested(true);
   };
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -64,7 +124,6 @@ export default function MagazineLink({ href, coverFrom, children, className, onP
       passOn.current = true;
       anchor.click();
     };
-    const slug = href.split('/').filter(Boolean).pop() ?? '';
     void import('@/lib/magazineOpen').then(({ openMagazine }) => {
       if (!active.current || !anchor.isConnected) return;
       const opened = openMagazine({ link, cover, slug, navigate });
@@ -75,11 +134,12 @@ export default function MagazineLink({ href, coverFrom, children, className, onP
   return (
     <Link
       {...rest}
+      ref={ref}
       href={href}
       prefetch={prefetch ? null : false}
-      onPointerEnter={(event) => { prepare(); onPointerEnter?.(event); }}
+      onPointerEnter={(event) => { preview(); onPointerEnter?.(event); }}
       onPointerDown={(event) => { prepare(); onPointerDown?.(event); }}
-      onFocus={(event) => { prepare(); onFocus?.(event); }}
+      onFocus={(event) => { preview(); onFocus?.(event); }}
       onClick={onClick}
       className={[styles.link, className].filter(Boolean).join(' ')}
     >

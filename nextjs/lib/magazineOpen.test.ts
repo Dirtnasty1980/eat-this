@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bookGeometry,
   canOpenMagazine,
-  coverAngle,
   edgeAt,
   onPage,
   openMagazine,
   pageRects,
 } from './magazineOpen';
+import { coverAngle } from './magazineSheet';
+import sheet from '@/app/components/MagazineSheet.module.css';
 import classes from '@/app/components/MagazineOpen.module.css';
 
 function magazine() {
@@ -159,8 +160,8 @@ describe('openMagazine', () => {
     Element.prototype.animate = function (_keyframes, timing) {
       if (this.className === classes.book && typeof timing === 'object' && timing.duration === 480) {
         coverAtZoom = {
-          strips: this.querySelectorAll(`.${classes.strip}`).length,
-          inside: this.querySelectorAll(`:scope > .${classes.inside}`).length,
+          strips: this.querySelectorAll(`.${sheet.strip}`).length,
+          inside: this.querySelectorAll(`:scope > .${sheet.inside}`).length,
         };
       }
       return animate();
@@ -176,7 +177,7 @@ describe('openMagazine', () => {
     expect(document.querySelector(`.${classes.overlay}`)).not.toBeNull();
     expect(link.style.visibility).toBe('hidden');
     // The inside of the cover carries the same issue line as the front.
-    expect(document.querySelector(`.${classes.backFolio}`)?.textContent).toBe('Issue 3 · April 2026');
+    expect(document.querySelector(`.${sheet.backFolio}`)?.textContent).toBe('Issue 3 · April 2026');
     // The route changes only once the table covers the page.
     expect(navigate).not.toHaveBeenCalled();
     // One magazine at a time.

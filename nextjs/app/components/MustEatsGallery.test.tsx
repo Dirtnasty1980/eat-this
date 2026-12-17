@@ -15,18 +15,6 @@ beforeEach(() => { account.uid = null; account.dataUid = null; account.cards = [
 import { MustEatCardZoomProvider } from './MustEatCardZoom';
 import MustEatsGallery from '@/app/components/MustEatsGallery';
 
-const COPY = {
-  numberLabel: 'Nr.',
-  openKicker: 'Must Eat?',
-  openTitle: 'Open title',
-  setKicker: 'Das Set',
-  coveredTitle: '2 warten vor Ort.',
-  coveredBody: 'Covered body',
-  spotAria: 'Spot-Seite öffnen',
-  zoomAria: 'Karte vergrößern',
-  setMore: 'Alle Karten zeigen',
-};
-
 /** Face-up: dish, image, text. Covered: what stripCoveredMustEats and
  *  trimCoveredSpot leave over — id, order, the spot's name and district. */
 const open = (order: number, o: Partial<MapMustEat> = {}): MapMustEat => ({
@@ -60,92 +48,73 @@ const routerStub = {
   prefetch: vi.fn(),
 } as unknown as AppRouterInstance;
 
-function render(data: InitialMustEatsData = DATA, locale: 'de' | 'en' = 'de', coverIds: string[] = []) {
+function render(data: InitialMustEatsData = DATA, locale: 'de' | 'en' = 'de') {
   return renderToStaticMarkup(
     <AppRouterContext.Provider value={routerStub}>
       <NextIntlClientProvider locale={locale} messages={translations[locale]} timeZone="Europe/Berlin">
-        <MustEatCardZoomProvider><MustEatsGallery coverIds={coverIds} initialMapData={data} copy={COPY} /></MustEatCardZoomProvider>
+        <MustEatCardZoomProvider><MustEatsGallery header={null} initialMapData={data} /></MustEatCardZoomProvider>
       </NextIntlClientProvider>
     </AppRouterContext.Provider>
   );
 }
 
-function section(html: string, band: string): string {
-  const start = html.indexOf(`data-band="${band}"`);
+function section(html: string): string {
+  const start = html.indexOf(`data-band="open"`);
   const end = html.indexOf('</section>', start);
   return html.slice(start, end);
 }
 
 describe('MustEatsGallery', () => {
-  it('moves a card revealed by the current account into the open band', () => {
+  it('includes cards collected by the current account', () => {
     account.uid = account.dataUid = 'owner'; account.cards = [open(1)]; account.open = ['m1'];
     const html = render();
-    expect(section(html, 'open')).toContain('Dish 1');
-    expect(section(html, 'set')).not.toContain('hidden-1');
-    expect(section(html, 'open')).toContain('Dish 2');
+    expect(section(html)).toContain('Dish 1');
+    expect(html).not.toContain('hidden-1');
+    expect(section(html)).toContain('Dish 2');
   });
 
   it('keeps private account artwork hidden after sign-out or switching accounts', () => {
     account.dataUid = 'old-owner'; account.cards = [open(1)]; account.open = ['m1'];
-    expect(section(render(), 'open')).not.toContain('Dish 1');
+    expect(section(render())).not.toContain('Dish 1');
     account.uid = 'new-owner';
-    expect(section(render(), 'open')).not.toContain('Dish 1');
+    expect(section(render())).not.toContain('Dish 1');
   });
 
-  it('lays out only the covered cards below, by card number — face-up ones stay above', () => {
-    const labels = [...section(render(), 'set').matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
-    expect(labels).toEqual([
-      'Nr. 001, Verdeckt, Hidden 1, Karte vergrößern',
-      'Nr. 003, Verdeckt, Hidden 3, Karte vergrößern',
-    ]);
+  it('shows one gallery in number order without status filters', () => {
+    const cards = Array.from({ length: 10 }, (_, i) => open(i + 1));
+    const html = render({ mustEats: [...cards].reverse().concat(covered(11)), revealedMustEatIds: cards.map(c => c._id) });
+    expect(html).not.toContain('Aufgedeckt');
+    expect(html).not.toContain('Verdeckt');
+    const labels = [...section(html).matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]);
+    expect(labels).toHaveLength(10);
+    expect(labels[0]).toBe('Nr. 001, Dish 1, Spot 1');
+    expect(labels[9]).toBe('Nr. 010, Dish 10, Spot 10');
+    expect(html).not.toContain('Hidden 11');
   });
 
-  it('offers the 360px back for thumbnails and the full back for dense screens', () => {
-    const html = section(render(), 'set');
-    expect(html).toContain('src="/pics/card-back-360.webp"');
-    expect(html).toContain('card-back-360.webp 360w, /pics/card-back.webp?v=20261028 1026w');
-    expect(html).toContain('sizes="auto, ');
+  it('renders the first card with a zoom control and a localized map link', () => {
+    expect(render()).toContain('Dish 2, Karte vergrößern');
+    expect(render()).toContain('Spot 2 · Mitte');
+    expect(render(DATA, 'en')).toContain('/en/map?r=spot-2');
   });
 
-  it('does not repeat cover cards in the face-up gallery', () => {
-    const feature = section(render(DATA, 'de', ['m2']), 'open');
-    expect(feature).not.toContain('Dish 2');
-    expect(feature).toContain('Dish 5');
+  it('falls back to the card for a spot without a slug', () => {
+    const card = open(7);
+    card.restaurant.slug = '';
+    expect(render({ mustEats: [card], revealedMustEatIds: ['m7'] })).toContain('/map?me=m7');
   });
 
-  it('captions a covered card with its spot only, not „Verdeckt“ again', () => {
-    const set = section(render(), 'set');
-    expect(set).not.toMatch(/>Verdeckt</);
-  });
-
-  it('offers open and covered cards as zoom controls instead of navigating immediately', () => {
-    const html = render();
-    expect(section(html, 'set')).toContain('aria-haspopup="dialog"');
-    expect(section(html, 'open')).toContain('aria-haspopup="dialog"');
-    expect(html).not.toContain('href="/map?r=');
-    expect(render(DATA, 'en')).toContain('aria-haspopup="dialog"');
-  });
-
-  it('keeps cards without a restaurant slug available for zoom', () => {
-    const noSlug = covered(7);
-    noSlug.restaurant.slug = '';
-    expect(render({ mustEats: [noSlug], revealedMustEatIds: [] })).toContain('aria-haspopup="dialog"');
-  });
-
-  it('starts the set collapsed to one row, with a button for the rest', () => {
-    const many = Array.from({ length: 8 }, (_, i) => covered(i + 1));
-    const set = section(render({ mustEats: many, revealedMustEatIds: [] }), 'set');
-    expect(set).toMatch(/<ol[^>]*data-collapsed=""/);
-    expect(set).toMatch(/<button[^>]*class="et-btn"[^>]*aria-expanded="false"[^>]*>Alle Karten zeigen<\/button>/);
-  });
-
-  it('drops the button when the set already fits one phone row', () => {
-    const set = section(render({ mustEats: [covered(1), covered(2), covered(3)], revealedMustEatIds: [] }), 'set');
-    expect(set).not.toContain('Alle Karten zeigen');
+  it('shows an empty state without backs when no card is available', () => {
+    const html = render({ mustEats: [covered(3), covered(1)], revealedMustEatIds: [] });
+    expect(html).toContain('Derzeit sind keine Karten verfügbar.');
+    expect(html).not.toContain('card-back');
+    expect(html).not.toContain('data-preview');
+    expect(html).not.toContain('Hidden');
+    expect(html).not.toContain('/api/must-eat-image/');
   });
 
   it('captions each face-up card with dish, spot link and ordering text', () => {
-    const feature = section(render(), 'open');
+    const feature = section(render());
     expect(feature).not.toMatch(/>Nr\. 002</);
     expect(feature).toContain('Dish 2');
     expect(feature).toContain('href="/restaurant/spot-2"');
@@ -156,7 +125,7 @@ describe('MustEatsGallery', () => {
   });
 
   it('localizes the ordering text and spot link for English guests', () => {
-    const feature = section(render(DATA, 'en'), 'open');
+    const feature = section(render(DATA, 'en'));
     expect(feature).toContain('href="/en/restaurant/spot-2"');
     expect(feature).toContain('data-order-tip="">Text EN 2<');
     expect(feature).not.toContain('>Text 2<');
@@ -168,36 +137,28 @@ describe('MustEatsGallery', () => {
       orderTipEn: 'Order with banana bread.',
     });
     const data = { mustEats: [card], revealedMustEatIds: [card._id] };
-    const german = section(render(data), 'open');
-    const english = section(render(data, 'en'), 'open');
+    const german = section(render(data));
+    const english = section(render(data, 'en'));
     expect(german).toContain('data-order-tip="">Mit Bananenbrot bestellen.<');
     expect(english).toContain('data-order-tip="">Order with banana bread.<');
     expect(german).not.toContain('Text 12');
     expect(english).not.toContain('Text EN 12');
   });
 
-  it('shows a price only when it carries a number', () => {
-    const html = render({
-      mustEats: [open(2, { price: '€' }), open(5, { price: '14 €' })],
-      revealedMustEatIds: ['m2', 'm5'],
-    });
-    expect(html).toContain('14 €');
-    expect(html).not.toMatch(/>€</);
+  it('only displays numeric prices in the selected preview', () => {
+    const priced = (price: string) => render({ mustEats: [open(2, { price })], revealedMustEatIds: ['m2'] });
+    expect(priced('14 €')).toContain('14 €');
+    expect(priced('€')).not.toMatch(/>€</);
   });
 
-  it('names the spot under a covered card, without its district and without a text link', () => {
-    const set = section(render(), 'set');
-    expect(set).toContain('>Hidden 1<');
-    expect(set).not.toContain('Hidden 1 Mitte');
-    expect(set).not.toMatch(/<a[^>]*>Hidden/);
-    expect(set).not.toContain('data-order-tip');
+  it('skips missing artwork and ignores images without access', () => {
+    const html = render({ mustEats: [open(2, { image: undefined }), open(3)], revealedMustEatIds: ['m2'] });
+    expect(html).not.toContain('card-back');
+    expect(html).not.toContain('Dish 2');
+    expect(html).not.toContain('/api/must-eat-image/m3');
   });
 
-  it('drops the covered section when every card is face-up', () => {
-    expect(render({ mustEats: [open(2)], revealedMustEatIds: ['m2'] })).not.toContain('data-band="set"');
-  });
-
-  it('renders nothing for an empty catalog', () => {
-    expect(render({ mustEats: [], revealedMustEatIds: [] })).not.toContain('<section');
+  it('shows a clear empty state for an empty catalog', () => {
+    expect(render({ mustEats: [], revealedMustEatIds: [] })).toContain('Derzeit sind keine Karten verfügbar.');
   });
 });

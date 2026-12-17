@@ -50,14 +50,14 @@ test.describe('hero artwork on a small tablet', () => {
 });
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  test(`phone screens wait for their section and remain usable (${reducedMotion})`, async ({ page }) => {
+  test(`map video waits for its section and respects reduced motion (${reducedMotion})`, async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 823 });
     await page.emulateMedia({ reducedMotion });
     const requests: string[] = [];
     const fullPhotos: string[] = [];
     const errors: string[] = [];
     page.on('request', request => {
-      if (/iphone-screen-[123]\.webp/.test(request.url())) requests.push(request.url());
+      if (/map-demo-de\.mp4/.test(request.url())) requests.push(request.url());
       if (request.url().startsWith('https://cdn.sanity.io/images/') && Number(new URL(request.url()).searchParams.get('w')) > 320) fullPhotos.push(request.url());
     });
     page.on('pageerror', error => errors.push(error.message));
@@ -71,14 +71,15 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     expect(requests).toEqual([]);
     expect(fullPhotos).toEqual([]);
     const section = page.locator('[data-hub-map-intro]');
-    await section.locator('img').first().scrollIntoViewIfNeeded();
-    await expect(section.locator('img')).toHaveCount(4);
-    await expect.poll(() => section.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
-    const button = section.getByRole('button', { name: 'Bar Basta im Detail', exact: true });
-    await button.click();
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
-    await expect(section.locator('img[src*="iphone-screen-1"]')).toBeInViewport();
-    expect(new Set(requests).size).toBe(3);
+    const video = section.locator('video');
+    await video.scrollIntoViewIfNeeded();
+    await expect(video).toBeInViewport();
+    if (reducedMotion === 'reduce') {
+      expect(requests).toEqual([]);
+      await section.getByRole('button', { name: 'Video abspielen' }).click();
+    }
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+    expect(new Set(requests).size).toBe(1);
     const cover = page.locator('[data-hub-magazine] [data-progressive-image]').first();
     await cover.scrollIntoViewIfNeeded();
     await expect(cover).not.toHaveAttribute('data-preview-image');
@@ -90,7 +91,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 
 test('news keeps visible covers eager and loads later covers at low priority', async ({ page }) => {
   await page.goto('/news');
-  const hero = page.locator('[data-current-issue] img').first();
+  const hero = page.locator('[data-current-issue] [data-magazine-cover] > [data-cover-look] img').first();
   await expect(hero).toBeVisible();
   await expect(hero).toHaveAttribute('loading', 'eager');
   const later = page.locator('[data-recent-issues] img[loading="lazy"]').first();

@@ -63,16 +63,15 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
           {current ? (
             <section className={styles.lead} aria-labelledby="news-current">
               <div className={styles.fan}>
-                <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="">
+                <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="" scrollPeek>
                   <MagazineCover
-                    pageCurl
                     title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
                     locale={locale} cover={current.cover} priority
                     sizes={fanSizes(0.46)} widths={FAN_WIDTHS}
                   />
                 </MagazineLink>
                 {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
-                  <MagazineCover pageCurl title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
+                  <MagazineCover title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover} eager
                     sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
                 </MagazineLink>)}
@@ -92,10 +91,9 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
         {recent.length > 0 && <section className={styles.recent} data-recent-issues>
           <ul className={styles.featureList} role="list">
             {recent.map((article, index) => <li key={article.slug} className={styles.feature}>
-              <MagazineLink href={`/news/${article.slug}`} className={styles.featureLink}>
+              <MagazineLink href={`/news/${article.slug}`} className={styles.featureLink} scrollPeek={index === 1}>
                 <span className={styles.featureMedia} aria-hidden="true">
                   <MagazineCover
-                    pageCurl
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover}
                     sizes={recentSizes(index)} widths={[320, 480, 540, 640, 800, 1200]}
@@ -116,10 +114,9 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
           </div>
           <ul className={styles.archiveList} role="list">
             {archive.map((article, index) => <li key={article.slug} className={styles.archiveItem}>
-              <MagazineLink href={`/news/${article.slug}`} className={styles.archiveLink}>
+              <MagazineLink href={`/news/${article.slug}`} className={styles.archiveLink} scrollPeek={index % 6 === 0}>
                 <span className={styles.archiveCover} aria-hidden="true">
                   <MagazineCover
-                    pageCurl
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 3)} date={article.date}
                     locale={locale} cover={article.cover} sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 144px, (max-width: 1099.98px) 116px, 152px"
                     widths={[160, 320, 480]}

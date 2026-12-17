@@ -36,6 +36,27 @@ function ArticleMeta({ article, locale }: { article: HubArticle; locale: 'de' | 
   </p>;
 }
 
+/** The link keeps its full hit area while the cover pivots at the spine. */
+function Issue({ article, locale, compact = false, lead = false }: {
+  article: HubArticle;
+  locale: 'de' | 'en';
+  compact?: boolean;
+  lead?: boolean;
+}) {
+  return (
+    <MagazineLink href={`/news/${article.slug}`} className={styles.cover} scrollPeek={lead}>
+      <MagazineCover
+        title={article.title} image={article.image} issue={article.issue} date={article.date}
+        locale={locale} cover={article.cover}
+        sizes={compact
+          ? '(orientation: landscape) and (max-height: 500px) 23vw, (max-width: 1023px) 42vw, 23vw'
+          : '(orientation: landscape) and (max-height: 500px) 31vw, (max-width: 599px) 80vw, 31vw'}
+        widths={compact ? [240, 480, 800] : [480, 800, 1200]}
+      />
+    </MagazineLink>
+  );
+}
+
 export default function MagazineGrid({ articles, locale }: { articles: HubArticle[]; locale: 'de' | 'en' }) {
   const [selected, setSelected] = useState(0);
   const coversRef = useRef<HTMLOListElement>(null);
@@ -147,50 +168,6 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
         items.forEach(item => gsap.set(item, { clearProps: 'all' }));
       };
     });
-    // Am Desktop hebt sich das Heft unter der Maus vom Tisch ab: Es steigt,
-    // kippt leicht schief, wirft einen tieferen Schatten und neigt sich mit dem
-    // Zeiger. Animiert wird nur der Link im Heft: Titel und Datum darunter
-    // bleiben stehen.
-    mm.add('(min-width: 600px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', () => {
-      const covers = Array.from(ol.querySelectorAll<HTMLElement>(':scope > li > a'));
-      const tilts = [-1.6, 1.3, -1.1, 1.5];
-      const rest = 'drop-shadow(0px 0px 0px rgba(21, 18, 14, 0))';
-      gsap.set(covers, { transformPerspective: 900, transformOrigin: '50% 60%', filter: rest });
-      const off = covers.map((cover, i) => {
-        const tiltX = gsap.quickTo(cover, 'rotationX', { duration: 0.5, ease: 'power3.out' });
-        const tiltY = gsap.quickTo(cover, 'rotationY', { duration: 0.5, ease: 'power3.out' });
-        const enter = () => gsap.to(cover, {
-          y: -14, scale: 1.035, rotation: tilts[i % tilts.length],
-          filter: 'drop-shadow(0px 22px 24px rgba(21, 18, 14, 0.32))',
-          duration: 0.45, ease: 'power3.out', overwrite: 'auto',
-        });
-        const move = (event: PointerEvent) => {
-          const box = cover.getBoundingClientRect();
-          tiltY(((event.clientX - box.left) / box.width - 0.5) * 10);
-          tiltX(-((event.clientY - box.top) / box.height - 0.5) * 8);
-        };
-        const leave = () => {
-          tiltX(0);
-          tiltY(0);
-          gsap.to(cover, {
-            y: 0, scale: 1, rotation: 0, filter: rest,
-            duration: 0.8, ease: 'elastic.out(1, 0.55)', overwrite: 'auto',
-          });
-        };
-        cover.addEventListener('pointerenter', enter);
-        cover.addEventListener('pointermove', move);
-        cover.addEventListener('pointerleave', leave);
-        return () => {
-          cover.removeEventListener('pointerenter', enter);
-          cover.removeEventListener('pointermove', move);
-          cover.removeEventListener('pointerleave', leave);
-        };
-      });
-      return () => {
-        off.forEach(fn => fn());
-        gsap.set(covers, { clearProps: 'all' });
-      };
-    });
     return () => mm.revert();
   }, [count]);
 
@@ -208,7 +185,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
     const steps = depthOf(selected, from, count);
     const swipe = flick.current;
     flick.current = null;
-    const dir = -1; // Jedes Heft geht links hinaus und kommt unten wieder hinein.
+    const dir = swipe?.dir ?? -1;
     // Ohne Bewegung: das alte Heft blendet aus, der Stapel legt sich neu,
     // dann ist es hinten wieder da — kein Sprung, aber auch kein Flug.
     if (reduced) {
@@ -268,16 +245,13 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
       <ol ref={coversRef} className={styles.covers} aria-label={en ? 'Magazine' : 'Magazin'}>
         {list.map((a, index) => (
           <li key={a.slug} data-selected={index === selected} onFocus={() => setSelected(index)}>
-            <MagazineLink href={`/news/${a.slug}`} className={styles.cover}>
-              <MagazineCover pageCurl title={a.title} image={a.image} issue={a.issue} date={a.date} locale={locale} cover={a.cover}
-                sizes="(orientation: landscape) and (max-height: 500px) 31vw, (max-width: 599px) 80vw, 31vw" widths={[480, 800, 1200]} />
-            </MagazineLink>
+            <Issue article={a} locale={locale} lead={index === 0 && selected === 0} />
             <div className={styles.desktopMeta}><ArticleMeta article={a} locale={locale} /></div>
             <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
           </li>
         ))}
       </ol>
-      <div className={styles.selectedTitle}>
+      <div className={styles.selectedTitle} aria-live="polite">
         {list.map((article, index) => (
           <div key={article.slug} data-active={index === selected} aria-hidden={index !== selected}>
           <ArticleMeta article={article} locale={locale} />
@@ -291,10 +265,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
         <ol className={styles.moreCovers} aria-label={en ? 'More magazine stories' : 'Weitere Magazin-Geschichten'}>
           {more.map((a, index) => (
             <li key={a.slug} data-extra-index={index}>
-              <MagazineLink href={`/news/${a.slug}`} className={styles.cover}>
-                <MagazineCover pageCurl title={a.title} image={a.image} issue={a.issue} date={a.date} locale={locale} cover={a.cover}
-                  sizes="(orientation: landscape) and (max-height: 500px) 23vw, (max-width: 1023px) 42vw, 23vw" widths={[240, 480, 800]} />
-              </MagazineLink>
+              <Issue article={a} locale={locale} compact />
               <ArticleMeta article={a} locale={locale} />
               <h3 className={styles.smallTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
             </li>

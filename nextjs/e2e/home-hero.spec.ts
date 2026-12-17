@@ -8,6 +8,12 @@ for (const locale of ['de', 'en'] as const) {
       await page.emulateMedia({ reducedMotion });
       await page.route('**/_next/static/**/*.js', (route) => route.abort());
       await page.goto(locale === 'de' ? '/' : '/en', { waitUntil: 'domcontentloaded' });
+      const headline = page.getByRole('heading', { level: 1, name: 'We tell you what to eat' });
+      await expect(headline).toBeVisible();
+      const ink = headline.locator('svg mask');
+      await expect(ink).toHaveCount(2);
+      const stroke = ink.first().locator('path').first();
+      await expect(stroke).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : /writeStroke/);
       const cards = page.locator('[data-hero-card]');
       const images = cards.locator('img');
       await expect(cards).toHaveCount(3);

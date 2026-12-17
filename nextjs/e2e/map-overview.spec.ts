@@ -17,6 +17,8 @@ test('keeps the preview anchored when browser bars reserve a taller canvas', asy
     await page.goto('/map', { waitUntil: 'commit' });
     const image = page.locator('[data-opening-plane] picture img');
     await expect(image).toBeVisible();
+    await expect(page.locator('[data-opening-pin] img').first()).toHaveCSS('filter', /invert\(1\)/);
+    await expect(page.locator('[data-opening-pin] img').first()).toHaveCSS('clip-path', 'none');
     // Both the full screen and the visible viewport must select the same crop.
     await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).currentSrc)).toContain('opening-compact.webp');
     await page.setViewportSize({ width: 360, height: 740 });
@@ -61,6 +63,7 @@ test('shows the sharp dark centre while Leaflet is still loading', async ({ isMo
     expect(layer.size).toBe('512px');
     expect(layer.events).toBe('none');
     await expect.poll(() => requests.length).toBe(1);
+    await expect(page.locator('[data-opening-pin] img').first()).toHaveCSS('filter', 'none');
     await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
     await expect(page.locator('[data-overview-map]')).toHaveCount(0);
   } finally {
@@ -168,7 +171,8 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
   for (const theme of ['light', 'dark']) {
     await page.evaluate(value => document.documentElement.setAttribute('data-theme', value), theme);
     await expect(namedPin.locator('img')).toHaveAttribute('src', /spot-marker\.webp/);
-    await expect(namedPin.locator('img')).toHaveCSS('filter', theme === 'dark' ? /invert\(1\)/ : 'none');
+    await expect(namedPin.locator('img')).toHaveCSS('filter', theme === 'light' ? /invert\(1\)/ : 'none');
+    await expect(namedPin.locator('img')).toHaveCSS('clip-path', 'none');
     await expect(namedPin.locator('[data-spot-name]')).toHaveText((await namedPin.getAttribute('aria-label'))!);
     const placement = await namedPin.evaluate(pin => {
       const label = getComputedStyle(pin.querySelector('[data-spot-name]')!);
@@ -190,7 +194,22 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
   await expect(page.locator('[data-detail-root="restaurant"] h2').first()).toHaveText(/Brammibal/);
   const selected = page.locator('.maplibregl-marker [aria-pressed="true"]');
   await expect(selected.locator('img')).toHaveAttribute('src', /spot-marker\.webp/);
+  await expect(selected.locator('img')).toHaveCSS('filter', 'none');
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   await expect(selected.locator('img')).toHaveCSS('filter', /invert\(1\)/);
+  await expect(selected.locator('img')).toHaveCSS('clip-path', 'none');
+});
+
+test('the protruding Must Eat card is part of the spot target', async ({ page }) => {
+  await page.goto('/map?r=oka-onigiri');
+  const pin = page.locator('.maplibregl-marker [aria-pressed=true][aria-label="OKA Onigiri"]');
+  await expect(pin).toBeInViewport();
+  // The card extends past the button's top right corner.
+  await expect.poll(() => pin.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.right + 4, rect.top + 4);
+    return hit?.closest('[data-spot-pin]') === el;
+  })).toBe(true);
 });
 
 test('keeps the selected pizza name in its compact red label', async ({ page }) => {

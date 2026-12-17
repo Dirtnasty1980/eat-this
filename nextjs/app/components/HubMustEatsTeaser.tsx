@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, type MouseEvent, type PointerEvent } from 'react';
 import gsap from 'gsap';
 import { useLoginModal } from '@/lib/auth';
 import { armMustEatsDeal } from '@/lib/home/mustEatsDeal';
@@ -8,7 +8,6 @@ import { guardSwipeClick } from '@/lib/home/guardSwipeClick';
 import { Link } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
 import PreviewImage from './PreviewImage';
-import MustEatsOnboarding from './MustEatsOnboarding';
 import { GUEST_SHAKE_MS, prefersReducedMotion } from '@/lib/guestCardShake';
 import { useTranslation } from '@/lib/i18n';
 import { normalizeName } from '@/lib/normalizeName';
@@ -16,19 +15,10 @@ import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
 import { optimizedImageSrc, optimizedImageSrcSet } from '@/lib/optimizedImage';
 import { useHomeMapData } from './HomeMapDataContext';
+import { HOME_CARD_ART } from './homeCardArt';
 import styles from './HubMustEatsTeaser.module.css';
 
 const TEASER_COUNT = 5;
-// Compact Figma artwork for these already-public examples. All other cards
-// keep the image supplied by the authorized data boundary.
-const HOME_CARD_ART: Readonly<Record<string, string>> = {
-  'mustead-main-14': '/pics/home/must-eat-007.webp?v=20261103',
-  'mustead-main-13': '/pics/home/must-eat-008.webp?v=20261103',
-  'mustead-main-12': '/pics/home/must-eat-009.webp?v=20261103',
-  'mustead-main-11': '/pics/home/must-eat-010.webp?v=20261103',
-  'mustead-main-10': '/pics/home/must-eat-011.webp?v=20261103',
-  'mustead-main-9': '/pics/home/must-eat-012.webp?v=20261103',
-};
 const CARD_WIDTHS = [180, 360, 440, 540, 720] as const;
 
 function cardSrcSet(url: string): string {
@@ -48,8 +38,22 @@ const CARD_SIZES = [
   'min(275px, calc(19.81vw - 29.9px))',
 ].join(', ');
 
+// Keep the hit area stationary while the foil and the card tilt together.
+function followLight(event: PointerEvent<HTMLUListElement>) {
+  if (event.pointerType !== 'mouse' || prefersReducedMotion()) return;
+  const link = (event.target as Element).closest<HTMLElement>('[data-card-surface]');
+  if (!link) return;
+  const box = link.getBoundingClientRect();
+  const x = (event.clientX - box.left) / box.width;
+  const y = (event.clientY - box.top) / box.height;
+  link.style.setProperty('--light-x', `${100 * x}%`);
+  link.style.setProperty('--light-y', `${100 * y}%`);
+  link.style.setProperty('--pitch', `${(0.5 - y) * 17}deg`);
+  link.style.setProperty('--yaw', `${(x - 0.5) * 21}deg`);
+}
+
 export default function HubMustEatsTeaser() {
-  const { initialMapData, visibleMapData, uid } = useHomeMapData();
+  const { visibleMapData, uid } = useHomeMapData();
   const { open: openLoginModal } = useLoginModal();
   const covered = visibleMapData.mustEats.find(
     (card) => !visibleMapData.revealedMustEatIds.includes(card._id)
@@ -136,7 +140,7 @@ export default function HubMustEatsTeaser() {
         {uid ? (
           <MapIntentLink
             href={`/map?me=${covered._id}`}
-            className={styles.cardLink}
+            className={styles.cardLink} data-card-surface=""
             aria-label={
               lang === 'de'
                 ? 'Verdecktes Must Eat auf der Map öffnen'
@@ -162,7 +166,7 @@ export default function HubMustEatsTeaser() {
         ) : (
           <button
             type="button"
-            className={styles.cardLink}
+            className={styles.cardLink} data-card-surface=""
             onClick={animateCoveredClick}
             aria-label={
               lang === 'de'
@@ -215,6 +219,7 @@ export default function HubMustEatsTeaser() {
           <div className={styles.collection}>
             <ul
               ref={deckRef}
+              onPointerMove={followLight}
               data-deal-state="spread"
               className={styles.deck}
               role="list"
@@ -234,7 +239,7 @@ export default function HubMustEatsTeaser() {
                       <article className={styles.cardShell}>
                         <MapIntentLink
                           href={`/map?me=${m._id}`}
-                          className={styles.cardLink}
+                          className={styles.cardLink} data-card-surface=""
                           aria-label={cardAria}
                         >
                           <span data-stack-photo="open" className={styles.photo}>
@@ -297,7 +302,6 @@ export default function HubMustEatsTeaser() {
             <MapIntentLink href="/must-eats" className="et-btn">
               {t('mustEats.teaserCta')}
             </MapIntentLink>
-            <MustEatsOnboarding initialMapData={initialMapData} tone="ink" />
           </div>
         </div>
       </div>

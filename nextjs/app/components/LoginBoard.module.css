@@ -223,17 +223,6 @@
   white-space: nowrap;
 }
 
-.or {
-  margin: 0;
-  color: var(--et-copy);
-  font-family: var(--et-font-display);
-  font-size: var(--et-type-caption);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-align: center;
-  text-transform: none;
-}
-
 .legal {
   margin: 2px 0 0;
   color: var(--et-copy);

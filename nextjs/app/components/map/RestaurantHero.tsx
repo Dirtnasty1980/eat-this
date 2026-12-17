@@ -35,14 +35,9 @@ export default function RestaurantHero({ restaurant, locale, closeTarget, onClos
   const price = formatMapPriceLabel(restaurant, locale);
   const cuisineAndPrice = [cuisine, price].filter(Boolean).join(' · ');
   const meta = [district, cuisineAndPrice].filter(Boolean);
-  const backLabel =
-    closeTarget === 'map'
-      ? locale === 'en'
-        ? 'Map'
-        : 'Karte'
-      : locale === 'en'
-        ? 'List'
-        : 'Liste';
+  const backLabel = locale === 'en'
+    ? { map: 'Map', list: 'List', search: 'Search' }[closeTarget]
+    : { map: 'Karte', list: 'Liste', search: 'Suche' }[closeTarget];
 
   return (
     <header className={styles.rdHero} data-detail-hero>

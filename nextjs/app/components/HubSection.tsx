@@ -12,6 +12,8 @@ import HubMustEatsTeaser from './HubMustEatsTeaser';
 import HomeDistricts from './HomeDistricts';
 import MagazineGrid from './MagazineGrid';
 import StarterPackSignup from './StarterPackSignup';
+import { HOME_CARD_ART } from './homeCardArt';
+import FooterCards from './FooterCards';
 import SiteFooter from './SiteFooter';
 import PaperPhoto from './PaperPhoto';
 import { HomeMapDataProvider } from './HomeMapDataContext';
@@ -24,6 +26,11 @@ interface Props {
 }
 
 export default function HubSection({ initialData, initialMapData, locale }: Props) {
+  // Only draw from the published, face-up artwork shown on the homepage.
+  const cards = initialMapData.mustEats
+    .filter(m => initialMapData.revealedMustEatIds.includes(m._id) && m.image && m.dish && HOME_CARD_ART[m._id])
+    .map(m => ({ id: m._id, dish: m.dish!, src: HOME_CARD_ART[m._id] }));
+
   return (
     <main className={`homeV2 ${styles.page}`} data-hub="" data-cassette-home="">
       {/* Keine Suspense-Grenze um die Seite: Ändert sich die Anmeldung, bevor
@@ -51,7 +58,7 @@ export default function HubSection({ initialData, initialMapData, locale }: Prop
       <HomeMapDataProvider initialMapData={initialMapData}>
         <HubMustEatsTeaser />
         <MagazineGrid articles={initialData.magazine} locale={locale} />
-        <HubFragRemy />
+        <HubFragRemy cards={cards} />
         <HomeDistricts locale={locale} />
       </HomeMapDataProvider>
       <div className={styles.paperEnd}>
@@ -59,7 +66,7 @@ export default function HubSection({ initialData, initialMapData, locale }: Prop
         <StarterPackSignup />
       </div>
       <HubFaq locale={locale} />
-      <SiteFooter />
+      <SiteFooter artwork={<FooterCards cards={cards} />} />
     </main>
   );
 }

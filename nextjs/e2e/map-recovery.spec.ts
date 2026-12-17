@@ -126,3 +126,79 @@ for (const english of [false, true]) {
     await expect(page.locator('[data-detail-root=restaurant] h2')).toContainText('Brammibal');
   });
 }
+
+test('restores typed suggestions after a detail and keeps submitted filters separate', async ({ page }) => {
+  await page.goto('/map?q=Kreuzberg');
+  const input = page.getByRole('searchbox');
+  const options = page.locator('[data-map-search-suggestions]');
+  const choice = options.getByRole('button').filter({ hasText: /AKKURAT/i }).first();
+  const detail = page.locator('[data-detail-root="restaurant"]');
+  await expect(input).toHaveValue('Kreuzberg');
+  await input.fill('aKku');
+  await expect(choice).toBeVisible();
+  const results = await options.innerText();
+  await choice.click();
+  await expect(detail).toBeVisible();
+  await expect(options).toHaveCount(0);
+  await expect(page).toHaveURL(/[?&]r=/);
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
+  await expect(input).toHaveValue('aKku');
+  await expect(options).toHaveText(results, { useInnerText: true });
+  await expect(page).toHaveURL(/map[?]q=Kreuzberg$/);
+  await page.getByRole('button', { name: 'Suche zurücksetzen' }).click();
+  await expect(options).toHaveCount(0);
+  await expect(input).toHaveValue('');
+  await expect(page).toHaveURL(/\/map$/);
+});
+
+test('browser back from a Must Eat returns to its spot before restoring the search', async ({ page }) => {
+  await page.goto('/map');
+  await page.getByRole('search').locator('label').click();
+  const input = page.getByRole('searchbox');
+  const suggestions = page.locator('[data-map-search-suggestions]');
+  const spot = page.locator('[data-detail-root="restaurant"]');
+  const card = page.locator('[data-detail-root="must-eat"]');
+  await input.fill('GaZz');
+  const choice = suggestions.getByRole('button').filter({ hasText: /Gazzo/i }).first();
+  await expect(choice).toBeVisible();
+  const results = await suggestions.innerText();
+  await choice.click();
+  await expect(page).toHaveURL(/[?&]r=gazzo/);
+  const spotUrl = page.url();
+  await spot.locator('[data-detail-hero] li button').first().click();
+  await expect(card).toBeVisible();
+  await expect(page).toHaveURL(/[?&]me=/);
+  const cardUrl = page.url();
+
+  await page.goBack();
+  await expect(page).toHaveURL(spotUrl);
+  await expect(spot).toHaveAttribute('aria-label', 'Gazzo');
+  await expect(suggestions).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(input).toHaveValue('GaZz');
+  await expect(suggestions).toHaveText(results, { useInnerText: true });
+
+  // Swipe to other restaurants. The X still belongs to the opening spot.
+  await choice.click();
+  await spot.locator('[data-detail-hero] li button').first().click();
+  await expect(page).toHaveURL(cardUrl);
+  const stack = card.locator('[data-detail-hero] [role=group]');
+  for (let i = 1; i <= 3; i++) {
+    const before = page.url();
+    const touch = { pointerType: 'touch', isPrimary: true, pointerId: i, clientY: 220 };
+    await stack.dispatchEvent('pointerdown', { ...touch, clientX: 260, buttons: 1 });
+    await stack.dispatchEvent('pointermove', { ...touch, clientX: 140, buttons: 1 });
+    await stack.dispatchEvent('pointerup', { ...touch, clientX: 80, buttons: 0 });
+    await expect(page).not.toHaveURL(before);
+  }
+  await expect(card).not.toHaveAttribute('aria-label', /Gazzo/i);
+  await card.getByRole('button', { name: 'Zum Spot', exact: true }).click();
+  await expect(page).toHaveURL(spotUrl);
+  await expect(spot).toHaveAttribute('aria-label', 'Gazzo');
+  await spot.locator('[data-detail-hero] button[aria-label="Suche"]').click();
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(input).toHaveValue('GaZz');
+  await expect(suggestions).toHaveText(results, { useInnerText: true });
+});

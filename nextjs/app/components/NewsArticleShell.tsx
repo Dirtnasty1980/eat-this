@@ -452,6 +452,7 @@ export default function NewsArticleShell({
       <MagazineLink
         href={`/news/${target.slug}`}
         className={styles.inlineIssue}
+        scrollPeek={target === covers[0]}
         data-motion="issue"
       >
         <span className={styles.inlineIssueCover} data-motion-part="cover">
@@ -616,13 +617,12 @@ export default function NewsArticleShell({
             <section className={`${sectionStyles.band} ${sectionStyles.magazine}`}>
               <h2 className={sectionStyles.heading}>{moreLabel}</h2>
               <ul className={styles.relatedGrid} role="list">
-                {recommendations.map((rec) => {
+                {recommendations.map((rec, index) => {
                   const recTitle = (de ? rec.titleDe : rec.title) || rec.title || '';
                   return (
                     <li key={rec.slug}>
-                      <MagazineLink href={`/news/${rec.slug}`} className={styles.relatedCard}>
+                      <MagazineLink href={`/news/${rec.slug}`} className={styles.relatedCard} scrollPeek={index === 0}>
                         <MagazineCover
-                          pageCurl
                           title={recTitle}
                           image={rec.imageUrl}
                           issue={issueOf(rec.slug)}

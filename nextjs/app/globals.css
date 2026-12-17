@@ -296,7 +296,7 @@ html[data-vintage][data-theme='dark']:not(:has(main:is([data-page='not-found'], 
    mit zwei Ink-Tönen und Magazin und Bezirke mit zwei Papier-Tönen.
    Den Abstand gibt das Innenpolster der Sections. Ink- und Rot-Blätter setzen
    ihre Rollen-Farben selbst, damit Schrift, Knöpfe und Felder darin stimmen. */
-html[data-vintage] .homeV2 > [data-hub-musteats] {
+html[data-vintage] :is(.homeV2 > [data-hub-musteats], [data-must-eats-onboarding][data-step='0']) {
   color-scheme: dark;
   --et-ground: var(--et-ink-raised);
   --et-fg: #fff;
@@ -314,7 +314,7 @@ html[data-vintage] .homeV2 > [data-hub-districts] {
   --et-ground: var(--et-quiet);
 }
 /* Schwarzes Kartenpapier und weisse Druckfarbe für die Map. */
-html[data-vintage] .homeV2 > [data-hub-map-intro] {
+html[data-vintage] :is(.homeV2 > [data-hub-map-intro], [data-must-eats-onboarding][data-step='1']) {
   color-scheme: dark;
   --et-ground: #15120e;
   --et-fg: #fff;
@@ -330,7 +330,7 @@ html[data-vintage] .homeV2 > [data-hub-map-intro] {
    ähnlich wie das Starter Pack"): Schrift weiss, Feld und Google-Knopf weiss
    mit Ink-Schrift, „Anmelden" Ink, Fokus weiss — Rot auf Rot sähe man nicht.
    Das Anmelde-Modal trägt dasselbe Rot (`data-red-sheet`, Ansage 22.10.2026). */
-html[data-vintage] :is(.homeV2 > [data-hub-starter], [data-red-sheet]) {
+html[data-vintage] :is(.homeV2 > [data-hub-starter], [data-red-sheet], [data-must-eats-onboarding][data-step='2']) {
   color-scheme: light;
   --et-ground: #cf3f2f;
   --et-fg: #fff;
@@ -1358,11 +1358,16 @@ html[data-theme='dark'] .et-btn-text {
   --et-btn-fg: var(--et-muted);
   --et-btn-hover-fg: var(--et-white);
 }
+[data-must-eats-onboarding][data-step] .et-btn-text {
+  --et-btn-fg: var(--et-fg);
+  --et-btn-hover-fg: var(--et-fg);
+}
 .homeV2[data-login-panel] .et-btn-text,
 .homeV2[data-step='pack'] .et-btn-text {
   --et-btn-fg: var(--et-fg);
   --et-btn-hover-fg: var(--et-ink);
 }
+[data-must-eats-onboarding] .et-btn.et-btn-text:focus-visible,
 .homeV2:is([data-login-panel], [data-step]) .et-btn.et-btn-text:focus-visible {
   outline: 2px solid var(--et-fg);
   outline-offset: 3px;

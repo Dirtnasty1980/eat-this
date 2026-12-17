@@ -2,6 +2,7 @@ import MapIntentLink from './MapIntentLink';
 import SiteImage from './SiteImage';
 import styles from './HubSection.module.css';
 import BrandSlogan from './BrandSlogan';
+import HeroInk from './HeroInk';
 import { BRAND_WORDMARK } from '@/lib/constants';
 import { optimizedImageSrc, optimizedImageSrcSet } from '@/lib/optimizedImage';
 
@@ -33,6 +34,7 @@ export default function HubHeroCopy({ locale }: Props) {
         />
       </div>
       <h1 className={styles.heroHeadline}>
+        <HeroInk />
         <span className={styles.heroAccessible}>We tell you what to eat</span>
         <span className={styles.heroSloganDesktop} aria-hidden="true">
           <BrandSlogan />
@@ -81,17 +83,19 @@ export default function HubHeroCopy({ locale }: Props) {
             [styles.heroCardFront, 'fish.webp?v=20261028', 'Kinmedai Sashimi · November Brasserie'],
           ].map(([position, file, alt]) => (
             <span key={file} className={`${styles.heroCard} ${position}`} data-hero-card="">
-              <SiteImage
-                src={`${ART}/${file}`}
-                width={1026}
-                height={1410}
-                sizes="(max-width: 767px) 137px, 17vw"
-                alt={alt}
-                quality={75}
-                {...(position === styles.heroCardFront
-                  ? { priority: true, fetchPriority: 'high' as const }
-                  : { loading: 'eager' as const, fetchPriority: 'auto' as const })}
-              />
+              <span className={styles.heroFace}>
+                <SiteImage
+                  src={`${ART}/${file}`}
+                  width={1026}
+                  height={1410}
+                  sizes="(max-width: 767px) 137px, 17vw"
+                  alt={alt}
+                  quality={75}
+                  {...(position === styles.heroCardFront
+                    ? { priority: true, fetchPriority: 'high' as const }
+                    : { loading: 'eager' as const, fetchPriority: 'auto' as const })}
+                />
+              </span>
             </span>
           ))}
         </span>

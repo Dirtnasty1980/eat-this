@@ -114,16 +114,18 @@ test('Kantstraße keeps one photo per asset, separates actions and opens Berlin'
   await expect(comedor.locator('a[href^="/restaurant/"]')).toHaveCount(1);
 
   const issues = page.getByRole('heading', { name: 'Weitere Ausgaben' }).locator('..');
-  const corners = issues.locator('[data-page-curl]');
-  await expect(corners).toHaveCount(3);
-  await corners.first().evaluate(el => el.closest('a')!.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(corners.first()).toHaveCSS('animation-name', /liftCorner/);
+  const covers = issues.locator('[data-magazine-cover]');
+  await expect(covers).toHaveCount(3);
+  await covers.first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  if (!isMobile) await covers.first().hover();
+  await expect(covers.first().locator('[data-issue-preview]')).toBeVisible();
+  await expect(issues.locator('[data-sheet]')).toHaveCount(1);
   const boxes = await issues.locator('li').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
   if (isMobile) expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
   else expect(boxes[1].left).toBeGreaterThan(boxes[0].right);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(front).toHaveCSS('animation-name', 'none');
-  await expect(corners.first()).toHaveCSS('animation-name', 'none');
+  await expect(issues.locator('[data-sheet]')).toHaveCount(0);
   const map = page.locator('[data-article-map]');
   await expect(map.locator('[data-active]')).toHaveAttribute('data-map-area', 'charlottenburg');
   await map.getByRole('link', { name: 'Map öffnen' }).click();

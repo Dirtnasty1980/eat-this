@@ -1,0 +1,32 @@
+import { expect, test } from './test';
+
+for (const locale of ['de', 'en'] as const) {
+  for (const reduced of [false, true]) {
+    test(`home map demo playback and map link (${locale}, reduced ${reduced})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+      const prefix = locale === 'en' ? '/en' : '';
+      await page.goto(prefix || '/');
+      const section = page.locator('[data-hub-map-intro]');
+      const video = section.locator('video');
+      const toggle = section.getByRole('button');
+      const phone = section.getByRole('link', { name: locale === 'de' ? 'Food Map öffnen' : 'Open the food map', exact: true });
+      await video.scrollIntoViewIfNeeded();
+      await expect(video).toHaveAttribute('poster', `/pics/home-map/map-demo-${locale}.webp`);
+      if (reduced) {
+        await expect(video).not.toHaveAttribute('src');
+        await toggle.click();
+      }
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+      await expect(video).toHaveJSProperty('muted', true);
+      await expect(video).toHaveJSProperty('loop', true);
+      await toggle.click();
+      await expect(video).toHaveJSProperty('paused', true);
+      await toggle.click();
+      await expect(video).toHaveJSProperty('paused', false);
+      await page.locator('[data-hub-magazine]').scrollIntoViewIfNeeded();
+      await expect(video).toHaveJSProperty('paused', true);
+      await phone.click();
+      await expect(page).toHaveURL(`${prefix}/map`);
+    });
+  }
+}

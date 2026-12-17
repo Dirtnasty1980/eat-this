@@ -202,3 +202,44 @@
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
  .page { --home-gutter: max(28px, calc(max(var(--et-safe-left, 0px), var(--et-safe-right, 0px)) + 16px)); }
 }
+
+.heroFace { display: block; position: absolute; inset: 0; border-radius: 5.85% / 4.26%; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .heroFace {
+    transform: perspective(860px) translateY(0) rotateX(0) rotateY(0);
+    transition: transform .42s cubic-bezier(.2,.8,.2,1), box-shadow .36s;
+  }
+  .heroFace::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
+    background: radial-gradient(ellipse 52% 72% at var(--glint, 50% 30%), #fff6, transparent 80%);
+    box-shadow: inset 0 0 0 1px #fff5;
+    transition: opacity .25s;
+  }
+  .heroCard[data-tilted] { z-index: 1; }
+  .heroCard[data-tilted] .heroFace {
+    transition-duration: .16s, .25s;
+    transform: perspective(860px) translateY(-4%) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.055);
+    box-shadow: 0 20px 34px -10px #24140866, 0 5px 8px #2310061a;
+  }
+  .heroCard[data-tilted] .heroFace::after { opacity: 1; }
+}
+
+.ink { position: absolute; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ink path {
+    stroke-dasharray: 1;
+    animation-name: writeStroke;
+    animation-fill-mode: both;
+    animation-timing-function: linear;
+  }
+  /* Release the masks after the last pen lift, leaving the original art. */
+  .heroSloganDesktop { animation: wideInk 3.06s; }
+  .heroSloganMobile { animation: narrowInk 3.06s; }
+}
+@keyframes writeStroke {
+  from { opacity: 0; stroke-dashoffset: 1; }
+  1% { opacity: 1; }
+  to { opacity: 1; stroke-dashoffset: 0; }
+}
+@keyframes wideInk { from, to { mask-image: url('#hero-ink-wide'); } }
+@keyframes narrowInk { from, to { mask-image: url('#hero-ink-narrow'); } }

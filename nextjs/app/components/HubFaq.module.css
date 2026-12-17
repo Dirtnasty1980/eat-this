@@ -2,7 +2,23 @@
 .board { display: grid; grid-template-columns: .8fr 1.5fr; gap: 64px; max-width: 1400px; margin: auto; }
 .intro { min-width: 0; }
 .intro :global(.hv-head) { margin-bottom: clamp(28px, 3vw, 44px); }
+.frame { overflow: clip; }
 .photo { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .frame { view-timeline-name: --faq-portrait; }
+    .photo {
+      animation: portraitDrift linear both;
+      animation-timeline: --faq-portrait;
+      animation-range: entry 15% exit 85%;
+    }
+  }
+}
+@keyframes portraitDrift {
+  from { transform: translateY(-2.6%) scale(1.055); }
+  50% { transform: translateY(0) scale(1.02); }
+  to { transform: translateY(2.6%) scale(1.055); }
+}
 .board :global(.hv-title) { max-width: 6ch; margin: 0; }
 .item { border-top: 0; padding-block: 4px; }
 .question { position: relative; display: block; padding: 21px 36px 21px 0; cursor: pointer; list-style: none; font-size: 18px; font-weight: 700; line-height: 1.25; -webkit-tap-highlight-color: transparent; transition: color 160ms ease; }
@@ -16,6 +32,19 @@
 @media (hover: hover) { .question:hover { color: var(--et-link); } }
 .answer { margin: 0; padding: 0 32px 24px 0; font-size: 16px; line-height: 1.5; }
 @media(max-width:767.98px) { .section:global(.hv-wrap) { padding-block: 48px; } .board { grid-template-columns: 1fr; gap: 12px; } .board :global(.hv-title) { max-width: none; } .question { font-size: 16px; } .answer { font-size: 15px; } }
+@media (min-width: 768px) {
+  /* Align the first and last lines to the type and portrait in the left column. */
+  .board { gap: clamp(32px, 4.45vw, 64px); }
+  .intro { align-self: start; }
+  .intro + div { display: flex; flex-direction: column; justify-content: space-between; }
+  .item { padding-block: 0; }
+  .question { padding-block: clamp(11px, 1.1vw, 17px); }
+  .item:first-child .question { padding-top: .32em; }
+  .item:first-child .question::before, .item:first-child .question::after { top: calc(.32em + .625em); }
+  .item:last-child .question { padding-bottom: 0; }
+  .item:last-child .question::before, .item:last-child .question::after { top: calc(100% - .625em); }
+  .item:last-child .answer { padding-top: 16px; }
+}
 /* Native details keeps its keyboard semantics and SSR content. Only the
    content height animates; no clipping mask flashes over the answer. */
 .item { interpolate-size: allow-keywords; }

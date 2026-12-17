@@ -166,14 +166,9 @@ describe('HubMustEatsTeaser', () => {
     expect(html).toContain(translations.de.mustEats.teaserCta);
   });
 
-  it('offers the onboarding explainer without opening it on the home page', () => {
+  it('keeps the explainer off the home page', () => {
     const html = render(dataRevealed([me()]));
-    // The trigger for the three-slide explainer renders here, so a visitor who
-    // does not understand this section gets the explanation without going past
-    // the CTA. The dialog itself must not render, or the home page opens with a
-    // modal. Substring, not the whole string: React escapes the apostrophe in
-    // "Wie funktioniert's?".
-    expect(html).toContain('Wie funktioniert');
+    expect(html).not.toContain('Wie funktioniert');
     expect(html).not.toContain('role="dialog"');
   });
 

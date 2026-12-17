@@ -16,7 +16,7 @@ for (const locale of ['', '/en']) {
     for (const item of await menu.locator('nav a, nav button').all()) {
       expect(await item.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(36);
     }
-    // Layout fixture: the ninth row is normally visible only to admins.
+    // Layout fixture: the ninth link is normally visible only to admins.
     await menu.locator('nav').evaluate((nav) => {
       const stats = nav.lastElementChild!.cloneNode(true) as HTMLAnchorElement;
       stats.href = '/admin/stats';
@@ -31,7 +31,7 @@ for (const locale of ['', '/en']) {
   });
 }
 
-for (const [width, height] of [[320, 568], [360, 640], [375, 553], [390, 664], [430, 739], [1280, 720], [1440, 800]]) {
+for (const [width, height] of [[320, 568], [360, 640], [375, 553], [390, 664], [430, 739], [441, 804], [1280, 720], [1440, 800]]) {
   for (const locale of ['', '/en']) {
     test(`menu fits without scrolling at ${width}x${height} (${locale || 'de'})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -42,9 +42,23 @@ for (const [width, height] of [[320, 568], [360, 640], [375, 553], [390, 664], [
       }).toPass();
       const menu = page.getByRole('dialog', { name: 'Navigation' });
       await expect(menu).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const sizes = await menu.locator('nav a, nav button').evaluateAll(items =>
+        items.map(item => getComputedStyle(item).fontSize)
+      );
+      expect(new Set(sizes).size).toBe(1);
+      // Die Gesamthöhe allein verrät keinen Umbruch in einem Menüpunkt.
+      const wrapped = await menu.locator('nav a, nav button').evaluateAll(items =>
+        items.filter(item => {
+          const label = document.createRange();
+          label.selectNodeContents(item);
+          return label.getBoundingClientRect().height > parseFloat(getComputedStyle(item).lineHeight) * 1.5;
+        }).map(item => item.textContent)
+      );
+      expect(wrapped).toEqual([]);
       const scroller = menu.locator('[class*="scroller"]');
       expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-      // Layout fixture: the ninth row is normally visible only to admins.
+      // Layout fixture: the ninth link is normally visible only to admins.
       await menu.locator('nav').evaluate((nav) => {
         const stats = nav.lastElementChild!.cloneNode(true) as HTMLAnchorElement;
         stats.href = '/admin/stats';

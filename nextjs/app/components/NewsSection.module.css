@@ -8,8 +8,8 @@
 .lead { padding-top: 24px; }
 .fan { position: relative; width: min(100%, 940px); height: 480px; margin: 0 auto 26px; }
 .leadCover, .fanSide { display: block; position: absolute; width: 34%; filter: drop-shadow(0 10px 12px rgb(21 18 14 / .22)); }
-.leadCover { top: 0; left: 50%; transform: translateX(-50%); z-index: 2; }
-.fanSide { top: 6%; --curl-delay: 620ms; }
+.leadCover { top: 0; left: 50%; translate: -50% 0; z-index: 2; }
+.fanSide { top: 6%; }
 .fanLeft { left: 5%; transform: rotate(-9deg); }
 .fanRight { right: 5%; transform: rotate(9deg); }
 .leadCopy { display: grid; justify-items: center; gap: 16px; max-width: 1080px; margin-inline: auto; text-align: center; }
@@ -37,7 +37,6 @@
 .archiveItem { min-width: 0; }
 /* The cover has a fixed aspect ratio. Keep the title and link outside containment. */
 .archiveCover > :global([data-magazine-cover]) { content-visibility: auto; }
-.archiveItem:nth-child(even) { --curl-delay: 440ms; }
 .archiveLink { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 28px; align-items: start; padding-block: 24px; }
 .archiveCover { display: block; width: 152px; rotate: -2deg; filter: drop-shadow(0 3px 5px rgb(21 18 14 / .14)); }
 .archiveItem:nth-child(2n) .archiveCover { rotate: 2deg; }

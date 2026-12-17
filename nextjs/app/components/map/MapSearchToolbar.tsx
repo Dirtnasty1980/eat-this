@@ -25,12 +25,13 @@ export interface MapSearchState {
 }
 
 interface Props extends MapSearchState {
-  onRestaurantClick: (spot: MapRestaurant, origin: 'list') => void;
+  detailOpen: boolean;
+  onRestaurantClick: (spot: MapRestaurant, origin: 'search') => void;
   locale: string;
   locateControl: ReactNode;
 }
 
-export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, onSearchOpen, onSearchChange,
+export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSearchOpen, onSearchOpen, onSearchChange,
   suggestTerms, suggestSpots, onRestaurantClick, locale, locateControl }: Props) {
   const searchLabel = locale === 'en' ? 'Search' : 'Suche';
   /* What is typed but not sent yet. The suggestions follow it; the list and the
@@ -46,6 +47,9 @@ export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, on
   }, []);
   const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
   const searchGroup = useRef<HTMLDivElement>(null);
+  // A suggestion is a temporary visit. Keep the unsubmitted text separate
+  // from the query filtering the map so neighbouring pins remain available.
+  const pendingSearch = useRef<{ query: string; scrollTop: number } | null>(null);
   const suggesting = !suggestionsDismissed && Boolean(draft.trim()) && draft !== search;
   const suggestions = useMemo(
     () => (suggesting ? suggestSpots(draft) : []),
@@ -53,6 +57,7 @@ export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, on
   );
   const terms = useMemo(() => suggesting ? suggestTerms(draft) : [], [draft, suggesting, suggestTerms]);
   function submitSearch(query: string) {
+    pendingSearch.current = null;
     const value = query.trim();
     showQuery(value);
     onSearchChange(value);
@@ -61,11 +66,15 @@ export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, on
   }
   const pickSuggestion = useCallback(
     (r: MapRestaurant) => {
+      pendingSearch.current = {
+        query: draft,
+        scrollTop: searchGroup.current?.querySelector('ul')?.scrollTop ?? 0,
+      };
       showQuery(search);
       searchInputRef.current?.blur();
-      onRestaurantClick(r, 'list');
+      onRestaurantClick(r, 'search');
     },
-    [onRestaurantClick, search, showQuery]
+    [draft, onRestaurantClick, search, showQuery]
   );
 
   /* The search field takes focus without moving the page. With `autoFocus` iOS
@@ -91,6 +100,24 @@ export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, on
     }
     appliedSearch.current = search;
   }, [onSearchOpen, search]);
+  // Both the detail arrow and browser Back leave the detail view. Changing
+  // the selected pin or opening a Must Eat within it does not.
+  useLayoutEffect(() => {
+    const saved = pendingSearch.current;
+    if (detailOpen || !saved) return;
+    pendingSearch.current = null;
+    showQuery(saved.query);
+    setSuggestionsDismissed(false);
+    onSearchOpen();
+    searchInputRef.current?.focus({ preventScroll: true });
+    if (!saved.scrollTop) return;
+    const frame = requestAnimationFrame(() => {
+      const list = searchGroup.current?.querySelector('ul');
+      if (list) list.scrollTop = saved.scrollTop;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detailOpen, onSearchOpen, showQuery]);
+
   const searchVisible = searchOpen || Boolean(search);
   /* Only an actual open or close holds the page — not the first render (nor
      its strict-mode re-run). */
@@ -194,6 +221,7 @@ export default function MapSearchToolbar({ search, searchOpen, setSearchOpen, on
           type="button"
           className={controlStyles.mapSearchClear}
           onClick={() => {
+            pendingSearch.current = null;
             showQuery('');
             onSearchChange('');
             setSearchOpen(false);

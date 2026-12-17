@@ -83,3 +83,111 @@
  .packRig { width: min(76%, 180px); }
  .shadow { width: 180px; height: 22px; }
 }
+
+/* The foil separates along a single serrated seam. All twenty cards rise together.
+   The backs peel away in sequence, leaving three faces. */
+.preview {
+  position: relative; isolation: isolate; width: 100%;
+  --seam: 0% 8%, 6% 7.3%, 14% 8.6%, 19% 7.9%, 25% 8.5%, 37% 7.6%, 44% 8.4%, 50% 7.4%, 65% 8.2%, 71% 7.7%, 80% 8.7%, 90% 7.5%, 100% 8%;
+}
+.packToggle {
+  position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; padding: 0;
+  background: transparent; border: 0; cursor: pointer; touch-action: manipulation;
+}
+.preview .art, .burst { container-type: size; }
+.preview .art { z-index: 1; width: 100%; overflow: clip; }
+@media (max-width: 599.98px) and (orientation: portrait) {
+  .preview { margin-inline: -12px; width: calc(100% + 24px); }
+  .preview .art { height: clamp(400px, 105vw, 480px); }
+}
+.preview .packRig { width: min(60cqw, 55cqh); }
+.preview[data-pack-open] .gl { display: none; }
+.preview[data-pack-open] .packRig {
+  visibility: visible;
+  transform: translate(-50%, -50%) translateY(22cqh) scale(.575);
+  filter: drop-shadow(0 8px 10px #40080050);
+}
+.preview[data-pack-open] .packFlat {
+  position: relative; clip-path: polygon(var(--seam), 100% 100%, 0 100%);
+}
+.seal { display: none; }
+.burst { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.prize {
+  --offset: 0px; --tilt: 0deg; --drop: 0px;
+  /* 94% of the open packet. Both use the same stage dimensions. */
+  position: absolute; left: 50%; top: 24%; width: min(32.4cqw, 29.7cqh); height: auto;
+  border-radius: 5.85% / 4.26%;
+  box-shadow: 0 1.3cqh 2.4cqh -1cqh #320a0555, 0 1px 3px #320a0526;
+  transform: translate(-50%, -50%) translate(var(--offset), var(--drop)) rotate(var(--tilt));
+}
+.hiddenCard { visibility: hidden; z-index: var(--layer); box-shadow: none; clip-path: inset(.7px round 5.85% / 4.26%); }
+.prize:nth-last-child(3) { --offset: max(-31.25cqw, -30cqh); --tilt: -7deg; --drop: 5.6cqh; }
+.prize:nth-last-child(2) { --offset: min(31.25cqw, 30cqh); --tilt: 7deg; --drop: 5.6cqh; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Leave room for the corners of a rotating card past the viewport.
+     The packet is centred on phones and in the left column on desktop. */
+  .hiddenCard {
+    --up: calc(100svh + 180px);
+    --left: calc(50vw + 180px);
+    --right: var(--left);
+    --release: calc(2.85s + var(--wait));
+  }
+  @media (min-width: 821px), (orientation: landscape) and (max-height: 500px) {
+    .hiddenCard { --right: calc(100vw + 180px); }
+  }
+  .preview[data-pack-open] .packRig { animation: lowerPack 2.85s both; }
+  .preview[data-pack-open] .seal {
+    position: absolute; inset: 0; display: block; background-size: 100% 100%;
+    clip-path: polygon(var(--seam), 100% 0, 0 0); transform-origin: 98% 8%;
+    animation: tearSeal 1.03s .18s both;
+  }
+  /* The packet in the foreground masks the cards. The stack stays together
+     until its bottom edge has travelled past the opening. */
+  .prize {
+    animation: drawStack 2.85s both, spreadOpen .88s 4.22s cubic-bezier(.22,.7,.21,1) forwards;
+  }
+  .hiddenCard {
+    visibility: visible;
+    animation:
+      drawStack 2.85s both,
+      flyAway var(--duration) var(--release) cubic-bezier(.32,.16,.66,.8) forwards,
+      arc var(--duration) var(--release);
+  }
+}
+@keyframes lowerPack {
+  0% { transform: translate(-50%, -50%); }
+  13% { transform: translate(-50%, -50%) translateY(2cqh) rotate(-2.2deg) scale(.96); }
+  27% { transform: translate(-50%, -50%) translateY(5cqh) rotate(1.6deg) scale(.87); }
+  56% { transform: translate(-50%, -50%) translateY(13cqh) rotate(-.6deg) scale(.72); }
+  100% { transform: translate(-50%, -50%) translateY(22cqh) scale(.575); }
+}
+@keyframes tearSeal {
+  0% { transform: none; }
+  45% { transform: translateY(-.6%) rotate(5deg); }
+  65% { transform: translate(4%, -1.6%) rotate(10deg); opacity: 1; }
+  100% { transform: translate(66%, 11%) rotate(28deg); opacity: 0; }
+}
+@keyframes drawStack {
+  0%, 39% { transform: translate(-50%, -50%) translateY(37cqh) scale(1.32); visibility: hidden; }
+  40% { transform: translate(-50%, -50%) translateY(37cqh) scale(1.32); visibility: visible; animation-timing-function: cubic-bezier(.4,0,.24,1); }
+  100% { transform: translate(-50%, -50%); }
+}
+@keyframes flyAway {
+  from { transform: translate(-50%, -50%) translate(0, 0) perspective(850px) rotate(0deg) rotateY(0deg); }
+  to {
+    transform: translate(-50%, -50%) translate(var(--travel), var(--lift)) perspective(850px)
+      rotate(var(--spin)) rotateY(var(--bank));
+    visibility: hidden;
+  }
+}
+/* Bend the flight independently of the spin. The flatter throws crest
+   above the packet before falling back towards the sides. */
+@keyframes arc {
+  0% { translate: 0 0; animation-timing-function: ease-out; }
+  46% { translate: 0 -12cqh; animation-timing-function: ease-in; }
+  100% { translate: 0 0; }
+}
+@keyframes spreadOpen {
+  from { transform: translate(-50%, -50%); }
+  to { transform: translate(-50%, -50%) translate(var(--offset), var(--drop)) rotate(var(--tilt)); }
+}

@@ -21,18 +21,22 @@ const SUN = (
   </>
 );
 
-/** Hell und Dunkel als Icon-Paar, gebaut wie die Sprachwahl DE/EN daneben:
- *  zwei Knöpfe, der gewählte gedrückt. `className` kommt vom Aufrufer, damit
- *  beide Paare gleich aussehen. */
-export function ThemeSwitch({ de, className = '' }: { de: boolean; className?: string }) {
+export function ThemeSwitch({ de, className = '', textOnly = false }: {
+  de: boolean;
+  className?: string;
+  textOnly?: boolean;
+}) {
   const theme = useTheme();
+  const light = de ? 'Hell' : 'Light';
+  const dark = de ? 'Dunkel' : 'Dark';
+  const buttonClass = textOnly ? className : `${styles.icon} ${className}`;
   return (
     <>
-      <button type="button" className={`${styles.icon} ${className}`} aria-pressed={theme === 'light'} aria-label={de ? 'Hell' : 'Light'} onClick={() => setTheme('light')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">{SUN}</svg>
+      <button type="button" className={buttonClass} aria-pressed={theme === 'light'} aria-label={light} onClick={() => setTheme('light')}>
+        {textOnly ? light : <svg viewBox="0 0 24 24" aria-hidden="true">{SUN}</svg>}
       </button>
-      <button type="button" className={`${styles.icon} ${className}`} aria-pressed={theme === 'dark'} aria-label={de ? 'Dunkel' : 'Dark'} onClick={() => setTheme('dark')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">{MOON}</svg>
+      <button type="button" className={buttonClass} aria-pressed={theme === 'dark'} aria-label={dark} onClick={() => setTheme('dark')}>
+        {textOnly ? dark : <svg viewBox="0 0 24 24" aria-hidden="true">{MOON}</svg>}
       </button>
     </>
   );

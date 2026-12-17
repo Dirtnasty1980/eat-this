@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
 import { transitionToDistrict } from '@/lib/districtMapTransition';
@@ -22,6 +22,7 @@ const STEP_MS = 2200;
  * Mitte.
  */
 export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
+  const mapId = useId();
   const [active, setActive] = useState(0);
   const [held, setHeld] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
@@ -56,6 +57,7 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
   const hold = (index: number) => ({
     onPointerEnter: () => setHeld(index),
     onPointerLeave: () => release(index),
+    onPointerCancel: () => release(index),
     onFocus: () => setHeld(index),
     onBlur: () => release(index),
   });
@@ -86,9 +88,16 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
             <Link key={slug} href={`/bezirk/${slug}`} tabIndex={-1}
               onPointerEnter={() => { setHeld(index); router.prefetch(`/bezirk/${slug}`); }}
               onPointerLeave={() => release(index)}
+              onPointerCancel={() => release(index)}
               onClick={event => open(event, slug, index)}>
-              <path d={DISTRICT_PATHS[slug]} fillRule="evenodd" data-active={index === shown || undefined} />
+              <path id={`${mapId}-${slug}`} d={DISTRICT_PATHS[slug]} fillRule="evenodd" data-active={index === shown || undefined} />
             </Link>
+          ))}
+        </svg>
+        {/* Only the paper moves. Hit areas and the zoom origin stay on the map. */}
+        <svg className={styles.pieces} viewBox="0 0 640 550" preserveAspectRatio="none" aria-hidden="true">
+          {districts.map(([slug], index) => (
+            <use key={slug} href={`#${mapId}-${slug}`} data-raised={index === held || undefined} />
           ))}
         </svg>
       </div>

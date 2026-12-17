@@ -8,7 +8,10 @@ for (const [theme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(21
     await page.goto('/news');
     const link = page.locator('[data-current-issue]');
     const href = await link.getAttribute('href');
-    await expect(link.locator('[data-page-curl]')).toHaveCSS('animation-name', /liftCorner/);
+    if (isMobile) await page.evaluate(() => window.scrollTo({ top: 72, behavior: 'instant' }));
+    else await link.hover();
+    await expect(link.locator('[data-issue-preview]')).toBeVisible();
+    await expect(page.locator('[data-sheet]')).toHaveCount(1);
     await expect(page.locator('html')).toHaveCSS('background-color', ground);
 
     if (isMobile) await link.tap();
@@ -17,7 +20,7 @@ for (const [theme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(21
     await expect(backdrop).toHaveCSS('background-color', ground);
     const zoom = await page.waitForFunction(() => {
       const book = document.querySelector('[class*="MagazineOpen_book"]');
-      const inside = book?.querySelector(':scope > [class*="MagazineOpen_inside"]');
+      const inside = book?.querySelector(':scope > [class*="MagazineSheet_inside"]');
       if (!inside || !book?.getAnimations().some((animation) =>
         animation.playState === 'running' && animation.effect?.getTiming().duration === 480
       )) return;
@@ -65,10 +68,23 @@ for (const locale of ['de', 'en'] as const) {
       await page.screenshot({ path: `/tmp/eat-this-magazine-${locale}-${width}.png` });
       const link = archive.getByRole('link').first();
       await link.scrollIntoViewIfNeeded();
-      await expect(link.locator('[data-page-curl]')).toHaveCSS('animation-name', reduced ? 'none' : /liftCorner/);
+      const frame = link.locator('[data-magazine-cover]');
+      await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      if (!isMobile) await frame.hover();
+      const inside = frame.locator('[data-issue-preview]');
+      if (reduced) {
+        await expect(inside).toBeHidden();
+      } else {
+        await expect(inside).toBeVisible();
+        const print = inside.locator('[data-print]');
+        expect(await link.getAttribute('href')).toContain(await print.getAttribute('data-print'));
+        await expect(archive.locator('[data-sheet]')).toHaveCount(1);
+        const sheet = frame.locator('[data-sheet]');
+        expect(await sheet.evaluate(el => el.clientWidth === el.parentElement!.clientWidth)).toBe(true);
+        await expect(sheet.locator('[data-print]')).toHaveCount(0);
+      }
       if (width > height) {
-        const cover = link.locator('[data-magazine-cover]');
-        expect((await cover.boundingBox())!.width).toBeGreaterThanOrEqual(140);
+        expect((await frame.boundingBox())!.width).toBeGreaterThanOrEqual(140);
       }
       await page.screenshot({ path: `/tmp/eat-this-magazine-archive-${locale}-${width}.png` });
       const href = await link.getAttribute('href');

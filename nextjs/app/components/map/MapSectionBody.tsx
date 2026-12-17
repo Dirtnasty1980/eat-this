@@ -30,7 +30,7 @@ import sheetStyles from './MapSheet.module.css';
 interface MapBodyRefs {
   mapRef: RefObject<MapRef | null>;
   detailMap: DetailMap;
-  handleRef: Ref<HTMLDivElement | null>;
+  handleRef: Ref<HTMLButtonElement | null>;
   setHeaderRef: (el: HTMLDivElement | null) => void;
   setContentRef: (el: HTMLDivElement | null) => void;
   setSheetRef: (el: HTMLDivElement | null) => void;
@@ -77,6 +77,7 @@ interface MapBodyState {
 /* Filter values + their setters / change handlers. Bundled together because
    each value travels with its setter in the same render. */
 interface MapBodyFilterState extends MapSearchState {
+  district?: import('@/lib/map/districtArea').DistrictArea | null;
   savedOnly: boolean;
   setSavedOnly: (v: boolean) => void;
   categories: CategoryDef[];
@@ -101,7 +102,7 @@ interface MapBodyHandlers {
      erste Tipp auf die Karte nur weg und waehlt nichts aus (siehe
      mapTapOnlyDismisses in MapSection) — der gesperrte Pin darf dann auch
      keinen Oeffnungs-Treffer melden. */
-  onRestaurantClick: (r: MapRestaurant, origin?: 'list' | 'map') => boolean | void;
+  onRestaurantClick: (r: MapRestaurant, origin?: DetailOrigin) => boolean | void;
   onMustEatClick: (m: MapMustEat) => void;
   onLocateMe: () => void;
   locateLoading: boolean;
@@ -275,7 +276,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [restaurantDetailOpen, onRestaurantClose]);
   const handleLocateMe = useMapLocationFeedback({
-    locale, isActive, sheetView, location, locationError, locateLoading,
+    locale, isActive, sheetView, searchOpen, location, locationError, locateLoading,
     mapDataLoading, mapDataError, onLocateMe,
   });
 
@@ -311,7 +312,8 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   );
 
   const sheetHandle = (
-    <div ref={handleRef} className={sheetStyles.handle} data-sheet-handle="" aria-hidden="true" />
+    <button ref={handleRef} type="button" className={sheetStyles.handle} data-sheet-handle=""
+      aria-label={locale === 'en' ? 'Expand or collapse panel' : 'Ansicht auf- oder zuklappen'} />
   );
 
   return (
@@ -347,7 +349,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
           data-search-open={searchOpen || search ? '' : undefined}
 
         >
-          <MapSearchToolbar search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
+          <MapSearchToolbar detailOpen={sheetView === 'detail'} search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
             onSearchOpen={onSearchOpen} onSearchChange={onSearchChange} suggestTerms={suggestTerms}
             suggestSpots={suggestSpots} onRestaurantClick={onRestaurantClick} locale={locale}
             locateControl={renderLocateControl()} />
@@ -375,6 +377,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   getInitialCamera={getInitialCamera}
                   onMapClick={onMapClick}
                   onMoveEnd={onMapMoveEnd}
+                  district={props.district}
                   displayedRestaurants={displayedRestaurants}
                   selectedRestaurant={selectedRestaurant}
                   onRestaurantClick={handleMapRestaurantClick}
@@ -471,10 +474,6 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
 
             {/* The restaurant detail's chrome (back pill, save) lives on the
                 photo hero, not in the handle bar. */}
-
-            {/* Must-Eat detail has no handle-bar X/back chrome — the sheet is
-                dismissed by dragging it down; "Zum Spot" + the pager are the
-                in-sheet actions. */}
 
             {sheetView === 'detail' && selectedMustEat ? (
               <MapSheetDetail

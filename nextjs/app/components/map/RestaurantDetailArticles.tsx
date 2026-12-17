@@ -20,11 +20,11 @@ export default function RestaurantDetailArticles({ articles, locale }: Props) {
     <section className={styles.articles} aria-label={heading}>
       <h3 className="et-label">{heading}</h3>
       <ul className={styles.list}>
-        {articles.map((article) => {
+        {articles.map((article, index) => {
           const { title, kicker, date } = articleCardText(article, locale);
           return (
             <li key={article._id}>
-              <MagazineLink href={`/news/${article.slug}`} className={styles.issue}>
+              <MagazineLink href={`/news/${article.slug}`} className={styles.issue} scrollPeek={index === 0}>
                 <span className={styles.cover}>
                   <MagazineCover
                     title={title}

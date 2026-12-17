@@ -75,91 +75,61 @@ export default function SiteNav() {
     if (!navbar || activePage === 'map' || reading) return;
 
     const media = window.matchMedia('(max-width: 767.98px)');
-    let lastY = window.scrollY || window.pageYOffset || 0;
-    let ticking = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const scrollTop = () => Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight));
+    let anchor = scrollTop();
+    let frame = 0;
     let collapseTimer: number | undefined;
-    let showFrame: number | undefined;
 
-    // `data-leaving` steht nur beim Wegfahren: dann lässt Safari die Farbe der
-    // Statusleiste mit Beginn der Bewegung los (SiteNav.module.css).
-    const show = () => {
-      if (collapseTimer !== undefined) {
-        window.clearTimeout(collapseTimer);
-        collapseTimer = undefined;
-      }
-      delete navbar.dataset.leaving;
-      if (showFrame !== undefined) return;
-
-      const wasCollapsed = navbar.dataset.visibility === 'collapsed';
-      if (!wasCollapsed) {
+    function setVisible(visible: boolean) {
+      if (!navbar || (navbar.dataset.visibility === 'visible') === visible) return;
+      window.clearTimeout(collapseTimer);
+      if (visible) {
+        delete navbar.dataset.leaving;
         navbar.dataset.visibility = 'visible';
-        return;
-      }
-
-      // Restore the fully translated state for one frame before revealing it,
-      // otherwise display:none -> visible skips the return transition.
-      navbar.dataset.visibility = 'hidden';
-      void navbar.offsetHeight;
-      showFrame = window.requestAnimationFrame(() => {
-        showFrame = undefined;
-        navbar.dataset.visibility = 'visible';
-      });
-    };
-    const hide = () => {
-      if (showFrame !== undefined) {
-        window.cancelAnimationFrame(showFrame);
-        showFrame = undefined;
-      }
-      if (navbar.dataset.visibility === 'collapsed') return;
-      if (navbar.dataset.visibility !== 'hidden') {
+      } else if (reduced.matches) {
+        navbar.dataset.visibility = 'collapsed';
+      } else {
         navbar.dataset.leaving = '';
         navbar.dataset.visibility = 'hidden';
-      }
-      if (collapseTimer !== undefined) return;
-
-      collapseTimer = window.setTimeout(() => {
-        collapseTimer = undefined;
-        if (navbar.dataset.visibility === 'hidden') {
+        // Safari's status bar releases its tint at the start of the exit.
+        // Keep the bar mounted offscreen, so a reversal never needs a layout flush.
+        collapseTimer = window.setTimeout(() => {
           navbar.dataset.visibility = 'collapsed';
           delete navbar.dataset.leaving;
-        }
-      }, 280);
-    };
-    const apply = () => {
-      ticking = false;
-      const y = Math.max(0, window.scrollY || window.pageYOffset || 0);
-      const delta = y - lastY;
-
-      if (!media.matches || y < 36) {
-        show();
-      } else if (delta > 6) {
-        hide();
-      } else if (delta < -6) {
-        show();
+        }, 300);
       }
-
-      lastY = y;
+    }
+    const apply = () => {
+      frame = 0;
+      if (!media.matches) return;
+      const y = scrollTop();
+      // Count small movements from the last direction change. A threshold
+      // per frame misses slow drags and high-refresh-rate swipes.
+      const visible = navbar.dataset.visibility === 'visible';
+      anchor = visible ? Math.min(anchor, y) : Math.max(anchor, y);
+      if (y <= 24 || (!visible && anchor - y >= 12)) {
+        setVisible(true);
+        anchor = y;
+      } else if (visible && y >= 48 && y - anchor >= 12) {
+        setVisible(false);
+        anchor = y;
+      }
     };
-
     const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(apply);
+      if (!frame && media.matches) frame = requestAnimationFrame(apply);
     };
-
     const onMediaChange = () => {
-      show();
-      lastY = window.scrollY || window.pageYOffset || 0;
+      setVisible(true);
+      anchor = scrollTop();
     };
-
     window.addEventListener('scroll', onScroll, { passive: true });
     media.addEventListener('change', onMediaChange);
-
     return () => {
       window.removeEventListener('scroll', onScroll);
       media.removeEventListener('change', onMediaChange);
-      if (collapseTimer !== undefined) window.clearTimeout(collapseTimer);
-      if (showFrame !== undefined) window.cancelAnimationFrame(showFrame);
+      cancelAnimationFrame(frame);
+      window.clearTimeout(collapseTimer);
       navbar.dataset.visibility = 'visible';
       delete navbar.dataset.leaving;
     };

@@ -69,7 +69,7 @@ export function measureSheetTop(): number | undefined {
 type ListReturn = 'restore' | 'toList' | 'toMap' | 'stay';
 
 /** Where a detail was opened from — decides where closing it lands. */
-export type DetailOrigin = 'list' | 'map';
+export type DetailOrigin = 'list' | 'map' | 'search';
 
 /**
  * Where the phone list lands when a detail hands the view back.
@@ -98,26 +98,17 @@ export type DetailOrigin = 'list' | 'map';
 export function resolveListReturn(
   rememberedY: number,
   cameFromDetail: boolean,
-  origin: DetailOrigin = 'list'
+  origin: DetailOrigin = 'list',
+  hasRow = false
 ): ListReturn {
   if (!cameFromDetail) return 'stay';
   if (origin === 'map') return 'toMap';
-  return rememberedY > 0 ? 'restore' : 'toList';
+  if (origin === 'search') return 'restore';
+  return hasRow || rememberedY > 0 ? 'restore' : 'toList';
 }
 
-/**
- * Scroll offset that puts a list row on screen when a detail closes.
- *
- * Landing on "the list" is not the same as landing on the spot you were just
- * reading: a marker tap can open the 40th row, and a list scrolled to its top
- * has that row nowhere near the screen. So the row itself is the target.
- *
- * It lands a little above the middle — with list above it and list below it,
- * which is what says "you are back in the list AT this spot" rather than "here
- * is a spot". `minY` keeps the list from sliding back under the map for the
- * first few rows: their natural position would be a scroll of almost nothing,
- * i.e. the map stop again.
- */
+/** Fallback placement for a row after the viewport changes or when its
+ * original position could not be measured. */
 export function rowRevealOffset(
   rowTopDoc: number,
   viewportH: number,

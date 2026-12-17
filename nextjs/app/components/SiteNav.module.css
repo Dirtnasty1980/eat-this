@@ -136,24 +136,15 @@
 
 
 @media (max-width: 767.98px) {
-  /* Ein- und Ausfahren schiebt Fläche (::before) und Inhalt, nicht die Leiste
-     selbst; nach dem Ausfahren nimmt `collapsed` sie ganz aus dem Rendering.
-     Warum `data-leaving` unten nötig ist, steht dort. */
+  /* Eine gemeinsame Ebene für Logo, Tasten und Papier. Die Leiste bleibt
+     beim Richtungswechsel am aktuellen Punkt der Bewegung. */
   .nav:not([data-nav-page='map']) {
-    background: transparent;
-    transform: none;
-    transition: none;
+    transform: translate3d(0, 0, 0);
+    transition: transform 280ms cubic-bezier(.22, .72, .24, 1);
   }
-
-  .nav:not([data-nav-page='map'])::before {
-    display: block;
-    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
   .nav:not([data-nav-page='map']) > * {
     position: relative;
     z-index: 1;
-    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   /* Das Logo ragt mittig über beide Seitenspalten; ohne eigene Ebene läge die
@@ -162,7 +153,8 @@
     z-index: 2;
   }
 
-  .nav[data-visibility='hidden']:not([data-nav-page='map']) {
+  .nav:is([data-visibility='hidden'], [data-visibility='collapsed']):not([data-nav-page='map']) {
+    transform: translate3d(0, calc(-100% - 2px), 0);
     pointer-events: none;
   }
 
@@ -184,16 +176,8 @@
     visibility: visible;
   }
 
-  .nav[data-visibility='hidden']:not([data-nav-page='map'])::before {
-    transform: translate3d(0, calc(-100% - 2px), 0);
-  }
-
-  .nav[data-visibility='hidden']:not([data-nav-page='map']) > * {
-    transform: translate3d(0, calc(-1 * var(--site-nav-h) - 2px), 0);
-  }
-
   .nav[data-visibility='collapsed']:not([data-nav-page='map']) {
-    display: none;
+    visibility: hidden;
   }
 }
 
@@ -210,8 +194,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav:not([data-nav-page='map'])::before,
-  .nav:not([data-nav-page='map']) > * { transition: none; }
+  .nav:not([data-nav-page='map']) { transition: none; }
 }
 /* Die Lesefläche füllt den Header; die Bedienung bleibt darüber. */
 .nav:not([data-nav-page='map']) > .readingProgress {
