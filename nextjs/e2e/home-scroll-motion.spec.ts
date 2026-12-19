@@ -58,7 +58,9 @@ test('card backs load lazily without priority on a narrow viewport', async ({ pa
   const back = deck.locator('[data-stack-photo="covered"] img');
   await expect(back.first()).toHaveAttribute('loading', 'lazy');
   await expect(back.first()).not.toHaveAttribute('fetchpriority', 'high');
+  await expect(back).toHaveAttribute('src', /&w=128&/);
   await deck.scrollIntoViewIfNeeded();
+  await expect(back).toHaveAttribute('srcset', /&w=480&/);
   await expect(back).toBeVisible();
   await expect
     .poll(() =>

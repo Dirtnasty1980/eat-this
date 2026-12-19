@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { optimizedImageSrc } from '@/lib/optimizedImage';
+import { useNearViewport } from '@/lib/dom/useNearViewport';
 import MapIntentLink from './MapIntentLink';
 import styles from './HubMapIntro.module.css';
 import phoneStyles from './PhoneDisplay.module.css';
@@ -9,6 +11,7 @@ import PhoneDisplay from './PhoneDisplay';
 export default function HubMapIntro({ locale }: { locale: 'de' | 'en' }) {
   const de = locale === 'de';
   const video = useRef<HTMLVideoElement>(null);
+  const near = useNearViewport(video);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const [inView, setInView] = useState(false);
@@ -95,7 +98,7 @@ export default function HubMapIntro({ locale }: { locale: 'de' | 'en' }) {
               width={640}
               height={1300}
               aria-hidden="true"
-              poster={`${base}.webp`}
+              poster={near ? `${base}.webp` : optimizedImageSrc(`${base}.webp`, 128)}
               preload="none"
               muted
               playsInline

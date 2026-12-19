@@ -55,10 +55,9 @@ describe('HubHeroCopy', () => {
     expect(html).toContain('data-hero-mark');
     const cards = html.match(/<img [^>]*alt="[^"]+ · [^"]+"[^>]*>/g)!;
     expect(cards).toHaveLength(3);
-    for (const card of cards.slice(0, 2)) {
-      expect(card).toMatch(/fetchpriority="auto"/i);
-      expect(card).toMatch(/loading="eager"/i);
-    }
+    expect(cards[0]).toMatch(/fetchpriority="auto"/i);
+    expect(cards[0]).toMatch(/loading="eager"/i);
+    expect(cards[1]).toMatch(/fetchpriority="high"/i);
     expect(cards[2]).toMatch(/fetchpriority="high"/i);
     expect(html).toContain('Spicy Thai Sausage · Bar Basta');
     expect(html).toContain('Kinmedai Sashimi · November Brasserie');

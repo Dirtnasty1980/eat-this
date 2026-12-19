@@ -3,7 +3,7 @@
 import type { ComponentProps, FocusEvent, MouseEvent, TouchEvent } from 'react';
 import { useCallback } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
-import { preloadMapSurface } from './map/preloadMapSurface';
+import { preloadMapPage } from './map/preloadMapSurface';
 
 type Props = ComponentProps<typeof Link>;
 
@@ -40,7 +40,7 @@ export default function MapIntentLink({
   const router = useRouter();
   const preload = useCallback(() => {
     const target = hrefToString(href);
-    if (target?.split(/[?#]/)[0] === '/map') void preloadMapSurface();
+    if (target?.split(/[?#]/)[0] === '/map') preloadMapPage();
     if (target) {
       (router.prefetch as (href: string) => void)(target);
     }
