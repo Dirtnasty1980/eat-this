@@ -145,6 +145,12 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Overview tiles and CSS change revision together on palette updates.
+        source: '/basemap/overview/:theme(light|dark)/:file.webp',
+        has: [{ type: 'query', key: 'v', value: '[0-9]{8}[a-z]?(?:-small)?' }],
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
         source: '/:path*',
         headers: [
           // Firebase signInWithPopup polls popup.closed.

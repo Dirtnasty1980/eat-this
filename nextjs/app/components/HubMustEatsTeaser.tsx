@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, type MouseEvent, type PointerEven
 import gsap from 'gsap';
 import { useLoginModal } from '@/lib/auth';
 import { armMustEatsDeal } from '@/lib/home/mustEatsDeal';
+import { useNearViewport } from '@/lib/dom/useNearViewport';
 import { guardSwipeClick } from '@/lib/home/guardSwipeClick';
 import { Link } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
@@ -126,6 +127,17 @@ export default function HubMustEatsTeaser() {
   }, [cards.length]);
 
   const deckRef = useRef<HTMLUListElement>(null);
+  const near = useNearViewport(deckRef, cards.length > 0);
+  const backImage = {
+    src: near ? CARD_BACK_SRC : optimizedImageSrc(CARD_BACK, 128),
+    srcSet: near ? CARD_BACK_SRCSET : undefined,
+    sizes: CARD_SIZES,
+    loading: 'lazy',
+    decoding: 'async',
+    width: 760,
+    height: 1044,
+    draggable: false,
+  } as const;
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck) return;
@@ -151,15 +163,8 @@ export default function HubMustEatsTeaser() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 className={styles.card}
-                src={CARD_BACK_SRC}
-                srcSet={CARD_BACK_SRCSET}
-                sizes={CARD_SIZES}
-                loading="lazy"
-                decoding="async"
                 alt=""
-                width={760}
-                height={1044}
-                draggable={false}
+                {...backImage}
               />
             </span>
           </MapIntentLink>
@@ -178,15 +183,8 @@ export default function HubMustEatsTeaser() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 className={styles.card}
-                src={CARD_BACK_SRC}
-                srcSet={CARD_BACK_SRCSET}
-                sizes={CARD_SIZES}
-                loading="lazy"
-                decoding="async"
                 alt=""
-                width={760}
-                height={1044}
-                draggable={false}
+                {...backImage}
               />
             </span>
           </button>
@@ -262,15 +260,9 @@ export default function HubMustEatsTeaser() {
                             <img
                               className={styles.dealBack}
                               data-deal-back=""
-                              src={CARD_BACK_SRC}
-                              srcSet={CARD_BACK_SRCSET}
-                              sizes={CARD_SIZES}
                               alt=""
+                              {...backImage}
                               aria-hidden="true"
-                              width={760}
-                              height={1044}
-                              loading="lazy"
-                              decoding="async"
                             />
                           </span>
                         </MapIntentLink>

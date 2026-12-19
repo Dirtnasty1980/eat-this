@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type ImgHTMLAttributes } from 'react';
-import { appScroller } from '@/lib/dom/appScroller';
+import { useRef, type ImgHTMLAttributes } from 'react';
+import { useNearViewport } from '@/lib/dom/useNearViewport';
 
 function previewSource(src: ImgHTMLAttributes<HTMLImageElement>['src']) {
   if (typeof src !== 'string' || !src.startsWith('https://cdn.sanity.io/images/')) return src;
@@ -17,24 +17,8 @@ function previewSource(src: ImgHTMLAttributes<HTMLImageElement>['src']) {
 /** A real SSR photo remains visible while the full resolution waits for its viewport. */
 export default function PreviewImage({ src, srcSet, previewSrc, ...props }: ImgHTMLAttributes<HTMLImageElement> & { previewSrc?: string }) {
   const image = useRef<HTMLImageElement>(null);
-  const [ready, setReady] = useState(false);
   const preview = previewSrc ?? previewSource(src);
-  const full = ready || preview === src;
-
-  useEffect(() => {
-    if (full) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setReady(true);
-      return;
-    }
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
-      setReady(true);
-      observer.disconnect();
-    }, { root: appScroller(), rootMargin: '300px 0px' });
-    if (image.current) observer.observe(image.current);
-    return () => observer.disconnect();
-  }, [full]);
+  const full = useNearViewport(image, preview !== src) || preview === src;
 
   // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- Native Sanity sources; alt is forwarded unchanged.
   return <img {...props} ref={image} src={full ? src : preview} srcSet={full ? srcSet : undefined} data-progressive-image="" data-preview-image={full ? undefined : ''} fetchPriority={full ? 'auto' : 'low'} />;

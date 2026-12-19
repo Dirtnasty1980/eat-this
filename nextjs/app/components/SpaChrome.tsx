@@ -3,7 +3,7 @@
 import { lazy, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from '@/i18n/navigation';
-import { loadMapSection, preloadMapSurface } from './map/preloadMapSurface';
+import { preloadMapPage } from './map/preloadMapSurface';
 import { afterOpeningPaint } from './map/afterOpeningPaint';
 import './SiteNav.module.css';
 import './BurgerDrawer.module.css';
@@ -18,10 +18,7 @@ const MapChrome = lazy(async () => {
       // If the safety timer fires while the GPU is still painting, start the
       // providers. The map then loads its own controller without a burst of
       // speculative downloads. Explicit input warms both immediately.
-      if (reason !== 'timeout') {
-        void loadMapSection().catch(() => {});
-        void preloadMapSurface();
-      }
+      if (reason !== 'timeout') preloadMapPage();
       resolve();
     }));
   }

@@ -110,10 +110,12 @@ describe('Must Eats deal during account refresh', () => {
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList);
     let setVisible!: (visible: boolean) => void;
     vi.stubGlobal('IntersectionObserver', class {
-      constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
-        setVisible = (isIntersecting) => notify([{ isIntersecting }]);
+      constructor(private notify: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(element: Element) {
+        if (element.matches('[data-hub-musteats]')) {
+          setVisible = (isIntersecting) => this.notify([{ isIntersecting }]);
+        }
       }
-      observe() {}
       disconnect() {}
     });
 
