@@ -27,7 +27,7 @@ for (const locale of ['de', 'en'] as const) {
         await expect(image).toHaveCSS('transform', 'none');
       }
       await expect(images.first()).toHaveAttribute('fetchpriority', 'auto');
-      await expect(images.nth(1)).toHaveAttribute('fetchpriority', 'auto');
+      await expect(images.nth(1)).toHaveAttribute('fetchpriority', 'high');
       await expect(images.last()).toHaveAttribute('fetchpriority', 'high');
       const spread = await cards.evaluateAll((nodes) => {
         const boxes = nodes.map((node) => node.getBoundingClientRect());

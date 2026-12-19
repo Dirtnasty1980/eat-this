@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it.each(['de', 'en'] as const)('ships only the %s poster before hydration', locale => {
   const html = renderToString(<HubMapIntro locale={locale} />);
-  expect(html).toContain(`map-demo-${locale}.webp`);
+  expect(html).toContain(`map-demo-${locale}.webp&amp;w=128`);
   expect(html).not.toContain('.mp4');
   expect(html).toContain('preload="none"');
 });

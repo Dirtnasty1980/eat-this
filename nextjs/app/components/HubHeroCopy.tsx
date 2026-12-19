@@ -91,7 +91,7 @@ export default function HubHeroCopy({ locale }: Props) {
                   sizes="(max-width: 767px) 137px, 17vw"
                   alt={alt}
                   quality={75}
-                  {...(position === styles.heroCardFront
+                  {...(position === styles.heroCardFront || position === styles.heroCardRight
                     ? { priority: true, fetchPriority: 'high' as const }
                     : { loading: 'eager' as const, fetchPriority: 'auto' as const })}
                 />

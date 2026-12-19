@@ -5,8 +5,10 @@ export function loadMapOverview() {
   return import('./MapOverview');
 }
 
-export function loadMapSection() {
-  return import('../MapSection');
+// Navigation retries the controller import if speculation fails.
+export function preloadMapPage() {
+  void import('../MapSection').catch(() => {});
+  void preloadMapSurface();
 }
 
 let mapSurfacePromise: Promise<void> | null = null;

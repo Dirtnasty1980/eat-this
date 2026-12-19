@@ -15,6 +15,18 @@ describe('preloadMapSurface', () => {
     vi.resetModules();
   });
 
+  it('starts the controller and overview together and tolerates a failed controller', async () => {
+    const controller = vi.fn(() => { throw new Error('ChunkLoadError'); });
+    const overview = vi.fn(() => ({ default: () => null }));
+    vi.doMock('../MapSection', controller);
+    vi.doMock('./MapOverview', overview);
+    const { preloadMapPage } = await import('./preloadMapSurface');
+    preloadMapPage();
+    await vi.dynamicImportSettled();
+    expect(controller).toHaveBeenCalledOnce();
+    expect(overview).toHaveBeenCalledOnce();
+  });
+
   it('resolves rather than rejecting when the chunk fails to load', async () => {
     vi.doMock('./MapOverview', () => {
       throw new Error('ChunkLoadError: Loading chunk failed');

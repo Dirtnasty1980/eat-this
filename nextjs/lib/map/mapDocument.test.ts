@@ -31,7 +31,7 @@ it('keeps a common spot projection in order, including empty strings and repeate
   const data = { restaurants: [spot, { ...spot, _id: 't', slug: 't', searchText: 'T | Pizza' }],
     mustEats: [], categories: [], totalCount: 2, revealedMustEatIds: [] };
   const document = packMapDocument(data);
-  expect(Array.isArray(document.restaurants)).toBe(false);
+  expect(Array.isArray(document.spots)).toBe(false);
   expect(unpackMapDocument(JSON.parse(JSON.stringify(document)))).toStrictEqual(data);
 });
 
@@ -48,7 +48,7 @@ it.each([0, 2])('keeps columns with a calendar first appearing at row %i', index
   restaurants[5].specialOpeningHours = null;
   const data = { restaurants, mustEats: [], categories: [], totalCount: 6, revealedMustEatIds: [] };
   const document = packMapDocument(data);
-  expect(Array.isArray(document.restaurants)).toBe(false);
+  expect(Array.isArray(document.spots)).toBe(false);
   expect(unpackMapDocument(JSON.parse(JSON.stringify(document)))).toStrictEqual(data);
 });
 

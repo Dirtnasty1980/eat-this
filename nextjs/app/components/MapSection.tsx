@@ -67,7 +67,7 @@ export default function MapSection({
   initialRestaurantSlug = null,
   initialTheme = 'light',
 }: Props) {
-  const initialMapData = useMemo(() => initial && 'terms' in initial ? unpackMapDocument(initial) : initial, [initial]);
+  const initialMapData = useMemo(() => initial && 'spots' in initial ? unpackMapDocument(initial) : initial, [initial]);
   const orderedAt = useMemo(
     () => (renderedAt === undefined ? undefined : berlinNow(new Date(renderedAt))),
     [renderedAt]

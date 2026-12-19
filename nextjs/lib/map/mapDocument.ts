@@ -2,14 +2,13 @@ import type { MapMustEat, MapRestaurant } from '@/lib/types';
 import type { InitialMapData } from './server-initial-map-data';
 
 type CardSpot = MapMustEat['restaurant'];
-type DocumentSpot = Omit<MapRestaurant, 'searchText'> & { searchText?: string | number[] };
 type DocumentCard = Omit<MapMustEat, 'restaurant'> & { restaurant: CardSpot | number };
 
-type SpotField = keyof DocumentSpot;
-type SpotValue = DocumentSpot[SpotField];
+type SpotField = keyof MapRestaurant;
+type SpotValue = MapRestaurant[SpotField];
 type SpotColumn = SpotValue[] | { items: SpotValue[]; indices: number[] };
 
-function compactColumn(rows: DocumentSpot[], field: SpotField): SpotColumn {
+function compactColumn(rows: MapRestaurant[], field: SpotField): SpotColumn {
   const values = rows.map(row => row[field]);
   if (!['bezirk', 'categories', 'priceRange', 'district', 'cuisineType'].includes(field)) return values;
 
@@ -29,10 +28,10 @@ function compactColumn(rows: DocumentSpot[], field: SpotField): SpotColumn {
 interface SpotColumns {
   fields: SpotField[];
   values: SpotColumn[];
-  calendars: [row: number, hours: DocumentSpot['specialOpeningHours']][];
+  calendars: [row: number, hours: MapRestaurant['specialOpeningHours']][];
 }
 
-function compactSpots(rows: DocumentSpot[]): SpotColumns | DocumentSpot[] {
+function compactSpots(rows: MapRestaurant[]): SpotColumns | MapRestaurant[] {
   if (!rows.length) return rows;
   // Sanity omits the calendar on ordinary weeks. Send it only for affected
   // rows so the rest of the catalogue still shares one set of field names.
@@ -49,20 +48,20 @@ function compactSpots(rows: DocumentSpot[]): SpotColumns | DocumentSpot[] {
   return { fields, values: fields.map(field => compactColumn(rows, field)), calendars };
 }
 
-function readSpotRows(spots: SpotColumns | DocumentSpot[]): DocumentSpot[] {
+function readSpotRows(spots: SpotColumns | MapRestaurant[]): MapRestaurant[] {
   if (Array.isArray(spots)) return spots;
   const { fields, values, calendars } = spots;
   const columns = values.map(column => Array.isArray(column)
     ? column : column.indices.map(index => column.items[index]));
   const rows = columns[0].map((_, row) =>
-    Object.fromEntries(fields.map((field, column) => [field, columns[column][row]])) as DocumentSpot);
+    // compactSpots only emits columns when every row has the same fields.
+    Object.fromEntries(fields.map((field, column) => [field, columns[column][row]])) as unknown as MapRestaurant);
   for (const [index, hours] of calendars) rows[index].specialOpeningHours = hours;
   return rows;
 }
 
 export interface MapDocumentData extends Omit<InitialMapData, 'restaurants' | 'mustEats'> {
-  terms: string[];
-  restaurants: SpotColumns | DocumentSpot[];
+  spots: SpotColumns | MapRestaurant[];
   mustEats: DocumentCard[];
 }
 
@@ -74,19 +73,6 @@ function cardSpot({ _id, name, slug, lat, lng, district, address, photo }: MapRe
  * card metadata when its spot is archived or differs from the list projection. */
 export function packMapDocument(data: InitialMapData): MapDocumentData {
   const spotIndex = new Map(data.restaurants.map((r, i) => [r._id, i]));
-  const terms: string[] = [];
-  const indices = new Map<string, number>();
-  const restaurants = data.restaurants.map(spot => {
-    if (!spot.searchText?.includes(' | ')) return spot;
-    const searchText = spot.searchText.split(' | ').map(term => {
-      const known = indices.get(term);
-      if (known !== undefined) return known;
-      const index = terms.push(term) - 1;
-      indices.set(term, index);
-      return index;
-    });
-    return { ...spot, searchText };
-  });
   const mustEats = data.mustEats.map(card => {
     const index = spotIndex.get(card.restaurant._id);
     if (index === undefined) return card;
@@ -96,15 +82,13 @@ export function packMapDocument(data: InitialMapData): MapDocumentData {
         !keys.every(key => Object.hasOwn(card.restaurant, key) && card.restaurant[key] === projection[key])) return card;
     return { ...card, restaurant: index };
   });
-  return { ...data, restaurants: compactSpots(restaurants), mustEats, terms };
+  // HTTP compression shares repeated search phrases without a client lookup table.
+  const { restaurants, ...rest } = data;
+  return { ...rest, spots: compactSpots(restaurants), mustEats };
 }
 
-export function unpackMapDocument({ terms, restaurants: rows, mustEats, ...rest }: MapDocumentData): InitialMapData {
-  const restaurants = readSpotRows(rows).map((row): MapRestaurant => {
-    const { searchText, ...spot } = row;
-    if (!Object.hasOwn(row, 'searchText')) return spot;
-    return { ...spot, searchText: Array.isArray(searchText) ? searchText.map(i => terms[i]).join(' | ') : searchText };
-  });
+export function unpackMapDocument({ spots, mustEats, ...rest }: MapDocumentData): InitialMapData {
+  const restaurants = readSpotRows(spots);
   return {
     ...rest, restaurants,
     mustEats: mustEats.map(card => ({

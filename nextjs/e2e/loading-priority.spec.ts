@@ -186,6 +186,9 @@ test('the compact map gives the sharp centre precedence over the fallback', asyn
   const tile = await page.request.get(hrefCentre);
   expect(tile.ok()).toBe(true);
   expect((await tile.body()).length).toBeLessThan(40 * 1024);
+  expect(tile.headers()['cache-control']).toContain('immutable');
+  const unversioned = await page.request.get(hrefCentre.split('?')[0]);
+  expect(unversioned.headers()['cache-control']).toContain('max-age=3600');
   const preview = page.locator('link[rel="preload"][href*="/opening-compact.webp"]');
   await expect(preview).toHaveAttribute('fetchpriority', 'low');
   const href = (await preview.getAttribute('href'))!;
@@ -195,6 +198,7 @@ test('the compact map gives the sharp centre precedence over the fallback', asyn
     const fallback = await page.request.get(url);
     expect(fallback.ok()).toBe(true);
     expect((await fallback.body()).length).toBeLessThan(20 * 1024);
+    expect(fallback.headers()['cache-control']).toContain('immutable');
   }
 });
 
