@@ -62,3 +62,15 @@ it('sends shared neighbourhoods once and restores them in spot order', () => {
   expect(encoded.match(/Mitte/g)).toHaveLength(1);
   expect(unpackMapDocument(JSON.parse(encoded))).toStrictEqual(data);
 });
+
+it('omits only search text from the opening view, even for a mixed catalogue', () => {
+  const spot = { _id: 's', _createdAt: '', name: 'S', slug: 's', lat: 52.51, lng: 13.41, mustEatCount: 0 };
+  const second = { ...spot, _id: 't', slug: 't' };
+  const data = { restaurants: [{ ...spot, searchText: 'Tortellini' }, second],
+    mustEats: [], categories: [], totalCount: 2, revealedMustEatIds: [] };
+  const document = packMapDocument(data, { deferredSearch: true });
+  expect(Array.isArray(document.spots)).toBe(false);
+  expect(JSON.stringify(document)).not.toContain('Tortellini');
+  expect(unpackMapDocument(document)).toStrictEqual({ ...data, restaurants: [spot, second] });
+  expect(unpackMapDocument(packMapDocument(data))).toStrictEqual(data);
+});

@@ -24,16 +24,6 @@ vi.mock('@/lib/auth/AuthContext', async (importOriginal) => ({
     prepareGoogleSignIn: () => {},
   }),
 }));
-vi.mock('./HubHeroCopy', () => ({
-  default: () => (
-    <div>
-      <span>Was du essen solltest.</span>
-      <h1>We tell you what to eat</h1>
-      <span data-href="/map">Map öffnen</span>
-      <span data-href="/map">Was ist um mich?</span>
-    </div>
-  ),
-}));
 vi.mock('./HomeMapDataContext', () => ({
   HomeMapDataProvider: ({ children }: { children: ReactNode }) => children,
 }));
@@ -109,10 +99,8 @@ describe('HubSection home', () => {
   });
 
   it('hero links to the map', () => {
-    const html = renderHome();
-    expect(html).toContain('Map öffnen');
-    expect(html).toContain('Was ist um mich?');
-    expect(html).toContain('data-href="/map"');
+    const hero = renderHome().split('</section>')[0];
+    expect(hero).toMatch(/<a href="\/map"[^>]*>Map öffnen<\/a>/);
   });
 
   it('wraps the page in the homeV2 class', () => {

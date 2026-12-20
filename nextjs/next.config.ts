@@ -63,7 +63,18 @@ const nextConfig: NextConfig = {
   // den Handler ungebündelt und mit Firestore.
   webpack(config, { nextRuntime, isServer, dev }) {
     // Limit parallel script requests competing with the first photo.
-    if (!dev && !isServer) config.optimization.splitChunks.maxInitialRequests = 8;
+    if (!dev && !isServer) {
+      const split = config.optimization.splitChunks;
+      split.maxInitialRequests = 8;
+      // Keep the spot page's CSS in one blocking request, without merging scripts or layouts.
+      split.cacheGroups.restaurantStyles = {
+        type: 'css/mini-extract',
+        chunks: (chunk: { name?: string }) => chunk.name === 'app/[locale]/restaurant/[slug]/page',
+        name: 'restaurant-styles',
+        enforce: true,
+        priority: 50,
+      };
+    }
     if (nextRuntime === 'edge') {
       config.resolve.alias = { ...config.resolve.alias, '@google-cloud/firestore': false };
     }
