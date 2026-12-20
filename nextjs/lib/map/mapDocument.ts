@@ -53,15 +53,19 @@ function readSpotRows(spots: SpotColumns | MapRestaurant[]): MapRestaurant[] {
   const { fields, values, calendars } = spots;
   const columns = values.map(column => Array.isArray(column)
     ? column : column.indices.map(index => column.items[index]));
-  const rows = columns[0].map((_, row) =>
-    // compactSpots only emits columns when every row has the same fields.
-    Object.fromEntries(fields.map((field, column) => [field, columns[column][row]])) as unknown as MapRestaurant);
+  const rows = columns[0].map((_, row) => {
+    // All rows have the same fields. Avoid allocating an entry pair for every cell.
+    const spot: Partial<Record<SpotField, SpotValue>> = {};
+    for (let i = 0; i < fields.length; i++) spot[fields[i]] = columns[i][row];
+    return spot as MapRestaurant;
+  });
   for (const [index, hours] of calendars) rows[index].specialOpeningHours = hours;
   return rows;
 }
 
 export interface MapDocumentData extends Omit<InitialMapData, 'restaurants' | 'mustEats'> {
   spots: SpotColumns | MapRestaurant[];
+  deferredSearch: boolean;
   mustEats: DocumentCard[];
 }
 
@@ -71,7 +75,7 @@ function cardSpot({ _id, name, slug, lat, lng, district, address, photo }: MapRe
 
 /** The map document contains the already-authorized public view. Preserve separate
  * card metadata when its spot is archived or differs from the list projection. */
-export function packMapDocument(data: InitialMapData): MapDocumentData {
+export function packMapDocument(data: InitialMapData, { deferredSearch = false } = {}): MapDocumentData {
   const spotIndex = new Map(data.restaurants.map((r, i) => [r._id, i]));
   const mustEats = data.mustEats.map(card => {
     const index = spotIndex.get(card.restaurant._id);
@@ -82,12 +86,12 @@ export function packMapDocument(data: InitialMapData): MapDocumentData {
         !keys.every(key => Object.hasOwn(card.restaurant, key) && card.restaurant[key] === projection[key])) return card;
     return { ...card, restaurant: index };
   });
-  // HTTP compression shares repeated search phrases without a client lookup table.
   const { restaurants, ...rest } = data;
-  return { ...rest, spots: compactSpots(restaurants), mustEats };
+  const rows = deferredSearch ? restaurants.map(({ searchText: _, ...spot }) => spot) : restaurants;
+  return { ...rest, spots: compactSpots(rows), mustEats, deferredSearch };
 }
 
-export function unpackMapDocument({ spots, mustEats, ...rest }: MapDocumentData): InitialMapData {
+export function unpackMapDocument({ spots, mustEats, deferredSearch: _, ...rest }: MapDocumentData): InitialMapData {
   const restaurants = readSpotRows(spots);
   return {
     ...rest, restaurants,

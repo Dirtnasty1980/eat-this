@@ -686,3 +686,56 @@ it('beachtet Schließtage im Jetzt-geöffnet-Filter und den Trefferzahlen', () =
     vi.useRealTimers();
   }
 });
+
+it('loads extra terms once on search and updates an already submitted query and suggestions', async () => {
+  const restaurant = spot({ name: 'Roma', district: 'Mitte' });
+  const restaurants = [restaurant];
+  const pending = Promise.withResolvers<Response>();
+  const fetchTerms = vi.fn(() => pending.promise);
+  vi.stubGlobal('fetch', fetchTerms);
+  try {
+    const { result, rerender } = renderHook(
+      (searchOpen: boolean) => useMapFilters({ restaurants, location: null, deferredSearch: true, searchOpen }),
+      { initialProps: false }
+    );
+    expect(fetchTerms).not.toHaveBeenCalled();
+    rerender(true);
+    expect(fetchTerms).toHaveBeenCalledWith('/api/map-search', expect.anything());
+    expect(result.current.suggest('roma')).toEqual([restaurant]);
+    act(() => result.current.setSearch('tortellini'));
+    expect(result.current.displayedRestaurants).toEqual([]);
+    await act(async () => pending.resolve(Response.json({ [restaurant._id]: 'Tortellini | Pasta' })));
+    expect(result.current.displayedRestaurants[0]).toBe(restaurant);
+    expect(result.current.suggestTerms('tort')).toMatchObject([{ label: 'Tortellini' }]);
+    expect(result.current.optionCounts.byValue.bezirk.get('Mitte')).toBe(1);
+    act(() => result.current.setSearch(''));
+    rerender(false);
+    rerender(true);
+    expect(fetchTerms).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps local search on network failure and retries when the search reopens', async () => {
+  const restaurant = spot({ name: 'Roma' });
+  const restaurants = [restaurant];
+  const fetchTerms = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ [restaurant._id]: 'Tortellini | Pasta' }));
+  vi.stubGlobal('fetch', fetchTerms);
+  try {
+    const { result, rerender } = renderHook(
+      (searchOpen: boolean) => useMapFilters({ restaurants, location: null, deferredSearch: true, searchOpen }),
+      { initialProps: false }
+    );
+    await act(async () => rerender(true));
+    expect(result.current.suggest('roma')).toEqual([restaurant]);
+    rerender(false);
+    await act(async () => rerender(true));
+    expect(result.current.suggest('tortellini')).toEqual([restaurant]);
+    expect(fetchTerms).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

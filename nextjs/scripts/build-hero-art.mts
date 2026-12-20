@@ -1,8 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-// Das erste Bild enthält beide Schriftzüge und kleine Vorschauen. Die Fotos
-// laden darüber in der zur Bildschirmdichte passenden Auflösung.
+// Die Fotos laden über den Vorschauen in der zur Bildschirmdichte passenden Auflösung.
 const dir = 'public/pics/home/silver-hero';
 const assets = [
   ['mark', 'public/pics/eat-this-crumpled-wordmark.webp', 1120, 80],

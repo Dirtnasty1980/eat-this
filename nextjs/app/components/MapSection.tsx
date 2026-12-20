@@ -166,8 +166,10 @@ export default function MapSection({
   const [listCenter, setListCenter] = useState<ListCenter | null>(null);
   const listFollowsMapRef = useRef(false);
 
+  const [searchOpen, setSearchOpen] = useState(false);
   const {
     category,
+    searchTermsLoaded,
     setCategory,
     search,
     setSearch,
@@ -184,9 +186,11 @@ export default function MapSection({
     optionCounts,
     displayedRestaurants,
     listRestaurants,
-  } = useMapFilters({ restaurants: catalogue, mustEats, location, listCenter, orderedAt });
+  } = useMapFilters({
+    restaurants: catalogue, mustEats, location, listCenter, orderedAt, searchOpen,
+    deferredSearch: initial && 'spots' in initial && initial.deferredSearch && restaurants === initialMapData?.restaurants,
+  });
 
-  const [searchOpen, setSearchOpen] = useState(false);
   const detailOpenersRef = useRef<DetailOpeners>({ restaurant: () => {}, mustEat: () => {} });
   const {
     selectedRestaurant,
@@ -675,6 +679,7 @@ export default function MapSection({
     displayedRestaurants,
     filterKey: `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly ? catalogue.map((r) => r._id).join(',') : 'all'}`,
     search,
+    searchTermsLoaded,
     detailOpen: Boolean(selectedRestaurant || selectedMustEat),
   });
 

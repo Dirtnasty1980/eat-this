@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { MapRestaurant, MapCategory, MapMustEat } from '@/lib/types';
 import { berlinNow, isOpenAt } from './openingHours';
 import { useBerlinMinute } from './useBerlinMinute';
+import { searchRows, useMapSearchTerms } from './useMapSearchTerms';
 import { buildCompletions } from './searchCompletions';
 import { PRICE_BUCKETS, matchesPriceBucket, priceBucketOf } from './priceBuckets';
 import { byMustEatsThenName, openFirst } from './listOrder';
@@ -24,6 +25,8 @@ import { haversineDistance } from './distance';
 interface Args {
   restaurants: MapRestaurant[];
   mustEats?: MapMustEat[];
+  deferredSearch?: boolean;
+  searchOpen?: boolean;
   location: { lat: number; lng: number } | null;
   /** Where the map is looking, once the user has moved it (see listCenter.ts).
    *  Orders the LIST only — the markers and the camera fits keep working from
@@ -117,6 +120,8 @@ const NO_MUST_EATS: MapMustEat[] = [];
 export function useMapFilters({
   restaurants,
   mustEats = NO_MUST_EATS,
+  deferredSearch = false,
+  searchOpen = false,
   location,
   listCenter = null,
   orderedAt,
@@ -173,11 +178,14 @@ export function useMapFilters({
     return PRICE_BUCKETS.map((b) => b.id).filter((id) => present.has(id));
   }, [catalogue]);
 
+  const terms = useMapSearchTerms(deferredSearch, searchOpen || Boolean(search.trim()));
+  const searchable = useMemo(() => searchRows(restaurants, terms), [restaurants, terms]);
+
   // Vorschläge und abgeschickte Suche teilen sich den Index des aktuellen Katalogs.
   const getSearchIndex = useMemo(() => {
     let index: ReturnType<typeof buildSearchIndex> | undefined;
-    return () => (index ??= buildSearchIndex(restaurants, mustEats));
-  }, [restaurants, mustEats]);
+    return () => (index ??= buildSearchIndex(searchable, mustEats));
+  }, [searchable, mustEats]);
 
   const tokens = useMemo(
     () => search.trim() ? parseQuery(search, getSearchIndex()) : [],
@@ -270,8 +278,8 @@ export function useMapFilters({
      in diesem Bezirk (s. filterRestaurant). */
   const getCompletions = useMemo(() => {
     let complete: ReturnType<typeof buildCompletions> | undefined;
-    return () => (complete ??= buildCompletions(catalogue, mustEats));
-  }, [catalogue, mustEats]);
+    return () => (complete ??= buildCompletions(searchable, mustEats));
+  }, [searchable, mustEats]);
 
   const suggestTerms = useCallback((query: string) => {
     if (query.trim().length < 2) return [];
@@ -292,6 +300,7 @@ export function useMapFilters({
     setCategory,
     search,
     setSearch,
+    searchTermsLoaded: !deferredSearch || Boolean(terms),
     suggest,
     suggestTerms,
     bezirk,

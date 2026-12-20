@@ -1,10 +1,8 @@
 // Server-only: build the public map data at request time so the SPA renders
 // WITH spots already in the HTML, avoiding the "0 spots" flash.
 //
-// Used by app/[locale]/(spa)/[...slug]/page.tsx for /map.
-// Anon visitors are served entirely from here — they never fetch /api/map-data
-// — so anything the anon map needs has to be in this payload. Signed-in users
-// still refetch on mount for their own face-up cards.
+// /map can defer the search terms until the search box opens. Signed-in users
+// refetch on mount for their own face-up cards.
 
 import { getCachedSpots, getCachedMustEats } from './cached-sanity';
 import { composeRevealedMustEats } from './revealed-must-eats';
