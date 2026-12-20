@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { MapRestaurant, MapCategory, MapMustEat } from '@/lib/types';
-import { berlinNow, getOpenStatus } from './openingHours';
+import { berlinNow, isOpenAt } from './openingHours';
 import { useBerlinMinute } from './useBerlinMinute';
 import { buildCompletions } from './searchCompletions';
 import { PRICE_BUCKETS, matchesPriceBucket, priceBucketOf } from './priceBuckets';
@@ -46,7 +46,7 @@ interface MapChipState {
   bezirk: string | null;
   /** Eine Preisstufen-ID aus PRICE_BUCKETS, nicht der Preis selbst. */
   price: string | null;
-  openAt: Date | null;
+  openSpots: ReadonlySet<MapRestaurant> | null;
 }
 
 /** A picker dimension, i.e. a chip whose value is chosen from a list. */
@@ -69,24 +69,27 @@ function countOptions(
     price: new Map(),
   };
   let allDistricts = 0;
+  const anyCategory = { ...base, category: 'All' };
+  const anyDistrict = { ...base, bezirk: null };
+  const anyPrice = { ...base, price: null };
   const bump = (into: Map<string, number>, key: string) => into.set(key, (into.get(key) ?? 0) + 1);
 
   for (const r of list) {
     if (!matchesQuery(r)) continue;
     // Each dimension is counted with its own chip lifted — otherwise every
     // row but the active one reads 0.
-    if (matchesChips(r, { ...base, category: 'All' })) {
+    if (matchesChips(r, anyCategory)) {
       for (const slug of new Set(r.categories?.map(c => c.slug))) {
         if (slug && slug !== MUST_EATS_CATEGORY) bump(byValue.category, slug);
       }
       if (r.mustEatCount > 0) bump(byValue.category, MUST_EATS_CATEGORY);
     }
-    if (matchesChips(r, { ...base, bezirk: null })) {
+    if (matchesChips(r, anyDistrict)) {
       allDistricts++;
       const d = districtOf(r);
       if (d) bump(byValue.bezirk, d);
     }
-    if (matchesChips(r, { ...base, price: null })) {
+    if (matchesChips(r, anyPrice)) {
       const bucket = priceBucketOf(r);
       if (bucket) bump(byValue.price, bucket);
     }
@@ -105,9 +108,7 @@ function matchesChips(r: MapRestaurant, s: MapChipState): boolean {
   }
   if (s.bezirk && districtOf(r) !== s.bezirk) return false;
   if (s.price && !matchesPriceBucket(r, s.price)) return false;
-  if (s.openAt) {
-    if (!getOpenStatus(r, s.openAt).isOpen) return false;
-  }
+  if (s.openSpots && !s.openSpots.has(r)) return false;
   return true;
 }
 
@@ -128,7 +129,13 @@ export function useMapFilters({
   const [price, setPrice] = useState<string | null>(null);
   const [openOnly, setOpenOnly] = useState(false);
   const openAt = useBerlinMinute(openOnly);
-  const chips = useMemo(() => ({ category, bezirk, price, openAt }), [category, bezirk, price, openAt]);
+  // The list, suggestions and three option counts share one check per spot
+  // for the active minute. The initial list order uses its own fixed time.
+  const openSpots = useMemo(
+    () => openAt ? new Set(restaurants.filter(r => isOpenAt(r, openAt))) : null,
+    [restaurants, openAt]
+  );
+  const chips = useMemo(() => ({ category, bezirk, price, openSpots }), [category, bezirk, price, openSpots]);
 
   /* Der ganze Katalog: Die Karte ist frei, es gibt nur eine Menge. */
   const catalogue = restaurants;
@@ -209,11 +216,13 @@ export function useMapFilters({
   const nearestTo = useCallback(
     (list: MapRestaurant[], anchor: { lat: number; lng: number } | null) => {
       if (!anchor) return list;
-      return [...list].sort((a, b) => {
-        const aD = haversineDistance(anchor.lat, anchor.lng, a.lat, a.lng);
-        const bD = haversineDistance(anchor.lat, anchor.lng, b.lat, b.lng);
-        return aD - bD;
-      });
+      return list
+        .map((spot) => ({
+          spot,
+          distance: haversineDistance(anchor.lat, anchor.lng, spot.lat, spot.lng),
+        }))
+        .sort((a, b) => a.distance - b.distance)
+        .map(({ spot }) => spot);
     },
     []
   );
@@ -235,13 +244,13 @@ export function useMapFilters({
      (listCenter), und bis dahin die eigene Position. Ohne beides entscheidet
      byMustEatsThenName. Darüber steht, was gerade geöffnet hat (openFirst). */
   const listRestaurants = useMemo(() => {
-    const anchor = listCenter ?? location;
+    // displayedRestaurants is already ordered by location, if available.
     /* Geöffnet vor geschlossen — über der Entfernung, auch mit Standort: der
        nächste Laden hilft nicht, wenn er zu hat. */
     const ordered = openFirst(
-      anchor
-        ? nearestTo(displayedRestaurants, anchor)
-        : [...displayedRestaurants].sort(byMustEatsThenName),
+      listCenter
+        ? nearestTo(displayedRestaurants, listCenter)
+        : location ? displayedRestaurants : [...displayedRestaurants].sort(byMustEatsThenName),
       orderTime
     );
     if (!tokens.length) return ordered;

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getCachedMapData = vi.fn();
+const getCachedSpots = vi.fn();
 const getCachedMustEats = vi.fn();
 vi.mock('./cached-sanity', () => ({
-  getCachedMapData: () => getCachedMapData(),
+  getCachedSpots: () => getCachedSpots(),
   getCachedMustEats: () => getCachedMustEats(),
 }));
 vi.mock('next/cache', () => ({ unstable_cache: <T,>(fn: T) => fn }));
@@ -41,7 +41,7 @@ describe('öffentliche Kartenflächen', () => {
   it('holt den Stapel einmal und liefert auch bei unvollständiger Projektion nur erlaubte Felder', async () => {
     const catalog = await getMustEatsCatalogData();
     expect(getCachedMustEats).toHaveBeenCalledTimes(1);
-    expect(getCachedMapData).not.toHaveBeenCalled();
+    expect(getCachedSpots).not.toHaveBeenCalled();
     expect(hydrateAuthorizedMustEats).toHaveBeenCalledExactlyOnceWith(
       cards, new Set(['card-a']), expect.any(Function)
     );
@@ -52,13 +52,24 @@ describe('öffentliche Kartenflächen', () => {
     });
   });
 
+  it('lädt öffentliche Kartendetails bereits während der Spot-Abfrage', async () => {
+    let finish!: () => void;
+    getCachedSpots.mockReturnValueOnce(new Promise((resolve) => {
+      finish = () => resolve({ restaurants: [], categories: [] });
+    }));
+    const result = getInitialAnonMapData();
+    await vi.waitFor(() => expect(hydrateAuthorizedMustEats).toHaveBeenCalledOnce());
+    finish();
+    expect((await result).revealedMustEatIds).toEqual(['card-a']);
+  });
+
   it('behält für die Packvorschau die Abfragefolge und die Freigaben der Map', async () => {
     const preview = await getPublicCards();
-    expect(getCachedMapData).not.toHaveBeenCalled();
+    expect(getCachedSpots).not.toHaveBeenCalled();
     expect(getCachedMustEats).toHaveBeenCalledTimes(1);
     expect(preview.mustEats.map((card) => card._id)).toEqual(['card-b', 'card-a']);
     expect(preview.mustEats[0]).not.toHaveProperty('dish');
-    getCachedMapData.mockResolvedValue({ mustEats: cards, restaurants: [CARD.restaurant], categories: [] });
+    getCachedSpots.mockResolvedValue({ restaurants: [CARD.restaurant], categories: [] });
     expect(await getInitialAnonMapData()).toEqual({
       ...preview, restaurants: [CARD.restaurant], categories: [], totalCount: 1,
     });
@@ -73,7 +84,7 @@ describe('getPublicMustEatIds', () => {
 
   it('liest nur die Karten, nicht den Spot-Katalog', async () => {
     await expect(getPublicMustEatIds()).resolves.toEqual(new Set(['card-a']));
-    expect(getCachedMapData).not.toHaveBeenCalled();
+    expect(getCachedSpots).not.toHaveBeenCalled();
   });
 
   // Rund 80 Bilder auf einer frischen Instanz, jedes mit eigenen

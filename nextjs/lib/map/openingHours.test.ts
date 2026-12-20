@@ -3,11 +3,28 @@ import {
   localizeOpeningDays,
   localizeOpeningHours,
   getOpenStatus,
+  isOpenAt,
   buildOpeningHoursSpec,
   DAY_LABELS,
   slotCoversDay,
 } from './openingHours';
 import type { OpeningHourSlot } from '../types';
+
+it('sorts and filters by the same status shown on the card, including overnight exceptions', () => {
+  const openingHours = [{ days: 'Mo–Sa', hours: '12:00–15:00,18:00–02:00' }];
+  const specialOpeningHours = [
+    { from: '2026-04-14', hours: '20:00–04:00' },
+    { from: '2026-04-15', hours: 'closed' },
+  ];
+  for (const calendar of [
+    {}, { openingHours }, { openingHours, specialOpeningHours }, { openingHours, isClosed: true },
+  ]) {
+    for (let hour = 0; hour < 168; hour++) {
+      const now = new Date(2026, 3, 13, hour);
+      expect(isOpenAt(calendar, now)).toBe(getOpenStatus(calendar, now).isOpen);
+    }
+  }
+});
 
 describe('buildOpeningHoursSpec', () => {
   it('expands a day range into schema.org day names with HH:MM times', () => {

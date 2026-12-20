@@ -205,6 +205,15 @@ describe('RestaurantList card photos', () => {
     expect(longLead()).toHaveLength(3);
   });
 
+  it('expands the phone row window on first scroll together with the photo lead', () => {
+    phone = true;
+    render(list({ visibleRows: 6 }));
+    const lastMargin = () => ioOptions.at(-1)?.rootMargin;
+    expect(lastMargin()).toBe('320px 0px');
+    fireEvent.scroll(window);
+    expect(lastMargin()).toBe('3200px 0px');
+  });
+
   it('keeps the full lead when returning to a row deep in the list', () => {
     phone = true;
     render(list({ selectedId: 'r-30' }));

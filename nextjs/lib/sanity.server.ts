@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { readSanity } from './sanity-read';
 import { client } from './sanity';
 import { SANITY_REVALIDATE_SECONDS } from './constants';
@@ -309,7 +310,7 @@ export async function getGuideTeaser(
 }
 
 /** Spot + Must-Eat counts for every pack, keyed by category slug. */
-export async function getPackContents(): Promise<PackContentsIndex> {
+export const getPackContents = cache(async function getPackContents(): Promise<PackContentsIndex> {
   const raw = await readSanity<{
     categories: ({ slug: string } & PackContents)[];
     allBerlin: PackContents;
@@ -322,7 +323,7 @@ export async function getPackContents(): Promise<PackContentsIndex> {
     byCategory: Object.fromEntries(raw.categories.map(({ slug, ...counts }) => [slug, counts])),
     allBerlin: raw.allBerlin,
   };
-}
+});
 
 /**
  * Wartet im Sanity-Webhook, bis das API-CDN für genau die Abfrage, mit der die
