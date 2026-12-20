@@ -32,6 +32,10 @@ export async function importRestaurant(
   // Places lookup + owner-photo uploads + base document shape.
   const result = await runImport(url, { sanityClient: sanity });
 
+  if (!result.doc._id.startsWith('drafts.')) {
+    throw new Error('Restaurant imports require a draft ID.');
+  }
+
   // Each generator consumes a subset of this shared source projection.
   const generatorSource = {
     _id: result.doc._id,
@@ -78,12 +82,8 @@ export async function importRestaurant(
     descriptionEn: translation.descriptionEn ?? undefined,
   } as Parameters<typeof generateRestaurantSeo>[0]);
 
-  // Keep the established importer behavior: create the published document so
-  // it appears on the site immediately. Personally curated tips stay manual.
-  const publishedId = result.doc._id.replace(/^drafts\./, '');
   const finalDoc = {
     ...result.doc,
-    _id: publishedId,
     ...(description.description ? { description: description.description } : {}),
     ...(description.shortDescription ? { shortDescription: description.shortDescription } : {}),
     ...(translation.shortDescriptionEn
