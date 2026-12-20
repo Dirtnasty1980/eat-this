@@ -193,7 +193,6 @@ const Item = memo(
                         src={photoNear === null ? EMPTY_PHOTO : thumbnails[index].src}
                         srcSet={photoNear === null ? undefined : thumbnails[index].srcSet}
                         sizes={LIST_PHOTO_SIZES}
-                        fetchPriority={priority && index === 0 ? 'high' : undefined}
                         alt=""
                         /* Das Nachbarfoto muss schon da sein, wenn der Finger es
                          hereinzieht — `lazy` lädt im Querstreifen erst, wenn es
@@ -355,14 +354,13 @@ export default function RestaurantList({
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) onNeedMoreRows();
       },
-      /* Vorlauf, damit die nächsten Karten stehen, bevor die letzte sichtbare
-         Zeile den unteren Rand erreicht — sonst sieht man das Nachladen. Der
-         volle Vorlauf hält auch bei einem schnellen Wisch genug Zeilen bereit. */
-      { rootMargin: `${PHOTO_LEAD_PX}px 0px` }
+      // A resting phone needs only the initial rows. On first scroll, expand
+      // the window ahead of fast swipes, just like the photo observers.
+      { rootMargin: `${!fullPhotoLead && isPhoneViewport() ? PHONE_START_LEAD_PX : PHOTO_LEAD_PX}px 0px` }
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [onNeedMoreRows, hasMoreRows, budget]);
+  }, [onNeedMoreRows, hasMoreRows, budget, fullPhotoLead]);
 
   /* Nichts gefunden — und weil die Liste den ganzen Katalog führt, heißt das
      wirklich nichts. Keine Zahl zu nennen, kein Angebot zu machen: der Filter

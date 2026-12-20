@@ -1,5 +1,5 @@
 import type { MapRestaurant } from '@/lib/types';
-import { getOpenStatus } from './openingHours';
+import { isOpenAt } from './openingHours';
 
 /**
  * The list's order when there is no location to sort by, instead of the order
@@ -27,7 +27,7 @@ export function byMustEatsThenName(a: MapRestaurant, b: MapRestaurant): number {
  * Ein Spot ohne gepflegte Öffnungszeiten zählt zu den geschlossenen; offen ist
  * er nur, wenn wir es wissen.
  *
- * `now` ist Berliner Wanduhrzeit (berlinNow), wie getOpenStatus sie liest. Die
+ * `now` ist Berliner Wanduhrzeit (berlinNow), wie isOpenAt sie liest. Die
  * Karte übergibt den Zeitpunkt, zu dem der Server die Seite gerendert hat: So
  * sortieren Server und Browser gleich, und die Liste sortiert nicht unter dem
  * Finger um, wenn um zwölf ein Laden aufmacht.
@@ -36,7 +36,7 @@ export function openFirst(list: MapRestaurant[], now: Date): MapRestaurant[] {
   const open: MapRestaurant[] = [];
   const closed: MapRestaurant[] = [];
   for (const spot of list) {
-    const group = getOpenStatus(spot, now).isOpen ? open : closed;
+    const group = isOpenAt(spot, now) ? open : closed;
     group.push(spot);
   }
   return open.concat(closed);

@@ -134,7 +134,7 @@ function createSharedTags(
   async function sync() {
     if (now() - lastSync < SYNC_INTERVAL_MS) return;
     if (!inFlight) {
-      inFlight = store
+      const read = store
         .read()
         .then((entries) => {
           apply(entries);
@@ -150,15 +150,17 @@ function createSharedTags(
         .finally(() => {
           inFlight = null;
         });
+      // Ein Zeitlimit pro Abgleich, auch wenn ein Render nacheinander
+      // mehrere Cache-Einträge liest. Späte Tags gelten ab ihrer Ankunft.
+      let timer;
+      inFlight = Promise.race([
+        read,
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, SYNC_TIMEOUT_MS);
+        }),
+      ]).finally(() => clearTimeout(timer));
     }
-    let timer;
-    await Promise.race([
-      inFlight,
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, SYNC_TIMEOUT_MS);
-      }),
-    ]);
-    clearTimeout(timer);
+    return inFlight;
   }
 
   async function publish(tags, ts) {
