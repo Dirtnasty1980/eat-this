@@ -38,6 +38,7 @@ async function resolveUrl(input: string): Promise<string> {
 }
 
 interface ParsedUrl {
+  cid?: string;
   name: string;
   lat: number;
   lng: number;
@@ -52,7 +53,12 @@ function parseMapsUrl(url: string): ParsedUrl | null {
   const viewCoords = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
   const coords = placeCoords ?? viewCoords;
   if (!coords) return null;
+
+  // The second half of a Maps feature ID is the unsigned 64-bit CID.
+  // Places returns the same ID in decimal in googleMapsUri.
+  const feature = url.match(/!1s0x[0-9a-f]+(?::|%3a)(0x[0-9a-f]{1,16})(?=!|[/?&#]|$)/i);
   return {
+    cid: feature ? BigInt(feature[1]).toString() : undefined,
     name: decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')),
     lat: parseFloat(coords[1]),
     lng: parseFloat(coords[2]),
@@ -265,7 +271,19 @@ async function searchPlace(parsed: ParsedUrl): Promise<Place | null> {
   });
   if (!res.ok) throw new Error(`Places ${res.status}: ${await res.text()}`);
   const data = (await res.json()) as { places?: Place[] };
-  return data.places?.[0] ?? null;
+  if (!parsed.cid) return data.places?.[0] ?? null;
+
+  const match = data.places?.find(
+    (place) =>
+      place.googleMapsUri && URL.parse(place.googleMapsUri)?.searchParams.get('cid') === parsed.cid
+  );
+  if (!match) {
+    throw new ImportError(
+      'Google hat den verlinkten Spot nicht in den Suchergebnissen zurückgegeben.',
+      'Bitte prüfe den Link oder lege den Spot manuell an.'
+    );
+  }
+  return match;
 }
 
 /**
