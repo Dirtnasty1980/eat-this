@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Switch, Text, TextInput} from '@sanity/ui'
+import {Box, Button, Card, Checkbox, Select, Flex, Stack, Switch, Text, TextInput} from '@sanity/ui'
 import {AddIcon, CloseIcon, WarningOutlineIcon} from '@sanity/icons'
 import {set, unset, type ArrayOfObjectsInputProps} from 'sanity'
 import {
@@ -23,11 +23,15 @@ export function OpeningHoursInput(props: ArrayOfObjectsInputProps) {
   const {onChange, readOnly} = props
   const [week, setWeek] = useState<Week | null>(() => parseWeek(value))
 
+  const [from, choose] = useState(0)
+  const [targets, select] = useState<number[]>([])
   // Von außen geändert (Rückgängig, zweites Fenster): neu einlesen. Die
   // eigenen Änderungen kommen gleichlautend zurück und bleiben stehen —
   // sonst verschwände eine halb eingetragene Zeit.
   useEffect(() => {
-    setWeek((current) => (current && sameSlots(value, serializeWeek(current)) ? current : parseWeek(value)))
+    setWeek((current) =>
+      current && sameSlots(value, serializeWeek(current)) ? current : parseWeek(value),
+    )
   }, [value])
 
   const update = useCallback(
@@ -48,8 +52,8 @@ export function OpeningHoursInput(props: ArrayOfObjectsInputProps) {
               <WarningOutlineIcon />
             </Text>
             <Text size={1}>
-              Diese Zeiten stehen in einer Form, die die Wochenansicht nicht sicher lesen kann (etwa
-              „24 Stunden geöffnet“). Deshalb hier als Liste.
+              Diese Zeiten stehen in einer Form, die die Wochenansicht nicht sicher lesen kann.
+              Bitte in der Liste prüfen.
             </Text>
           </Flex>
         </Card>
@@ -58,10 +62,87 @@ export function OpeningHoursInput(props: ArrayOfObjectsInputProps) {
     )
   }
 
-  const setDay = (index: number, day: DayHours) => update(week.map((d, i) => (i === index ? day : d)))
+  const source = week[from]
+  const complete = source.closed || source.allDay || source.ranges.every((r) => r.open && r.close)
+  const setDay = (index: number, day: DayHours) =>
+    update(week.map((d, i) => (i === index ? day : d)))
 
   return (
     <Card radius={2} border>
+      {!readOnly && (
+        <Card padding={3} tone="transparent">
+          <Stack gap={3}>
+            <Flex gap={2} align="center" wrap="wrap">
+              <Text size={1} weight="semibold">
+                Zeiten kopieren von
+              </Text>
+              <Select
+                style={{width: 155}}
+                aria-label="Zeiten kopieren von"
+                value={from}
+                onChange={(e) => {
+                  choose(Number(e.currentTarget.value))
+                  select([])
+                }}
+              >
+                {WEEKDAYS.map((day, i) => (
+                  <option key={day} value={i}>
+                    {day}
+                  </option>
+                ))}
+              </Select>
+            </Flex>
+            <Flex gap={3} wrap="wrap" align="center">
+              {WEEKDAYS.map(
+                (day, i) =>
+                  i !== from && (
+                    <Flex key={day} as="label" align="center" gap={1}>
+                      <Checkbox
+                        aria-label={day + ' übernehmen'}
+                        checked={targets.includes(i)}
+                        onChange={() =>
+                          select(
+                            targets.includes(i) ? targets.filter((t) => t !== i) : [...targets, i],
+                          )
+                        }
+                      />
+                      <Text size={1}>{day.slice(0, 2)}</Text>
+                    </Flex>
+                  ),
+              )}
+            </Flex>
+            <Flex gap={1} wrap="wrap">
+              {['Mo–Fr', 'Sa + So', 'Alle'].map((name, i) => (
+                <Button
+                  key={name}
+                  text={name}
+                  mode="ghost"
+                  fontSize={1}
+                  onClick={() =>
+                    select(
+                      [
+                        [0, 1, 2, 3, 4],
+                        [5, 6],
+                        [0, 1, 2, 3, 4, 5, 6],
+                      ][i].filter((n) => n !== from),
+                    )
+                  }
+                />
+              ))}
+              <Button
+                text="Zeiten übernehmen"
+                fontSize={1}
+                tone="primary"
+                disabled={!complete || !targets.length}
+                onClick={() => {
+                  update(week.map((d, i) => (targets.includes(i) ? cloneDay(source) : d)))
+                  select([])
+                }}
+              />
+            </Flex>
+          </Stack>
+        </Card>
+      )}
       {week.map((day, index) => (
         <DayRow
           key={WEEKDAYS[index]}
@@ -77,7 +158,7 @@ export function OpeningHoursInput(props: ArrayOfObjectsInputProps) {
   )
 }
 
-const cloneDay = (day: DayHours): DayHours => ({closed: day.closed, ranges: day.ranges.map((r) => ({...r}))})
+const cloneDay = (day: DayHours): DayHours => ({...day, ranges: day.ranges.map((r) => ({...r}))})
 
 function DayRow({
   label,
@@ -117,13 +198,15 @@ function DayRow({
         </Text>
       </Flex>
 
-      <Box flex={1} style={{minWidth: 236}}>
+      <Box flex={1} style={{minWidth: 'min(100%,236px)'}}>
         {day.closed ? (
           <Flex align="center" style={{minHeight: 33}}>
             <Text size={1} muted>
               Ruhetag
             </Text>
           </Flex>
+        ) : day.allDay ? (
+          <Text size={1}>24 Stunden geöffnet</Text>
         ) : (
           <Stack gap={2}>
             {day.ranges.map((range, i) => (
@@ -160,8 +243,21 @@ function DayRow({
         )}
       </Box>
 
-      <Flex gap={1} style={{minHeight: 33}} align="center">
-        {!day.closed && day.ranges.length < 2 ? (
+      <Flex gap={1} wrap="wrap" style={{minHeight: 33}} align="center">
+        {!day.closed && (
+          <Button
+            text="24 h"
+            mode="ghost"
+            padding={2}
+            fontSize={1}
+            selected={!!day.allDay}
+            aria-pressed={!!day.allDay}
+            aria-label={label + ' 24 Stunden'}
+            disabled={readOnly}
+            onClick={() => onChange({...day, allDay: !day.allDay})}
+          />
+        )}
+        {!day.closed && !day.allDay && day.ranges.length < 2 ? (
           <Button
             icon={AddIcon}
             mode="bleed"
@@ -174,7 +270,14 @@ function DayRow({
           />
         ) : null}
         {onCopyPrevious ? (
-          <Button mode="ghost" fontSize={1} padding={2} text="wie Vortag" disabled={readOnly} onClick={onCopyPrevious} />
+          <Button
+            mode="ghost"
+            fontSize={1}
+            padding={2}
+            text="wie Vortag"
+            disabled={readOnly}
+            onClick={onCopyPrevious}
+          />
         ) : null}
       </Flex>
     </Flex>

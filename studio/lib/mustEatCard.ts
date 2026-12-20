@@ -1,3 +1,4 @@
+import {useSyncExternalStore} from 'react'
 import type {SanityClient} from 'sanity'
 import {APP_API_BASE} from './appApi'
 
@@ -35,7 +36,10 @@ class CardRequestError extends Error {
   }
 }
 
-async function call(client: SanityClient, body: FormData | Record<string, unknown>): Promise<MustEatCard> {
+async function call(
+  client: SanityClient,
+  body: FormData | Record<string, unknown>,
+): Promise<MustEatCard> {
   const {token, projectId, dataset} = client.config()
   if (!token) throw new CardRequestError('Keine aktive Sanity-Sitzung. Studio neu laden.', 401)
 
@@ -60,7 +64,10 @@ async function call(client: SanityClient, body: FormData | Record<string, unknow
   const payload = await res.json().catch(() => ({}))
   if (!res.ok) {
     throw new CardRequestError(
-      payload.message ?? (res.status === 404 ? 'Die Karten-Funktion ist auf der Website noch nicht live.' : `Fehler ${res.status}`),
+      payload.message ??
+        (res.status === 404
+          ? 'Die Karten-Funktion ist auf der Website noch nicht live.'
+          : `Fehler ${res.status}`),
       res.status,
     )
   }
@@ -69,7 +76,11 @@ async function call(client: SanityClient, body: FormData | Record<string, unknow
 
 const bareId = (id: string) => id.replace(/^drafts\./, '')
 
-export function readMustEatCard(client: SanityClient, id: string, preview = true): Promise<MustEatCard> {
+export function readMustEatCard(
+  client: SanityClient,
+  id: string,
+  preview = true,
+): Promise<MustEatCard> {
   return call(client, {id: bareId(id), preview})
 }
 
@@ -84,4 +95,32 @@ export function saveMustEatCard(
   for (const [key, value] of Object.entries(text)) form.set(key, value)
   if (image) form.set('image', image)
   return call(client, form)
+}
+
+const dirtyCards = new Map<string, number>()
+const listeners = new Set<() => void>()
+function subscribe(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+export function useCardDirty(id: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => dirtyCards.has(id.replace(/^drafts\./, '')),
+    () => false,
+  )
+}
+
+export function markCardDirty(id: string) {
+  const key = id.replace(/^drafts\./, '')
+  function change(delta: number) {
+    const count = (dirtyCards.get(key) ?? 0) + delta
+    if (count) dirtyCards.set(key, count)
+    else dirtyCards.delete(key)
+    listeners.forEach((fn) => fn())
+  }
+  change(1)
+  return () => change(-1)
 }

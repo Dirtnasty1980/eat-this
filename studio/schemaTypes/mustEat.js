@@ -12,7 +12,7 @@ export default {
   components: {input: MustEatCardInput},
   // Neue Karte bekommt die nächste freie Nummer.
   initialValue: async (_params, {getClient}) => {
-    const highest = await getClient({apiVersion: '2024-01-01'}).fetch('math::max(*[_type == "mustEat"].order)')
+    const highest = await getClient({apiVersion: '2024-01-01'}).fetch('math::max(*[_type == "mustEat" && !(_id in path("versions.**"))].order)', {}, {perspective: 'raw'})
     return {order: (highest ?? 0) + 1, revealedForAnon: false}
   },
   fields: [
@@ -27,6 +27,14 @@ export default {
     {
       name: 'order',
       title: 'Kartennummer',
+      validation: (Rule) => Rule.required().integer().positive().custom(async (number, {document, getClient}) => {
+        if (!number || !document?._id) return true
+        const id = document._id.replace(/^drafts\./, '')
+        const duplicate = await getClient({apiVersion: '2025-02-19'}).fetch(
+          'count(*[_type=="mustEat" && order==$number && !(_id in $ids) && !(_id in path("versions.**"))])',
+          {number, ids: [id, 'drafts.' + id]}, {perspective: 'raw'})
+        return duplicate ? 'Diese Kartennummer ist schon vergeben.' : true
+      }),
       type: 'number',
       description: 'Steht auf der Karte und bestimmt die Reihenfolge im Stapel.',
     },

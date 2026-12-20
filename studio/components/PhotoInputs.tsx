@@ -1,133 +1,451 @@
-import {useCallback, useState} from 'react'
-import {Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
-import {LinkIcon, WarningOutlineIcon} from '@sanity/icons'
+import {createContext, useContext, useId, useState, type ReactNode} from 'react'
+import {Box, Button, Card, Checkbox, Dialog, Flex, Select, Stack, Text} from '@sanity/ui'
+import {CropIcon, StarFilledIcon, TrashIcon} from '@sanity/icons'
+import {createImageUrlBuilder} from '@sanity/image-url'
 import {
-  insert,
+  ArrayOfObjectsItem,
+  type FieldProps,
   set,
-  setIfMissing,
-  useFormValue,
+  unset,
+  TransformPatches,
+  useClient,
   type ArrayOfObjectsInputProps,
   type ObjectInputProps,
 } from 'sanity'
-import {PhotoFromUrlDialog, type PhotoFromUrlResult} from './PhotoFromUrlDialog'
-import {OWN_PHOTO_CREDIT, OWN_PHOTO_URL} from '../lib/ownPhoto'
+import {sanityCroppedSources, sanityImagePosition} from '../../nextjs/lib/sanity-image-presets'
+import {pictures, type Assignment} from '../lib/photoSources'
+import {SourceActions} from './SourceActions'
+import {PhotoUpload, usePhotoBatch} from './PhotoUpload'
+import {canConfirmOwn, promotePhoto, editorPatches, type Photo, type Spot} from '../lib/spotPhotos'
 
-// Spiegel von FIRST_PARTY_RESTAURANT_PHOTO_SLUGS in
-// nextjs/lib/sanity-image-presets.ts — beim Ändern beide Stellen.
-const FIRST_PARTY_PHOTO_SLUGS = ['bar-basta', 'sardinen-bar']
-
-type PhotoValue = {asset?: {_ref?: string}; credit?: string; creditUrl?: string}
-
-function imageValue({assetId, credit, creditUrl, alt}: PhotoFromUrlResult) {
-  return {
-    _type: 'image',
-    asset: {_type: 'reference', _ref: assetId},
-    credit,
-    creditUrl,
-    ...(alt ? {alt} : {}),
+export function PhotoPreview({
+  photo,
+  width = 560,
+  ratio = 4 / 3,
+}: {
+  photo: Photo
+  width?: number
+  ratio?: number
+}) {
+  const client = useClient({apiVersion: '2024-01-01'})
+  if (!photo.asset?._ref?.startsWith('image-')) return null
+  const url = new URL(
+    createImageUrlBuilder(client)
+      .image({...photo, asset: photo.asset})
+      .width(width)
+      .auto('format')
+      .url(),
+  )
+  if (photo.hotspot) {
+    url.searchParams.set('fp-x', String(photo.hotspot.x))
+    url.searchParams.set('fp-y', String(photo.hotspot.y))
   }
+  const list = ratio === 20 / 11 ? sanityCroppedSources(url.href, [width], ratio) : undefined
+  return (
+    <img
+      draggable={false}
+      src={list?.src ?? url.href}
+      alt=""
+      style={{
+        display: 'block',
+        aspectRatio: ratio,
+        width: '100%',
+        objectFit: 'cover',
+        objectPosition: list ? undefined : sanityImagePosition(url.href),
+        borderRadius: 4,
+      }}
+    />
+  )
 }
 
-function newKey(): string {
-  return crypto.randomUUID().replace(/-/g, '').slice(0, 12)
-}
-
-/**
- * Titelfoto eines Spots: oben der Knopf „Foto per Link“, darunter das normale
- * Bildfeld (Hochladen, Ziehen, Ausschnitt). Fehlt Credit oder Quellen-Link,
- * sagt ein Hinweis, dass die Website das Foto dann nicht zeigt.
- */
 export function SpotPhotoInput(props: ObjectInputProps) {
-  const [open, setOpen] = useState(false)
-  const {onChange} = props
-  const value = props.value as PhotoValue | undefined
-  const slug = useFormValue(['slug', 'current']) as string | undefined
-  const instagramHandle = useFormValue(['instagramHandle']) as string | undefined
-
-  const handleSelect = useCallback(
-    (result: PhotoFromUrlResult) => {
-      onChange(set(imageValue(result)))
-      setOpen(false)
-    },
-    [onChange],
-  )
-
-  const markAsOwn = useCallback(
-    () => onChange([set(OWN_PHOTO_CREDIT, ['credit']), set(OWN_PHOTO_URL, ['creditUrl'])]),
-    [onChange],
-  )
-
-  const hasAsset = Boolean(value?.asset?._ref)
-  const creditComplete = Boolean(value?.credit && value?.creditUrl)
-  const exempt = Boolean(instagramHandle) || FIRST_PARTY_PHOTO_SLUGS.includes(slug ?? '')
-  const hidden = hasAsset && !creditComplete && !exempt
-
+  const photo = props.value as Photo | undefined
+  const hasPhoto = Boolean(photo?.asset?._ref)
   return (
     <Stack gap={3}>
       <Flex gap={2} wrap="wrap">
-        <Button
-          icon={LinkIcon}
-          mode="ghost"
-          text={hasAsset ? 'Anderes Foto per Link' : 'Foto per Link einfügen'}
-          onClick={() => setOpen(true)}
-        />
+        {hasPhoto && (
+          <Button
+            icon={CropIcon}
+            tone="primary"
+            text="Ausschnitt & Fokus"
+            disabled={props.readOnly}
+            onClick={() => props.onPathFocus(['hotspot'])}
+          />
+        )}
       </Flex>
-      {hidden ? (
-        <Card padding={3} radius={2} tone="caution" border>
-          <Flex gap={3} align="center" wrap="wrap">
-            <Text size={2}>
-              <WarningOutlineIcon />
-            </Text>
-            <Box flex={1} style={{minWidth: 220}}>
-              <Text size={1}>
-                Ohne Copyright <strong>und</strong> Link zur Quelle zeigt die Website dieses Foto
-                nicht. Beides unten ergänzen.
+      {photo && hasPhoto && (
+        <>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 20fr) minmax(0, 11fr)',
+              gap: 12,
+            }}
+          >
+            <Stack gap={2}>
+              <PhotoPreview photo={photo} ratio={20 / 11} />
+              <Text size={1} muted>
+                Map-Liste · 20:11
               </Text>
-            </Box>
-            <Button mode="ghost" fontSize={1} text="Als eigenes Foto eintragen" onClick={markAsOwn} />
-          </Flex>
-        </Card>
-      ) : null}
-      {props.renderDefault(props)}
-      {open ? (
-        <PhotoFromUrlDialog
-          title="Titelfoto per Link"
-          warnBelowWidth={1200}
-          onClose={() => setOpen(false)}
-          onSelect={handleSelect}
-        />
-      ) : null}
+            </Stack>
+            <Stack gap={2}>
+              <PhotoPreview photo={photo} ratio={1} />
+              <Text size={1} muted>
+                Quadrat · 1:1
+              </Text>
+            </Stack>
+          </div>
+          <Text size={1} muted>
+            Der Rahmen bestimmt den Ausschnitt auf der Spot-Seite. Zieh den Kreis auf das Motiv, das
+            auch in kleineren Formaten sichtbar bleiben soll.
+          </Text>
+          <Text size={1} muted>
+            {photo.credit || 'Eigene Aufnahme in der Fotoübersicht bestätigen.'}
+          </Text>
+        </>
+      )}
+      <TransformPatches transform={editorPatches}>{props.renderDefault(props)}</TransformPatches>
     </Stack>
   )
 }
 
-/** Galerie: Fotos per Link landen hinten in der Reihe. */
-export function GalleryInput(props: ArrayOfObjectsInputProps) {
-  const [open, setOpen] = useState(false)
-  const {onChange} = props
+const Photos = createContext<{
+  spot: Spot
+  readOnly?: boolean
+  batch: ReturnType<typeof usePhotoBatch>
+  mainOpen: boolean
+  openMain: (open: boolean) => void
+  promote: (key: string) => void
+  removeMain: () => void
+  setSources: (changes: Assignment[]) => void
+  change: ObjectInputProps['onChange']
+} | null>(null)
 
-  const handleSelect = useCallback(
-    (result: PhotoFromUrlResult) => {
-      onChange([setIfMissing([]), insert([{_key: newKey(), ...imageValue(result)}], 'after', [-1])])
-      setOpen(false)
-    },
-    [onChange],
-  )
+export function useSpotForm() {
+  return useContext(Photos)
+}
 
+export function SpotInput(props: ObjectInputProps) {
+  const id = String(props.value?._id ?? '').replace(/^drafts\./, '')
+  return <SpotForm key={id} {...props} />
+}
+
+function SpotForm(props: ObjectInputProps) {
+  const spot = (props.value ?? {}) as Spot
+  const [mainOpen, openMain] = useState(false)
+  const batch = usePhotoBatch(props)
+  function promote(key: string) {
+    const patches = promotePhoto(spot, key)
+    if (!props.readOnly && patches.length) props.onChange(patches)
+  }
+  function setSources(changes: Assignment[]) {
+    if (props.readOnly) return
+    const patches = changes.flatMap(({picture, source}) => {
+      const path = picture.key ? ['gallery', {_key: picture.key}] : ['image']
+      return [
+        set(source.credit, [...path, 'credit']),
+        set(source.creditUrl, [...path, 'creditUrl']),
+      ]
+    })
+    if (patches.length) props.onChange(patches)
+  }
+  function removeMain() {
+    if (props.readOnly || spot.image?._upload) return
+    const next = spot.gallery?.find((p) => p._key && p.asset?._ref && !p._upload)
+    props.onChange(next ? promotePhoto({...spot, image: undefined}, next._key!) : unset(['image']))
+    openMain(false)
+  }
   return (
-    <Stack gap={3}>
-      <Flex gap={2} wrap="wrap">
-        <Button icon={LinkIcon} mode="ghost" text="Foto per Link hinzufügen" onClick={() => setOpen(true)} />
-      </Flex>
+    <Photos.Provider
+      value={{
+        spot,
+        batch,
+        readOnly: props.readOnly,
+        mainOpen,
+        openMain,
+        promote,
+        removeMain,
+        setSources,
+        change: props.onChange,
+      }}
+    >
       {props.renderDefault(props)}
-      {open ? (
-        <PhotoFromUrlDialog
-          title="Galerie-Foto per Link"
-          askAlt
-          onClose={() => setOpen(false)}
-          onSelect={handleSelect}
+    </Photos.Provider>
+  )
+}
+
+function PhotoEditor({
+  title,
+  children,
+  onClose,
+  onRemove,
+}: {
+  title: string
+  children: ReactNode
+  onClose: () => void
+  onRemove?: () => void
+}) {
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <Dialog
+      id={useId()}
+      width={1}
+      header={title}
+      onClose={onClose}
+      footer={
+        <Flex padding={3} justify="space-between" gap={2} wrap="wrap">
+          {onRemove && (
+            <Button
+              mode="ghost"
+              tone="critical"
+              icon={TrashIcon}
+              text={confirm ? 'Wirklich entfernen?' : 'Vom Spot entfernen'}
+              onClick={() => (confirm ? onRemove() : setConfirm(true))}
+            />
+          )}
+          <Button tone="primary" text="Fertig" onClick={onClose} />
+        </Flex>
+      }
+    >
+      <Box padding={3}>{children}</Box>
+    </Dialog>
+  )
+}
+
+// Sanity speichert das Hauptbild separat. Sein Feld erscheint nur zum Bearbeiten.
+export function MainPhotoField(props: FieldProps) {
+  const photos = useContext(Photos)
+  if (!photos) return props.renderDefault(props)
+  if (!photos.mainOpen) return null
+  return (
+    <PhotoEditor
+      title="Hauptbild"
+      onClose={() => photos.openMain(false)}
+      onRemove={props.inputProps.readOnly || photos.readOnly ? undefined : photos.removeMain}
+    >
+      {props.children}
+    </PhotoEditor>
+  )
+}
+
+function Tile({
+  photo,
+  label,
+  onEdit,
+  onPromote,
+  disabled,
+  select,
+}: {
+  photo: Photo
+  label: string
+  onEdit: () => void
+  onPromote?: () => void
+  select?: {checked: boolean; onChange: () => void}
+  disabled?: boolean
+}) {
+  const name = photo.alt || label
+  return (
+    <Stack gap={1}>
+      <div style={{position: 'relative'}}>
+        <Button
+          style={{width: '100%'}}
+          mode="bleed"
+          padding={0}
+          aria-label={`${name} bearbeiten`}
+          title="Ausschnitt und Quelle bearbeiten"
+          onClick={onEdit}
+        >
+          {photo.asset?._ref ? (
+            <PhotoPreview photo={photo} width={360} />
+          ) : (
+            <Box padding={3}>
+              <Text size={1}>{photo._upload ? 'Lädt …' : 'Foto fehlt'}</Text>
+            </Box>
+          )}
+        </Button>
+        {select && (
+          <Card
+            as="label"
+            padding={2}
+            radius={2}
+            style={{position: 'absolute', top: 5, left: 5, cursor: 'pointer', display: 'flex'}}
+          >
+            <Checkbox aria-label={name + ' für Quelle auswählen'} {...select} />
+          </Card>
+        )}
+      </div>
+      {onPromote ? (
+        <Button
+          mode="ghost"
+          padding={2}
+          fontSize={1}
+          text="Als Hauptbild"
+          aria-label={`Als Hauptbild wählen – ${name}`}
+          disabled={disabled || !photo.asset?._ref || Boolean(photo._upload)}
+          onClick={onPromote}
         />
-      ) : null}
+      ) : (
+        <Button
+          mode="bleed"
+          padding={2}
+          fontSize={1}
+          tone="primary"
+          icon={StarFilledIcon}
+          text="Hauptbild"
+          onClick={onEdit}
+        />
+      )}
+      {photo.asset?._ref && (!photo.credit?.trim() || !photo.creditUrl?.trim()) && (
+        <Button text="Quelle prüfen" mode="bleed" tone="caution" fontSize={1} onClick={onEdit} />
+      )}
     </Stack>
+  )
+}
+
+const dragType = 'application/x-eat-this-gallery'
+
+export function GalleryInput(props: ArrayOfObjectsInputProps) {
+  const photos = useContext(Photos)
+  const [selected, setSelected] = useState<string[]>([])
+  if (!photos || props.members.some((member) => member.kind === 'error'))
+    return props.renderDefault(props)
+  const {spot, batch, promote, openMain} = photos
+  const readOnly = props.readOnly || photos.readOnly
+  const main = spot.image
+  const gallery = spot.gallery ?? []
+  const options = pictures(spot)
+  const picked = options.filter(
+    (p) =>
+      selected.includes(p.id) &&
+      (!p.key ||
+        props.members.some((m) => m.kind === 'item' && m.key === p.key && !m.item.readOnly)),
+  )
+  function select(key?: string) {
+    const item = options.find((p) => p.key === key)
+    if (!item || readOnly || !canConfirmOwn(item.photo)) return
+    const checked = selected.includes(item.id)
+    return {
+      checked,
+      onChange: () =>
+        setSelected(checked ? selected.filter((id) => id !== item.id) : [...selected, item.id]),
+    }
+  }
+  const hasMain = Boolean(main?.asset || main?._upload)
+  return (
+    <PhotoUpload spot={spot} batch={batch} readOnly={readOnly}>
+      {!readOnly && picked.length > 0 && (
+        <SourceActions
+          items={picked}
+          onCancel={() => setSelected([])}
+          onApply={(changes) => {
+            photos.setSources(changes)
+            setSelected([])
+          }}
+        />
+      )}
+      {!readOnly && (
+        <Text size={1} muted>
+          {hasMain
+            ? 'Zum Bearbeiten anklicken, zum Sortieren ziehen. Eigene Fotos ohne Quelle ankreuzen.'
+            : gallery.length
+              ? 'Wähle ein Hauptbild.'
+              : 'Das erste Foto wird automatisch das Hauptbild.'}
+        </Text>
+      )}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(126px, 100%), 1fr))',
+          gap: 12,
+        }}
+      >
+        {main && hasMain && (
+          <Tile select={select()} photo={main} label="Hauptbild" onEdit={() => openMain(true)} />
+        )}
+        {props.members.map(
+          (member) =>
+            member.kind === 'item' && (
+              <ArrayOfObjectsItem
+                {...props}
+                member={member}
+                key={member.key}
+                renderItem={(item) => {
+                  const photo = item.value as Photo
+                  const locked = readOnly || item.readOnly
+                  const key = member.key
+                  return (
+                    <div
+                      draggable={!locked && !photo._upload && !item.open}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(dragType, key)
+                        e.dataTransfer.effectAllowed = 'move'
+                      }}
+                      onDragOver={(e) => {
+                        if (!locked && e.dataTransfer.types.includes(dragType)) e.preventDefault()
+                      }}
+                      onDrop={(e) => {
+                        if (locked || !e.dataTransfer.types.includes(dragType)) return
+                        e.preventDefault()
+                        const fromIndex = gallery.findIndex(
+                          (p) => p._key === e.dataTransfer.getData(dragType),
+                        )
+                        if (fromIndex >= 0 && fromIndex !== member.index)
+                          props.onItemMove({fromIndex, toIndex: member.index})
+                      }}
+                    >
+                      <Tile
+                        select={locked ? undefined : select(key)}
+                        photo={photo}
+                        label={`Foto ${member.index + 1}`}
+                        onEdit={item.onOpen}
+                        onPromote={() => promote(key)}
+                        disabled={locked || Boolean(main?._upload)}
+                      />
+                      {item.open && (
+                        <PhotoEditor
+                          title="Foto bearbeiten"
+                          onClose={item.onClose}
+                          onRemove={
+                            locked
+                              ? undefined
+                              : () => {
+                                  item.onClose()
+                                  props.onItemRemove(key)
+                                }
+                          }
+                        >
+                          <Stack gap={3}>
+                            {gallery.length > 1 && (
+                              <Select
+                                aria-label="Platz in der Galerie"
+                                value={member.index}
+                                disabled={locked}
+                                onChange={(e) =>
+                                  props.onItemMove({
+                                    fromIndex: member.index,
+                                    toIndex: Number(e.currentTarget.value),
+                                  })
+                                }
+                              >
+                                {gallery.map((p, i) => (
+                                  <option key={p._key} value={i}>
+                                    Galerieplatz {i + 1}
+                                  </option>
+                                ))}
+                              </Select>
+                            )}
+                            {item.children}
+                          </Stack>
+                        </PhotoEditor>
+                      )}
+                    </div>
+                  )
+                }}
+              />
+            ),
+        )}
+      </div>
+    </PhotoUpload>
   )
 }

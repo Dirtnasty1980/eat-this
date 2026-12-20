@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import {useClient, type DocumentActionComponent} from 'sanity'
-import {MUST_EAT_CARD_SAVED, readMustEatCard} from '../lib/mustEatCard'
+import {useCardDirty, MUST_EAT_CARD_SAVED, readMustEatCard} from '../lib/mustEatCard'
 
 // Eine veröffentlichte Must Eat ohne Karte bei der App lässt die Map für
 // alle stolpern, die sie offen sehen (die App liest Gericht und Bild dort
@@ -17,7 +17,12 @@ export function guardMustEatPublish(publish: DocumentActionComponent): DocumentA
     const [checks, setChecks] = useState(0)
     const key = JSON.stringify([props.id, spotId, version, checks])
     const [result, setResult] = useState<{key: string; problem: string | null} | null>(null)
-    const problem = result?.key === key ? result.problem : 'Karte wird geprüft …'
+    const dirty = useCardDirty(props.id)
+    const problem = dirty
+      ? 'Erst die geänderte Karte speichern.'
+      : result?.key === key
+        ? result.problem
+        : 'Karte wird geprüft …'
 
     useEffect(() => {
       const onSaved = (event: Event) => {
@@ -38,9 +43,12 @@ export function guardMustEatPublish(publish: DocumentActionComponent): DocumentA
       readMustEatCard(client, props.id, false)
         .then((card) => {
           if (cancelled) return
-          if (!card.exists) setProblem('Erst die Karte speichern: Bild, Gericht und beide Beschreibungen.')
-          else if (card.restaurantId !== spotId) setProblem('Die Karte gehört noch zum vorherigen Spot. Einmal „Karte speichern“.')
-          else if (card.version !== version) setProblem('Die Kartenfassung wird noch synchronisiert. Bitte erneut speichern.')
+          if (!card.exists)
+            setProblem('Erst die Karte speichern: Bild, Gericht und beide Beschreibungen.')
+          else if (card.restaurantId !== spotId)
+            setProblem('Die Karte gehört noch zum vorherigen Spot. Einmal „Karte speichern“.')
+          else if (card.version !== version)
+            setProblem('Die Kartenfassung wird noch synchronisiert. Bitte erneut speichern.')
           else setProblem(null)
         })
         .catch((error: Error) => {

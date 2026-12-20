@@ -1,14 +1,30 @@
 import {PinIcon} from '@sanity/icons'
 import {CategoryCheckboxInput} from '../components/CategoryCheckboxInput'
-import {BezirkDropdownInput} from '../components/BezirkDropdownInput'
-import {GalleryInput, SpotPhotoInput} from '../components/PhotoInputs'
+import {BezirkDropdownInput, StatusInput} from '../components/SpotFields'
+import {GalleryInput, MainPhotoField, SpotInput, SpotPhotoInput} from '../components/PhotoInputs'
 import {OpeningHoursInput} from '../components/OpeningHoursInput'
 import {validateSpecialHours} from '../../nextjs/lib/map/specialHoursValidation'
 
-// Spiegel von FIRST_PARTY_RESTAURANT_PHOTO_SLUGS in
-// nextjs/lib/sanity-image-presets.ts — Spots, deren Foto von uns selbst stammt
-// und deshalb ohne Credit-URL ausgespielt wird. Beim Ändern beide Stellen.
-const FIRST_PARTY_PHOTO_SLUGS = ['bar-basta', 'sardinen-bar']
+import {validatePhotos} from '../lib/photoSources'
+
+const photoOptions = {
+  sources: [],
+  hotspot: {
+    previews: [
+      {title: 'Map-Liste', aspectRatio: 20 / 11},
+      {title: 'Querformat', aspectRatio: 4 / 3},
+      {title: 'Quadrat', aspectRatio: 1},
+      {title: 'Hochformat', aspectRatio: 3 / 4},
+    ],
+  },
+}
+
+const photoFields = [
+  {name: 'googleImport', type: 'string', hidden: true, readOnly: true},
+  {name: 'credit', readOnly: true, title: 'Copyright', type: 'string'},
+  {name: 'creditUrl', readOnly: true, title: 'Link zur Quelle', type: 'url'},
+  {name: 'alt', title: 'Was ist zu sehen?', type: 'string', description: 'Optionaler Alternativtext für Screenreader.'},
+]
 
 const slugify = (input) =>
   input
@@ -30,15 +46,17 @@ export default {
   title: 'Spot',
   type: 'document',
   icon: PinIcon,
+  components: {input: SpotInput},
+  validation: (Rule) => Rule.custom((doc, context) =>
+    doc ? validatePhotos(doc, context.getClient({apiVersion: '2025-02-19'})) : true),
   groups: [
     {name: 'spot', title: 'Spot', default: true},
     {name: 'texte', title: 'Texte'},
-    {name: 'fotos', title: 'Fotos'},
     {name: 'infos', title: 'Infos'},
     {name: 'seo', title: 'SEO & Technik'},
   ],
   fieldsets: [
-    {name: 'status', title: 'Status', options: {columns: 2}},
+    {name: 'status', title: 'Status'},
     {name: 'kurz', title: 'Kurzbeschreibung', description: 'Für Vorschauen und Google. Höchstens 160 Zeichen.', options: {columns: 2}},
     {name: 'lang', title: 'Beschreibung', description: 'Der Text auf der Spot-Seite, Absätze durch eine Leerzeile getrennt. Höchstens 2000 Zeichen.', options: {columns: 2}},
     {name: 'tipp', title: 'Insider-Tipp', description: 'Ein Satz fürs Popup auf der Map.', options: {columns: 2}},
@@ -61,6 +79,31 @@ export default {
       validation: (Rule) => Rule.required(),
     },
     {
+      name: 'image',
+      title: 'Hauptbild',
+      type: 'image',
+      group: 'spot',
+      options: photoOptions,
+      components: {field: MainPhotoField, input: SpotPhotoInput},
+      fields: photoFields,
+    },
+    {
+      name: 'gallery',
+      title: 'Fotos',
+      type: 'array',
+      group: 'spot',
+      components: {input: GalleryInput},
+      of: [
+        {
+          type: 'image',
+          options: photoOptions,
+          components: {input: SpotPhotoInput},
+          fields: photoFields,
+          preview: {select: {media: 'asset', title: 'alt', subtitle: 'credit'}},
+        },
+      ],
+    },
+    {
       name: 'slug',
       title: 'Adresse der Seite',
       type: 'slug',
@@ -71,12 +114,13 @@ export default {
     },
     {
       name: 'isOpen',
-      title: 'Gibt es noch',
+      title: 'Betrieb',
+      components: {input: StatusInput},
       type: 'boolean',
       group: 'spot',
       fieldset: 'status',
       initialValue: true,
-      description: 'Aus = dauerhaft geschlossen. Der Spot fliegt aus allen Listen.',
+      description: 'Vorübergehend geschlossene Spots bleiben über die Detailseite erreichbar. Dauerhaft geschlossene Spots werden aus dem Katalog genommen.',
       validation: (Rule) =>
         Rule.custom(async (value, {document, getClient}) => {
           if (value !== false || !document?._id) return true
@@ -131,11 +175,11 @@ export default {
     {
       name: 'isClosed',
       title: 'Vorübergehend zu',
+      hidden: true,
       type: 'boolean',
       group: 'spot',
       fieldset: 'status',
       initialValue: false,
-      description: 'An = Hinweis „vorübergehend geschlossen“ auf der Spot-Seite. Der Spot verschwindet von Map, Listen und Remy. Seine Detailseite bleibt für Google indexierbar.',
     },
     {
       name: 'bezirkRef',
@@ -150,7 +194,7 @@ export default {
       title: 'Kiez-Angabe',
       type: 'string',
       group: 'spot',
-      description: 'So steht der Ort auf Karten und Kacheln, meist wie der Bezirk.',
+      description: 'Wird aus dem Bezirk übernommen. Nur bei einem abweichenden Kiez ändern.',
     },
     {
       name: 'categories',
@@ -282,78 +326,6 @@ export default {
       group: 'texte',
       fieldset: 'mustEatTipp',
       validation: (Rule) => Rule.max(160),
-    },
-
-    // ── Fotos ──────────────────────────────────────────────────────────────
-    {
-      name: 'image',
-      title: 'Titelfoto',
-      type: 'image',
-      group: 'fotos',
-      options: {hotspot: true},
-      components: {input: SpotPhotoInput},
-      description: 'Erscheint nur mit Copyright und Link zur Quelle. Den Bildausschnitt setzt der Kreis in der Vorschau.',
-      // Die Website spielt ein Foto nur aus, wenn Credit und Credit-URL gesetzt
-      // sind, oder der Spot einen `instagramHandle` hat, oder der Slug in der
-      // First-Party-Liste steht. Quelle der Wahrheit ist
-      // `publishableRestaurantImageCondition` in
-      // nextjs/lib/sanity-image-presets.ts; hier die Kopie, damit das Studio es
-      // vor dem Speichern merkt. Ohne die Prüfung ist der Fehler unsichtbar.
-      validation: (Rule) =>
-        Rule.custom((value, context) => {
-          if (!value || !value.asset) return true
-          if (value.credit && value.creditUrl) return true
-          const doc = context.document || {}
-          if (doc.instagramHandle) return true
-          if (FIRST_PARTY_PHOTO_SLUGS.includes(doc.slug && doc.slug.current)) return true
-          return value.credit
-            ? 'Copyright ohne Link zur Quelle reicht nicht — die Website blendet das Foto dann aus.'
-            : 'Ohne Copyright und Link zur Quelle zeigt die Website das Foto nicht.'
-        }),
-      fields: [
-        {
-          name: 'credit',
-          title: 'Copyright',
-          type: 'string',
-          description: 'Steht unter dem Foto, z. B. „Foto: Max Muster“.',
-        },
-        {
-          name: 'creditUrl',
-          title: 'Link zur Quelle',
-          type: 'url',
-          description: 'Wohin der Credit führt: Website oder Instagram des Fotografen oder Betriebs.',
-        },
-      ],
-    },
-    {
-      name: 'gallery',
-      title: 'Galerie',
-      type: 'array',
-      group: 'fotos',
-      components: {input: GalleryInput},
-      options: {layout: 'grid'},
-      of: [
-        {
-          type: 'image',
-          options: {hotspot: true},
-          fields: [
-            {
-              name: 'credit',
-              title: 'Copyright',
-              type: 'string',
-              description: 'z. B. „Foto: Max Muster“.',
-            },
-            {name: 'creditUrl', title: 'Link zur Quelle', type: 'url'},
-            {
-              name: 'alt',
-              title: 'Was ist zu sehen?',
-              type: 'string',
-              description: 'Kurz, für Google und Screenreader.',
-            },
-          ],
-          preview: {select: {media: 'asset', title: 'alt', subtitle: 'credit'}},
-        },
-      ],
     },
 
     // ── Infos ──────────────────────────────────────────────────────────────
