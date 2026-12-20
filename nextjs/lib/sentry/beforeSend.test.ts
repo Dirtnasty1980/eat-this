@@ -61,7 +61,7 @@ describe('filterBrowserErrors', () => {
   });
 });
 
-describe('JAVASCRIPT-B5 browser extension error', () => {
+describe('Urban VPN browser extension error', () => {
   const extensionError = {
     type: 'TypeError',
     value: "Cannot read properties of undefined (reading 'M_ID')",
@@ -87,6 +87,17 @@ describe('JAVASCRIPT-B5 browser extension error', () => {
       },
     };
     expect(filterBrowserErrors(event)).toBeNull();
+  });
+
+  it('drops the same rejection captured by the startup listener', () => {
+    const exception = { ...extensionError, mechanism: { type: 'onunhandledrejection', handled: false } };
+    expect(filterBrowserErrors({ exception: { values: [exception] } })).toBeNull();
+  });
+
+  it('keeps exceptions reported outside the rejection handlers', () => {
+    const exception = { ...extensionError, mechanism: { type: 'onerror', handled: false } };
+    const event = { exception: { values: [exception] } };
+    expect(filterBrowserErrors(event)).toBe(event);
   });
 
   it('keeps the same error message when an app frame is present', () => {

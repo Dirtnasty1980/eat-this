@@ -47,10 +47,11 @@ function isUrbanVpnExecutorError(event: Event): boolean {
 
   const [exception] = values;
   const frames = exception.stacktrace?.frames;
+  const mechanism = exception.mechanism?.type;
   return (
     exception.type === 'TypeError' &&
     exception.value === "Cannot read properties of undefined (reading 'M_ID')" &&
-    exception.mechanism?.type === 'auto.browser.global_handlers.onunhandledrejection' &&
+    (mechanism === 'onunhandledrejection' || mechanism === 'auto.browser.global_handlers.onunhandledrejection') &&
     !!frames?.length &&
     frames.every(
       ({ filename, lineno, colno }) =>
@@ -60,7 +61,7 @@ function isUrbanVpnExecutorError(event: Event): boolean {
   );
 }
 
-/** Den Urban-VPN-Fehler (JAVASCRIPT-B5) und DOM-Ressourcenfehler verwerfen. */
+/** Den Urban-VPN-Fehler und DOM-Ressourcenfehler verwerfen. */
 export function filterBrowserErrors<TEvent extends Event>(
   event: TEvent,
   hint?: EventHint
