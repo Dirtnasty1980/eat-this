@@ -1,5 +1,32 @@
 import { expect, test } from './test';
 
+test('the first hero frame includes the logo, slogan and fan before image downloads', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'image') await pending;
+    await route.fallback();
+  });
+  await page.route('**/_next/static/**/*.js', (route) => route.abort());
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const hero = page.locator('[data-hub-hero]');
+    await expect(hero.getByRole('heading', { name: 'We tell you what to eat' })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Map öffnen' })).toBeInViewport();
+    const artwork = hero.locator('[data-hero-mark], h1 [aria-hidden]:visible, [data-hero-card] img');
+    await expect(artwork).toHaveCount(5);
+    for (const layer of await artwork.all()) {
+      await expect(layer).toBeInViewport();
+      const embedded = await layer.evaluate((element) =>
+        getComputedStyle(element).backgroundImage.includes('data:image/webp;base64,')
+      );
+      expect(embedded).toBe(true);
+    }
+  } finally {
+    release();
+  }
+});
+
 for (const locale of ['de', 'en'] as const) {
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     test(`${locale} hero is open and usable before application JavaScript (${reducedMotion})`, async ({
@@ -10,10 +37,7 @@ for (const locale of ['de', 'en'] as const) {
       await page.goto(locale === 'de' ? '/' : '/en', { waitUntil: 'domcontentloaded' });
       const headline = page.getByRole('heading', { level: 1, name: 'We tell you what to eat' });
       await expect(headline).toBeVisible();
-      const ink = headline.locator('svg mask');
-      await expect(ink).toHaveCount(2);
-      const stroke = ink.first().locator('path').first();
-      await expect(stroke).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : /writeStroke/);
+      await expect(headline.locator('[aria-hidden]:visible')).toHaveCSS('animation-name', 'none');
       const cards = page.locator('[data-hero-card]');
       const images = cards.locator('img');
       await expect(cards).toHaveCount(3);
