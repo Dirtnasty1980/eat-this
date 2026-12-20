@@ -15,6 +15,24 @@ import styles from './MapOverview.module.css';
 const [west, south, east, north] = overviewBounds;
 const bounds = L.latLngBounds([south, west], [north, east]);
 
+// Leaflet 1.9 removes touchstart and wheel from the host, but leaves an
+// active pinch on document and pending zoom callbacks targeting the old panes.
+function cancelOverviewZoom(map: L.Map) {
+  const pinch = map.touchZoom as L.Handler & {
+    _onTouchMove: L.DomEvent.EventHandlerFn;
+    _onTouchEnd: L.DomEvent.EventHandlerFn;
+    _animRequest?: number;
+  };
+  // Leaflet registers these on document even though its types only list elements.
+  const target = document as unknown as HTMLElement;
+  L.DomEvent.off(target, 'touchmove', pinch._onTouchMove, pinch);
+  L.DomEvent.off(target, 'touchend touchcancel', pinch._onTouchEnd, pinch);
+  if (pinch._animRequest != null) L.Util.cancelAnimFrame(pinch._animRequest);
+  window.clearTimeout((map.scrollWheelZoom as L.Handler & { _timer?: number })._timer);
+  // The transition fallback timer checks this flag before moving the map.
+  (map as L.Map & { _animatingZoom: boolean })._animatingZoom = false;
+}
+
 export default function MapOverview(props: OverviewProps & {
   fallback: boolean;
   onTilesReady: () => void;
@@ -210,7 +228,9 @@ export default function MapOverview(props: OverviewProps & {
       pins.remove();
       refresh.current = () => {};
       stopPrioritizingOpeningTile();
+      cancelOverviewZoom(map);
       map.remove();
+      map.off();
     };
   }, []);
   useEffect(() => {
