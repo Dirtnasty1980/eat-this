@@ -1,0 +1,68 @@
+.inset { margin-inline: calc(-1 * var(--gut)); }
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 784px;
+  margin-inline: auto;
+  color: var(--et-fg);
+  text-decoration: none;
+}
+.link:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
+
+.district {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.copy {
+  display: grid;
+  justify-items: start;
+  gap: clamp(14px, 2.2vw, 28px);
+}
+.title {
+  margin-left: -.045em;
+  font: 700 min(15vw, 122px) / .95 var(--et-font-display);
+  letter-spacing: -.048em;
+  white-space: nowrap;
+}
+.title::after {
+  content: '';
+  display: inline-block;
+  margin-left: .065em;
+  width: .155em;
+  height: .155em;
+  background: var(--et-red);
+}
+
+.artwork { width: 49%; }
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .map { transition: transform 280ms ease; }
+  .link:is(:hover, :focus-visible) .map { transform: scale(1.05); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .artwork[data-in-view] [data-active] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: districtPulse 900ms ease-in-out;
+  }
+}
+
+@keyframes districtPulse {
+  0%, 100% { transform: scale(1); }
+  32% { transform: scale(1.24); }
+  60% { transform: scale(.96); }
+  80% { transform: scale(1.06); }
+}

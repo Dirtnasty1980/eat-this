@@ -226,24 +226,18 @@ export interface BezirkWithStats extends Pick<BezirkDoc, '_id' | 'name' | 'slug'
 
 export interface RestaurantCard {
   _id: string;
-  lat?: number;
-  lng?: number;
   name: string;
   slug: string;
   district?: string;
   /** Only projected by restaurantsByCategoryQuery (district hub doesn't need it). */
-  bezirk?: { name: string; slug?: string };
+  bezirk?: { name: string };
   priceRange?: PriceRange;
   cuisineType?: string;
-  categories?: CategoryRef[];
   shortDescription?: string;
   shortDescriptionEn?: string;
   tip?: string;
   tipEn?: string;
   photo?: string;
-  /** Only projected by restaurantsByBezirkQuery and restaurantsByCategoryQuery
-   *  — der „Stand" im Kopf der Hub-Seite. */
-  _updatedAt?: string;
 }
 
 export type RestaurantRecommendation = Pick<

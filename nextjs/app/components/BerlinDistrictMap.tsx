@@ -19,7 +19,7 @@ export default function BerlinDistrictMap({ activeSlug, location, external }: {
         </>
       ) : (
         <>
-          <path className={styles.silhouette} d={geography.outline} pathLength="1" data-return-outline />
+          <path className={styles.silhouette} d={geography.outline} />
           <g className={styles.boundaries}>
             {geography.regions.map(area => (
               <path

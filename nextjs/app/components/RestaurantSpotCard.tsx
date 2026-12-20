@@ -10,11 +10,11 @@ interface Props {
   spot: Omit<RestaurantRecommendation, '_id'> & { district?: string };
   locale: 'de' | 'en';
   photoAlt?: string;
-  heading?: boolean;
+  variant: 'article' | 'recommendation';
 }
 
-export default function RestaurantSpotCard({ spot, locale, photoAlt = '', heading = false }: Props) {
-  const Name = heading ? 'h3' : 'span';
+export default function RestaurantSpotCard({ spot, locale, photoAlt = '', variant }: Props) {
+  const Name = variant === 'recommendation' ? 'h3' : 'span';
   const price = formatMapPriceLabel(spot, locale);
   const cuisine = spot.cuisineType && localizedCuisine(spot.cuisineType, locale);
   const meta = [!price && spot.district, cuisine].filter(Boolean).join(' · ');
@@ -34,6 +34,7 @@ export default function RestaurantSpotCard({ spot, locale, photoAlt = '', headin
         />
       )}
       <div className={styles.caption}>
+        {variant === 'article' && <span className={`et-label ${styles.spotLabel}`}>Spot.</span>}
         <Name className={styles.name}>{normalizeName(spot.name)}</Name>
         {(meta || price) && (
           <span className={styles.meta}>

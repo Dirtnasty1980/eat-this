@@ -11,9 +11,8 @@ import {
 } from '@/lib/sanity.server';
 import { localizedCategoryName, localizedCategoryBlurb } from '@/lib/categories';
 import { buildCategoryTitle, buildCategoryDescription } from '@/lib/seo/categoryMeta';
-import { rankCurated } from '@/lib/curated-ranking';
-import type { RestaurantCard } from '@/lib/types';
-import { categoryDistrictLinks, categoryGuideSlugs } from '@/lib/seo/crossLinks';
+import { hubSections } from '@/lib/curated-ranking';
+import { categoryGuideSlugs } from '@/lib/seo/crossLinks';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
 import { buildWebPageNodes, serializeJsonLd } from '@/lib/json-ld';
 import { schemaImageUrl } from '@/lib/sanity-image-presets';
@@ -24,23 +23,23 @@ import { metadataSource } from '@/lib/seo/metadataSource';
 import { buildBrandedTitle } from '@/lib/seo/metadata-text';
 import { routing } from '@/i18n/routing';
 import styles from '@/app/components/HubIssue.module.css';
-import {
-  IssueGuides,
-  IssueRegister,
-  IssueCategories,
-  IssueSpots,
-  latestMonth,
-} from '@/app/components/HubIssue';
-import DiscoveryDetail from '@/app/components/DiscoveryDetail';
-import {
-  HubFilterProvider,
-  HubFilterBar,
-  HubFilterGroup,
-  HubFilterUnfiltered,
-  SPOT_LIST_ID,
-  type HubFacet,
-} from '@/app/components/HubFilter';
+import { FavoritesTitle, IssueGuides, IssueCategories, IssueSpots } from '@/app/components/HubIssue';
+import HubHeader from '@/app/components/HubHeader';
+import HubBackToTop from '@/app/components/HubBackToTop';
 import KategorieBoost from '@/app/components/KategorieBoost';
+
+// Titelmotive stammen immer aus den aktuell freigegebenen Fotos der Rubrik.
+const coverSpots: Record<string, string> = {
+  breakfast: 'father-carpenter',
+  coffee: 'bonanza-coffee-mitte',
+  dinner: 'bergmanns',
+  drinks: 'arturo',
+  'fast-food': 'goldies',
+  'fine-dining': 'jungbluth',
+  lunch: 'barkinkitchen',
+  pizza: 'mamida',
+  sweets: 'five-elephant-mitte',
+};
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -84,13 +83,6 @@ function categorySearchImage(slug: string): string {
     ? `${SITE_URL}/pics/og/og_${slug}-square.png?v=${OG_PACK_VERSION}`
     : `${SITE_URL}/pics/og-card-square.png?v=${OG_CARD_VERSION}`;
 }
-
-/** Siehe CARD_LIMIT auf der Bezirksseite: ohne Bestenliste Karten nur bis zu
- *  so vielen Spots, darüber Zeilen. */
-const CARD_LIMIT = 12;
-
-/** Der Bezirks-Slug eines Spots — seine Facette im Chip-Filter. */
-const districtSlugsOf = (r: RestaurantCard) => (r.bezirk?.slug ? [r.bezirk.slug] : []);
 
 export async function generateStaticParams() {
   const cats = await getAllCategories();
@@ -161,31 +153,11 @@ export default async function KategorieDetailPage({ params }: PageProps) {
   if (!c) notFound();
   const label = localizedCategoryName(c, loc);
   const blurb = localizedCategoryBlurb(c, loc);
-  // Kuratierte Bestenliste oben, vollständiges A–Z darunter. Ohne gepflegte
-  // `topSpots` ist `top` leer und die Seite rendert eine Liste.
-  const { top, rest } = rankCurated(restaurants, c.topSpots);
-  const showCuratedPizzaTips = loc === 'en' && slug === 'pizza' && top.length > 0;
-  // Anzeigereihenfolge = JSON-LD-Reihenfolge: `position` ist eine
-  // Rangbehauptung, Schema und Seite dürfen sich nicht widersprechen.
-  const orderedRestaurants = [...top, ...rest];
-  // Ohne Limit: die Chip-Leiste braucht *jeden* vertretenen Bezirk, sonst wären
-  // Karten hinter keinem Chip erreichbar. Der Satz läuft hier andersherum als
-  // auf den Bezirksseiten — die Facette ist der Bezirk, benannt wird trotzdem
-  // „Kategorie in Bezirk".
-  const mapLink = slug === 'lunch' ? { cat: slug, label: de ? 'Zur Map' : 'View map' } : undefined;
-  const districtFilters: HubFacet[] = categoryDistrictLinks(restaurants, Infinity).map((b) => ({
-    slug: b.slug,
-    label: b.label,
-    status: `${label} in ${b.label}`,
-  }));
-  /** Die Bezirks-Slugs einer Teilliste — entscheidet, ob ihre Sektion beim
-   *  aktiven Filter überhaupt noch etwas zeigt. */
-  const districtSlugsIn = (list: RestaurantCard[]) => [...new Set(list.flatMap(districtSlugsOf))];
-  const lead = top.length > 0 ? top : rest;
-  const leadAsCards = top.length > 0 || rest.length <= CARD_LIMIT;
-  const opening = leadAsCards ? lead.slice(0, 3) : lead;
-  const continuation = leadAsCards ? lead.slice(3) : [];
-  const updated = latestMonth(restaurants, loc);
+  const { curated, opening, directory } = hubSections(restaurants, c.topSpots);
+  const showCuratedPizzaTips = loc === 'en' && slug === 'pizza' && curated;
+  const orderedRestaurants = [...opening, ...directory];
+  const photo = directory.find(spot => spot.slug === coverSpots[slug])?.photo
+    ?? directory.find(spot => spot.photo)?.photo ?? opening.find(spot => spot.photo)?.photo;
 
   const nachbarKategorien = alleKategorien
     .filter((x) => x.slug && x.slug !== slug && (x.restaurantCount ?? 0) > 0)
@@ -262,117 +234,49 @@ export default async function KategorieDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
-      <main className={styles.page}>
-        <DiscoveryDetail
+      <main className={`${styles.page} ${styles.detailPage}`}>
+        <HubHeader
+          kind="category"
           slug={slug}
           name={label}
           description={blurb || ''}
-          updated={updated}
+          photos={photo ? [photo] : []}
           locale={loc}
         />
 
-        <HubFilterProvider queryKey="bezirk" slugs={districtFilters.map((b) => b.slug)}>
-          {/* Spiegelbild der Kategorie-Zeile auf den Bezirksseiten: filtert an
-              Ort und Stelle, „Frühstück in Mitte" bleibt beim Frühstück. */}
-          {(districtFilters.length > 1 || mapLink) && (
-            <HubFilterBar
-              map={mapLink}
-              facets={districtFilters}
-              allLabel={de ? 'Alle' : 'All'}
-              allStatus={
-                de
-                  ? 'Alle Spots in Berlin'
-                  : 'All spots across Berlin'
-              }
-              groupLabel={de ? `${label} nach Bezirk filtern` : `Filter ${label} by district`}
-            />
-          )}
-
-          {/* Der Sprunganker nach einem Filterwechsel sitzt auf dieser Hülle,
-              nicht auf einer Sektion: die Bestenliste kann komplett
-              wegfiltern, und ein Anker in einer versteckten Gruppe scrollt
-              nirgendwohin. */}
-          <div id={SPOT_LIST_ID} className={styles.spotList}>
-            <HubFilterGroup slugs={districtSlugsIn(opening)}>
-              <section>
-                <h2 className={styles.secTitle}>{de ? 'Unsere Empfehlungen' : 'Our recommendations'}</h2>
-                {leadAsCards ? (
-                  <IssueSpots
-                    restaurants={opening}
-                    layout="editorial"
-                    locale={loc}
-                    facetsOf={districtSlugsOf}
-                    showDistrict
-                    showTipsInline={showCuratedPizzaTips}
-                  />
-                ) : (
-                  <IssueRegister
-                    restaurants={lead}
-                    locale={loc}
-                    facetsOf={districtSlugsOf}
-                    showDistrict
-                  />
-                )}
-              </section>
-            </HubFilterGroup>
-
-            <HubFilterUnfiltered>
-              {slug === 'lunch' && (
-                <p className={styles.relatedPilotPage}>
-                  <Link href="/bezirk/mitte">
-                    {de ? 'Restaurants in Berlin-Mitte' : 'Where to eat in Berlin Mitte'}
-                  </Link>
-                </p>
-              )}
-              <IssueGuides
-                guides={guides}
-                locale={loc}
-
-                interlude
-              />
-            </HubFilterUnfiltered>
-
-            {continuation.length > 0 && (
-              <HubFilterGroup slugs={districtSlugsIn(continuation)}>
-                <section>
-                  <h2 className={styles.secTitle}>{de ? 'Noch mehr gute Adressen' : 'More great spots'}</h2>
-                  <IssueSpots
-                    restaurants={continuation}
-                    locale={loc}
-                    facetsOf={districtSlugsOf}
-                    showDistrict
-                    layout="compact"
-                    showTipsInline={showCuratedPizzaTips}
-                  />
-                </section>
-              </HubFilterGroup>
+        {opening.length > 0 && (
+          <section id="restaurants">
+            {curated ? <FavoritesTitle /> : (
+              <h2 className={styles.secTitle}>{de ? 'Unsere Empfehlungen' : 'Our recommendations'}</h2>
             )}
-
-            <HubFilterUnfiltered>
-              <div className={styles.boost}>
-                <KategorieBoost categorySlug={c.slug} categoryName={label} locale={loc} />
-              </div>
-            </HubFilterUnfiltered>
-
-            {/* Vollständiges Verzeichnis — nur als eigene Sektion, wenn oben eine
-              Bestenliste steht. Bewusst nicht paginiert: die internen Links sind
-              der Crawl-Pfad zu den Restaurant-Detailseiten. */}
-            {top.length > 0 && rest.length > 0 && (
-              <HubFilterGroup slugs={districtSlugsIn(rest)}>
-                <section id="alle" className={styles.moreSpots} aria-label={de ? 'Weitere Spots' : 'More spots'}>
-                  <IssueSpots restaurants={rest} locale={loc} facetsOf={districtSlugsOf}
-                    showDistrict layout="compact" />
-                </section>
-              </HubFilterGroup>
+            <IssueSpots restaurants={opening} locale={loc} showDistrict showTipsInline={showCuratedPizzaTips} />
+            {slug === 'lunch' && (
+              <p className={styles.relatedPilotPage}>
+                <Link href="/bezirk/mitte">
+                  {de ? 'Restaurants in Berlin-Mitte' : 'Where to eat in Berlin Mitte'}
+                </Link>
+              </p>
             )}
-          </div>
-        </HubFilterProvider>
+          </section>
+        )}
 
-        {/* Zuletzt der Ausgang: wer unten ankommt, fragt „und was noch?". */}
+        <IssueGuides guides={guides} locale={loc} />
+
+        {directory.length > 0 && (
+          <section id="alle" aria-labelledby="more-spots-title">
+            <h2 id="more-spots-title" className={styles.secTitle}>
+              {de ? 'Weitere Spots' : 'More spots'}
+            </h2>
+            <IssueSpots restaurants={directory} locale={loc} showDistrict layout="directory" />
+          </section>
+        )}
+
+        <KategorieBoost categorySlug={c.slug} categoryName={label} locale={loc} />
         <IssueCategories
           items={nachbarKategorien}
           heading={de ? 'Oder doch …?' : 'Or maybe …?'}
         />
+        <HubBackToTop locale={loc} />
       </main>
     </>
   );

@@ -52,7 +52,7 @@ test('district recommendation and directory photos all enter their own spot', as
   for (const selector of ['[data-spot-card]', 'directory']) {
     await page.goto('/bezirk/schoeneberg');
     const scope = selector === 'directory'
-      ? page.getByRole('region', { name: 'Weitere Spots', exact: true })
+      ? page.getByRole('region', { name: 'Weitere Spots in Schöneberg', exact: true })
       : page;
     // Spots ohne freigegebenes Foto zeigen nur ihre Initiale.
     const card = scope.locator('[data-spot-card]').filter({ has: page.locator('[data-spot-photo] img') }).first();
@@ -73,7 +73,7 @@ test('district recommendation and directory photos all enter their own spot', as
 test('brand description, recommendations, accessible image links and English navigation', async ({ page }) => {
   await page.goto('/kategorie/sweets');
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.getByRole('heading', { name: 'Unsere Empfehlungen', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Favorites/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Handverlesene/ })).toHaveCount(0);
   const description = page.locator('main > header p').first();
   expect(await description.evaluate(node => getComputedStyle(node).fontFamily)).toContain('neue-haas-grotesk');
@@ -83,7 +83,7 @@ test('brand description, recommendations, accessible image links and English nav
   expect(result.violations).toEqual([]);
   await page.screenshot({ path: `/tmp/eat-this-spot-after-${test.info().project.name}.png` });
   await page.goto('/en/kategorie/sweets');
-  await expect(page.getByRole('heading', { name: 'Our recommendations', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Favorites/ })).toBeVisible();
   const link = page.locator('[data-spot-card] h3 a').nth(1);
   await link.scrollIntoViewIfNeeded();
   const href = (await link.getAttribute('href'))!;
@@ -143,7 +143,7 @@ test('further categories show four illustrated packs with keyboard navigation', 
 });
 
 for (const motion of ['no-preference', 'reduce'] as const) {
-  test(`category editorial rows, favorites, guides and booster (${motion})`, async ({ page, isMobile }) => {
+  test(`category grid, favorites, guides and booster (${motion})`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: motion });
     await page.addInitScript(() => {
       new MutationObserver(records => {
@@ -156,15 +156,12 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     await page.evaluate(() => document.fonts.ready);
     const cards = page.locator('[data-spot-card]:visible');
     if (!isMobile) {
-      const positions = await cards.evaluateAll(nodes => nodes.map(node => {
-        const top = (selector: string) => Math.round(node.querySelector(selector)!.getBoundingClientRect().top);
-        return { photo: top('[data-spot-photo]'), title: top('h3'), meta: top(':scope > p'), description: top(':scope > div > p') };
-      }));
-      for (const row of [...new Set(positions.map(spot => spot.photo))].map(photo => positions.filter(spot => spot.photo === photo))) {
-        for (const field of ['title', 'meta', 'description'] as const) {
-          expect(new Set(row!.map(spot => spot[field])).size).toBe(1);
-        }
-      }
+      const rows = await page.locator('#restaurants [data-spot-card]').evaluateAll(nodes => {
+        const tops = nodes.map(node => Math.round(node.getBoundingClientRect().top));
+        return [...new Set(tops)].map(y => tops.filter(top => top === y).length);
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(Math.min(...rows)).toBeGreaterThan(1);
       await expect(page.getByText('Kuratiert von', { exact: true })).toHaveCount(0);
       await expect(cards.locator('[data-favorite]')).toHaveCount(0);
     }
@@ -181,11 +178,8 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     }
     const guides = page.getByRole('region', { name: 'Magazin', exact: true });
     await guides.scrollIntoViewIfNeeded();
-    await expect(guides.getByRole('link')).toHaveCount(3);
-    if (!isMobile) {
-      const tops = await guides.getByRole('link').evaluateAll(links => links.map(link => Math.round(link.getBoundingClientRect().top)));
-      expect(new Set(tops).size).toBe(1);
-    }
+    await expect(guides.locator('a[href^="/news/"]')).toHaveCount(3);
+    await expect(guides.getByRole('link', {name: 'Zum Magazin'})).toHaveAttribute('href', '/news');
     await page.screenshot({ path: `/tmp/eat-this-magazine-${test.info().project.name}-${motion}.png` });
     const guide = guides.getByRole('link').first();
     const href = (await guide.getAttribute('href'))!;
@@ -194,7 +188,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   });
 }
 
-test('category gallery enters directly and the open directory filters its results', async ({ page, isMobile }) => {
+test('category gallery opens the full directory and keeps the selected category on the map', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/kategorie');
   const gallery = page.getByRole('navigation', { name: 'Alle Kategorien', exact: true });
@@ -210,22 +204,14 @@ test('category gallery enters directly and the open directory filters its result
   expect(await directoryLinks.count()).toBeGreaterThan(0);
   await expect(directoryLinks.first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Die Spots entdecken', exact: true })).toHaveCount(0);
-  await expect(page.locator('main > header a[href*="/map"]')).toHaveCount(0);
-  const filters = page.getByRole('group', { name: 'Süßes nach Bezirk filtern' });
-  await filters.getByRole('button', { name: 'Mitte', exact: true }).click();
-  await expect(directory).toBeVisible();
-  expect(await directory.locator('a:visible').count()).toBeGreaterThan(0);
-  await expect(page.getByRole('region', { name: 'Magazin', exact: true })).toBeHidden();
-  const allDistricts = filters.getByRole('button', { name: 'Alle', exact: true });
-  await allDistricts.click();
-  await expect(allDistricts).toHaveAttribute('aria-pressed', 'true');
-  await expect(directory).toBeVisible();
+  await expect(page.locator('main > header a[href*="/map"]')).toHaveAttribute('href', '/map?cat=sweets');
+  await expect(page.locator('[data-filtered]')).toHaveCount(0);
   const guides = page.getByRole('region', { name: 'Magazin', exact: true });
-  const beforeGuides = await page.locator('[data-spot-card]').evaluateAll(cards => {
-    const guides = document.querySelector('section[aria-label="Magazin"]')!;
-    return cards.filter(card => Boolean(card.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING)).length;
-  });
-  expect(beforeGuides).toBe(3);
+  const hrefs = await page.locator('main [data-spot-card] h3 a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+  expect(new Set(hrefs).size).toBe(hrefs.length);
+  const jsonLd = JSON.parse((await page.locator('#schema-kategorie-sweets').textContent())!);
+  const list = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'ItemList');
+  expect(list.itemListElement.map((entry: {item: {url: string}}) => new URL(entry.item.url).pathname)).toEqual(hrefs);
   await expect(guides).toBeVisible();
 });
 

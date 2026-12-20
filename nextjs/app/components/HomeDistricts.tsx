@@ -15,11 +15,9 @@ const STEP_MS = 2200;
 /**
  * Die Bezirke der Startseite. Auf der Karte wandert die rote Fläche fortlaufend
  * von Bezirk zu Bezirk der Liste, der Name daneben wird mit rot. Zeigt jemand
- * auf einen Namen oder eine Fläche, hält sie dort an. Ein Klick auf eine Fläche
- * zoomt wie auf /bezirk in den Bezirk hinein und landet auf seiner Seite; für
- * Tastatur und Screenreader stehen nur die Namen, die Karte bleibt
- * ausgeblendet. Außer Sicht und mit reduzierter Bewegung steht sie still auf
- * Mitte.
+ * auf einen Namen oder eine Fläche, hält sie dort an. Beide öffnen die
+ * Bezirksseite mit demselben Zoom. Für Tastatur und Screenreader stehen
+ * die Namen zur Verfügung. Die Karte ist für Screenreader ausgeblendet.
  */
 export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
   const mapId = useId();
@@ -63,8 +61,8 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
   });
   const open = (event: MouseEvent<HTMLAnchorElement>, slug: string, index: number) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const path = event.currentTarget.querySelector('path');
-    if (!path) return;
+    const path = document.getElementById(`${mapId}-${slug}`);
+    if (!(path instanceof SVGPathElement)) return;
     event.preventDefault();
     if (opening.current) return;
     opening.current = true;
@@ -72,10 +70,11 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
     const go = () => router.push(`/bezirk/${slug}`);
     if (typeof document.startViewTransition !== 'function'
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
-    transitionToDistrict(path, slug, go, getComputedStyle(path).fill);
+    transitionToDistrict(path, slug, go, getComputedStyle(path).fill, event.currentTarget);
   };
   const link = ([slug, name]: string[], index: number) => (
-    <Link key={slug} href={`/bezirk/${slug}`} data-active={index === shown || undefined} {...hold(index)}>{name}</Link>
+    <Link key={slug} href={`/bezirk/${slug}`} data-active={index === shown || undefined}
+      {...hold(index)} onClick={event => open(event, slug, index)}>{name}</Link>
   );
 
   return (

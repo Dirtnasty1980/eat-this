@@ -9,16 +9,6 @@ import { liveRestaurant } from './sanity-filters';
 export const specialHoursProjection =
   'defined(specialOpeningHours[0]) => { specialOpeningHours[] { from, through, hours } }';
 
-// `defined(@->_id)` drops dangling refs, which would otherwise project as null
-// rows.
-const CATEGORY_PROJECTION = `categories[defined(@->_id)]->{
-  "slug": slug.current,
-  name,
-  nameEn,
-  description,
-  descriptionEn
-}`;
-
 // Für „Mehr in …“ zählt der ganze Bezirk bzw. die ganze Kategorie vor dem
 // Begrenzen der Treffer. Mehrere Karten desselben Spots ergeben einen Treffer.
 const withMustEat = `_type == "restaurant" && ${liveRestaurant()} && defined(slug.current)
@@ -181,14 +171,8 @@ export const restaurantsByBezirkQuery = `
     shortDescription,
     shortDescriptionEn,
     district,
-    ${CATEGORY_PROJECTION},
     priceRange,
-    lat,
-    lng,
-    tip,
-    tipEn,
-    "photo": ${publishableRestaurantImageUrl('image', 'card')},
-    _updatedAt
+    "photo": ${publishableRestaurantImageUrl('image', 'card')}
   }
 `;
 
@@ -203,15 +187,11 @@ export const restaurantsByCategoryQuery = `
     shortDescription,
     shortDescriptionEn,
     district,
-    "bezirk": bezirkRef->{ _id, name, "slug": slug.current },
-    ${CATEGORY_PROJECTION},
+    "bezirk": bezirkRef->{ name },
     priceRange,
-    lat,
-    lng,
     tip,
     tipEn,
-    "photo": ${publishableRestaurantImageUrl('image', 'card')},
-    _updatedAt
+    "photo": ${publishableRestaurantImageUrl('image', 'card')}
   }
 `;
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rankCurated, MIN_CURATED } from './curated-ranking';
+import { hubSections, rankCurated, MIN_CURATED } from './curated-ranking';
 import type { RestaurantCard } from './types';
 
 /** Karte mit dem Nötigsten — die Sortierung liest nur `slug` und `name`. */
@@ -93,4 +93,11 @@ describe('rankCurated', () => {
     rankCurated(input, ['estelle', 'barra', 'aviv']);
     expect(input).toEqual(alphabetical);
   });
+});
+
+it('opens an uncurated page alphabetically without claiming a favorite or repeating a spot', () => {
+  const { curated, opening, directory } = hubSections(alphabetical, ['barra', 'estelle']);
+  expect(curated).toBe(false);
+  expect(opening).toHaveLength(3);
+  expect([...opening, ...directory]).toEqual(rankCurated(alphabetical).rest);
 });

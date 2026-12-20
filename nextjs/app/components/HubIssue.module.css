@@ -1,8 +1,6 @@
 .page {
-  --et-muted: var(--et-copy);
-
   --issue-gutter: var(--et-gutter);
-  --issue-wide: 1180px;
+  --issue-wide: 1380px;
   display: flow-root;
   box-sizing: border-box;
   width: 100%;
@@ -15,11 +13,7 @@
   font-family: var(--et-font-display);
 }
 
-/* Editorial labels shared by cards, the register and guides. */
-.deck,
-.tipLabel,
-.entryMeta,
-.guideMeta {
+.deck {
   font-family: var(--et-font-display);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -27,30 +21,11 @@
   text-transform: none;
 }
 
-.spotPhoto img,
-.entryPhoto img {
+.spotPhoto img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 240ms ease;
-}
-
-@media (hover: hover) {
-  .spotName a:hover,
-  .entry:hover .entryName {
-    color: var(--et-link);
-  }
-  .spotPhoto:hover img,
-  .entry:hover img {
-    transform: scale(1.045);
-  }
-}
-
-.spotName a:focus-visible,
-.entry:focus-visible,
-.guide:focus-visible {
-  outline: 2px solid var(--et-fg);
-  outline-offset: 4px;
 }
 
 /* Ohne publizierbares Foto die Initiale auf ruhiger Fläche. */
@@ -59,192 +34,10 @@
   place-items: center;
   width: 100%;
   height: 100%;
-  color: var(--et-muted);
   font-size: clamp(40px, 6vw, 72px);
   font-weight: 700;
 }
 
-/* ------------------------------------------------- rubrikenzeile -------- */
-
-/* Die Rubriken sind eine Wortleiste im Fluss: am Telefon eine Zeile zum
-   Wischen, ab Tablet bricht sie um. Klebend unter der Navigation nahm sie den
-   Fotos Fläche weg. */
-.filterStatus {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-.filterBar {
-  margin: 24px auto 0;
-  max-width: var(--issue-wide);
-}
-
-.filterWithMap {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-}
-
-@media (min-width: 768px) {
-  .filterWithMap .filterChip { padding-inline: 9px; }
-}
-
-/* `position`: Bezug für offsetLeft beim Einmitten des gesetzten Worts. */
-.filterRail {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 2px;
-}
-
-/* Reine Wörter; nur das gesetzte liegt auf einem Stück Gewebeband, beim Zeigen
-   liegt das helle darunter (Tokens --et-tape-* in globals.css). Das Band ändert
-   die Maße nicht: border-image zeichnet in die Box, die Breite bleibt 0. */
-.filterChip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 0 solid;
-  border-radius: 0;
-  background: none;
-  color: var(--et-fg);
-  cursor: pointer;
-  font: 700 15px / 1.2 var(--et-font-body);
-  white-space: nowrap;
-  appearance: none;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.filterChip[aria-pressed='true'] {
-  border-image: var(--et-tape-active-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
-  filter: var(--et-tape-lift);
-  color: var(--et-tape-active-fg);
-}
-
-@media (hover: hover) {
-  .filterChip:not([aria-pressed='true']):hover {
-    border-image: var(--et-tape-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
-    filter: var(--et-tape-lift);
-    color: var(--et-tape-fg);
-  }
-}
-
-.filterChip:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
-}
-
-/* Der Weg zurück zur Leiste: ein Stück schwarzes Band unten in der Mitte, nur
-   solange die Leiste über dem Bild liegt (HubFilterBar). */
-.filterReturn {
-  position: fixed;
-  left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: var(--et-z-below-nav);
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 18px;
-  border: 0;
-  border-style: solid;
-  border-radius: 0;
-  background: none;
-  border-image: url('/pics/tape/gaffer-5-black.webp') 17 31 14 17 fill / 4px 7px 3px 4px / 0 stretch;
-  filter: var(--et-tape-lift);
-  color: #fff;
-  cursor: pointer;
-  font: 700 13px / 1.2 var(--et-font-body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  appearance: none;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transform: translate(-50%, calc(100% + 24px));
-  visibility: hidden;
-  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 260ms;
-}
-.filterReturn[data-shown] {
-  transform: translate(-50%, 0);
-  visibility: visible;
-  transition: transform 260ms cubic-bezier(.22, 1, .36, 1), visibility 0s;
-}
-html[data-theme='dark'] .filterReturn {
-  border-image-source: url('/pics/tape/gaffer-5-white.webp');
-  color: #000;
-}
-:global(html[data-paper-later]) .filterReturn:not([data-shown]) {
-  border-image-source: none;
-}
-.filterReturn:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -4px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .filterReturn, .filterReturn[data-shown] { transition: none; }
-}
-
-/* Am Telefon eine Zeile bis an den Rand: das angeschnittene Wort zeigt, dass
-   es weitergeht. Oben und unten Luft, sonst schneidet der Querscroller den
-   Schatten des Bands ab. */
-@media (max-width: 767.98px) {
-  .filterRail {
-    flex-wrap: nowrap;
-    margin-inline: calc(-1 * var(--issue-gutter));
-    padding: 4px var(--issue-gutter);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-  .filterWithMap .filterRail {
-    margin-inline-end: 0;
-    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-  }
-  .filterRail::-webkit-scrollbar { display: none; }
-  .filterRail .filterChip:active { translate: none; }
-}
-
-.filterScope {
-  display: block;
-}
-
-/* Die Hülle um einen filterbaren Spot (HubFilterCard) stellt sich nicht
-   zwischen Liste und Spot. `hidden` braucht dann die Klasse mit Attribut —
-   `display: contents` hebelte es sonst aus. */
-.cardSlot {
-  display: contents;
-}
-
-.cardSlot[hidden] {
-  display: none;
-}
-
-/* Sprungziel nach einem Filterwechsel: hält Navigation und Rubrikenzeile
-   frei. */
-.spotList {
-  scroll-margin-top: calc(var(--site-nav-h) + 56px);
-}
-
-@media (max-width: 767.98px) {
-  /* 74px Filterleiste plus 30px Luft nach dem automatischen Listensprung. */
-  .spotList {
-    scroll-margin-top: calc(var(--site-nav-h) + 104px);
-  }
-}
-
-/* ------------------------------------------------------------ kapitel --- */
-
-/* Smaller, left-aligned chapter titles keep the cards in view. */
 .secTitle {
   overflow-wrap: anywhere;
   max-width: var(--issue-wide);
@@ -261,24 +54,17 @@ html[data-theme='dark'] .filterReturn {
 
 .spots {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 28px;
   max-width: var(--issue-wide);
   margin: 24px auto 0;
 }
 
 .spot {
   position: relative;
-  display: grid;
-  grid-row: span 5;
-  grid-template-rows: subgrid;
   min-width: 0;
-  margin-bottom: 40px;
   scroll-margin-top: calc(var(--site-nav-h) + 24px);
 }
 
 .spotName {
-  grid-row: 2;
   overflow-wrap: anywhere;
   margin: 0;
   color: var(--et-fg);
@@ -318,10 +104,8 @@ html[data-theme='dark'] .filterReturn {
   transition-property: none;
 }
 
-.tip { grid-row: 5; align-self: start; position: relative; z-index: 2; margin-top: 12px; font-family: var(--et-font-body); font-size: 16px; line-height: 1.5; }
 @media (hover: hover) {
   .spot:has(.spotName a:hover) .spotName { color: var(--et-link); }
-  .spot:has(.spotName a:hover) img { transform: scale(1.045); }
 }
 
 .metaPart {
@@ -329,7 +113,6 @@ html[data-theme='dark'] .filterReturn {
 }
 
 .deck {
-  grid-row: 3;
   margin: 10px 0 0;
   font-size: 13px;
   text-align: left;
@@ -339,7 +122,6 @@ html[data-theme='dark'] .filterReturn {
   position: relative;
   grid-row: 1;
   display: block;
-  aspect-ratio: 16 / 10;
   order: -1;
   margin: 0 0 16px;
   overflow: visible;
@@ -353,7 +135,6 @@ html[data-theme='dark'] .filterReturn {
 }
 
 .text {
-  grid-row: 4;
   display: grid;
   gap: 12px;
   margin-top: 14px;
@@ -366,406 +147,6 @@ html[data-theme='dark'] .filterReturn {
   margin: 0;
 }
 
-.tipLabel {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  list-style: none;
-  cursor: pointer;
-  color: var(--et-fg);
-  font-size: 14px;
-}
-.tipLabel::-webkit-details-marker { display: none; }
-.tipLabel:focus-visible { outline: 2px solid var(--et-fg); outline-offset: 4px; }
-.tip[open] p { margin-top: 8px; }
-
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 10px;
-  margin-top: 26px;
-}
-
-/* Das Booster-Pack folgt der gemeinsamen Breite von Kopf und Empfehlungen. */
-.boost {
-  max-width: var(--issue-wide);
-  margin: clamp(32px, 4vw, 56px) auto 0;
-}
-
-/* ------------------------------------------------------------ register -- */
-
-/* Hinten im Heft: drei Spalten, Buchstaben rot. Am Telefon fällt es auf eine
-   Spalte zusammen. */
-.register {
-  width: min(100%, var(--issue-wide));
-  margin: 40px auto 0;
-  columns: 3 280px;
-  column-gap: 48px;
-}
-
-.letterGroup {
-  break-inside: avoid-column;
-}
-
-.letter {
-  margin: 22px 0 6px;
-  color: var(--et-fg);
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-  break-after: avoid;
-}
-
-.register > :first-child .letter {
-  margin-top: 0;
-}
-
-.entry {
-  display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding: 8px 0;
-  color: inherit;
-  text-decoration: none;
-  break-inside: avoid;
-}
-/* Offscreen thumbnails keep their fixed frames while the browser skips the image work. */
-.compactSpots .spotPhotoCrop,
-.editorialSpots > .cardSlot:not(:first-child) .spotPhotoCrop,
-.entryPhoto { content-visibility: auto; }
-.entryPhoto { display: block; aspect-ratio: 1; overflow: hidden; background: var(--et-quiet); }
-.entryCopy { display: grid; gap: 6px; }
-
-.entryName {
-  color: var(--et-fg);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.entryMeta {
-  color: var(--et-muted);
-  font-size: 13px;
-}
-
-/* ------------------------------------------------------------- magazin -- */
-
-/* Drei Hefte als gemeinsame Auslage statt drei aufeinanderfolgenden Aufmacher. */
-.guides {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px;
-  max-width: var(--issue-wide);
-  margin: 32px auto 0;
-}
-.guide {
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: auto 1fr;
-  gap: 24px;
-  align-items: start;
-  color: inherit;
-  text-decoration: none;
-}
-
-.guideCover {
-  display: block;
-  width: 190px;
-  max-width: 100%;
-}
-
-.guideText {
-  display: grid;
-  gap: 10px;
-}
-
-.guideMeta {
-  font-size: 13px;
-}
-
-.guideMeta::before {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: var(--et-control-gap);
-  background: var(--et-fg);
-  vertical-align: 0.12em;
-}
-
-.guideTitle {
-  /* Überschriften trennt man nicht; ein Wort bricht nur, wenn es allein
-     breiter ist als die Zeile. */
-  overflow-wrap: break-word;
-  font-size: clamp(21px, 1.7vw, 26px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  text-transform: none;
-  text-wrap: balance;
-}
-
-@media (hover: hover) {
-  .guide:hover .guideTitle {
-    color: var(--et-link);
-  }
-}
-
-/* --------------------------------------------------------------- auslage -- */
-
-.magazine {
-  max-width: var(--issue-wide);
-  margin-inline: auto;
-}
-
-/* Die neuesten Hefte am Ende der Übersichten, gelegt wie „Weitere Ausgaben"
-   unter dem Artikel (NewsArticleShell.module.css): leicht verdreht, unter
-   der Maus hebt sich eins und liegt gerade. */
-.shelf {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  justify-content: start;
-  gap: clamp(18px, 2.2vw, 32px);
-  margin: 40px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shelf > li {
-  display: flex;
-  min-width: 0;
-}
-
-.shelf > li:nth-child(2) {
-  --tilt: 1deg;
-}
-
-.shelf > li:nth-child(3) {
-  --tilt: -0.5deg;
-}
-
-.shelfIssue {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  rotate: var(--tilt, -1.2deg);
-  transition:
-    translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    rotate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.shelfIssue:active {
-  scale: var(--et-press-tile);
-}
-
-.shelfIssue:focus-visible {
-  outline: 3px solid var(--et-ink);
-  outline-offset: 8px;
-}
-
-@media (hover: hover) {
-  .shelfIssue:hover {
-    translate: 0 -8px;
-    rotate: 0deg;
-  }
-}
-
-.shelf + .links {
-  margin-top: clamp(32px, 4vw, 48px);
-}
-
-/* ------------------------------------------------------------- telefon -- */
-
-@media (max-width: 767.98px) {
-  /* Die Hefte wischen am Telefon; oben und unten Luft, sonst schneidet der
-     Querscroller die gedrehten Hefte und ihren Schatten ab. */
-  .shelf {
-    display: flex;
-    /* Nicht mittig wie am Desktop: ein zentrierter, zu breiter Streifen
-       schöbe das erste Heft links aus dem Bild, unerreichbar. */
-    justify-content: flex-start;
-    gap: 18px;
-    margin-inline: calc(-1 * var(--issue-gutter));
-    padding: 10px var(--issue-gutter) 34px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--issue-gutter);
-    scrollbar-width: none;
-  }
-
-  .shelf::-webkit-scrollbar {
-    display: none;
-  }
-
-  .shelf > li {
-    flex: 0 0 min(62vw, 250px);
-    scroll-snap-align: start;
-  }
-
-  .shelf + .links {
-    margin-top: 6px;
-  }
-
-  .guides { grid-template-columns: 1fr; gap: 28px; }
-  .guide { grid-template-columns: 110px minmax(0, 1fr); grid-template-rows: auto; align-items: center; gap: 20px; }
-
-  .guideTitle {
-    font-size: 22px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shelfIssue {
-    transition: none;
-  }
-  .spotPhoto img, .entryPhoto img { transition: none; }
-  .spotPhoto:hover img, .entry:hover img, .spot:has(.spotName a:hover) img { transform: none; }
-}
-
-.spotList > div:first-child .secTitle {
-  margin-top: 32px;
-}
-.spot .text {
-  grid-row: 4;
-  font-size: 15px;
-}
-@media (min-width: 1200px) {
-  .spots[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .spots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 767.98px) {
-  .spots { grid-template-columns: 1fr; gap: 36px; }
-  .spot { display: flex; flex-direction: column; margin-bottom: 0; }
-  .secTitle {
-    font-size: 26px;
-    text-align: left;
-  }
-}
-
-@media (min-width: 768px) {
-  .guide:only-child { grid-column: 1 / -1; grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: auto; max-width: 760px; align-items: center; }
-}
-
-/* Category features share card content and links, with a deliberate change of scale. */
-.spots.editorialSpots,
-.spots.compactSpots {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 48px;
-  row-gap: 0;
-}
-.editorialSpots .spot,
-.compactSpots .spot {
-  grid-template-columns: 144px minmax(0, 1fr);
-  grid-row: span 4;
-  column-gap: 22px;
-  margin-bottom: 36px;
-}
-.editorialSpots .spotPhoto,
-.compactSpots .spotPhoto {
-  grid-column: 1;
-  grid-row: 1 / span 4;
-  align-self: start;
-  aspect-ratio: 1;
-  margin: 0;
-}
-.editorialSpots .spotName,
-.compactSpots .spotName { grid-column: 2; grid-row: 1; }
-.editorialSpots .spotName,
-.compactSpots .spotName { font-size: 25px; }
-.editorialSpots .deck,
-.compactSpots .deck { grid-column: 2; grid-row: 2; }
-.editorialSpots .text,
-.compactSpots .text { grid-column: 2; grid-row: 3; }
-.editorialSpots .tip,
-.compactSpots .tip { grid-column: 2; grid-row: 4; }
-.editorialSpots > .cardSlot:first-child .spot {
-  grid-column: 1 / -1;
-  grid-template-columns: 1.35fr 1fr;
-  grid-template-rows: auto auto auto 1fr;
-  column-gap: 42px;
-  margin-bottom: 42px;
-}
-.editorialSpots > .cardSlot:first-child .spotPhoto {
-  height: 100%;
-  min-height: 310px;
-  aspect-ratio: 16 / 10;
-}
-.editorialSpots > .cardSlot:first-child .spotName { padding-top: 20px; }
-.editorialSpots > .cardSlot:first-child .spotName { font-size: clamp(32px, 3.2vw, 46px); }
-.editorialSpots > .cardSlot:first-child .text { max-width: 46ch; font-size: 17px; line-height: 1.6; }
-.editorialSpots > .cardSlot:first-child .tip { margin-bottom: 20px; }
-
-.guideInterlude { border-top: 0;
-  max-width: var(--issue-wide);
-  margin: 20px auto 0;
-  padding: 32px;
-  box-sizing: border-box;
-  background: var(--et-ground) url('/_next/image?url=%2Fpics%2Fpaper%2Ffolded-white.webp%3Fv%3D20261028-hq&w=1080&q=80') center / cover;
-  background-blend-mode: multiply;
-  border-radius: 0;
-}
-/* Kategorien vor dem Laden: nur die Grundfarbe (data-paper-later, globals.css). */
-:global(html[data-paper-later]) .guideInterlude { background-image: none; }
-.guideInterlude .guides { gap: 28px; margin-top: 0; }
-.guideInterlude .guide { grid-template-columns: 110px minmax(0, 1fr); grid-template-rows: auto; gap: 18px; align-items: center; }
-.guideInterlude .guideCover { width: 110px; }
-.guideInterlude .guideTitle { font-size: 22px; text-wrap: pretty; }
-.guideInterlude .guideMeta { font-size: 13px; }
-.guideInterlude .guideMeta::before { display: none; }
-.guideInterlude .guide:only-child { max-width: 700px; grid-template-columns: 160px minmax(0, 1fr); }
-.guideInterlude .guide:only-child .guideCover { width: 160px; }
-.guideInterlude .guide:only-child .guideTitle { font-size: 30px; }
-
-@media (min-width: 768px) and (max-width: 1100px) {
-  .spots.editorialSpots, .spots.compactSpots { column-gap: 28px; }
-  .editorialSpots .spot, .compactSpots .spot { grid-template-columns: 108px minmax(0, 1fr); column-gap: 18px; }
-  .editorialSpots .spotName, .compactSpots .spotName { font-size: 23px; }
-  .guideInterlude .guide { grid-template-columns: 1fr; align-content: start; }
-  .guideInterlude .guideCover { width: 130px; }
-}
-@media (max-width: 767.98px) {
-  .spots.editorialSpots, .spots.compactSpots { grid-template-columns: 1fr; row-gap: 28px; }
-  .editorialSpots .spot, .compactSpots .spot {
-    display: grid;
-    grid-template-columns: 96px minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
-    grid-row: auto;
-    column-gap: 18px;
-    margin-bottom: 0;
-  }
-  .editorialSpots .spotName, .compactSpots .spotName { font-size: 22px; }
-  .editorialSpots .deck, .compactSpots .deck { font-size: 13px; margin-top: 8px; }
-  .editorialSpots .text, .compactSpots .text { font-size: 16px; margin-top: 10px; }
-  .editorialSpots > .cardSlot:first-child .spot { display: flex; flex-direction: column; margin-bottom: 8px; }
-  .editorialSpots > .cardSlot:first-child .spotPhoto { width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 10; margin-bottom: 18px; }
-  .editorialSpots > .cardSlot:first-child .spotName { padding-top: 0; }
-  .editorialSpots > .cardSlot:first-child .spotName { font-size: 30px; }
-  .editorialSpots > .cardSlot:first-child .text { font-size: 16px; line-height: 1.5; }
-  .editorialSpots > .cardSlot:first-child .tip { margin-bottom: 0; }
-  .guideInterlude { border-top: 0; margin-top: 36px; padding: 24px 18px; }
-  .guideInterlude .guide { grid-template-columns: 88px minmax(0, 1fr); gap: 16px; }
-  .guideInterlude .guideTitle { font-size: 20px; }
-  .guideInterlude .guideCover { width: 88px; }
-  .guideInterlude .guide:only-child { grid-template-columns: 88px minmax(0, 1fr); }
-  .guideInterlude .guide:only-child .guideCover { width: 88px; }
-  .guideInterlude .guide:only-child .guideTitle { font-size: 20px; }
-}
-
-@media (min-width: 768px) {
-  .guideInterlude .guides:has(> .guide:nth-child(2):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.magazine.magazineIntro { margin-top: 80px; padding: 40px 0 0; border-top: 0; background: transparent; border-radius: 0; }
-.magazineIntro .secTitle { margin-top: 0; font-size: clamp(30px, 3.2vw, 46px); }
-.magazineDescription { max-width: 52ch; margin: 20px 0 0; font-size: 21px; line-height: 1.5; }
 .categoryMenu { max-width: var(--issue-wide); margin: 96px auto 0; }
 .categoryMenu .secTitle { color: var(--et-fg); font-size: var(--et-type-heading); }
 .categoryMenu ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px; margin: 48px 0 0; padding: 0; list-style: none; }
@@ -778,8 +159,6 @@ html[data-theme='dark'] .filterReturn {
   .categoryMenu a:hover .shelfPack { rotate: 0deg; translate: 0 -8px; }
 }
 @media (max-width: 767.98px) {
-  .magazine.magazineIntro { margin: 56px 0 0; padding: 32px 0 0; }
-  .magazineDescription { font-size: 18px; }
   .categoryMenu { margin-top: 56px; }
   .categoryMenu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; margin-top: 28px; }
   .categoryMenu .shelfPack { width: min(100%, 128px); }
@@ -787,36 +166,79 @@ html[data-theme='dark'] .filterReturn {
 }
 @media (prefers-reduced-motion: reduce) { .categoryMenu .shelfPack { transition: none; } }
 
-/* District recommendations share a consistent photo and reading rhythm. */
-.spots.districtSpots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 36px; align-items: start; margin-top: 36px; }
-.districtSpots > .cardSlot { display: block; min-width: 0; }
-.districtSpots > .cardSlot[hidden] { display: none; }
-.districtSpots .spot { display: flex; flex-direction: column; margin: 0; }
-.districtSpots .spotPhoto { order: -1; width: 100%; aspect-ratio: 4 / 3; margin: 0 0 24px; }
-.districtSpots .spotPhotoCrop { position: absolute; inset: 0; }
-.districtSpots .spotName { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.12; text-wrap: pretty; }
-.districtSpots .deck { margin-top: 12px; }
-.districtSpots .text { margin-top: 18px; font-size: 16px; line-height: 1.65; }
-.districtSpots .spot:has(.spotName a:hover) img,
-.districtSpots .spotPhoto:hover img { transform: none; }
-.secTitle.favoritesTitle { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-.favoritesTitle img { display: block; width: 150px; height: auto; }
+.page.galleryPage { padding-bottom: 0; }
+
+.page.detailPage {
+  --section-gap: clamp(52px, 6vw, 88px);
+  padding-bottom: clamp(36px, 4vw, 64px);
+}
+
+.backToTop {
+  position: fixed;
+  z-index: var(--et-z-below-nav);
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.detailPage .secTitle {
+  font-size: clamp(32px, 3.8vw, 56px);
+  line-height: 1;
+  letter-spacing: -.045em;
+  margin-top: 0;
+}
+
+.detailPage > section {
+  scroll-margin-top: calc(var(--site-nav-h) + 24px);
+}
+
+.detailPage > section + section {
+  margin-top: var(--section-gap);
+}
+
+.spots.featured {
+  gap: 48px 24px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.featured .spot {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+@media (min-width: 1024px) {
+  .spots.featured { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .featured > .spot { grid-column: span 4; }
+  .featured > .spot[data-columns="2"] { grid-column: span 6; }
+  .featured > .spot[data-columns="4"] { grid-column: span 3; }
+}
+
+.featured .spotPhoto { order: -1; width: 100%; aspect-ratio: 4 / 3; margin: 0 0 16px; }
+.featured .spotPhotoCrop { position: absolute; inset: 0; }
+.featured .spotName { font-size: clamp(25px, 2.65vw, 40px); line-height: 1.02; letter-spacing: -.045em; text-wrap: pretty; }
+.featured .deck { margin-top: 8px; font-size: 15px; letter-spacing: -.01em; }
+.featured .text { margin-top: 12px; font-size: 16px; line-height: 1.45; }
+.secTitle.favoritesTitle {
+  display: flex;
+  align-items: center;
+  gap: .26em;
+  font-size: clamp(40px, 4.65vw, 68px);
+}
+.favoritesTitle img { display: block; width: 3.35em; height: auto; }
 :global(html[data-theme='dark']) .favoritesTitle img { filter: invert(1); }
-.districtPage .guideInterlude { border-top: 0; margin-top: 88px; padding: 40px; }
-.moreSpots { margin-top: clamp(48px, 5vw, 72px); }
-.districtPage .moreSpots { margin-top: 88px; }
-@media (min-width:768px) and (max-width:1023.98px) {
-  .spots.districtSpots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 28px; }
+
+@media (min-width: 768px) and (max-width: 1023.98px) and ((orientation: portrait) or (height > 500px)) {
+  .spots.featured { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 56px 24px; }
+  .featured > .spot { grid-column: span 3; }
+  .featured:has(> :last-child:nth-child(odd)) > .spot:nth-last-child(-n+3) { grid-column: span 2; }
 }
 @media (max-width:767.98px) {
-  .spots.districtSpots { grid-template-columns: 1fr; gap: 48px; margin-top: 28px; }
-  .districtSpots .spotPhoto { margin-bottom: 20px; }
-  .districtSpots .spotName { font-size: 28px; }
-  .districtSpots .text { font-size: 16px; margin-top: 14px; }
-  .favoritesTitle img { width: 124px; }
-  .secTitle.favoritesTitle { gap: 12px; font-size: 28px; }
-  .districtPage .guideInterlude { border-top: 0; margin-top: 64px; padding: 28px 20px; }
-  .districtPage .moreSpots { margin-top: 64px; }
+  .spots.featured { grid-template-columns: 1fr; gap: 48px; margin-top: 28px; }
+  .featured .spotPhoto { margin-bottom: 20px; }
+  .featured .spotName { font-size: 28px; }
+  .featured .text { font-size: 16px; margin-top: 14px; }
+  .secTitle.favoritesTitle { font-size: clamp(31px, 10.6vw, 54px); }
 }
 
 /* Keep the sheet stable while mobile browser toolbars expand or collapse;
@@ -825,40 +247,81 @@ html[data-theme='dark'] .filterReturn {
 
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
 
-.spots.districtSpots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 20px; margin-top: 24px; }
-.districtSpots .spotPhoto { margin-bottom: 12px; }
-.districtSpots .spotName { font-size: 22px; }
-.districtSpots .text { margin-top: 10px; font-size: 15px; line-height: 1.5; }
-.districtSpots .deck { margin-top: 8px; }
+.spots.featured { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 20px; margin-top: 24px; }
+.featured > .spot { grid-column: span 2; }
+.featured > .spot:is([data-columns="2"], [data-columns="4"]) { grid-column: span 3; }
+.featured .spotPhoto { margin-bottom: 12px; }
+.featured .spotName { font-size: 22px; }
+.featured .text { margin-top: 10px; font-size: 15px; line-height: 1.5; }
+.featured .deck { margin-top: 8px; }
 .categoryMenu ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
 .categoryMenu a { font-size: 18px; }
 .categoryMenu .shelfPack { max-width: 110px; }
-.editorialSpots > .cardSlot:first-child .spot { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
-.editorialSpots > .cardSlot:first-child .spotPhoto { min-height: 0; height: auto; aspect-ratio: 4 / 3; }
-.editorialSpots > .cardSlot:first-child .spotName { font-size: 28px; padding-top: 0; }
 }
 
-.districtEditorial {
+/* Das alphabetische Verzeichnis folgt der Lesereihenfolge von links nach rechts. */
+.detailPage .directory {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 4vw, 64px);
+  align-items: start;
+}
+.directory .spot {
   display: grid;
-  gap: 14px;
-  max-width: 60ch;
-  margin-block: clamp(28px, 4vw, 52px);
-  font-size: clamp(17px, 2vw, 20px);
-  line-height: 1.55;
-}
-
-.districtEditorial h2 {
+  grid-template-columns: clamp(96px, 9vw, 120px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 0 20px;
+  border-top: 1px solid var(--et-line);
+  padding-block: 18px;
   margin: 0;
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.15;
 }
-
-.districtEditorial p {
+.directory .spotPhoto {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  align-self: start;
+  aspect-ratio: 1;
   margin: 0;
+}
+.detailPage .initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--et-quiet) url('/pics/home/silver-hero/hero-paper-480.webp') center / cover;
+  background-blend-mode: multiply;
+  color: var(--et-fg);
+  font-size: clamp(72px, 9vw, 132px);
+  letter-spacing: -.05em;
+}
+.detailPage .initial::after {
+  content: '';
+  width: .155em;
+  height: .155em;
+  margin: .58em 0 0 .065em;
+  background: var(--et-red);
+}
+.directory .initial { font-size: 36px; }
+.directory .spotName {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: clamp(22px, 1.9vw, 29px);
+  line-height: 1.06;
+  letter-spacing: -.04em;
+}
+.directory .deck { grid-column: 2; grid-row: 2; margin-top: 6px; letter-spacing: 0; }
+.directory .text { grid-column: 2; grid-row: 3; margin-top: 8px; font-size: 15px; line-height: 1.36; }
+
+@media (max-width: 959.98px) {
+  .detailPage .directory { grid-template-columns: 1fr; gap: 0; }
+}
+@media (max-width: 599.98px) {
+  .directory .spot { grid-template-columns: min(26%, 110px) minmax(0, 1fr); column-gap: 14px; }
+  .directory .spotName { font-size: 21px; }
+  .directory .deck { font-size: 12px; }
+  .directory .text { line-height: 1.4; }
 }
 
 .relatedPilotPage {
-  margin: 24px 0;
+  max-width: var(--issue-wide);
+  margin: 24px auto 0;
   font-size: 17px;
   font-weight: 700;
 }

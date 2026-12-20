@@ -2,7 +2,7 @@ let flying = false;
 
 /** Carry the chosen pack from the category overview into the head of its
  *  category page. The destination pack carries the same transition name in
- *  DiscoveryDetail.module.css; the new snapshot waits until its image is
+ *  HubHeader.module.css; the new snapshot waits until its image is
  *  decoded, otherwise the pack would land as an empty box. */
 export function transitionToCategory(pack: HTMLImageElement, slug: string, navigate: () => void) {
   // A second tap mid-flight would skip the first transition, whose cleanup

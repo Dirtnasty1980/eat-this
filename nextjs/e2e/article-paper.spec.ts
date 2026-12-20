@@ -41,6 +41,7 @@ for (const theme of ['light', 'dark'] as const) {
     await spot.scrollIntoViewIfNeeded();
     await expect(spot).toHaveAccessibleName(/.+/);
     await expect(spot).toHaveAttribute('data-spot-card', '');
+    await expect(spot.getByText('Spot.', { exact: true })).toBeVisible();
     await expect(spot.locator('.et-label-title, .et-label-paper, svg')).toHaveCount(0);
     await expect(spot).toHaveCSS('text-decoration-line', 'none');
     await expect.poll(() => spot.locator(':scope > img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -93,6 +94,7 @@ test('Kantstraße keeps one photo per asset, separates actions and opens Berlin'
   expect(new Set(photos).size).toBe(photos.length);
   const ottenthal = reading.locator('[data-article-spot^="ottenthal"]');
   await expect(ottenthal.locator('img')).toHaveCount(0);
+  await expect(ottenthal.locator('a .et-label')).toHaveText('Spot.');
   await expect(ottenthal.locator('a')).toHaveAttribute('href', /^\/restaurant\/ottenthal/);
   await expect(reading.locator('figcaption').filter({ hasText: 'Ottenthal' })).toHaveCount(1);
 
@@ -106,12 +108,17 @@ test('Kantstraße keeps one photo per asset, separates actions and opens Berlin'
   await expect(front).toHaveCSS('animation-name', /liftCard/);
   const name = comedor.getByText('Comedor', { exact: true });
   const title = await name.boundingBox();
-  const fan = await card.boundingBox();
-  expect(title!.y).toBeGreaterThan(fan!.y + fan!.height);
+  const fan = await card.locator('[data-article-card-state]').boundingBox();
+  const mustEatLabel = (await card.locator('em').boundingBox())!;
+  const spotLabel = (await comedor.getByText('Spot.', { exact: true }).boundingBox())!;
+  expect(mustEatLabel.y).toBeGreaterThan(fan!.y + fan!.height + 16);
+  expect(spotLabel.y).toBeGreaterThan(mustEatLabel.y + mustEatLabel.height);
+  expect(title!.y).toBeGreaterThan(spotLabel.y + spotLabel.height);
   const art = await front.boundingBox();
   expect(art!.width).toBeGreaterThan(isMobile ? 144 : 200);
   expect(fan!.x + fan!.width / 2).toBeCloseTo(page.viewportSize()!.width / 2, 0);
   await expect(comedor.locator('a[href^="/restaurant/"]')).toHaveCount(1);
+  await expect(comedor.locator('[data-spot-card] img[src*="card-back"]')).toHaveCount(0);
 
   const issues = page.getByRole('heading', { name: 'Weitere Ausgaben' }).locator('..');
   const covers = issues.locator('[data-magazine-cover]');
@@ -121,12 +128,16 @@ test('Kantstraße keeps one photo per asset, separates actions and opens Berlin'
   await expect(covers.first().locator('[data-issue-preview]')).toBeVisible();
   await expect(issues.locator('[data-sheet]')).toHaveCount(1);
   const boxes = await issues.locator('li').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
-  if (isMobile) expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
-  else expect(boxes[1].left).toBeGreaterThan(boxes[0].right);
+  expect(boxes.every(box => Math.abs(box.top - boxes[0].top) < 1)).toBe(true);
+  expect(boxes[1].left).toBeLessThan(boxes[0].left);
+  expect(boxes[2].left).toBeGreaterThan(boxes[0].left);
+  const archive = issues.getByRole('link', { name: 'Zum Magazin' });
+  await expect(archive).toHaveAttribute('href', '/news');
+  expect((await issues.boundingBox())!.height).toBeLessThan(isMobile ? 420 : 580);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(front).toHaveCSS('animation-name', 'none');
   await expect(issues.locator('[data-sheet]')).toHaveCount(0);
-  const map = page.locator('[data-article-map]');
+  const map = page.locator('.et-district-map');
   await expect(map.locator('[data-active]')).toHaveAttribute('data-map-area', 'charlottenburg');
   await map.getByRole('link', { name: 'Map öffnen' }).click();
   await expect(page).toHaveURL(/\/map$/);

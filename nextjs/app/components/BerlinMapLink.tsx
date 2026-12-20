@@ -1,31 +1,28 @@
 import type { LatLng } from '@/lib/buddy/geo';
 import Link from './MapIntentLink';
-import InViewArtwork from './InViewArtwork';
-import BerlinDistrictMap from './BerlinDistrictMap';
-import { PinIcon } from './map/icons';
-import styles from './RestaurantSection.module.css';
+import BerlinMapContent from './BerlinMapContent';
+import styles from './BerlinMapContent.module.css';
 
 interface Props {
-  href: string;
-  accent?: boolean;
-  externalMap?: boolean;
-  label: string;
+  de: boolean;
   activeSlug?: string;
+  href: string;
+  district?: string;
   location?: LatLng;
 }
 
-export default function BerlinMapLink({ href, label, activeSlug, location, accent, externalMap }: Props) {
+export default function BerlinMapLink({ de, href, activeSlug, district, location }: Props) {
+  const label = de ? 'Map öffnen' : 'Open map';
   return (
-    <Link className={styles.mapLink} href={href} rel={href.includes('?') ? 'nofollow' : undefined}>
-      <InViewArtwork>
-        <svg viewBox="0 0 640 550" aria-hidden="true">
-          <BerlinDistrictMap external={externalMap} activeSlug={activeSlug} location={location} />
-        </svg>
-      </InViewArtwork>
-      <span className={accent ? 'et-btn et-btn-sm et-btn-square et-btn-accent' : 'et-btn et-btn-sm et-btn-square'}>
-        <PinIcon />
-        {label}
-      </span>
-    </Link>
+    <nav className={`${styles.inset} et-district-map`} aria-label={de ? 'Berlin-Karte' : 'Map of Berlin'}>
+      <Link
+        className={styles.link}
+        href={href}
+        rel={href.includes('?') ? 'nofollow' : undefined}
+      >
+        <BerlinMapContent label={label} activeSlug={activeSlug} location={location} />
+        {district && <span className={styles.district}> – {district}</span>}
+      </Link>
+    </nav>
   );
 }

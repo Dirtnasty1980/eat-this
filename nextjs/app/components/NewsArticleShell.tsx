@@ -19,6 +19,7 @@ import NewsArticleShare from './NewsArticleShare';
 import ArticleMotion from './ArticleMotion';
 import MagazineCover from './MagazineCover';
 import MagazineLink from './MagazineLink';
+import MagazineShelf from './MagazineShelf';
 import { articleHubLink, articleHubLabel } from '@/lib/seo/articleHubLinks';
 import { chapterShortLabel } from '@/lib/headingDeck';
 import { sanityImageSize } from '@/lib/sanity-image-presets';
@@ -26,7 +27,6 @@ import { safeHttpUrl } from '@/lib/safeHttpUrl';
 import styles from './NewsArticleShell.module.css';
 import { PhotoCredit, shownPhotoCredit } from './PhotoCredit';
 import BerlinMapLink from './BerlinMapLink';
-import sectionStyles from './RestaurantSection.module.css';
 import geography from '@/lib/berlin-discovery-map.json';
 import ArticleMustEatArtwork from './ArticleMustEatArtwork';
 
@@ -228,8 +228,7 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
   for (const cover of covers) firstUse(cover.imageUrl);
   const blocks: PortableTextBlock[] = [];
   const cards = new Map<SpotCardBlock, MustEatCardBlock[]>();
-  // Im Porträt stehen die großen Karten verteilt im Text. Am Spot zählen
-  // alle im Artikel sichtbaren Verweise auf dieses Restaurant jeweils einmal.
+  // Kleine Karten am Spot verweisen auf Must Eats an anderen Stellen im Artikel.
   const cardIds = new Map<string, Set<string>>();
   for (const block of articleReadingOrder(editorial)) {
     if (block._type === 'mustEatCard' && typeof block.restaurantSlug === 'string' && typeof block.mustEatId === 'string') {
@@ -245,8 +244,16 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
       const group = cards.get(spot) ?? [];
       group.push(block as MustEatCardBlock);
       cards.set(spot, group);
-    } else if (block._type === 'spotCard' && !firstUse(block.restaurantPhoto)) {
-      blocks.push({ ...block, restaurantPhoto: undefined });
+    } else if (block._type === 'spotCard') {
+      const spot = firstUse(block.restaurantPhoto) ? block : { ...block, restaurantPhoto: undefined };
+      // Direkt vorausgehende Must Eats gehören ebenfalls zum Spot.
+      let start = blocks.length;
+      while (start > 0 && blocks[start - 1]._type === 'mustEatCard'
+        && spot.restaurantName && spot.restaurantSlug && blocks[start - 1].restaurantSlug === spot.restaurantSlug) {
+        start--;
+      }
+      if (start < blocks.length) cards.set(spot as SpotCardBlock, blocks.splice(start) as MustEatCardBlock[]);
+      blocks.push(spot);
     } else {
       blocks.push(block);
     }
@@ -341,6 +348,10 @@ export default function NewsArticleShell({
   const renderSpotCard = (block: SpotCardBlock) => {
     if (!block.restaurantName || !block.restaurantSlug) return null;
     const group = cards.get(block);
+    const remaining = new Set(cardIds.get(block.restaurantSlug));
+    for (const card of group ?? []) {
+      if (card.mustEatId) remaining.delete(card.mustEatId);
+    }
     const detail = block === portrait ? portraitDetail : undefined;
     return (
       <div className={styles.spotNote} data-article-spot={block.restaurantSlug}>
@@ -352,6 +363,7 @@ export default function NewsArticleShell({
         )}
         <figure>
           <RestaurantSpotCard
+            variant="article"
             spot={{
               slug: block.restaurantSlug,
               name: block.restaurantName,
@@ -359,7 +371,7 @@ export default function NewsArticleShell({
               cuisineType: block.cuisineType,
               priceRange: block.priceRange,
               photo: block.restaurantPhoto,
-              mustEatCount: cardIds.get(block.restaurantSlug)?.size ?? 0,
+              mustEatCount: remaining.size,
             }}
             locale={coverLocale}
             photoAlt={detail?.alt}
@@ -613,40 +625,19 @@ export default function NewsArticleShell({
             </Link>
           )}
 
-          {recommendations.length > 0 && (
-            <section className={`${sectionStyles.band} ${sectionStyles.magazine}`}>
-              <h2 className={sectionStyles.heading}>{moreLabel}</h2>
-              <ul className={styles.relatedGrid} role="list">
-                {recommendations.map((rec, index) => {
-                  const recTitle = (de ? rec.titleDe : rec.title) || rec.title || '';
-                  return (
-                    <li key={rec.slug}>
-                      <MagazineLink href={`/news/${rec.slug}`} className={styles.relatedCard} scrollPeek={index === 0}>
-                        <MagazineCover
-                          title={recTitle}
-                          image={rec.imageUrl}
-                          issue={issueOf(rec.slug)}
-                          date={rec.date}
-                          locale={coverLocale}
-                          cover={rec.cover}
-                          sizes="(max-width: 767.98px) min(68vw, 240px), 280px"
-                          widths={[320, 480, 800]}
-                        />
-                      </MagazineLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-          <section className={`${sectionStyles.band} ${sectionStyles.districtMap}`} data-article-map="">
-            <h2 className={sectionStyles.heading}>{de ? 'Berlin auf der Map' : 'Berlin on the map'}</h2>
-            <BerlinMapLink
-              href="/map"
-              activeSlug={mapDistrict}
-              label={de ? 'Map öffnen' : 'Open map'}
-            />
-          </section>
+          <MagazineShelf
+            heading={moreLabel}
+            locale={coverLocale}
+            issues={recommendations.map(rec => ({
+              slug: rec.slug,
+              title: (de ? rec.titleDe : rec.title) || rec.title || '',
+              imageUrl: rec.imageUrl,
+              issue: issueOf(rec.slug),
+              date: rec.date,
+              cover: rec.cover,
+            }))}
+          />
+          <BerlinMapLink de={de} href="/map" activeSlug={mapDistrict} />
         </article>
       </main>
 
