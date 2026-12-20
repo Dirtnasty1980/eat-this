@@ -175,7 +175,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
       {!initialRestaurantSlug && !query.me && (
-        <script async fetchPriority="high" src="/map-input.js?v=20261220a" />
+        <script async fetchPriority="high" src="/map-input.js?v=20261220b" />
       )}
       <MapDocument
         isActive
