@@ -64,7 +64,7 @@ describe('POST /api/admin/import-restaurant', () => {
       provider: 'sanity',
     });
     mocks.checkRateLimitFailClosed.mockResolvedValue(true);
-    mocks.importRestaurant.mockResolvedValue({ docId: 'restaurant-1', name: 'Test Spot' });
+    mocks.importRestaurant.mockResolvedValue({ docId: 'drafts.restaurant-1', name: 'Test Spot' });
   });
 
   afterAll(() => {
@@ -168,7 +168,7 @@ describe('POST /api/admin/import-restaurant', () => {
     const response = await POST(request());
 
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ docId: 'restaurant-1', name: 'Test Spot' });
+    await expect(response.json()).resolves.toEqual({ docId: 'drafts.restaurant-1', name: 'Test Spot' });
     expect(mocks.withConfig).toHaveBeenCalledWith({
       token: 'placeholder',
       useCdn: false,
