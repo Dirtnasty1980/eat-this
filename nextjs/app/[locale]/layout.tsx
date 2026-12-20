@@ -78,9 +78,6 @@ const CRITICAL_BOOTSTRAP = `(function(){
   }
   // Scrolling can expose the list before the map has hydrated.
   if(slug==='map'&&!location.search){
-    // Share one fetch with the opening controls and React. A fetch preload
-    // can trigger a second request in WebKit.
-    document.mapSearchResponse=fetch('/api/map-search',{priority:'high'}).catch(function(){return null;});
     document.documentElement.setAttribute('data-map-at-top','');
     document.addEventListener('scroll',function(){document.documentElement.removeAttribute('data-map-at-top');},{capture:true,passive:true,once:true});
   }

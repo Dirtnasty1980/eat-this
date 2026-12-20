@@ -1,6 +1,5 @@
 import { buildSearchIndex, matchesSearch, needsFuzzy, parseQuery, searchRank, suggestSpots, type SearchDish, type SearchSpot } from './spotSearch';
 import { buildCompletions } from './searchCompletions';
-import { loadTerms, type Terms } from './searchTerms';
 import { LIST_PHOTO_SIZES, listPhotoSources, detailPhotoSources } from './spotPhoto';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from './listWindow';
 import { isLandscapePanelViewport, isPhoneViewport } from './viewport';
@@ -26,13 +25,15 @@ const locale = () => document.documentElement.lang.startsWith('en') ? 'en' : 'de
 const district = (row: Row) => row.bezirk?.name ?? row.district;
 const cuisine = (row: Row) => row.cuisineType && localizedCuisine(row.cuisineType, locale());
 
-function result(row: Row, css: Catalogue['style'], openSpot: (row: Row) => void) {
+type Actions = WeakMap<HTMLButtonElement, () => void>;
+
+function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (row: Row) => void) {
   const slot = element('div', css.slot);
   slot.dataset.listRow = row._id;
   const card = element('button', css.card);
   card.type = 'button';
   card.setAttribute('role', 'button');
-  card.onclick = () => openSpot(row);
+  actions.set(card, () => openSpot(row));
   const image = element('div', css.image);
   if (row.photo) {
     const rail = element('div', css.photos);
@@ -79,7 +80,7 @@ function result(row: Row, css: Catalogue['style'], openSpot: (row: Row) => void)
 // Keep the full application out of the first keystroke. Both renderers use
 // the same matching, typo tolerance, completion, ranking and photo functions.
 export function connectOpeningSearch(eligible: () => Set<string>, changed: () => void, resetFilters: () => void) {
-  const input = document.querySelector<HTMLInputElement>('input[name="map-search"]');
+  const input = document.querySelector<HTMLInputElement & { settleSearch?: () => Promise<void> }>('input[name="map-search"]');
   const form = input?.form;
   const box = document.querySelector<HTMLElement>('[data-first-suggestions]');
   const results = document.querySelector<HTMLElement>('[data-first-results]');
@@ -88,11 +89,23 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
   if (!input || !form || !box || !results?.dataset.catalogue || !templates || !detail) return;
   const controller = new AbortController();
   const options = { signal: controller.signal };
+  const capture = { ...options, capture: true };
+  const actions: Actions = new WeakMap();
+  // React can intercept discrete events at the root before it has mounted
+  // the map. Accept only the opening controls and retire them as one group.
+  window.addEventListener('click', event => {
+    const button = event.target instanceof Element && event.target.closest('button');
+    if (!button) return;
+    const run = actions.get(button);
+    if (!run) return;
+    event.preventDefault();
+    event.stopPropagation();
+    run();
+  }, capture);
   const css = JSON.parse(box.dataset.style!);
   const clear = form.querySelector<HTMLButtonElement>('[data-first-clear]');
   const original = Array.from(results.parentElement!.querySelectorAll<HTMLElement>('[data-list-row]'));
   let data: Catalogue;
-  let terms: Terms | undefined;
   let engine: ReturnType<typeof createEngine> | undefined;
   let submitted = '';
   let hits: Row[] = [];
@@ -103,6 +116,37 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
   let lastRows = '';
   let chipsActive = false;
   let previousScroll = 0;
+
+  // Fetch the app normally. Only postpone replacing active controls, bounded
+  // even when a visitor keeps typing. A selected preview can hand off at once.
+  let lastInput = -Infinity;
+  const pointers = new Set<number>();
+  const touch = () => { lastInput = performance.now(); };
+  let lastRelease = -Infinity;
+  const release = (event: PointerEvent) => {
+    if (pointers.delete(event.pointerId)) lastInput = lastRelease = performance.now();
+  };
+  window.addEventListener('pointerup', release, capture);
+  window.addEventListener('pointercancel', release, capture);
+  window.addEventListener('pointerdown', event => {
+    const target = event.target;
+    if (target instanceof Node && (form.contains(target) || box.contains(target) || results.parentElement?.contains(target))) {
+      pointers.add(event.pointerId);
+      touch();
+    }
+  }, capture);
+  input.settleSearch = async () => {
+    const start = performance.now();
+    while (!controller.signal.aborted && !detail.childElementCount) {
+      const now = performance.now();
+      // Keep held results mounted through pointerup and the following click.
+      // A lost pointer event must not keep the app waiting indefinitely.
+      const until = pointers.size ? now + 50 : Math.max(lastRelease + 100, Math.min(lastInput + 250, start + 700));
+      const wait = Math.min(until, start + 2000) - now;
+      if (wait <= 0) break;
+      await new Promise(resolve => setTimeout(resolve, wait));
+    }
+  };
 
   function closeSpot() {
     if (!detail!.childElementCount) return;
@@ -126,7 +170,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     const hero = templates!.querySelector('header')!.cloneNode(true) as HTMLElement;
     const back = hero.querySelector('button')!;
     if (origin === 'search') back.setAttribute('aria-label', locale() === 'en' ? 'Search' : 'Suche');
-    back.onclick = () => {
+    actions.set(back, () => {
       closeSpot();
       if (origin === 'search') {
         input!.focus({ preventScroll: true });
@@ -134,7 +178,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
         if (list) list.scrollTop = Number(input!.dataset.openingScroll ?? 0);
       }
       delete input!.dataset.openingScroll;
-    };
+    });
     if (row.photo) {
       const cover = back.parentElement!;
       delete cover.dataset.paper;
@@ -168,7 +212,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
 
   function createEngine() {
     data ??= JSON.parse(results!.dataset.catalogue!);
-    const rows = terms ? data.rows.map(row => ({ ...row, searchText: terms![row._id] })) : data.rows;
+    const rows = data.rows;
     const index = buildSearchIndex(rows, data.dishes);
     const complete = buildCompletions(rows, data.dishes);
     return { rows, index, complete };
@@ -188,7 +232,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     const keep = (row: Row) => allowed.has(row.slug);
     const terms = query.length < 2 ? [] : complete(query, new Set(rows.filter(keep).map(r => r._id)));
     const spots = suggestSpots(rows, index, query, { keep });
-    // A late response must not replace the target between touch and click.
+    // Keep an unchanged target in place between touch and click.
     const entries = suggestionRows(query, spots, terms);
     const signature = JSON.stringify(entries.map(item => 'label' in item ? [item.kind, item.label] : item.spot._id));
     if (signature === lastSuggestions && box!.childElementCount) return;
@@ -208,12 +252,12 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       const meta = 'label' in item ? kinds[locale()][item.kind] : spotMeta(item.spot, locale());
       button.append(element('span', css.name, label));
       if (meta) button.append(element('span', css.meta, meta));
-      button.onclick = () => 'label' in item ? submit(item.label) : openSpot(item.spot, 'search');
+      actions.set(button, () => 'label' in item ? submit(item.label) : openSpot(item.spot, 'search'));
       li.append(button);
       list.append(li);
     }
     if (list.childElementCount) panel.append(list);
-    else if (termsReady) {
+    else {
       const none = element('p', css.empty, locale() === 'en' ? 'No spot found' : 'Kein Spot gefunden');
       none.setAttribute('role', 'status');
       panel.append(none);
@@ -249,7 +293,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     }
     let count = 0;
     const append = (amount: number) => {
-      results!.append(...filtered.slice(count, count + amount).map(row => result(row, data.style, openSpot)));
+      results!.append(...filtered.slice(count, count + amount).map(row => result(row, data.style, actions, openSpot)));
       count += amount;
       more?.disconnect();
       if (count < filtered.length && more) more.observe(results!.lastElementChild!);
@@ -261,12 +305,12 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       }, { rootMargin: '320px' });
     }
     append(INITIAL_LIST_ROWS);
-    if (!filtered.length && (!submitted || termsReady)) {
+    if (!filtered.length) {
       const variant = !submitted ? 2 : chipsActive ? 1 : 0;
       const empty = templates!.querySelectorAll('[role="status"]')[variant].cloneNode(true) as HTMLElement;
       const message = empty.querySelector('p')!;
       message.textContent = message.textContent.replace('__query__', () => submitted);
-      empty.querySelector('button')!.onclick = chipsActive ? resetFilters : () => submit('');
+      actions.set(empty.querySelector('button')!, chipsActive ? resetFilters : () => submit(''));
       results!.append(empty);
     }
   }
@@ -288,6 +332,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
 
   function submit(value: string) {
     closeSpot();
+    touch();
     submitted = value.trim();
     input!.value = submitted;
     dismissed = true;
@@ -300,37 +345,32 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     filter();
   }
 
-  let termsReady = false;
-  loadTerms().then(value => { terms = value; }, () => {}).then(() => {
-    if (controller.signal.aborted) return;
-    termsReady = true;
-    engine = undefined;
-    if (submitted) filter();
-    showSuggestions();
-  });
-  for (const card of original) {
-    card.addEventListener('submit', event => {
-      data ??= JSON.parse(results.dataset.catalogue!);
-      const row = data.rows.find(r => r._id === card.dataset.listRow);
-      if (!row) return;
+  window.addEventListener('submit', event => {
+    if (event.target === form) {
       event.preventDefault();
       event.stopPropagation();
-      openSpot(row);
-    }, { ...options, capture: true });
-  }
-  form.addEventListener('submit', event => {
+      submit(input.value);
+      return;
+    }
+    const card = event.target;
+    if (!(card instanceof HTMLFormElement) || !original.includes(card)) return;
+    data ??= JSON.parse(results.dataset.catalogue!);
+    const row = data.rows.find(r => r._id === card.dataset.listRow);
+    if (!row) return;
     event.preventDefault();
     event.stopPropagation();
-    submit(input.value);
-  }, { ...options, capture: true });
-  const update = () => {
+    openSpot(row);
+  }, capture);
+  const update = (event: Event) => {
+    if (event.target !== input) return;
+    touch();
     closeSpot();
     dismissed = false;
     showSuggestions();
   };
-  input.addEventListener('input', update, options);
-  input.addEventListener('focus', update, options);
-  clear?.addEventListener('click', () => submit(''), options);
+  window.addEventListener('input', update, capture);
+  window.addEventListener('focus', update, capture);
+  if (clear) actions.set(clear, () => submit(''));
   document.addEventListener('pointerdown', event => {
     if (event.target instanceof Node && !form.contains(event.target) && !box.contains(event.target)) {
       dismissed = true;
@@ -353,7 +393,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       showSuggestions();
     }
   }, options);
-  if (input.value) update();
+  if (input.value) { touch(); showSuggestions(); }
 
   return {
     accepts: (slug: string) => !matches || matches.has(slug),
@@ -364,6 +404,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     },
     close() {
       controller.abort();
+      delete input.settleSearch;
       detail.replaceChildren();
       box.replaceChildren();
       if (clear) clear.hidden = true;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MapCategory, MapRestaurant } from '@/lib/types';
 import {
   buildMapFilterIndex,
@@ -83,7 +83,9 @@ export function useMapFilterUrl({
      As state it batches with the setters above, so the writer's first run
      already sees the URL's filters and finds nothing to change. */
   const [hydrated, setHydrated] = useState(false);
-  useEffect(() => {
+  // Apply the submitted query before paint, in the same commit that retires
+  // the opening list. No unfiltered row should be exposed under a pending tap.
+  useLayoutEffect(() => {
     if (hydrated || !isActive) return;
     const params = new URLSearchParams(window.location.search);
     // ?price= trägt eine feste Stufen-ID und braucht die Zeilen nicht.
