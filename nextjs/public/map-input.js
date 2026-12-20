@@ -28,9 +28,20 @@
     };
     const spots = () => index ??= JSON.parse(plane.dataset.pinIndex || '[]');
     const rows = () => document.querySelectorAll('[data-list-slug]');
+    let incomingRows;
     function applyFilters() {
       const slugs = new Set(spots().filter(spot => matches(spot)).map(spot => spot[0]));
-      for (const row of rows()) row.hidden = !slugs.has(row.dataset.listSlug);
+      const updateRows = () => {
+        for (const row of rows()) row.hidden = !slugs.has(row.dataset.listSlug);
+      };
+      updateRows();
+      // The parser may still be adding rows below the active filters.
+      incomingRows?.disconnect();
+      const list = document.querySelector('[data-sheet-content]');
+      if (list && document.readyState === 'loading') {
+        incomingRows = new MutationObserver(updateRows);
+        incomingRows.observe(list, { childList: true });
+      }
       drawPins();
     }
     function drawPins() {
@@ -134,6 +145,7 @@
     };
     plane.takeCamera = () => {
       cancelAnimationFrame(zoomFrame);
+      incomingRows?.disconnect();
       controller.abort();
       delete plane.whenReleased;
       delete plane.takeCamera;
@@ -243,6 +255,7 @@
       });
       results.observe(plane, { childList: true });
       controller.signal.addEventListener('abort', () => results.disconnect(), { once: true });
+      incomingRows?.disconnect();
       for (const row of rows()) row.hidden = false;
       document.removeEventListener('keydown', escape);
       for (const button of bar.querySelectorAll('button[name="chip"]')) highlight(button, false);
@@ -256,8 +269,22 @@
       return { open, pending, scroll, opened };
     };
   }
-  // A deferred framework script may hold DOMContentLoaded long after the HTML is usable.
-  if (document.readyState === 'loading' && !document.querySelector('[data-sheet-content] [data-list-row]')) {
-    document.addEventListener('readystatechange', connect, { once: true });
-  } else connect();
+  // The parser can keep receiving Next's data long after the controls are visible.
+  // The sheet content follows the complete filter markup in the server document.
+  const available = () => document.querySelector('[data-opening-plane] [data-opening-pin]') &&
+    document.querySelector('[data-sheet-content]');
+  if (document.readyState !== 'loading' || available()) {
+    connect();
+    return;
+  }
+  const observer = new MutationObserver(() => {
+    if (available()) start();
+  });
+  function start() {
+    observer.disconnect();
+    document.removeEventListener('readystatechange', start);
+    connect();
+  }
+  observer.observe(document, { childList: true, subtree: true });
+  document.addEventListener('readystatechange', start, { once: true });
 })();
