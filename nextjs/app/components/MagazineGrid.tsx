@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { useNearViewport } from '@/lib/dom/useNearViewport';
 import { Link } from '@/i18n/navigation';
 import type { HubArticle } from '@/lib/home/getHomeData';
 import MagazineCover, { formatMonth } from './MagazineCover';
@@ -66,6 +67,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
   const list = articles.slice(0, 4);
   const more = articles.slice(3, 8);
   const count = list.length;
+  const near = useNearViewport(coversRef, count > 1);
 
   // Der Stapel selbst: Posen setzen, Ziehen anbinden. Nur am Telefon; am
   // Desktop räumt matchMedia alle Transforms wieder ab. Die verdeckten Hefte
@@ -92,7 +94,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
       let alive = true;
       const proxy = document.createElement('div');
 
-      void import('gsap/Draggable').then(({ Draggable }) => {
+      if (near) void import('gsap/Draggable').then(({ Draggable }) => {
         if (!alive) return;
         gsap.registerPlugin(Draggable);
         [draggable] = Draggable.create(proxy, {
@@ -168,7 +170,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
       };
     });
     return () => mm.revert();
-  }, [count]);
+  }, [count, near]);
 
   // Ein neues oberstes Heft: die darüber fliegen nacheinander zur Seite weg
   // und schieben sich hinten wieder unter den Stapel — ein Wisch blättert

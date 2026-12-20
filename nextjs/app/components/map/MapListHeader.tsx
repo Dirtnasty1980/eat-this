@@ -4,6 +4,8 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useLayoutEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -15,7 +17,7 @@ import { type FilterDimension, type MapOptionCounts } from '@/lib/map';
 import { priceBucketLabelKey, priceBucketChipLabel } from '@/lib/map/priceBuckets';
 import { MUST_EATS_CATEGORY } from '@/lib/map/mapFilterParams';
 import type { MapCategory } from '@/lib/types';
-import MapFilterPickerSheet, { type PickerItem } from './MapFilterPickerSheet';
+import MapFilterPickerSheet, { PickerContents, type PickerItem } from './MapFilterPickerSheet';
 import styles from './MapFilters.module.css';
 import { CloseIcon } from './icons';
 
@@ -50,6 +52,11 @@ interface Props {
 
 type ChipKind = 'category' | 'bezirk' | 'price';
 
+interface FirstFilterForm extends HTMLFormElement {
+  hasController?: boolean;
+  claimPicker?: () => { open?: ChipKind; scroll?: number; pending: Map<ChipKind, string>; opened?: boolean };
+}
+
 export default function MapListHeader({
   headerRef,
   clearSaved,
@@ -71,6 +78,9 @@ export default function MapListHeader({
   const loc = lang === 'de' ? 'de' : 'en';
 
   const [openChip, setOpenChip] = useState<ChipKind | null>(null);
+  const initialScroll = useRef<number | undefined>(undefined);
+  const form = useRef<FirstFilterForm>(null);
+  const [preparing, setPreparing] = useState(true);
   const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const bezirkBtnRef = useRef<HTMLButtonElement>(null);
   const priceBtnRef = useRef<HTMLButtonElement>(null);
@@ -124,6 +134,47 @@ export default function MapListHeader({
     return def ? localizedCategoryName(def, loc) : null;
   }, [category, categories, loc, t]);
 
+  const pickers = {
+    category: {
+      title: t('map.pickerCategoryTitle'), items: categoryItems,
+      selectedValue: category === 'All' ? null : category, anchorEl: categoryBtnRef.current,
+      onSelect: (v: string | null) => onCategoryChange(v ?? 'All'),
+    },
+    bezirk: {
+      title: t('map.pickerBezirkTitle'), items: bezirkItems, selectedValue: bezirk,
+      allCount: optionCounts.allDistricts, anchorEl: bezirkBtnRef.current, onSelect: onBezirk,
+    },
+    price: {
+      title: t('map.pickerPriceTitle'), items: priceItems, selectedValue: price,
+      anchorEl: priceBtnRef.current, onSelect: onPrice,
+    },
+  };
+  const labels = {
+    allLabel: t('map.filterAll'), closeAriaLabel: t('map.pickerClose'), onClose: () => setOpenChip(null),
+  };
+  const applySelection = useEffectEvent((pending: Map<ChipKind, string>) => {
+    for (const [chip, value] of pending) {
+      const picker = pickers[chip];
+      if (!value || picker.items.some(item => item.value === value && !item.disabled)) {
+        picker.onSelect(value || null);
+      }
+    }
+  });
+  useLayoutEffect(() => {
+    const bar = form.current;
+    if (!bar || bar.hasController) return;
+    bar.hasController = true;
+    const early = bar.claimPicker?.();
+    setPreparing(false);
+    if (!early) return;
+    if (early.open) {
+      initialScroll.current = early.scroll;
+      setOpenChip(early.open);
+    }
+    if (early.opened !== undefined) onOpenOnly(early.opened);
+    applySelection(early.pending);
+  }, [onOpenOnly]);
+
   return (
     /* The grip stays reachable while reading. Touches on the filters keep
        native scrolling; only the grip owns the sheet-drag gesture. */
@@ -131,14 +182,16 @@ export default function MapListHeader({
       {grabber}
       {/* Chip rail — Kategorie · Bezirk · Preis · Jetzt offen. */}
       <form
+        ref={form}
         className={styles.filterChipRow}
-        data-filter-chip-row=""
+        data-filter-chip-row="" data-selected-class={styles.filterChipSelected}
         data-multiple={[activeCategoryLabel, bezirk, price].filter(Boolean).length > 1 || undefined}
         action={fields => {
           // React replays a native submit made during the controller download.
           const chip = fields.get('chip');
           if (chip === 'open') onOpenOnly(!openOnly);
           else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
+            initialScroll.current = undefined;
             setOpenChip(previous => previous === chip ? null : chip);
           }
         }}
@@ -188,54 +241,21 @@ export default function MapListHeader({
           type="submit" name="chip" value="open"
           className={`${styles.filterChip} ${openOnly ? styles.filterChipSelected : ''}`}
           aria-label={t('map.filterChipOpen')}
-          aria-pressed={openOnly}
+          suppressHydrationWarning aria-pressed={openOnly}
         >
           <span className={styles.filterChipLabel}>{t('map.filterChipOpen')}</span>
         </button>
       </form>
 
-      {openChip === 'category' && (
-        <MapFilterPickerSheet
-          title={t('map.pickerCategoryTitle')}
-          grid="category"
-          items={categoryItems}
-          selectedValue={category === 'All' ? null : category}
-          allLabel={t('map.filterAll')}
-          onSelect={(v) => onCategoryChange((v ?? 'All') as MapCategory)}
-          onClose={() => setOpenChip(null)}
-          anchorEl={categoryBtnRef.current}
-          inline={inlinePicker}
-          closeAriaLabel={t('map.pickerClose')}
-        />
-      )}
-      {openChip === 'bezirk' && (
-        <MapFilterPickerSheet
-          title={t('map.pickerBezirkTitle')}
-          grid="bezirk"
-          allCount={optionCounts.allDistricts}
-          items={bezirkItems}
-          selectedValue={bezirk}
-          allLabel={t('map.filterAll')}
-          onSelect={(v) => onBezirk(v)}
-          onClose={() => setOpenChip(null)}
-          anchorEl={bezirkBtnRef.current}
-          inline={inlinePicker}
-          closeAriaLabel={t('map.pickerClose')}
-        />
-      )}
-      {openChip === 'price' && (
-        <MapFilterPickerSheet
-          title={t('map.pickerPriceTitle')}
-          grid="price"
-          items={priceItems}
-          selectedValue={price}
-          allLabel={t('map.filterAll')}
-          onSelect={(v) => onPrice(v)}
-          onClose={() => setOpenChip(null)}
-          anchorEl={priceBtnRef.current}
-          inline={inlinePicker}
-          closeAriaLabel={t('map.pickerClose')}
-        />
+      {preparing && <div data-first-inline="" data-inline-class={styles.pickerSheetInline}
+        suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />}
+      {preparing && (['category', 'bezirk', 'price'] as const).map(chip => (
+        <div key={chip} hidden data-first-filter={chip} data-active-class={styles.pickerItemActive} data-dead-class={styles.pickerItemDead} className={styles.firstPicker}>
+          <PickerContents {...labels} {...pickers[chip]} grid={chip} preview />
+        </div>
+      ))}
+      {openChip && (
+        <MapFilterPickerSheet {...labels} {...pickers[openChip]} grid={openChip} inline={inlinePicker} initialScroll={initialScroll.current} />
       )}
     </div>
   );
@@ -258,14 +278,14 @@ const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(function Filte
   ref
 ) {
   return (
-    <span className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
+    <span suppressHydrationWarning className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
       <button
         ref={ref}
         type="submit" name="chip" value={chip}
         className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
         aria-label={ariaLabel ?? label}
         title={ariaLabel ?? label}
-        aria-expanded={expanded}
+        suppressHydrationWarning aria-expanded={expanded}
         /* Without this, `aria-expanded` alone says the chip expands in place —
            it actually opens MapFilterPickerSheet, which is role="dialog"
            aria-modal="true". The "Geöffnet" chip next to these is a real toggle
