@@ -56,7 +56,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const fullPhotos: string[] = [];
     const errors: string[] = [];
     page.on('request', request => {
-      if (/map-demo-de\.mp4/.test(request.url())) requests.push(request.url());
+      if (/home-map\/[^/]+-de\.mp4/.test(request.url())) requests.push(request.url());
       if (request.url().startsWith('https://cdn.sanity.io/images/') && Number(new URL(request.url()).searchParams.get('w')) > 320) fullPhotos.push(request.url());
     });
     page.on('pageerror', error => errors.push(error.message));

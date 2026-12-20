@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it.each(['de', 'en'] as const)('ships only the %s poster before hydration', locale => {
   const html = renderToString(<HubMapIntro locale={locale} />);
-  expect(html).toContain(`map-demo-${locale}.webp&amp;w=128`);
+  expect(html).toContain(`map-demo-kitten-deli-bar-basta-${locale}.webp&amp;w=128`);
   expect(html).not.toContain('.mp4');
   expect(html).toContain('preload="none"');
 });
@@ -38,7 +38,7 @@ it('loads in view, pauses offscreen and respects a manual pause on return', () =
   show(.15);
   expect(video.hasAttribute('src')).toBe(false);
   show(.5);
-  expect(video.src).toContain('map-demo-de.mp4');
+  expect(video.src).toContain('map-demo-kitten-deli-bar-basta-de.mp4');
   expect(play).toHaveBeenCalledOnce();
   pause.mockClear();
   show(0);

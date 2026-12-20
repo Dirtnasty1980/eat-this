@@ -11,7 +11,7 @@ for (const locale of ['de', 'en'] as const) {
       const toggle = section.getByRole('button');
       const phone = section.getByRole('link', { name: locale === 'de' ? 'Food Map öffnen' : 'Open the food map', exact: true });
       await video.scrollIntoViewIfNeeded();
-      await expect(video).toHaveAttribute('poster', `/pics/home-map/map-demo-${locale}.webp`);
+      await expect(video).toHaveAttribute('poster', `/pics/home-map/map-demo-kitten-deli-bar-basta-${locale}.webp`);
       if (reduced) {
         await expect(video).not.toHaveAttribute('src');
         await toggle.click();
