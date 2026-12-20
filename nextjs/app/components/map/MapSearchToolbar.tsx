@@ -4,6 +4,7 @@ import { CloseIcon, SearchGlassIcon } from './icons';
 import type { MapRestaurant } from '@/lib/types';
 import type { SearchCompletion } from '@/lib/map/searchCompletions';
 import MapSearchSuggestions from './MapSearchSuggestions';
+import { moveSuggestion } from '@/lib/map/searchPresentation';
 import controlStyles from './MapControls.module.css';
 
 /* How long iOS takes to bring the keyboard up or put it away — the window in
@@ -26,12 +27,13 @@ export interface MapSearchState {
 
 interface Props extends MapSearchState {
   detailOpen: boolean;
-  onRestaurantClick: (spot: MapRestaurant, origin: 'search') => void;
+  openingSpots?: MapRestaurant[];
+  onRestaurantClick: (spot: MapRestaurant, origin: 'search' | 'list') => void;
   locale: string;
   locateControl: ReactNode;
 }
 
-export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSearchOpen, onSearchOpen, onSearchChange,
+export default function MapSearchToolbar({ openingSpots, detailOpen, search, searchOpen, setSearchOpen, onSearchOpen, onSearchChange,
   suggestTerms, suggestSpots, onRestaurantClick, locale, locateControl }: Props) {
   const searchLabel = locale === 'en' ? 'Search' : 'Suche';
   /* What is typed but not sent yet. The suggestions follow it; the list and the
@@ -93,6 +95,8 @@ export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSe
     if (!adoptedSearch.current) {
       adoptedSearch.current = true;
       setDraft(input.value);
+      setSuggestionsDismissed(input.hasAttribute('data-dismissed'));
+      delete input.dataset.dismissed;
       if (document.activeElement === input) onSearchOpen();
     } else if (appliedSearch.current !== search) {
       input.value = search;
@@ -100,6 +104,21 @@ export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSe
     }
     appliedSearch.current = search;
   }, [onSearchOpen, search]);
+  useEffect(() => {
+    const input = searchInputRef.current;
+    if (!input?.dataset.openingSpot) return;
+    const picked = openingSpots?.find(r => r._id === input.dataset.openingSpot);
+    const origin = input.dataset.openingOrigin;
+    delete input.dataset.openingSpot;
+    delete input.dataset.openingOrigin;
+    if (!picked) return;
+    if (origin === 'search') {
+      pendingSearch.current = { query: input.value, scrollTop: Number(input.dataset.openingScroll ?? 0) };
+      delete input.dataset.openingScroll;
+      showQuery(search);
+    }
+    onRestaurantClick(picked, origin === 'search' ? 'search' : 'list');
+  }, [openingSpots, onRestaurantClick, search, showQuery]);
   // Both the detail arrow and browser Back leave the detail view. Changing
   // the selected pin or opening a Must Eat within it does not.
   useLayoutEffect(() => {
@@ -163,17 +182,7 @@ export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSe
         setSuggestionsDismissed(true);
         return;
       }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const buttons = Array.from(searchGroup.current?.querySelectorAll<HTMLButtonElement>('[data-map-search-suggestions] button') ?? []);
-      if (!buttons.length) return;
-      const index = buttons.indexOf(event.target as HTMLButtonElement);
-      if (index < 0 && event.target !== searchInputRef.current) return;
-      event.preventDefault();
-      const next = index < 0
-        ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1)
-        : index + (event.key === 'ArrowDown' ? 1 : -1);
-      (buttons[next] ?? searchInputRef.current)?.focus({ preventScroll: true });
-      buttons[next]?.scrollIntoView({ block: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
+      if (searchInputRef.current) moveSuggestion(event.nativeEvent, event.currentTarget, searchInputRef.current);
     }}>
       <form
         role="search"
@@ -217,6 +226,10 @@ export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSe
           autoComplete="off"
         />
         {!draft && locateControl}
+        {!draft && !search && <button type="button" className={controlStyles.mapSearchClear}
+          hidden data-first-clear="" suppressHydrationWarning aria-label={locale === 'en' ? 'Clear search' : 'Suche zurücksetzen'}>
+          <CloseIcon />
+        </button>}
         {(draft || search) && <button
           type="button"
           className={controlStyles.mapSearchClear}
@@ -231,6 +244,13 @@ export default function MapSearchToolbar({ detailOpen, search, searchOpen, setSe
           <CloseIcon />
         </button>}
       </form>
+      <div style={{ display: 'contents' }} data-first-suggestions=""
+        data-style={JSON.stringify({
+          box: controlStyles.mapSearchSuggestions, list: controlStyles.mapSearchSuggestionList,
+          button: controlStyles.mapSearchSuggestion, name: controlStyles.mapSearchSuggestionName,
+          meta: controlStyles.mapSearchSuggestionMeta, empty: controlStyles.mapSearchSuggestionNone,
+        })}
+        suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />
       {suggesting && (
         <MapSearchSuggestions
           query={draft}

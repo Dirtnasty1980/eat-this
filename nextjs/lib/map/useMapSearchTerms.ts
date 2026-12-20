@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { MapRestaurant } from '@/lib/types';
 
-type Terms = Record<string, string>;
-
-async function loadTerms(signal: AbortSignal): Promise<Terms> {
-  const response = await fetch('/api/map-search', { signal });
-  if (!response.ok) throw new Error('Map search unavailable');
-  return response.json();
-}
+import { loadTerms, releaseTerms, type Terms } from './searchTerms';
 
 // Keep the index across searches. If the network fails, names and locations
 // still work locally and reopening search retries the request.
@@ -15,9 +9,14 @@ export function useMapSearchTerms(enabled: boolean, active: boolean) {
   const [terms, setTerms] = useState<Terms>();
   useEffect(() => {
     if (!enabled || !active || terms) return;
-    const controller = new AbortController();
-    loadTerms(controller.signal).then(setTerms).catch(() => {});
-    return () => controller.abort();
+    let activeRequest = true;
+    loadTerms().then(data => {
+      if (activeRequest) {
+        setTerms(data);
+        releaseTerms();
+      }
+    }).catch(() => {});
+    return () => { activeRequest = false; };
   }, [enabled, active, terms]);
   return enabled ? terms : undefined;
 }

@@ -1,3 +1,7 @@
+import { connectOpeningSearch } from '../lib/map/openingSearch';
+
+const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.search);
+
 // The server-rendered plane is already a geographic projection. Move that same
 // plane until the interactive renderer can take over, including mid-download.
 (() => {
@@ -28,13 +32,16 @@
     };
     const spots = () => index ??= JSON.parse(plane.dataset.pinIndex || '[]');
     const rows = () => document.querySelectorAll('[data-list-slug]');
+    const allowed = () => new Set(spots().filter(spot => matches(spot)).map(spot => spot[0]));
+    let search;
     let incomingRows;
     function applyFilters() {
-      const slugs = new Set(spots().filter(spot => matches(spot)).map(spot => spot[0]));
+      const slugs = allowed();
       const updateRows = () => {
-        for (const row of rows()) row.hidden = !slugs.has(row.dataset.listSlug);
+        for (const row of rows()) row.hidden = !!row.dataset.originalId || !slugs.has(row.dataset.listSlug);
       };
       updateRows();
+      search?.refresh(Boolean(opened || [...pending.values()].some(Boolean)));
       // The parser may still be adding rows below the active filters.
       incomingRows?.disconnect();
       const list = document.querySelector('[data-sheet-content]');
@@ -53,7 +60,7 @@
         const [slug, name, x, y, categories] = spot;
         const left = rect.left + rect.width * x / 100;
         const top = rect.top + rect.height * y / 100;
-        if (left < -240 || left > innerWidth + 240 || top < -240 || top > innerHeight + 240 || !matches(spot)) continue;
+        if (left < -240 || left > innerWidth + 240 || top < -240 || top > innerHeight + 240 || !matches(spot) || (search && !search.accepts(slug))) continue;
         if (pins.some(pin => Math.hypot(pin.x - x, pin.y - y) * rect.width < 4600)) continue;
         pins.push({slug, name, x, y, categories});
       }
@@ -146,6 +153,7 @@
     plane.takeCamera = () => {
       cancelAnimationFrame(zoomFrame);
       incomingRows?.disconnect();
+      search?.close();
       controller.abort();
       delete plane.whenReleased;
       delete plane.takeCamera;
@@ -153,10 +161,16 @@
     };
     const bar = document.querySelector('[data-filter-chip-row]');
     if (!bar || bar.hasController || !window.HTMLDialogElement ||
-        /[?&](cat|bezirk|price|open|q|saved)=/.test(location.search)) {
+        filteredUrl) {
       hydrated = true;
       return;
     }
+    search = connectOpeningSearch(allowed, applyFilters, () => {
+      pending.clear();
+      opened = false;
+      for (const button of bar.querySelectorAll('button[name="chip"]')) highlight(button, false);
+      applyFilters();
+    });
     const inlineHost = bar.parentElement.querySelector('[data-first-inline]');
     const inlineMedia = matchMedia('(min-width:1024px), (orientation:landscape) and (max-height:500px) and (min-width:600px)');
     let dialog;
@@ -213,7 +227,7 @@
       for (const item of sheet.querySelectorAll('[data-option]')) {
         const active = item.dataset.option === (pending.get(button.value) || '');
         const value = item.dataset.option;
-        const count = spots().filter(spot => matches(spot, button.value, value)).length;
+        const count = spots().filter(spot => (!search || search.accepts(spot[0])) && matches(spot, button.value, value)).length;
         item.disabled = !!value && !active && !count;
         item.classList.toggle(source.dataset.deadClass, item.disabled);
         if (button.value === 'bezirk') {
@@ -246,6 +260,8 @@
     document.addEventListener('click', choose, {capture: true, signal: controller.signal});
     controller.signal.addEventListener('abort', close, {once:true});
     bar.claimPicker = () => {
+      search?.close();
+      search = undefined;
       // Keep the moved camera's pins until Leaflet or a new result set replaces them.
       const results = new MutationObserver(() => {
         hydrated = true;
@@ -272,7 +288,7 @@
   // The parser can keep receiving Next's data long after the controls are visible.
   // The sheet content follows the complete filter markup in the server document.
   const available = () => document.querySelector('[data-opening-plane] [data-opening-pin]') &&
-    document.querySelector('[data-sheet-content]');
+    document.querySelector('[data-first-results]');
   if (document.readyState !== 'loading' || available()) {
     connect();
     return;

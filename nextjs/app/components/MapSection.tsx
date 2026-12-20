@@ -56,6 +56,7 @@ interface Props {
    * alike, so rows do not reshuffle on hydration.
    */
   renderedAt?: number;
+  earlySearch?: boolean;
   initialRestaurantSlug?: string | null;
   initialTheme?: Theme;
 }
@@ -64,6 +65,7 @@ export default function MapSection({
   isActive = false,
   initialMapData: initial,
   renderedAt,
+  earlySearch,
   initialRestaurantSlug = null,
   initialTheme = 'light',
 }: Props) {
@@ -746,6 +748,7 @@ export default function MapSection({
       detailOrigin={sheetView === 'detail' ? getDetailOrigin() : 'list'}
       selectedMustEat={selectedMustEat ? mustEats.find(card => card._id === selectedMustEat._id) ?? null : null}
       primaryMustEats={primaryMustEats}
+      searchCards={earlySearch ? mustEats : undefined}
       unlockedIds={unlockedIds}
       revealedMustEatIds={revealedMustEatIds}
       favoriteIds={favoriteIds}

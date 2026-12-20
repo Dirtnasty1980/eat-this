@@ -227,11 +227,11 @@
 
 /* Keep the placeholder readable beside the location button on narrow phones. */
 @media (max-width: 375.98px) {
-  .mapSearchToolbar:not([data-collapsed]) {
+  .mapSearchToolbar:is(:not([data-collapsed]), :has(input:focus, input:not(:placeholder-shown))) {
     padding-inline: 10px 2px;
     gap: 0;
   }
-  .mapSearchToolbar:not([data-collapsed]) .mapSearchGlass { display: none; }
+  .mapSearchToolbar:is(:not([data-collapsed]), :has(input:focus, input:not(:placeholder-shown))) .mapSearchGlass { display: none; }
   .mapSearchInput { padding: 0; }
 }
 @media (max-width: 349.98px) {
@@ -362,6 +362,11 @@
   background: var(--et-subtle);
   color: currentColor;
   outline: 0;
+}
+
+.mapSearchClear[hidden],
+.mapSearchToolbar:has([data-first-clear]:not([hidden])) > button:not([data-first-clear]) {
+  display: none;
 }
 
 .mapSearchClear:active {

@@ -50,3 +50,6 @@ MAP_REDESIGN_HANDOFF.md
 # Batch-Import-Fortschritt (scripts/import-batch.ts) — lokal, nicht teilen
 scripts/data/*.state.json
 scripts/data/*.state.json.tmp
+
+# Standalone pre-hydration controls, compiled before dev and production builds.
+/public/map-input.js

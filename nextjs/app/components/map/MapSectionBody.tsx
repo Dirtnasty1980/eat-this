@@ -60,6 +60,7 @@ interface MapBodyState {
   detailOrigin: DetailOrigin;
   selectedMustEat: MapMustEat | null;
   primaryMustEats: Map<string, MapMustEat>;
+  searchCards?: MapMustEat[];
   unlockedIds: Set<string>;
   /** Must-eat IDs pre-revealed for anon visitors. Empty for signed-in users. */
   revealedMustEatIds: Set<string>;
@@ -349,7 +350,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
           data-search-open={searchOpen || search ? '' : undefined}
 
         >
-          <MapSearchToolbar detailOpen={sheetView === 'detail'} search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
+          <MapSearchToolbar openingSpots={displayedRestaurants} detailOpen={sheetView === 'detail'} search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
             onSearchOpen={onSearchOpen} onSearchChange={onSearchChange} suggestTerms={suggestTerms}
             suggestSpots={suggestSpots} onRestaurantClick={onRestaurantClick} locale={locale}
             locateControl={renderLocateControl()} />
@@ -520,6 +521,8 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
               />
             ) : (
               <>
+                {props.searchCards && <div data-first-detail="" suppressHydrationWarning
+                  dangerouslySetInnerHTML={{ __html: '' }} />}
                 <MapListHeader
                   clearSaved={savedOnly ? () => setSavedOnly(false) : undefined}
                   headerRef={setHeaderRef}
@@ -544,6 +547,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                     selectedId={selectedRestaurant?._id ?? listFocusId}
                     onSelect={onRestaurantClick}
                     primaryMustEats={primaryMustEats}
+                    searchCards={props.searchCards}
                     unlockedIds={unlockedIds}
                     revealedMustEatIds={revealedMustEatIds}
                     onResetFilters={handleResetFilters}
