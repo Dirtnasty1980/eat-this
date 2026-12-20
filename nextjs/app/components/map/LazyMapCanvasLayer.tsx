@@ -4,7 +4,7 @@ import type MapCanvasLayer from './MapCanvasLayer';
 import type MapOverview from './MapOverview';
 import { transferPadding, type DetailMap, type MapMove } from '@/lib/map/useDetailMap';
 import styles from './MapOverview.module.css';
-import MapOpening from './MapOpening';
+import MapOpening, { type OpeningPlane } from './MapOpening';
 import MapFilterPickerSheet from './MapFilterPickerSheet';
 import type { MapRestaurant } from '@/lib/types';
 import { MAP_ATTRIBUTION } from '@/lib/map/cityOverview';
@@ -31,6 +31,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   const [tilesReady, setTilesReady] = useState(false);
   const [painted, setPainted] = useState(false);
   const [failure, setFailure] = useState<Error | null>(null);
+  const container = useRef<HTMLDivElement>(null);
   const credit = useRef<HTMLDetailsElement>(null);
   const automaticCredit = useRef(true);
   const collapseCredit = useCallback(() => {
@@ -104,7 +105,11 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     // together so neither blocks the opening map or its links.
     const cancel = afterOpeningPaint(() => {
       void loadMapOverview().then(module => {
-        if (active) setOverview(() => module.default);
+        if (!active) return;
+        const plane = container.current?.querySelector<OpeningPlane>('[data-opening-plane]');
+        const start = () => { if (active) setOverview(() => module.default); };
+        if (plane?.whenReleased) plane.whenReleased(start);
+        else start();
       }, reason => {
         if (active) { setFailure(reason); open(); }
       });
@@ -163,7 +168,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       setAttempt(n => n + 1);
     }
   }, [failure, props.retryVersion]);
-  return <div onPointerDownCapture={event => {
+  return <div ref={container} onPointerDownCapture={event => {
     pointerStart.current = { x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
   }} onClickCapture={handleMapClickCapture}>
     {!painted && !tilesReady && <MapOpening initialTheme={props.initialTheme} spots={props.displayedRestaurants}

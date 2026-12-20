@@ -44,3 +44,28 @@ export function preloadMapSurface(): Promise<void> {
   );
   return mapSurfacePromise;
 }
+
+/** Leave the connection to the home artwork. Explicit navigation always
+ * loads both modules, even when automatic speculation is disabled. */
+export function warmMapAfterLoad() {
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType ?? '')) return;
+  let idle: number | undefined;
+  let timer: number | undefined;
+  const warm = () => {
+    if (!document.hidden) preloadMapPage();
+  };
+  const schedule = () => {
+    if (window.requestIdleCallback) idle = window.requestIdleCallback(warm);
+    else timer = window.setTimeout(warm, 1200);
+  };
+  if (document.readyState === 'complete') schedule();
+  else window.addEventListener('load', schedule, { once: true });
+  return () => {
+    window.removeEventListener('load', schedule);
+    if (idle !== undefined) window.cancelIdleCallback(idle);
+    window.clearTimeout(timer);
+  };
+}
