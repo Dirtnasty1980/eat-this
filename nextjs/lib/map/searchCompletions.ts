@@ -1,4 +1,4 @@
-import type { MapRestaurant, MapMustEat } from '@/lib/types';
+import type { SearchSpot, SearchDish } from './spotSearch';
 import { normalizeForSearch } from './spotSearch';
 
 export interface SearchCompletion {
@@ -7,7 +7,7 @@ export interface SearchCompletion {
 }
 
 /** Built on first use. Each completion points to spots that can actually supply it. */
-export function buildCompletions(restaurants: MapRestaurant[], mustEats: MapMustEat[]) {
+export function buildCompletions<T extends SearchDish>(restaurants: SearchSpot[], mustEats: T[]) {
   const entries = new Map<string, SearchCompletion & { folded: string; spots: Set<string> }>();
   function add(label: string | undefined, kind: SearchCompletion['kind'], spotId: string) {
     if (!label?.trim()) return;

@@ -6,6 +6,10 @@
     "node": ">=24.12 <25"
   },
   "scripts": {
+    "build:map-input": "esbuild scripts/map-input.js --bundle --target=es2020 --minify --outfile=public/map-input.js",
+    "predev": "npm run build:map-input",
+    "prebuild": "npm run build:map-input",
+    "prebuild:isolated": "npm run build:map-input",
     "dev": "next dev --webpack",
     "build": "next build --webpack && cp -r public/. .next/standalone/public/",
     "build:isolated": "NEXT_DIST_DIR=.next-verify next build --webpack && cp -r public/. .next-verify/standalone/public/",
@@ -84,6 +88,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.0.2",
+    "esbuild": "0.28.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
     "groq-js": "^2.0.1",

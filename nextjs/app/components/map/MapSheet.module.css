@@ -14,6 +14,9 @@
   color: var(--map-collage-ink, #111);
 }
 
+.list > [data-first-detail]:empty,
+.list > [data-first-detail]:not(:empty) ~ * { display: none; }
+
 .handle:focus-visible { outline: 2px solid var(--et-fg); outline-offset: -2px; }
 .handle {
   appearance: none;

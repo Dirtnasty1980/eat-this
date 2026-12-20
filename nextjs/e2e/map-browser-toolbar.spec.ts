@@ -133,6 +133,9 @@ for (const locale of ['de', 'en']) {
     } finally {
       release();
     }
+    // The opening suggestions are already usable. This test exercises the
+    // React list after it has taken over the focused field and its draft.
+    await expect(page.locator('.leaflet-container')).toBeVisible();
     const result = page.locator('[data-map-search-suggestions]').getByText('Gazzo', { exact: true });
     await expect(result).toBeVisible();
     await expect(field).toHaveValue('Gazzo');
@@ -161,4 +164,111 @@ test('early Enter applies the map filter without navigation', async ({ page }) =
   await expect(page).toHaveURL(/\/map\?q=Gazzo$/);
   expect(documents).toHaveLength(1);
   await expect(page.locator('input[name="map-search"]')).not.toBeFocused();
+});
+
+for (const flow of ['list', 'suggestion', 'term'] as const) {
+  test(`early search accepts a ${flow} selection before hydration`, async ({ page }) => {
+    const release = await holdScripts(page);
+    const errors: string[] = [];
+    let documents = 0;
+    let requests = 0;
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents++;
+      if (new URL(request.url()).pathname === '/api/map-search') requests++;
+    });
+    const field = page.locator('input[name="map-search"]');
+    const cards = page.locator('[data-list-row]');
+    const suggestions = page.locator('[data-map-search-suggestions] button');
+    const firstIds = () => cards.evaluateAll(rows => rows.slice(0, 3).map(row => row.getAttribute('data-list-row')));
+    let selected: (string | null)[] = [];
+    try {
+      await page.goto(flow === 'term' ? '/en/map' : '/map', { waitUntil: 'commit' });
+      await expect(page.locator('[data-opening-plane]')).toHaveAttribute('data-input-ready', '');
+      await page.getByRole('search').locator('label').click();
+      if (flow === 'term') {
+        const initial = await firstIds();
+        await field.fill('piz');
+        await suggestions.getByText(/^pizza$/i).first().click();
+        await expect(page).toHaveURL(/[?&]q=pizza/i);
+        await expect(cards.first().getByRole('button').first()).toBeVisible();
+        selected = await firstIds();
+        expect(selected).toHaveLength(3);
+        expect(selected).not.toEqual(initial);
+      } else {
+        await field.fill('Gazzo');
+        const match = suggestions.getByText('Gazzo', { exact: true });
+        await expect(match).toBeVisible();
+        if (flow === 'suggestion') {
+          if (test.info().project.name === 'desktop') await match.click();
+          else await match.tap();
+        }
+        else {
+          await field.press('Enter');
+          await expect(cards).toHaveCount(1);
+          await expect(cards).toContainText('Gazzo');
+          await expect(page).toHaveURL(/\?q=Gazzo$/);
+          await cards.getByRole('button').first().click();
+        }
+        await expect(page.locator('[data-detail-root="preview"] h2')).toHaveText('Gazzo');
+      }
+    } finally {
+      release();
+    }
+    if (flow === 'term') {
+      await expect(page.locator('.leaflet-container')).toBeVisible();
+      await expect(field).toHaveValue(/^pizza$/i);
+      await expect.poll(firstIds).toEqual(selected);
+    } else {
+      await expect(page.locator('[data-detail-root="restaurant"]')).toContainText('Gazzo');
+    }
+    expect(documents).toBe(1);
+    expect(requests).toBe(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('early district list, empty state and dismissed suggestions survive handover', async ({ page }) => {
+  const release = await holdScripts(page);
+  const field = page.locator('input[name="map-search"]');
+  const suggestions = page.locator('[data-map-search-suggestions]');
+  const rows = page.locator('[data-list-row]');
+  const district = page.locator('[data-filter-chip-row] button[value="bezirk"]');
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await expect(page.locator('[data-opening-plane]')).toHaveAttribute('data-input-ready', '');
+    await district.click();
+    const choice = page.locator('[data-filter-grid="bezirk"] button[data-option]:not([data-option=""]):enabled').last();
+    const area = await choice.getAttribute('data-option');
+    await choice.click();
+    await expect(rows.first()).toContainText(area!);
+    await page.getByRole('search').locator('label').click();
+    await field.fill('xyzxyzzxyz');
+    await field.press('Enter');
+    const empty = page.locator('[data-first-results] [role="status"]');
+    await expect(empty).toContainText('xyzxyzzxyz');
+    await empty.getByRole('button').click();
+    await expect(field).toHaveValue('xyzxyzzxyz');
+    await empty.getByRole('button').click();
+    await expect(field).toHaveValue('');
+    await expect(rows.first()).toBeVisible();
+    const first = await rows.first().locator('h2').innerText();
+    await rows.first().getByRole('button').first().click();
+    const preview = page.locator('[data-detail-root="preview"]');
+    await expect(preview.locator('h2')).toHaveText(first);
+    await preview.getByRole('button').click();
+    await expect(preview).toHaveCount(0);
+    await page.getByRole('search').locator('label').click();
+    await field.fill('Gazzo');
+    await expect(suggestions).toBeVisible();
+    await field.press('ArrowDown');
+    await expect(suggestions.getByRole('button').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(suggestions).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(suggestions).toHaveCount(0);
+  await expect(field).toHaveValue('Gazzo');
 });
