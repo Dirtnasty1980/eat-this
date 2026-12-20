@@ -74,3 +74,21 @@ for (const locale of ['de', 'en'] as const) {
     });
   }
 }
+
+test('only the visible slogan blocks the first frame and stays sharp on rotation', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', route => route.abort());
+  await page.goto('/');
+  const visible = page.locator('[data-hub-hero] h1 [aria-hidden]:visible');
+  for (const [width, height, variant] of [
+    [375, 812, 'mobile'], [667, 375, 'desktop'], [710, 560, 'mobile'],
+    [600, 900, 'desktop'], [1440, 900, 'desktop'],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const matched = await page.locator('link[rel=stylesheet][href*="/slogan-"]').evaluateAll(
+      (links: HTMLLinkElement[]) => links.filter(l => matchMedia(l.media).matches).map(l => l.href.split('/').pop())
+    );
+    expect(matched).toEqual(['slogan-' + variant + '.css']);
+    await expect(visible).toHaveCount(1);
+    await expect(visible).toHaveCSS('background-image', /data:image\/webp/);
+  }
+});

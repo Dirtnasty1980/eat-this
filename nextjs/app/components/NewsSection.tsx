@@ -57,6 +57,9 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
     <div className={`app-page active ${styles.page}`} data-page="news">
       {/* Im Telefon-Hochformat steckt das Papier direkt im CSS. */}
       <link rel="preload" as="image" href="/pics/magazine-paper.webp" media="(min-width: 600px), (orientation: landscape)" fetchPriority="high" />
+      {/* Die beiden Papiertexturen des Fächers schon vor dem CSS anfordern. */}
+      {current && <link rel="preload" as="image" href="/pics/vintage/cover-wear-b.webp?v=1" fetchPriority="high" />}
+      {recent.length > 0 && <link rel="preload" as="image" href="/pics/vintage/cover-wear-a.webp?v=1" fetchPriority="high" />}
       <main id="news" className={styles.shell} data-insight-content="">
         <header className={styles.hero} data-insight-header="">
           <h1 className={styles.heroTitle}>{de ? 'Auf dem Teller' : 'On the plate'}</h1>

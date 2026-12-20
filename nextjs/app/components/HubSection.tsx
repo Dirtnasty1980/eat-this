@@ -2,7 +2,7 @@ import type { HomeData } from '@/lib/home/getHomeData';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 import HubFaq from './HubFaq';
 import HubFragRemy from './HubFragRemy';
-import HubHeroCopy from './HubHeroCopy';
+import HubHeroCopy, { HERO_ART } from './HubHeroCopy';
 import HeroHeaderLogo from './HeroHeaderLogo';
 import HubHashScroll from './HubHashScroll';
 import HomeHeatTracker from './HomeHeatTracker';
@@ -37,6 +37,12 @@ export default function HubSection({ initialData, initialMapData, locale }: Prop
           React die Grenze übernommen hat, wirft es den Inhalt weg und baut ihn
           neu, und auf dem Telefon verschwindet die Seite dafür kurz
           (e2e/home-hydration.spec.ts). */}
+      {/* Media richtet sich nach dem sichtbaren Schriftzug in HubSection.module.css.
+          React hebt beide Links in den Head, nur der passende blockiert. */}
+      <link rel="stylesheet" precedence="hero" href={`${HERO_ART}/slogan-mobile.css`}
+        media="(width < 600px) and (orientation: portrait), (max-width: 767.98px) and (orientation: landscape) and (height > 500px)" />
+      <link rel="stylesheet" precedence="hero" href={`${HERO_ART}/slogan-desktop.css`}
+        media="(width > 767.98px), (min-width: 600px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)" />
       <HubHashScroll />
       <HomeHeatTracker />
       <section

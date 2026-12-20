@@ -177,7 +177,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
       <MapDocument
         isActive
         initialTheme={palette}
-        initialMapData={packMapDocument(initialMapData)}
+        initialMapData={packMapDocument(initialMapData, { deferredSearch: !query.q })}
         renderedAt={renderedAt}
         initialRestaurantSlug={initialRestaurantSlug}
       />

@@ -26,6 +26,7 @@ interface Args {
   /** The structured filters as one string; a change refits the camera. */
   filterKey: string;
   search: string;
+  searchTermsLoaded?: boolean;
   /** A detail is open: its pin keeps the camera, no refit. */
   detailOpen: boolean;
 }
@@ -41,6 +42,7 @@ export function useMapCameraRefit({
   displayedRestaurants,
   filterKey,
   search,
+  searchTermsLoaded,
   detailOpen,
 }: Args) {
   /* Move the camera onto a match set. Shared by the structured-filter refit
@@ -137,7 +139,7 @@ export function useMapCameraRefit({
       fitCameraToSpots(displayedRestaurantsRef.current);
     }, SEARCH_REFIT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [search, detailOpen, fitCameraToSpots, district]);
+  }, [search, searchTermsLoaded, detailOpen, fitCameraToSpots, district]);
 
   return { fitCameraToSpots, getInitialCamera };
 }
