@@ -8,7 +8,7 @@ import { buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
 
 import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 import styles from '@/app/components/HubIssue.module.css';
-import { IssueMagazine } from '@/app/components/HubIssue';
+import MagazineShelf from '@/app/components/MagazineShelf';
 import CategoryGallery from '@/app/components/CategoryGallery';
 import { latestIssues } from '@/lib/home/getHomeData';
 
@@ -62,7 +62,7 @@ export default async function KategorieIndexPage({ params }: PageProps) {
   // Google.
   const [allCategories, magazine] = await Promise.all([
     getAllCategoriesWithStats(),
-    latestIssues(4, loc),
+    latestIssues(3, loc),
   ]);
   const categories = allCategories.filter((c) => (c.restaurantCount ?? 0) > 0);
 
@@ -105,7 +105,7 @@ export default async function KategorieIndexPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
-      <main className={styles.page}>
+      <main className={`${styles.page} ${styles.galleryPage}`}>
         <CategoryGallery
           locale={loc}
           items={categories.map((category) => ({
@@ -114,14 +114,10 @@ export default async function KategorieIndexPage({ params }: PageProps) {
           }))}
         />
 
-        {/* Der Schluss: wer unten ankommt, liest weiter. */}
-        <IssueMagazine
-          issues={magazine}
+        <MagazineShelf
+          issues={magazine.map(({ image, ...issue }) => ({ ...issue, imageUrl: image ?? undefined }))}
           locale={loc}
-          heading={de ? 'Noch ein bisschen Appetit holen?' : 'A little more food for thought?'}
-          intro={de
-            ? 'Im Eat This Magazin geht’s weiter: mit Geschichten über Berlins Restaurants, Gerichte und die Menschen dahinter.'
-            : 'Keep exploring in the Eat This magazine: stories about Berlin’s restaurants, dishes and the people behind them.'}
+          heading={de ? 'Magazin' : 'Magazine'}
         />
       </main>
     </>

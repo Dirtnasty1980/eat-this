@@ -54,12 +54,11 @@ test('restaurant article centers the full profile and keeps the first photo on i
   const text = await page.locator('article > div > p').first().boundingBox();
   expect(text!.y).toBeGreaterThan(first.bottom);
   expect(text!.y + text!.height).toBeLessThan(second.top);
-  for (const el of [page.locator('article h1'), facts, page.locator('#discovery-next')]) {
+  for (const el of [page.locator('article h1'), facts]) {
     await expect(el).toHaveCSS('text-align', 'center');
   }
-  const discovery = page.locator('section[aria-labelledby="discovery-next"]');
-  await expect(discovery.getByRole('heading', { name: 'Bezirk auf der Map' })).toBeVisible();
-  const district = discovery.getByRole('link', { name: 'Friedrichshain erkunden' });
+  const discovery = page.getByRole('navigation', { name: 'Berlin-Karte', exact: true });
+  const district = discovery.getByRole('link', { name: 'Berlin Map öffnen – Friedrichshain' });
   await expect(district).toHaveAttribute('href', '/map?bezirk=friedrichshain');
   const activeArea = district.locator('svg [data-active]');
   await expect(activeArea).toHaveAttribute('data-map-area', 'friedrichshain');
@@ -70,9 +69,9 @@ test('restaurant article centers the full profile and keeps the first photo on i
   const pack = categories.getByRole('link', { name: 'Dinner', exact: true });
   await expect(pack).toHaveAttribute('href', '/kategorie/dinner');
   await expect(pack.locator('img')).toBeVisible();
-  await expect(discovery.locator('[data-spot-card]')).toHaveCount(0);
-  await expect(discovery.getByRole('heading', { name: /^Mehr in / })).toHaveCount(0);
-  const ruled = page.locator('section[aria-labelledby="spot-facts"], article dl > div, section[aria-labelledby="discovery-next"] :is(ul, a)');
+  await expect(page.locator('[data-spot-card]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Mehr in Friedrichshain', exact: true })).toHaveCount(0);
+  const ruled = page.locator('section[aria-labelledby="spot-facts"], article dl > div, .et-district-map a');
   expect(await ruled.evaluateAll(nodes => nodes.every(node => {
     const style = getComputedStyle(node);
     return style.borderTopWidth === '0px' && style.borderBottomWidth === '0px';
@@ -156,7 +155,8 @@ test('restaurant article aligns visit hours, credits and sections across viewpor
   }
   await expect(magazines.getByText('Artikel lesen')).toBeVisible();
   await expect(magazines.locator('a').nth(1)).toContainText(/Ausgabe \d+ · \d+\./);
-  await expect(page.getByText('Mitte erkunden')).toHaveCSS('background-color', 'rgb(168, 43, 46)');
+  await expect(page.getByRole('link', { name: 'Berlin Map öffnen – Mitte' })).toHaveAttribute('href', '/map?bezirk=mitte');
+  await expect(page.locator('#discovery-next')).toHaveCSS('text-align', 'center');
   const sectionSize = await page.locator('#spot-articles').evaluate(el => getComputedStyle(el).fontSize);
   expect(parseFloat(sectionSize)).toBeGreaterThanOrEqual(32);
   const spotSize = await page.locator('[data-spot-card] h3').first().evaluate(el => getComputedStyle(el).fontSize);
@@ -164,7 +164,6 @@ test('restaurant article aligns visit hours, credits and sections across viewpor
   for (const title of [
     categories.getByRole('heading'),
     page.locator('#discovery-next'),
-    page.getByRole('heading', { name: 'Bezirk auf der Map' }),
   ]) {
     await expect(title).toHaveCSS('font-size', sectionSize);
   }

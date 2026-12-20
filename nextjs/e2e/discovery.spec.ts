@@ -5,6 +5,7 @@ for (const route of [
   '/bezirk',
   '/kategorie',
   '/bezirk/schoeneberg',
+  '/bezirk/mitte',
   '/bezirk/charlottenburg',
   '/bezirk/steglitz',
   '/en/bezirk/steglitz',
@@ -118,6 +119,28 @@ test('district recommendations keep long words clear of the card', async ({ page
   }
 });
 
+for (const path of ['/bezirk/charlottenburg', '/restaurant/893-ryotei', '/news/restaurants-kantstrasse']) {
+  test(`Berlin map keeps the title and action left of the artwork on ${path}`, async ({ page, isMobile }) => {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const link = page.locator('.et-district-map a');
+    await expect(link.getByText('Berlin', { exact: true })).toBeVisible();
+    await expect(link.locator('.et-btn')).toHaveText(path.startsWith('/bezirk/') ? 'Alle Bezirke' : 'Map öffnen');
+    for (const width of isMobile ? [320, 441] : [992, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const graphic = await link.locator('svg').boundingBox();
+      for (const item of [link.getByText('Berlin', { exact: true }), link.locator('.et-btn')]) {
+        const bounds = await item.boundingBox();
+        expect(bounds!.x).toBeGreaterThanOrEqual(0);
+        expect(bounds!.x + bounds!.width).toBeLessThan(graphic!.x);
+        expect(bounds!.y + bounds!.height / 2).toBeGreaterThan(graphic!.y);
+        expect(bounds!.y + bounds!.height / 2).toBeLessThan(graphic!.y + graphic!.height);
+      }
+      expect(graphic!.x + graphic!.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
 test('320px phone keeps district labels and restaurant recommendations within their space', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Narrow phone layout');
   await page.setViewportSize({ width: 320, height: 740 });
@@ -159,15 +182,21 @@ test('Charlottenburg title, editorial cards, illustrated directory and next dist
   await expect(page.getByRole('heading', { name: 'Eat This Favorites', exact: true })).toBeVisible();
   await cards.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: `/tmp/eat-this-kiez-qa/${test.info().project.name}-compact-spots.png` });
-  const directory = page.getByRole('region', { name: 'Weitere Spots', exact: true });
-  await expect(directory.getByRole('heading', { name: 'Weitere Spots' })).toHaveCount(0);
+  const directory = page.getByRole('region', { name: 'Weitere Spots in Charlottenburg', exact: true });
+  await expect(directory.getByRole('heading', { name: 'Weitere Spots in Charlottenburg' })).toBeVisible();
   expect(await directory.locator('img').count()).toBeGreaterThan(3);
   await directory.locator('[data-spot-card]').first().scrollIntoViewIfNeeded();
   await expect.poll(() => directory.locator('img').first().evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.screenshot({ path: `/tmp/eat-this-kiez-qa/${test.info().project.name}-directory.png` });
   const next = page.getByRole('navigation', { name: 'Zur Berlin-Karte', exact: true });
   await next.scrollIntoViewIfNeeded();
-  await expect(next.getByRole('link')).toBeVisible();
+  const overview = next.getByRole('link', { name: 'Berlin Alle Bezirke' });
+  await expect(overview).toHaveAttribute('href', '/bezirk');
+  const map = overview.locator('[data-map-view="return"]');
+  await expect(map.locator('[data-active]')).toHaveAttribute('data-map-area', 'charlottenburg');
+  const button = await overview.getByText('Alle Bezirke').boundingBox();
+  const graphic = await map.boundingBox();
+  expect(button!.x + button!.width).toBeLessThan(graphic!.x);
   await page.screenshot({ path: `/tmp/eat-this-kiez-qa/${test.info().project.name}-district-links.png` });
   await next.getByRole('link').click();
   await expect(page).toHaveURL(/\/bezirk$/);
@@ -210,7 +239,7 @@ test('district keyboard links, map intent and complete unfiltered directory', as
   await expect(page).toHaveURL(/\/bezirk\/steglitz$/);
   await expect(page.getByRole('link', { name: 'Auf der Map', exact: true })).toHaveCount(0);
   await expect(page.locator('[data-district-header]')).not.toContainText('Stand ');
-  const displayed = await page.locator('#restaurants a[href^="/restaurant/"]').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+  const displayed = await page.locator('main a[href^="/restaurant/"]').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
   const schema = await page.locator('#schema-bezirk-steglitz').textContent();
   const graph = JSON.parse(schema!)['@graph'];
   const list = graph.find((node: { '@type': string }) => node['@type'] === 'ItemList');
@@ -223,6 +252,8 @@ test('district overview and restaurant links survive without JavaScript', async 
   const page = await context.newPage();
   try {
     await page.goto(`${baseURL}/en/bezirk`);
+    await expect(page.getByRole('navigation', { name: 'District list' })
+      .getByRole('link', { name: /^Steglitz \d+ Spots?/ })).toBeVisible();
     await page.getByRole('navigation', { name: 'All districts', exact: true })
       .getByRole('link', { name: 'Steglitz', exact: true }).press('Enter');
     await expect(page).toHaveURL(/\/en\/bezirk\/steglitz$/);
@@ -230,21 +261,9 @@ test('district overview and restaurant links survive without JavaScript', async 
     expect(await page.locator('#restaurants a[href^="/en/restaurant/"]').count()).toBeGreaterThan(0);
     const back = page.getByRole('navigation', { name: 'Back to the Berlin map', exact: true }).getByRole('link');
     await expect(back).toHaveAttribute('href', '/en/bezirk');
+    await expect(back).toHaveAccessibleName('Berlin All districts');
+    await expect(back.locator('[data-active]')).toHaveAttribute('data-map-area', 'steglitz');
     await back.click();
     await expect(page).toHaveURL(/\/en\/bezirk$/);
   } finally { await context.close(); }
-});
-
-
-test('district filters preserve the opening photo scale', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'Desktop column proportions');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/bezirk/steglitz');
-  const photo = page.locator('#spot-crapulix [data-spot-photo]');
-  const before = (await photo.boundingBox())!;
-  await page.getByRole('button', { name: 'Süßes', exact: true }).click();
-  await expect(page).toHaveURL(/cat=sweets/);
-  const after = (await photo.boundingBox())!;
-  expect(after.width).toBeCloseTo(before.width, 0);
-  expect(after.height).toBeCloseTo(before.height, 0);
 });

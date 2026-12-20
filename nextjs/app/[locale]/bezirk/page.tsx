@@ -7,7 +7,7 @@ import { buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
 import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 import styles from '@/app/components/HubIssue.module.css';
 import DiscoveryExplorer from '@/app/components/DiscoveryExplorer';
-import DistrictPaperFooter from '@/app/components/DistrictPaperFooter';
+import SiteFooter from '@/app/components/SiteFooter';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const de = locale === 'de';
   const title = de ? 'Restaurants nach Bezirk' : 'Restaurants by district';
   const description = de
-    ? 'Kuratierte Restaurant-Empfehlungen für jeden Berliner Bezirk — Mitte, Kreuzberg, Prenzlauer Berg, Neukölln, Schöneberg und mehr.'
-    : 'Curated restaurant picks for every Berlin district — Mitte, Kreuzberg, Prenzlauer Berg, Neukölln, Schöneberg, and beyond.';
+    ? 'Kuratierte Restaurant-Empfehlungen nach Berliner Bezirk — Mitte, Kreuzberg, Prenzlauer Berg, Neukölln, Schöneberg und mehr.'
+    : 'Curated restaurant picks by Berlin district — Mitte, Kreuzberg, Prenzlauer Berg, Neukölln, Schöneberg, and beyond.';
   const alternates = buildHreflangAlternates('/bezirk', de ? 'de' : 'en');
   return {
     title,
@@ -54,10 +54,11 @@ export default async function BezirkIndexPage({ params }: PageProps) {
   setRequestLocale(locale);
   const de = locale === 'de';
   const loc = de ? 'de' : 'en';
-  // Empty districts (no open spots) are hidden — an empty grid page is a
-  // dead end for users and thin content for Google. Same rule as the Hub chips.
-  const allBezirke = await getAllBezirkeWithStats();
-  const bezirke = allBezirke.filter((b) => (b.restaurantCount ?? 0) > 0);
+  const bezirke = (await getAllBezirkeWithStats()).flatMap(({ slug, name, restaurantCount = 0 }) =>
+    restaurantCount > 0
+      ? [{ slug, name, href: `/bezirk/${slug}`, count: restaurantCount }]
+      : []
+  );
 
   const jsonLd = serializeJsonLd({
     '@context': 'https://schema.org',
@@ -85,7 +86,7 @@ export default async function BezirkIndexPage({ params }: PageProps) {
           '@type': 'ListItem',
           position: i + 1,
           name: b.name,
-          url: localeUrl(locale, `/bezirk/${b.slug}`),
+          url: localeUrl(locale, b.href),
         })),
       },
     ],
@@ -98,18 +99,10 @@ export default async function BezirkIndexPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
-      <DistrictPaperFooter>
-        <main className={`${styles.page} ${styles.discoveryPage}`}>
-          <DiscoveryExplorer
-            locale={loc}
-            entries={bezirke.map((b) => ({
-              slug: b.slug,
-              href: `/bezirk/${b.slug}`,
-              name: b.name,
-            }))}
-          />
-        </main>
-      </DistrictPaperFooter>
+      <main className={`${styles.page} ${styles.discoveryPage}`}>
+        <DiscoveryExplorer locale={loc} entries={bezirke} />
+      </main>
+      <SiteFooter />
     </>
   );
 }

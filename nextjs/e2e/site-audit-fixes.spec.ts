@@ -11,15 +11,12 @@ for (const theme of ['light', 'dark'] as const) {
     const prefix = theme === 'dark' ? '/en' : '';
     await page.goto(`${prefix}/bezirk`);
     const directory = page.getByRole('navigation', { name: theme === 'dark' ? 'District list' : 'Bezirke als Liste' });
-    await expect(directory).toBeHidden();
-    const toggle = page.locator('summary').filter({ hasText: theme === 'dark' ? 'All districts' : 'Alle Bezirke' });
-    await expect(toggle).toBeInViewport({ ratio: 1 });
-    await toggle.click();
-    await expect(directory.getByRole('link', { name: 'Friedenau', exact: true })).toHaveAttribute('href', `${prefix}/bezirk/friedenau`);
+    await expect(directory).toBeVisible();
+    await expect(directory.getByRole('link', { name: /^Friedenau [1-9]\d* Spots?$/ })).toHaveAttribute('href', `${prefix}/bezirk/friedenau`);
     await directory.scrollIntoViewIfNeeded();
     expect(await page.locator('body').evaluate(body => body.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `/tmp/eat-this-site-fixes/${info.project.name}-${theme}-districts.png` });
-    await directory.getByRole('link', { name: 'Friedenau', exact: true }).click();
+    await directory.getByRole('link', { name: /^Friedenau [1-9]\d* Spots?$/ }).click();
     await expect(page.locator('h1')).toContainText('Friedenau');
     await page.goto(`${prefix}/news/essen-trinken-schoeneberg`);
     const share = page.getByRole('button', { name: /^(Teilen|Share)$/ });

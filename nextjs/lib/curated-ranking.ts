@@ -81,3 +81,11 @@ export function rankCurated(
   }
   return { top, rest: directoryOrder(restaurants.filter((r) => !curated.has(r.slug))) };
 }
+
+/** Ohne Bestenliste eröffnen die ersten drei alphabetischen Spots die Seite. */
+export function hubSections(restaurants: RestaurantCard[], curatedSlugs?: string[]) {
+  const { top, rest } = rankCurated(restaurants, curatedSlugs);
+  return top.length
+    ? { curated: true, opening: top, directory: rest }
+    : { curated: false, opening: rest.slice(0, 3), directory: rest.slice(3) };
+}

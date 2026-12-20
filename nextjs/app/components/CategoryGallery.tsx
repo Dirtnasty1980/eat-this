@@ -17,9 +17,7 @@ export default function CategoryGallery({ items, locale }: {
   return (
     <section className={styles.gallery} aria-labelledby="category-title">
       <header className={styles.header}>
-        <p className={styles.kicker}>{de ? 'Kategorien' : 'Categories'}</p>
-        <h1 id="category-title">{de ? 'Was darf’s sein?' : 'What are you craving?'}</h1>
-        <p>{de ? 'Berlins beste Adressen. Worauf hast du Lust?' : 'Berlin’s best spots. What are you in the mood for?'}</p>
+        <h1 id="category-title">{de ? 'Kategorien' : 'Categories'}</h1>
       </header>
       <nav aria-label={de ? 'Alle Kategorien' : 'All categories'}>
         <ul className={styles.packs}>
@@ -35,7 +33,7 @@ export default function CategoryGallery({ items, locale }: {
                 <CategoryPackLink slug={item.slug}>
                   <span className={styles.stage}>
                     {art && <Image src={art} alt="" width={550} height={813}
-                      sizes="(max-width: 767px) 30vw, 240px" priority={index < 3} />}
+                      sizes="(max-width: 767px) 30vw, 220px" priority={index < 3} />}
                   </span>
                   <span className={styles.label}>{item.label}</span>
                 </CategoryPackLink>

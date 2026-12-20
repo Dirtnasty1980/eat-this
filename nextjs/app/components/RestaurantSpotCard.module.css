@@ -42,6 +42,21 @@
   padding-right: 43cqi;
 }
 
+.caption:has(.spotLabel) { padding-top: calc(4cqi + 10px); }
+
+.spotLabel {
+  position: absolute;
+  top: 0;
+  left: 5cqi;
+  translate: 0 -50%;
+  --et-label-bg: var(--et-solid);
+  color: var(--et-on-solid);
+  padding: 2px 7px 3px;
+  font: italic 700 clamp(16px, 4.8cqi, 19px) / 1 var(--et-font-display);
+  letter-spacing: -.03em;
+  text-transform: none;
+}
+
 .name {
   margin: 0;
   font: 700 clamp(20px, 7.5cqi, 36px) / 1.02 var(--et-font-display);

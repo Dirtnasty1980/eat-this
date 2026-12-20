@@ -445,14 +445,14 @@ div.page {
   align-items: end;
   flex-wrap: wrap;
   gap: 14px 7%;
-  margin: 26px 0 clamp(58px, 11cqi, 86px);
+  margin: 18px 0 clamp(44px, 8cqi, 58px);
 }
 
 .mustEat {
   --et-press-opacity: 1;
   display: grid;
   justify-items: center;
-  width: min(96%, 390px);
+  width: min(91%, 368px);
   margin: clamp(68px, 8vw, 96px) auto;
   color: var(--article-fg);
   text-align: center;
@@ -467,7 +467,7 @@ div.page {
   width: min(27%, 156px);
 }
 
-.spotCards:has(a + a) .mustEatPh { width: 100%; }
+.spotCards:has(a + a) .mustEatPh { width: 100%; margin-bottom: 5%; }
 .spotCards:has(a:nth-of-type(2):last-of-type) .mustEat { width: min(40%, 184px); }
 .spotCards:has(a + a) .mustEatPh::before,
 .spotCards:has(a + a) .mustEatPh::after { content: none; }
@@ -489,7 +489,7 @@ div.page {
   position: relative;
   isolation: isolate;
   width: 56%;
-  margin-bottom: 4%;
+  margin-bottom: calc(8% + 14px);
 }
 .mustEatPh::before,
 .mustEatPh::after {
@@ -680,61 +680,6 @@ div.page {
   margin-top: clamp(32px, 4vw, 56px);
 }
 
-.article > article > section {
-  text-align: center;
-}
-
-.relatedGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 280px));
-  justify-content: center;
-  gap: clamp(28px, 3.4vw, 48px);
-  max-width: 960px;
-  margin: clamp(36px, 4vw, 54px) auto 0;
-  padding: 0;
-  list-style: none;
-}
-
-.relatedGrid > li {
-  display: flex;
-  min-width: 0;
-}
-
-/* „Weitere Ausgaben": die nächsten Ausgaben als kleine Hefte
-   (MagazineCover), jedes ein wenig anders gedreht wie in der Auslage des
-   Index. Unter der Maus hebt sich eins und liegt gerade. Die Neigung steht
-   als Variable am Listenpunkt: als `rotate` mit `:nth-child` wäre sie
-   spezifischer als `.relatedCard:hover`, und das Heft bliebe schief. */
-.relatedGrid > li:nth-child(2) {
-  --tilt: 1deg;
-}
-
-.relatedGrid > li:nth-child(3) {
-  --tilt: -0.5deg;
-}
-
-.relatedCard {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  color: var(--article-fg);
-  text-decoration: none;
-  rotate: var(--tilt, -1.2deg);
-  transition:
-    translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    rotate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.relatedCard:active {
-  scale: var(--et-press-tile);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .relatedCard {
-    transition: none;
-  }
-}
-
 /* Verweis auf einen anderen Artikel im Text: das Heft links, Rubrik · Datum
    und Titel daneben – wie „Im Magazin“ auf der Spot-Seite
    (RestaurantArticlesSection.module.css), nur in der Lesespalte. */
@@ -804,18 +749,6 @@ div.page {
 .mustEat:focus-visible {
   outline: 2px solid var(--article-fg);
   outline-offset: 4px;
-}
-
-.relatedCard:focus-visible {
-  outline: 3px solid var(--article-fg);
-  outline-offset: 8px;
-}
-
-@media (hover: hover) {
-  .relatedCard:hover {
-    translate: 0 -8px;
-    rotate: 0deg;
-  }
 }
 
 /* ------------------------------------------------------------ layout ---- */
@@ -910,13 +843,6 @@ div.page {
   .content h2 [data-heading='deck'] {
     margin-top: 10px;
     font-size: 19px;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .relatedGrid {
-    grid-template-columns: min(68vw, 240px);
-    gap: 42px;
   }
 }
 

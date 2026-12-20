@@ -1,3 +1,4 @@
+import { observeDistrictZoom } from './district-zoom';
 import { expect, test, type Page } from './test';
 
 test.beforeEach(async ({ page, isMobile }) => {
@@ -7,14 +8,12 @@ test.beforeEach(async ({ page, isMobile }) => {
 async function expectPaperFooter(page: Page, screenshot: string) {
   const footer = page.locator('[data-site-footer]');
   await expect(footer).toHaveCount(1);
-  const surface = page.locator('[data-district-paper]');
-  await expect(surface.locator(':scope > [data-paper-photo]')).toHaveCount(1);
+  await expect(footer.locator(':scope > [data-paper-photo]')).toHaveCount(1);
   const preceding = footer.locator('xpath=preceding-sibling::*[1]');
   expect(await preceding.evaluate(element => {
     const next = element.nextElementSibling!;
     return Math.abs(next.getBoundingClientRect().top - element.getBoundingClientRect().bottom);
   })).toBeLessThan(1);
-  await expect(preceding).toHaveCSS('background-image', 'none');
   await expect(footer).toHaveCSS('background-image', 'none');
   await footer.scrollIntoViewIfNeeded();
   await page.screenshot({ path: screenshot });
@@ -52,7 +51,8 @@ for (const locale of ['de', 'en'] as const) {
       await expect(map.locator('text')).toHaveCount(0);
       await expect(page.locator('[data-map-remy], #magazine-title, #discovery-preview')).toHaveCount(0);
       await expect(page.locator('#discovery-map-help')).toHaveCount(0);
-      await expect(page.locator('#discovery-announcement')).toHaveText(locale === 'de' ? 'Tippe auf einen Bezirk.' : 'Tap a district on the map.');
+      await expect(page.getByRole('heading', { level: 1, name: 'Berlin' })).toBeVisible();
+      await expect(page.locator('#discovery-announcement')).toBeEmpty();
       await map.evaluate(node => {
         const widths: number[] = [];
         (window as unknown as { discoveryWidths: number[] }).discoveryWidths = widths;
@@ -82,11 +82,16 @@ for (const locale of ['de', 'en'] as const) {
         expect(widths.every((width, index) => index === 0 || width <= widths[index - 1])).toBe(true);
       }
       await page.screenshot({ path: `/tmp/eat-this-map-redesign/qa/${isMobile ? 'phone' : 'desktop'}-${locale}-${motion}-mitte.png` });
+      const heroBackground = await page.locator('main').evaluate(el => getComputedStyle(el).backgroundImage);
+      const mapReturn = page.locator('nav:has([data-map-view="return"])');
+      await expect(mapReturn).toHaveCSS('background-image', heroBackground);
       await expectPaperFooter(page, `/tmp/eat-this-district-paper/${test.info().project.name}-${locale}-${motion}-detail.png`);
       await page.getByRole('navigation', { name: locale === 'de' ? 'Zur Berlin-Karte' : 'Back to the Berlin map', exact: true }).getByRole('link').click();
       await expect(page).toHaveURL(`${prefix}/bezirk`);
       await expect(map).toHaveAttribute('viewBox', '0 0 640 550');
       await expect(page.locator('[data-map-opening]')).toHaveAttribute('data-map-opening', 'false');
+      await expect(page.locator('main [data-paper-photo]')).toHaveCount(0);
+      await expect(page.locator('main')).toHaveCSS('background-image', heroBackground);
       await expectPaperFooter(page, `/tmp/eat-this-district-paper/${test.info().project.name}-${locale}-${motion}-index.png`);
       expect(errors).toEqual([]);
     });
@@ -133,28 +138,76 @@ test('every map area responds and Friedenau opens directly', async ({ page, isMo
   await expect(page.locator('[data-district-outline="friedenau"]')).toBeVisible();
 });
 
-test('district glow cycles without a permanent tint and stops on interaction', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('district list, counts and map stay in sync', async ({ page, isMobile }) => {
   await page.goto('/bezirk');
-  const preview = page.locator('[data-preview="true"]');
-  await expect(preview).toHaveCount(1);
-  const first = await preview.getAttribute('data-map-area');
-  await expect(preview).not.toHaveAttribute('data-map-area', first!);
-  await expect(page.locator('#discovery-announcement')).toContainText('Tippen zum Entdecken');
-  await expect(preview).toHaveCSS('fill', 'rgb(168, 43, 46)');
-  await page.screenshot({ path: `/tmp/eat-this-map-redesign/qa/${test.info().project.name}-glow.png` });
-  await page.getByRole('navigation', { name: 'Alle Bezirke', exact: true }).getByRole('link', { name: 'Mitte', exact: true }).press('Tab');
-  await expect(preview).toHaveCount(0);
-  // Ruhend in der Schriftfarbe (--et-fg), hell also Ink, dunkel Weiss.
-  await expect(page.locator('[data-map-area="neukoelln"]')).toHaveCSS('fill', 'rgb(21, 18, 14)');
-  await page.waitForTimeout(4500);
-  await expect(preview).toHaveCount(0);
+  const map = page.getByRole('group', { name: 'Berlin-Karte' });
+  const directory = page.getByRole('navigation', { name: 'Bezirke als Liste' });
+  const rows = directory.getByRole('link');
+  const links = await map.getByRole('link').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
+  const names = await rows.evaluateAll(nodes => nodes.map(n => n.firstElementChild!.textContent!));
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'de')));
+  const targets = await rows.evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
+  expect(targets).toEqual(expect.arrayContaining(links));
+  for (const row of await rows.all()) await expect(row).toHaveAccessibleName(/ [1-9]\d* Spots?$/);
+
+  const mapBox = (await map.boundingBox())!;
+  const listBox = (await directory.boundingBox())!;
+  if (isMobile) expect(listBox.y).toBeGreaterThan(mapBox.y + mapBox.height);
+  else expect(mapBox.x).toBeGreaterThan(listBox.x + listBox.width);
+
+  const mitte = map.getByRole('link', { name: 'Mitte', exact: true });
+  const item = directory.getByRole('link', { name: /^Mitte / });
+  const status = page.locator('#discovery-announcement');
+  await item.focus();
+  await expect(mitte).toHaveAttribute('data-highlighted', 'true');
+  await expect(status).toContainText('Mitte');
+  await mitte.focus();
+  await expect(item).toHaveAttribute('data-highlighted', 'true');
+  if (!isMobile) {
+    await directory.getByRole('link', { name: /^Wedding / }).hover();
+    await expect(map.getByRole('link', { name: 'Wedding' })).toHaveAttribute('data-highlighted', 'true');
+    await expect(item).toHaveAttribute('data-highlighted', 'false');
+    await mitte.hover();
+    await expect(item).toHaveAttribute('data-highlighted', 'true');
+    await expect(mitte).toHaveCSS('fill', 'rgb(217, 56, 42)');
+  }
+  await item.press('Enter');
+  await expect(page).toHaveURL('/bezirk/mitte');
+  const count = await page.locator('main [data-spot-card]').count();
+  await page.goBack();
+  await expect(item).toHaveAccessibleName(`Mitte ${count} Spots`);
 });
 
-test('reduced motion keeps the idle map in ink without automatic glow', async ({ page }) => {
+test('districts with spots stand out from empty areas without motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/bezirk');
-  await page.waitForTimeout(2500);
-  await expect(page.locator('[data-preview="true"]')).toHaveCount(0);
-  await expect(page.locator('[data-map-area="mitte"]')).toHaveCSS('fill', 'rgb(21, 18, 14)');
+  const active = page.locator('[data-map-area="mitte"]');
+  const empty = page.locator('[data-map-area="spandau"]');
+  await expect(active).toHaveCSS('fill', 'rgb(21, 18, 14)');
+  await expect(empty).not.toHaveCSS('fill', 'rgb(21, 18, 14)');
+  const seconds = await active.evaluate(node => parseFloat(getComputedStyle(node).transitionDuration));
+  expect(seconds).toBeLessThanOrEqual(0.00001);
+  await expect(page.getByRole('navigation', { name: 'Bezirke als Liste' })).not.toContainText('Spandau');
 });
+
+for (const mode of ['shared', 'fallback', 'reduce'] as const) {
+  test(`district names open with the map zoom (${mode})`, async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference' });
+    if (mode === 'fallback') {
+      await page.addInitScript(() => Object.defineProperty(document, 'startViewTransition', { value: undefined }));
+    }
+    await page.goto('/bezirk');
+    const link = page.getByRole('navigation', { name: 'Bezirke als Liste' }).getByRole('link', { name: /^Wedding / });
+    if (isMobile) await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const region = page.locator('[data-map-area="wedding"] path');
+    const outline = await region.getAttribute('d');
+    const shared = await observeDistrictZoom(region);
+    if (isMobile) await link.tap();
+    else await link.click();
+    await expect(page).toHaveURL('/bezirk/wedding');
+    await expect(page.locator('[data-district-outline="wedding"] path')).toHaveAttribute('d', outline!);
+    const root = page.locator('html');
+    if (mode === 'reduce') await expect(root).not.toHaveAttribute('data-zoom');
+    else await expect(root).toHaveAttribute('data-zoom', shared ? 'shared' : 'fallback');
+  });
+}

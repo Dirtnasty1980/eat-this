@@ -1,0 +1,129 @@
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 510px) minmax(0, 360px);
+  grid-template-areas: "covers title" "covers archive";
+  justify-content: center;
+  align-items: center;
+  justify-items: start;
+  gap: clamp(20px, 2.4vw, 32px) clamp(36px, 6vw, 86px);
+  margin-inline: calc(-1 * var(--gut, var(--issue-gutter)));
+  padding: clamp(56px, 6vw, 80px) var(--et-gutter);
+  scroll-margin-top: var(--site-nav-h);
+  background: var(--et-quiet) var(--et-grain, none) 0 0 / 192px;
+}
+
+.title {
+  grid-area: title;
+  scroll-margin-top: calc(var(--site-nav-h) + 60px);
+  align-self: end;
+  margin: 0 0 0 -.04em;
+  max-width: 5em;
+  font: 700 min(7.7vw, 76px) / .95 var(--et-font-display);
+  letter-spacing: -.055em;
+}
+
+.title::after {
+  content: '';
+  display: inline-block;
+  width: .155em;
+  height: .155em;
+  margin-left: .065em;
+  background: var(--et-red);
+}
+
+.archive {
+  grid-area: archive;
+  align-self: start;
+}
+
+.fan {
+  grid-area: covers;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 4%;
+  list-style: none;
+}
+
+.fan > li {
+  flex: 0 0 32%;
+  min-width: 0;
+  margin-inline: -.8%;
+}
+
+/* Einzelheft, Paar und Dreierfächer teilen sich dieselbe Bühne. */
+.fan > li:only-child {
+  flex-basis: 48%;
+  max-width: 220px;
+  --tilt: -4deg;
+}
+
+.fan:has(> li:nth-child(2):last-child) > li {
+  flex-basis: 43%;
+  margin-inline: -1.5%;
+}
+.fan > li:first-child:nth-last-child(2) { --tilt: -5deg; }
+
+.fan > li:first-child { z-index: 1; }
+.fan > li:nth-child(2):not(:last-child) {
+  order: -1;
+  --tilt: -5deg;
+  --drop: 7%;
+}
+.fan > li:last-child:not(:only-child) { --tilt: 5deg; }
+.fan > li:nth-child(3) { --drop: 7%; }
+
+.card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  rotate: var(--tilt, 0deg);
+  translate: 0 var(--drop, 0%);
+  filter: drop-shadow(0 6px 6px rgb(21 18 14 / .18));
+}
+
+.fan > li:focus-within { z-index: 3; }
+.card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .fan > li:hover { z-index: 2; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .fan > li:hover .card {
+    translate: 0 -4%;
+    rotate: 0deg;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: translate 220ms ease, rotate 220ms ease; }
+  .card:active { scale: var(--et-press-tile); }
+}
+
+@media (min-width: 768px) {
+  .shelf:has(li:only-child) {
+    grid-template-columns: minmax(0, 300px) minmax(0, 360px);
+  }
+  .fan > li:only-child { flex-basis: 72%; }
+}
+
+@media (max-width: 767.98px) {
+  .shelf {
+    grid-template-columns: minmax(0, 480px);
+    grid-template-areas: "title" "covers" "archive";
+    justify-items: center;
+    row-gap: clamp(30px, 8vw, 44px);
+    padding-block: clamp(36px, 9.5vw, 56px);
+  }
+  .title {
+    max-width: none;
+    font-size: min(9.3vw, 50px);
+    text-align: center;
+  }
+}

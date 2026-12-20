@@ -8,7 +8,8 @@
   display: grid;
   /* Die Karten ragen ~104px über die Kante; darüber bleibt so viel Luft wie
      unter dem Plakat bis zum nächsten Spot. */
-  margin: calc(104px + clamp(48px, 5vw, 72px)) 0 0;
+  max-width: var(--issue-wide);
+  margin: calc(104px + clamp(48px, 5vw, 72px)) auto 0;
   padding: 0 clamp(20px, 4vw, 48px) clamp(28px, 4vw, 44px);
   overflow-x: clip;
   overflow-y: visible;
