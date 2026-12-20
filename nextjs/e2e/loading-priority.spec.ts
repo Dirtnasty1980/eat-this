@@ -28,24 +28,23 @@ test.describe('hero artwork on a small tablet', () => {
   const tablet = { width: 668, height: 820 };
   test.use({ viewport: tablet, screen: tablet, deviceScaleFactor: 2 });
 
-  test('loads the matching wordmark and skips the hidden mobile slogan', async ({ page }) => {
-    const mobileSlogans: string[] = [];
-    // Mobile Chromium can cancel a speculative fetch after applying the viewport.
-    page.on('requestfinished', request => {
-      if (request.url().includes('slogan-mobile.webp')) mobileSlogans.push(request.url());
-    });
+  test('shows the wide embedded slogan with a sharp wordmark', async ({ page }) => {
     await page.goto('/');
     const mark = page.locator('[data-hero-mark]');
     await expect(mark).toBeVisible();
-    const { selected, required } = await mark.evaluate((img: HTMLImageElement) => ({
-      selected: Number(new URL(img.currentSrc).searchParams.get('w')),
-      required: img.clientWidth * devicePixelRatio,
-    }));
-    expect(selected).toBeGreaterThanOrEqual(required);
-    expect(selected).toBeLessThanOrEqual(750);
-    await expect.poll(() => page.locator('picture img[src*="slogan-mobile.webp"]')
-      .evaluate((img: HTMLImageElement) => img.currentSrc)).toMatch(/^data:/);
-    expect(mobileSlogans).toEqual([]);
+    const resolution = await mark.evaluate(async (element) => {
+      const image = new Image();
+      const [source] = getComputedStyle(element).backgroundImage.match(/data:image\/webp;base64,[\w+/=]+/) ?? [];
+      if (!source) throw new Error('Missing embedded hero wordmark');
+      image.src = source;
+      await image.decode();
+      return image.naturalWidth / (element.clientWidth * devicePixelRatio);
+    });
+    expect(resolution).toBeGreaterThanOrEqual(1);
+    const slogan = page.locator('[data-hub-hero] h1 [aria-hidden]:visible');
+    await expect(slogan).toHaveCSS('background-image', /data:image\/webp/);
+    const box = await slogan.boundingBox();
+    expect(box!.width / box!.height).toBeCloseTo(1235 / 140, 1);
   });
 });
 
