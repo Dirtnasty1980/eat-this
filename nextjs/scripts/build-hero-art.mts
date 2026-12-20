@@ -19,5 +19,14 @@ const variables = await Promise.all(assets.map(async ([name, path, width, qualit
   return `  --hero-${name}: url("data:image/webp;base64,${image.toString('base64')}");`;
 }));
 
+// The preload scanner gives only the matching slogan render priority.
+// Keep the original webp bytes at both breakpoints, including on rotation.
+const shared = variables.filter((_, i) => !['desktop', 'mobile'].includes(assets[i][0]));
+for (const variant of ['desktop', 'mobile']) {
+  const variable = variables[assets.findIndex(([name]) => name === variant)];
+  await writeFile(`public/hero-${variant}.css`,
+    `/* npx tsx scripts/build-hero-art.mts */\n[data-hub-hero] {\n${variable}\n}\n`);
+}
+
 await writeFile('app/components/HeroArtwork.generated.module.css',
-  `/* npx tsx scripts/build-hero-art.mts */\n.artwork {\n${variables.join('\n')}\n}\n`);
+  `/* npx tsx scripts/build-hero-art.mts */\n.artwork {\n${shared.join('\n')}\n}\n`);
