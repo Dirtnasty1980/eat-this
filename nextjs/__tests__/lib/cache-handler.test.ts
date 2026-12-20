@@ -153,6 +153,24 @@ describe('cache-handler: geteilter Tag-Stand', () => {
     expect(done).toBe(true)
   })
 
+  it('teilt das Zeitlimit und übernimmt auch verspätete Tags', async () => {
+    const manifest = new Map<string, TagEntry>()
+    const { promise, resolve } = Promise.withResolvers<Record<string, number>>()
+    const read = vi.fn(() => promise)
+    const shared = createSharedTags({ read, write: async () => {} }, { manifest })
+    const ts = Date.now()
+    const first = shared.sync()
+    await vi.advanceTimersByTimeAsync(800)
+    const second = shared.sync()
+    await vi.advanceTimersByTimeAsync(200)
+    await Promise.all([first, second])
+    await shared.sync()
+    expect(read).toHaveBeenCalledTimes(1)
+    resolve({ [encodeTag('map-data')]: ts })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(expiredAt(manifest, 'map-data')).toBe(ts)
+  })
+
   it('wirft alte Einträge beim Schreiben raus und behält den neueren Zeitpunkt', () => {
     expect(mergeTags({ alt: 10, frisch: 500, gleich: 900 }, { gleich: 800, neu: 1000 }, 100)).toEqual({
       frisch: 500,

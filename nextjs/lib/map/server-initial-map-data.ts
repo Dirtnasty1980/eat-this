@@ -6,7 +6,7 @@
 // — so anything the anon map needs has to be in this payload. Signed-in users
 // still refetch on mount for their own face-up cards.
 
-import { getCachedMapData, getCachedMustEats } from './cached-sanity';
+import { getCachedSpots, getCachedMustEats } from './cached-sanity';
 import { composeRevealedMustEats } from './revealed-must-eats';
 import { stripCoveredMustEats } from './stripCoveredMustEats';
 import {
@@ -105,11 +105,11 @@ async function hydratePublicCards(cards: MapMustEat[]): Promise<InitialMustEatsD
 }
 
 export async function getInitialAnonMapData(): Promise<InitialMapData> {
-  const { restaurants, categories, mustEats } = await getCachedMapData();
+  const [{ restaurants, categories }, cards] = await Promise.all([getCachedSpots(), getPublicCards()]);
   return {
     restaurants,
     categories,
     totalCount: restaurants.length,
-    ...(await hydratePublicCards(mustEats)),
+    ...cards,
   };
 }

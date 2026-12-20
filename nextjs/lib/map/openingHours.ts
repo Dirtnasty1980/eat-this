@@ -226,16 +226,18 @@ export const OPEN_STATUS_LABELS = {
   en: { open: 'Open', closed: 'Closed', opens: 'Opens', closes: 'Closes' },
 } as const;
 
+const berlinClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Berlin',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  hour12: false,
+});
+
 export function berlinNow(base: Date = new Date()): Date {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Berlin',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    hour12: false,
-  }).formatToParts(base);
+  const parts = berlinClock.formatToParts(base);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
   return new Date(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'));
 }
@@ -328,6 +330,73 @@ export function specialHoursSpec(calendar: OpeningCalendar, now: Date) {
   });
 }
 
+// Many spots share the same weekday and time strings. Keep the parsed
+// values bounded even on a long-lived server instance.
+function cachedParser<T>(parse: (raw: string) => T[]) {
+  const values = new Map<string, T[]>();
+  return (raw: string) => {
+    const hit = values.get(raw);
+    if (hit) return hit;
+    const result = parse(raw);
+    if (values.size >= 512) values.clear();
+    values.set(raw, result);
+    return result;
+  };
+}
+
+const weekdays = cachedParser(parseDays);
+const shifts = cachedParser(parseTimeRanges);
+
+function scheduleAt(calendar: OpeningCalendar, now: Date) {
+  if (calendar.isClosed || calendar.isOpen === false) return null;
+  const openingHours = calendar.openingHours ?? [];
+  const special = exceptions(calendar);
+  if (!openingHours.length && !special.length) return null;
+  const today = now.getDay();
+  const currentMin = now.getHours() * 60 + now.getMinutes();
+  const at = (offset: number) =>
+    special.length ? onDate(special, dateKey(now, offset)) : undefined;
+  const rangesOn = (offset: number, exception: SpecialOpeningHours | undefined) => {
+    if (exception) return shifts(exception.hours);
+    const day = (today + offset + 7) % 7;
+    return openingHours.flatMap((slot) =>
+      weekdays(slot.days ?? '').includes(day as DayIndex) ? shifts(slot.hours) : []
+    );
+  };
+
+  const current = at(0);
+  const previous = at(-1);
+  const todaysRanges = rangesOn(0, current);
+  return { today, currentMin, at, rangesOn, current, previous, todaysRanges };
+}
+
+function activeShift(schedule: NonNullable<ReturnType<typeof scheduleAt>>) {
+  const { currentMin, current, previous, at, rangesOn, todaysRanges } = schedule;
+  const opened = (close: number, left: number) => ({ close, left });
+  for (const { open, close } of todaysRanges) {
+    if (currentMin < open) continue;
+    if (close > open) {
+      if (currentMin < close) return opened(close, close - currentMin);
+    } else {
+      const end = cutsNight(current, at(1)) ? 0 : close;
+      return opened(end, 1440 - currentMin + end);
+    }
+  }
+  if (!cutsNight(previous, current)) {
+    for (const { open, close } of rangesOn(-1, previous)) {
+      if (close <= open && currentMin < close) return opened(close, close - currentMin);
+    }
+  }
+
+  return null;
+}
+
+/** Sorting and filters only need the current shift, never a forecast or label. */
+export function isOpenAt(calendar: OpeningCalendar, now: Date): boolean {
+  const schedule = scheduleAt(calendar, now);
+  return !!schedule && !!activeShift(schedule);
+}
+
 export function getOpenStatus(calendar: OpeningCalendar, now: Date, l: OpenStatusLabels = {}): OpenStatus {
   const L = {
     open: l.open ?? 'Open',
@@ -345,47 +414,20 @@ export function getOpenStatus(calendar: OpeningCalendar, now: Date, l: OpenStatu
     changeAt: null,
     nextOpenDay: null,
   };
-  if (calendar.isClosed || calendar.isOpen === false) return closed;
-  const openingHours = calendar.openingHours ?? [];
-  const special = exceptions(calendar);
-  if (!openingHours.length && !special.length) return closed;
-  const today = now.getDay();
-  const currentMin = now.getHours() * 60 + now.getMinutes();
-  const at = (offset: number) =>
-    special.length ? onDate(special, dateKey(now, offset)) : undefined;
-  const rangesOn = (offset: number, exception: SpecialOpeningHours | undefined) => {
-    if (exception) return parseTimeRanges(exception.hours);
-    const day = (today + offset + 7) % 7;
-    return openingHours.flatMap((slot) =>
-      slotCoversDay(slot.days, day) ? parseTimeRanges(slot.hours) : []
-    );
-  };
-
-  const current = at(0);
-  const previous = at(-1);
-  const opened = (close: number, left: number): OpenStatus => ({
-    isOpen: true,
-    label: `${L.open} · ${L.closes} ${fmt(close)}`,
-    minutesUntilChange: left,
-    changeAt: fmt(close),
-    nextOpenDay: null,
-  });
-  const todaysRanges = rangesOn(0, current);
-  for (const { open, close } of todaysRanges) {
-    if (currentMin < open) continue;
-    if (close > open) {
-      if (currentMin < close) return opened(close, close - currentMin);
-    } else {
-      const end = cutsNight(current, at(1)) ? 0 : close;
-      return opened(end, 1440 - currentMin + end);
-    }
+  const schedule = scheduleAt(calendar, now);
+  if (!schedule) return closed;
+  const shift = activeShift(schedule);
+  if (shift) {
+    const changeAt = fmt(shift.close);
+    return {
+      isOpen: true,
+      label: `${L.open} · ${L.closes} ${changeAt}`,
+      minutesUntilChange: shift.left,
+      changeAt,
+      nextOpenDay: null,
+    };
   }
-  if (!cutsNight(previous, current)) {
-    for (const { open, close } of rangesOn(-1, previous)) {
-      if (close <= open && currentMin < close) return opened(close, close - currentMin);
-    }
-  }
-
+  const { today, currentMin, at, rangesOn, todaysRanges } = schedule;
   // Nur die nächsten sieben Kalendertage haben ein eindeutiges Wochentagslabel.
   let next: { dayOffset: number; openMin: number } | null = null;
   for (let offset = 0; offset < 7 && !next; offset++) {

@@ -48,8 +48,7 @@ for (const javaScriptEnabled of [true, false]) {
   test.describe(`footer lettering with JavaScript ${javaScriptEnabled ? 'enabled' : 'disabled'}`, () => {
     test.use({ javaScriptEnabled });
     for (const route of ['/', '/news']) {
-      test(`renders on arrival at the footer: ${route}`, async ({ page, isMobile, browserName }, info) => {
-        test.skip(route === '/' && !isMobile, 'The desktop hero uses the same lettering above the fold.');
+      test(`renders on arrival at the footer: ${route}`, async ({ page, browserName }, info) => {
         const lettering: string[] = [];
         let letteringLoaded = false;
         page.on('requestfinished', async request => {

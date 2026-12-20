@@ -37,9 +37,9 @@ const MAP_CACHE_OPTIONS = {
 
 /** Nur die Karten, ohne den Spot-Katalog. Dieselbe Abfrage mit denselben
  *  Optionen wie in `getCachedMapData`, also derselbe Eintrag im Data Cache. */
-export function getCachedMustEats(): Promise<MapMustEat[]> {
-  return readSanity<MapMustEat[]>(mapMustEatsQuery, {}, MAP_CACHE_OPTIONS);
-}
+export const getCachedMustEats = withColdStartGate(() =>
+  readSanity<MapMustEat[]>(mapMustEatsQuery, {}, MAP_CACHE_OPTIONS)
+);
 
 interface ArchivedMustEat extends MapMustEat {
   retiredAt: string;
@@ -71,45 +71,47 @@ export function getCachedMustEatsForPage(): Promise<MapMustEat[]> {
    warten die übrigen Aufrufer nur, bis die laufende Runde durch ist, und lesen
    dann selbst aus dem gefüllten Cache. Scheitert die Runde, versucht es jeder
    von ihnen einmal selbst, statt dass sich Zeitlimits aneinanderreihen. */
-let catalogRead: Promise<void> | null = null;
+function withColdStartGate<T>(read: () => Promise<T>) {
+  let pending: Promise<void> | null = null;
+  const clear = () => { pending = null; };
+  return async () => {
+    if (pending) await pending;
+    const result = read();
+    pending ??= result.then(clear, clear);
+    return result;
+  };
+}
 
-function readCatalog() {
-  // Cache each Sanity request in Next's shared Data Cache. Unlike a module
-  // variable, these tagged entries can be invalidated across warm instances.
-  return Promise.all([
+// Karten und Spots füllen getrennte Cache-Einträge. Die öffentlichen
+// Kartendetails können damit schon während der großen Spot-Abfrage laden.
+export const getCachedSpots = withColdStartGate(async () => {
+  const [restaurants, categories] = await Promise.all([
     readSanity<MapRestaurant[]>(mapRestaurantsQuery, {}, MAP_CACHE_OPTIONS),
-    getCachedMustEats(),
     readSanity<CategoryDef[]>(allCategoriesQuery, {}, MAP_CACHE_OPTIONS),
   ]);
-}
+  return {
+    restaurants: restaurants.map((r) => {
+      const searchText = searchTextOf(r);
+      return searchText ? { ...r, searchText } : r;
+    }),
+    categories,
+  };
+});
 
 export async function getCachedMapData(
   { forGrant = false }: { forGrant?: boolean } = {}
 ): Promise<CachedMapData> {
-  if (catalogRead) await catalogRead;
-  const read = readCatalog();
-  catalogRead ??= read.then(
-    () => {
-      catalogRead = null;
-    },
-    () => {
-      catalogRead = null;
-    }
-  );
   // Eine Kartenvergabe darf sich nicht auf die noch im öffentlichen Cache liegenden Spots stützen.
-  const [[restaurants, mustEats, categories], grantableIds] = await Promise.all([
-    read,
+  const [spots, mustEats, grantableIds] = await Promise.all([
+    getCachedSpots(),
+    getCachedMustEats(),
     forGrant
       ? readSanity<string[]>(grantableMustEatIdsQuery, {}, { useCdn: false, cache: 'no-store' })
       : null,
   ]);
   const grantable = grantableIds && new Set(grantableIds);
   return {
-    restaurants: restaurants.map((r) => {
-      const searchText = searchTextOf(r);
-      return searchText ? { ...r, searchText } : r;
-    }),
+    ...spots,
     mustEats: grantable ? mustEats.filter(({ _id }) => grantable.has(_id)) : mustEats,
-    categories,
   };
 }

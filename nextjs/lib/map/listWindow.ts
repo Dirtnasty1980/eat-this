@@ -10,5 +10,5 @@
  * einer `'use client'`-Datei kommen dort als Client-Referenz an, nicht als
  * Zahl.
  */
-export const INITIAL_LIST_ROWS = 12;
+export const INITIAL_LIST_ROWS = 6;
 export const LIST_ROWS_PER_BATCH = 24;
