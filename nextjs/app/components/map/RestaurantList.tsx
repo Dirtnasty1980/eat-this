@@ -415,7 +415,7 @@ export default function RestaurantList({
         data-catalogue={searchCards && typeof window === 'undefined' ? JSON.stringify({
           rows: restaurants.map(r => ({
             _id: r._id, slug: r.slug, name: r.name, district: r.district, bezirk: r.bezirk,
-            categories: r.categories, address: r.address, cuisineType: r.cuisineType,
+            categories: r.categories, address: r.address, cuisineType: r.cuisineType, searchText: r.searchText,
             photo: r.photo, priceRange: r.priceRange,
             peek: resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds),
           })),

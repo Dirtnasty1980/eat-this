@@ -24,7 +24,14 @@ const MapController = dynamic(async () => {
     await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
     void preloadMapSurface();
   }
-  return import('../MapSection');
+  const controller = await import('../MapSection');
+  if (typeof document !== 'undefined') {
+    // Let an active tap finish on the same DOM nodes, even if the controller
+    // finished downloading while the visitor was typing or touching a result.
+    const input = document.querySelector<HTMLInputElement & { settleSearch?: () => Promise<void> }>('input[name="map-search"]');
+    await input?.settleSearch?.();
+  }
+  return controller;
 });
 
 // Only a validated spot URL needs street code on first paint. Rendering this

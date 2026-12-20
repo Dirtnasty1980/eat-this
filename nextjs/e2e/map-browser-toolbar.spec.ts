@@ -202,8 +202,7 @@ for (const flow of ['list', 'suggestion', 'term'] as const) {
         if (flow === 'suggestion') {
           if (test.info().project.name === 'desktop') await match.click();
           else await match.tap();
-        }
-        else {
+        } else {
           await field.press('Enter');
           await expect(cards).toHaveCount(1);
           await expect(cards).toContainText('Gazzo');
@@ -223,7 +222,7 @@ for (const flow of ['list', 'suggestion', 'term'] as const) {
       await expect(page.locator('[data-detail-root="restaurant"]')).toContainText('Gazzo');
     }
     expect(documents).toBe(1);
-    expect(requests).toBe(1);
+    expect(requests).toBe(0);
     expect(errors).toEqual([]);
   });
 }
@@ -271,4 +270,39 @@ test('early district list, empty state and dismissed suggestions survive handove
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await expect(suggestions).toHaveCount(0);
   await expect(field).toHaveValue('Gazzo');
+});
+
+test('a result held across the controller download opens the intended spot', async ({ page }) => {
+  const release = await holdScripts(page);
+  const input = page.locator('input[name="map-search"]');
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await expect(page.locator('[data-opening-plane]')).toHaveAttribute('data-input-ready', '');
+    await page.getByRole('search').locator('label').click();
+    await input.fill('Gazzo');
+    await input.press('Enter');
+    const card = page.locator('[data-list-row]').filter({ hasText: 'Gazzo' }).getByRole('button').first();
+    await card.scrollIntoViewIfNeeded();
+    const rect = (await card.boundingBox())!;
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    await input.evaluate(node => {
+      const field = node as HTMLInputElement & { settleSearch: () => Promise<void> };
+      const settle = field.settleSearch;
+      field.settleSearch = () => {
+        field.dataset.handoffStarted = '';
+        return settle();
+      };
+    });
+    await page.mouse.down();
+    release();
+    await expect(input).toHaveAttribute('data-handoff-started', '');
+    // A long press extends past the idle interval for ordinary typing.
+    await page.waitForTimeout(350);
+    await expect(page.locator('[data-first-results] [data-list-row]')).toContainText('Gazzo');
+    await page.mouse.up();
+    await expect(page.locator('[data-detail-root="restaurant"] h2')).toContainText('Gazzo');
+    await expect(page).toHaveURL(/[?&]r=gazzo(?:&|$)/);
+  } finally {
+    release();
+  }
 });
