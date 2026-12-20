@@ -1,5 +1,17 @@
+import {parseUrls} from '../lib/mapsLinks'
 import {useCallback, useState} from 'react'
-import {Box, Button, Card, Container, Heading, Inline, Spinner, Stack, Text, TextArea} from '@sanity/ui'
+import {
+  Box,
+  Button,
+  Card,
+  Container,
+  Heading,
+  Inline,
+  Spinner,
+  Stack,
+  Text,
+  TextArea,
+} from '@sanity/ui'
 import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
 
@@ -24,15 +36,6 @@ type Status =
   | {kind: 'running'; current: number; total: number; results: ImportResult[]}
   | {kind: 'done'; results: ImportResult[]}
 
-/** Splits a textarea blob into trimmed, non-empty URLs. Tolerates leading
- *  bullets/whitespace so users can paste from chat / lists without cleanup. */
-function parseUrls(blob: string): string[] {
-  return blob
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^[\s•·\-*\d.)]+/, '').trim())
-    .filter((line) => /^https?:\/\//i.test(line))
-}
-
 async function importOne(url: string, token: string): Promise<ImportResult> {
   try {
     const res = await fetch(`${APP_API_BASE}/api/admin/import-restaurant`, {
@@ -46,9 +49,7 @@ async function importOne(url: string, token: string): Promise<ImportResult> {
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
       const hint =
-        res.status === 404
-          ? 'Der Import ist für diese Umgebung nicht eingerichtet.'
-          : payload.hint
+        res.status === 404 ? 'Der Import ist für diese Umgebung nicht eingerichtet.' : payload.hint
       return {
         url,
         status: 'error',
@@ -76,11 +77,13 @@ export default function RestaurantImporter() {
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault()
-      const urls = parseUrls(input)
+      const {urls} = parseUrls(input)
       if (urls.length === 0) {
         setStatus({
           kind: 'done',
-          results: [{url: '', status: 'error', message: 'Mindestens einen Google-Maps-Link einfügen.'}],
+          results: [
+            {url: '', status: 'error', message: 'Mindestens einen Google-Maps-Link einfügen.'},
+          ],
         })
         return
       }
@@ -120,7 +123,8 @@ export default function RestaurantImporter() {
   )
 
   const isLoading = status.kind === 'running'
-  const urlCount = parseUrls(input).length
+  const {urls, duplicates, invalid} = parseUrls(input)
+  const urlCount = urls.length
 
   return (
     <Container width={1} padding={4}>
@@ -130,9 +134,8 @@ export default function RestaurantImporter() {
             Spots aus Google Maps importieren
           </Heading>
           <Text muted>
-            Einen Google-Maps-Link pro Zeile, Kurzlinks (maps.app.goo.gl/…) gehen auch. Pro Link
-            dauert es etwa eine Minute: Ort nachschlagen, Foto hochladen, recherchieren, Texte
-            schreiben. Der Spot ist danach direkt live — unten in der Liste öffnen und prüfen.
+            Einen Google-Maps-Link pro Zeile einfügen. Pro Spot dauert es etwa eine Minute. Jeder
+            Spot wird als Entwurf angelegt. Prüfe Fotos, Quellen und Texte vor dem Veröffentlichen.
           </Text>
         </Stack>
         <Card padding={4} radius={3} shadow={1}>
@@ -141,11 +144,41 @@ export default function RestaurantImporter() {
               <TextArea
                 value={input}
                 onChange={(e) => setInput(e.currentTarget.value)}
-                placeholder={'https://maps.app.goo.gl/...\nhttps://maps.app.goo.gl/...\nhttps://maps.app.goo.gl/...'}
+                placeholder={
+                  'https://maps.app.goo.gl/...\nhttps://maps.app.goo.gl/...\nhttps://maps.app.goo.gl/...'
+                }
                 rows={6}
                 disabled={isLoading}
                 style={{fontFamily: 'monospace', fontSize: 13}}
               />
+              <Text size={1} muted>
+                Auch Kurzlinks von maps.app.goo.gl sind möglich.
+              </Text>
+              {invalid.length > 0 && (
+                <Card radius={2} padding={3} tone="caution">
+                  <Text size={1}>
+                    Kein gültiger Maps-Link in Zeile {invalid.join(', ')}. Diese Zeilen werden
+                    übersprungen.
+                  </Text>
+                </Card>
+              )}
+              {duplicates > 0 && (
+                <Text size={1} muted>
+                  {duplicates} doppelt eingetragen. Jeder Link wird nur einmal importiert.
+                </Text>
+              )}
+              {urlCount > 1 && (
+                <details>
+                  <summary style={{cursor: 'pointer', fontSize: 14}}>
+                    Linkliste prüfen ({urlCount})
+                  </summary>
+                  <ol style={{fontSize: 13, overflowWrap: 'anywhere', paddingLeft: 20}}>
+                    {urls.map((url) => (
+                      <li key={url}>{url}</li>
+                    ))}
+                  </ol>
+                </details>
+              )}
               <Inline gap={3}>
                 <Button
                   type="submit"
@@ -153,8 +186,8 @@ export default function RestaurantImporter() {
                     isLoading
                       ? `Importiere ${status.current} von ${status.total} …`
                       : urlCount > 1
-                        ? `${urlCount} Spots importieren`
-                        : 'Spot importieren'
+                        ? `${urlCount} Entwürfe anlegen`
+                        : 'Entwurf anlegen'
                   }
                   tone="primary"
                   disabled={isLoading || urlCount === 0}
@@ -169,7 +202,7 @@ export default function RestaurantImporter() {
                 <Inline gap={2}>
                   <Spinner muted />
                   <Text muted size={1}>
-                    Link auflösen → Google Places → Foto hochladen → Texte schreiben …
+                    Ort, Foto und Texte werden vorbereitet …
                   </Text>
                 </Inline>
               )}
@@ -222,7 +255,7 @@ function ResultsList({
                 {r.status === 'success' && r.docId && (
                   <Button
                     mode="ghost"
-                    text="Öffnen"
+                    text="Entwurf prüfen"
                     fontSize={1}
                     onClick={() => onOpen(r.docId!)}
                   />
@@ -237,7 +270,14 @@ function ResultsList({
                     </Text>
                   )}
                   {r.url && (
-                    <Box style={{fontFamily: 'monospace', fontSize: 11, opacity: 0.6, wordBreak: 'break-all'}}>
+                    <Box
+                      style={{
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        opacity: 0.6,
+                        wordBreak: 'break-all',
+                      }}
+                    >
                       {r.url}
                     </Box>
                   )}

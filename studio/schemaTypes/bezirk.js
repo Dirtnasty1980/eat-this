@@ -1,3 +1,4 @@
+import {TopSpotsInput} from '../components/TopSpotsInput'
 import {defineField, defineType} from 'sanity'
 import {EarthGlobeIcon} from '@sanity/icons'
 
@@ -48,6 +49,7 @@ export default defineType({
     }),
     defineField({
       name: 'topSpots',
+      components: {input: TopSpotsInput},
       title: 'Bestenliste',
       type: 'array',
       group: 'seite',
@@ -61,9 +63,9 @@ export default defineType({
             // isOpen == false), im Picker wären sie stille Nieten.
             filter: ({document}) => {
               const bezirkId = (document._id || '').replace(/^drafts\./, '')
-              if (!bezirkId) return {filter: 'isOpen != false'}
+              if (!bezirkId) return {filter: 'isOpen != false && isClosed != true'}
               return {
-                filter: 'bezirkRef._ref == $bezirkId && isOpen != false',
+                filter: 'bezirkRef._ref == $bezirkId && isOpen != false && isClosed != true',
                 params: {bezirkId},
               }
             },

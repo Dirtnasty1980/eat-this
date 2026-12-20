@@ -1,41 +1,41 @@
-import { describe, it, expect } from 'vitest';
-import { isOwnerPhoto } from './photo-curation';
-
-describe('isOwnerPhoto', () => {
-  it('flags photos whose attribution contains the restaurant name', () => {
-    expect(isOwnerPhoto('136 Berlin Restaurant', '136 Berlin Restaurant')).toBe(true);
-    expect(isOwnerPhoto('Hafenküche Berlin - Hafenjungs Berlin GmbH', 'Hafenküche')).toBe(true);
-    expect(isOwnerPhoto('ZOLA - Paul-Lincke-Ufer - Kreuzberg', 'ZOLA')).toBe(true);
-  });
-
-  it('treats guest names as non-owner', () => {
-    expect(isOwnerPhoto('Nico Scheiffert', '136 Berlin Restaurant')).toBe(false);
-    expect(isOwnerPhoto('Sonja Egger', 'Ristorante Osteria Centrale')).toBe(false);
-    expect(isOwnerPhoto(undefined, 'Whatever')).toBe(false);
-  });
-
-  it('requires an exact match for very short restaurant names', () => {
-    expect(isOwnerPhoto('963', '963')).toBe(true);
-    expect(isOwnerPhoto('Bob 963 fan', '963')).toBe(false);
-  });
-
-  it('matches owners across name variants (English/German, dropped suffix)', () => {
-    expect(isOwnerPhoto('Albatross Bakery', 'Albatross Bäckerei')).toBe(true);
-    expect(isOwnerPhoto('Five Elephant Kreuzberg', 'Five Elephant Kreuzberg')).toBe(true);
-    expect(isOwnerPhoto('Albert Rossi', 'Albatross Bäckerei')).toBe(false);
-  });
-
-  it('accepts an uploading profile that carries only part of the Places name', () => {
-    // Real attributions from the Mit-Vergnügen import; requiring "every
-    // distinctive token" would reject all three.
-    expect(isOwnerPhoto('Zeus Pizzeria – Friedrichshain', 'Zeus Pizza & Pide')).toBe(true);
-    expect(isOwnerPhoto("Allan's ABC", 'ABC - Allans Breakfast Club')).toBe(true);
-    expect(isOwnerPhoto('Ushido', 'Ushido - Japanese bbq')).toBe(true);
-  });
-
-  it('still rejects guests who share no strong token', () => {
-    expect(isOwnerPhoto('Jennifer Barteloni', '100 Brote')).toBe(false);
-    expect(isOwnerPhoto('Turist Ömer', 'annelies')).toBe(false);
-    expect(isOwnerPhoto('Audrey Taber', 'Bäckerei Hacker')).toBe(false);
-  });
+import { it, expect } from 'vitest';
+import { ownerPhotos, isOwnerPhoto, googleProfile } from './photo-curation';
+it('requires the complete name, including the branch', () => {
+  expect(isOwnerPhoto('KINK Bar & Restaurant', 'Kink Bar Restaurant')).toBe(true);
+  expect(isOwnerPhoto('LIU 成都味道', 'LIU 成都味道')).toBe(true);
+  for (const who of ['ZZ Cafe Mitte', 'ZZ', 'Cafe', 'Lisa ZZ', 'ZZ Cafe West', undefined])
+    expect(isOwnerPhoto(who, 'ZZ Cafe Ost')).toBe(false);
+  expect(isOwnerPhoto('Maria Berlin', 'Bar Berlin')).toBe(false);
+});
+it('accepts only a unique profile and the original place resource', () => {
+  const author = {
+    displayName: 'Test',
+    uri: '//maps.google.com/maps/contrib/123456',
+  };
+  const good = {
+    name: 'places/abc/photos/ABC-01',
+    authorAttributions: [author],
+  };
+  const photos = [
+    good,
+    { ...good, name: 'places/wrong/photos/ABC-01' },
+    { ...good, name: 'places/abc/photos/../x' },
+    { ...good, authorAttributions: [author, author] },
+    ...['', 'https://maps.google.com.evil.com/maps/contrib/123', 'https://instagram.com/test'].map(
+      (uri) => ({ ...good, authorAttributions: [{ ...author, uri }] })
+    ),
+  ];
+  expect(ownerPhotos({ id: 'abc', photos }, 'Test')).toEqual([
+    {
+      name: good.name,
+      credit: 'Foto: Test',
+      creditUrl: 'https://maps.google.com/maps/contrib/123456',
+    },
+  ]);
+});
+it('rejects links that are not Google profile links', () => {
+  expect(googleProfile('https://maps.google.com/maps/contrib/123?x')).toBeUndefined();
+  expect(googleProfile('//maps.google.com/maps/contrib/123')).toBe(
+    'https://maps.google.com/maps/contrib/123'
+  );
 });

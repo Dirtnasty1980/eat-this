@@ -1,298 +1,668 @@
-import {useCallback, useEffect, useMemo, useState} from 'react'
-import {Badge, Box, Button, Card, Container, Flex, Grid, Heading, Spinner, Stack, Text} from '@sanity/ui'
+import {PhotoUpload, useUploads} from '../components/PhotoUpload'
+import {canConfirmOwn, newImages, galleryImage, type NewPhoto} from '../lib/spotPhotos'
+import {useCallback, useId, useEffect, useRef, useState} from 'react'
 import {
-  AddIcon,
-  DocumentTextIcon,
-  DownloadIcon,
-  EditIcon,
-  ErrorOutlineIcon,
-  ImageIcon,
-  PinIcon,
-  TagIcon,
-  WarningOutlineIcon,
-} from '@sanity/icons'
-import {useClient, useCurrentUser} from 'sanity'
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Container,
+  Dialog,
+  Flex,
+  Heading,
+  Spinner,
+  Stack,
+  Text,
+  TextInput,
+} from '@sanity/ui'
+import {SearchIcon, RestoreIcon} from '@sanity/icons'
+import {useClient} from 'sanity'
 import {useRouter} from 'sanity/router'
-import {DASHBOARD_PARAMS, DASHBOARD_QUERY} from '../structure/queries'
+import {
+  dashboard,
+  DASHBOARD_QUERY,
+  baseId,
+  labels,
+  types,
+  type Dashboard,
+  type Entry,
+} from '../structure/queries'
+import {saveSources, saveDrafts, type Picture, type Assignment} from '../lib/photoSources'
+import {PhotoPreview} from '../components/PhotoInputs'
+import {SourceActions} from '../components/SourceActions'
 
-interface DraftRow {
-  _id: string
-  _type: string
-  _updatedAt: string
-  title: string | null
-  isNew: boolean
+const config = {apiVersion: '2025-02-19'}
+const sections = {
+  missing: 'Fotoquellen',
+  drafts: 'Entwürfe',
+  withoutPhoto: 'Ohne Hauptbild',
+  noTips: 'Ohne Tipp',
+  issues: 'Prüfen',
+  hours: 'Zeiten prüfen',
+  paused: 'Vorübergehend zu',
+  unassigned: 'Ohne Kategorie',
+  all: 'Alle Inhalte',
 }
-
-interface Dashboard {
-  spots: number
-  articles: number
-  mustEats: number
-  bezirke: number
-  categories: number
-  pages: number
-  drafts: DraftRow[]
-  noPhoto: number
-  photoHidden: number
-  noTip: number
-  noCategory: number
-  tempClosed: number
-  closed: number
+type Section = keyof typeof sections
+const keys = Object.keys(sections) as Section[]
+const paths = {
+  restaurant: 'spots;alle',
+  newsArticle: 'magazin',
+  mustEat: 'must-eats',
+  category: 'kategorien',
+  bezirk: 'bezirke',
+  staticPage: 'seiten',
 }
-
-const TYPE_LABEL: Record<string, string> = {
-  restaurant: 'Spot',
-  newsArticle: 'Artikel',
-  mustEat: 'Must Eat',
-  bezirk: 'Bezirk',
-  category: 'Kategorie',
-  staticPage: 'Seite',
-}
-
-const relative = new Intl.RelativeTimeFormat('de', {numeric: 'auto'})
-function ago(iso: string): string {
-  const minutes = Math.round((new Date(iso).getTime() - Date.now()) / 60000)
-  if (Math.abs(minutes) < 60) return relative.format(minutes, 'minute')
-  const hours = Math.round(minutes / 60)
-  if (Math.abs(hours) < 24) return relative.format(hours, 'hour')
-  return relative.format(Math.round(hours / 24), 'day')
-}
-
-function greeting(): string {
-  const hour = new Date().getHours()
-  if (hour < 11) return 'Guten Morgen'
-  if (hour < 18) return 'Hallo'
-  return 'Guten Abend'
-}
+const matches = (text: string, q: string) =>
+  text.toLocaleLowerCase('de').includes(q.trim().toLocaleLowerCase('de'))
 
 export default function StartPage() {
-  const client = useClient({apiVersion: '2024-01-01'})
+  const client = useClient(config)
   const router = useRouter()
-  const user = useCurrentUser()
-  const [data, setData] = useState<Dashboard | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(() => {
-    client
-      .fetch<Dashboard>(DASHBOARD_QUERY, DASHBOARD_PARAMS)
-      .then((result) => {
-        setData(result)
-        setError(null)
-      })
-      .catch((err: Error) => setError(err.message))
+  const [data, setData] = useState<Dashboard>()
+  const [error, setError] = useState('')
+  const [manual, setActive] = useState<Section>()
+  const active =
+    manual ?? (data?.missing.length ? 'missing' : data?.drafts.length ? 'drafts' : 'withoutPhoto')
+  const [search, searchFor] = useState('')
+  const latest = useRef(0)
+  const load = useCallback(async () => {
+    const request = ++latest.current
+    try {
+      const rows = await client.fetch<Entry[]>(DASHBOARD_QUERY, {}, {perspective: 'raw'})
+      if (request === latest.current) {
+        setData(dashboard(rows))
+        setError('')
+      }
+    } catch {
+      if (request === latest.current) setError('Die Übersicht konnte nicht aktualisiert werden.')
+    }
   }, [client])
-
-  // Neu laden, sobald sich im Bestand etwas tut — gebündelt, damit eine
-  // Veröffentlichung mit vielen Änderungen nur eine Abfrage auslöst.
   useEffect(() => {
-    load()
-    let timer: ReturnType<typeof setTimeout> | undefined
+    void load()
+    let timer: ReturnType<typeof setTimeout>
     const subscription = client
-      .listen('*[_type in $types]', {types: Object.keys(TYPE_LABEL)}, {includeResult: false, visibility: 'query'})
-      .subscribe(() => {
-        clearTimeout(timer)
-        timer = setTimeout(load, 1200)
+      .listen('*[_type in $types]', {types}, {includeResult: false, visibility: 'query'})
+      .subscribe({
+        next: () => {
+          clearTimeout(timer)
+          timer = setTimeout(load, 900)
+        },
+        error: () => setError('Automatische Aktualisierung unterbrochen.'),
       })
     return () => {
       clearTimeout(timer)
       subscription.unsubscribe()
     }
   }, [client, load])
-
-  const openDocument = useCallback(
-    (id: string, type: string) => router.navigateIntent('edit', {id: id.replace(/^drafts\./, ''), type}),
-    [router],
-  )
-  const createDocument = useCallback((type: string) => router.navigateIntent('create', {type}), [router])
-  const openList = useCallback((path: string) => router.navigateUrl({path: `/structure/${path}`}), [router])
-  const openTool = useCallback((tool: string) => router.navigateUrl({path: `/${tool}`}), [router])
-
-  const tasks = useMemo(
-    () =>
-      data
-        ? [
-            {
-              key: 'foto-unsichtbar',
-              icon: ErrorOutlineIcon,
-              count: data.photoHidden,
-              title: 'Foto wird nicht gezeigt',
-              text: 'Copyright oder Link zur Quelle fehlt.',
-            },
-            {key: 'ohne-foto', icon: ImageIcon, count: data.noPhoto, title: 'Ohne Titelfoto', text: 'Die Spot-Seite startet ohne Bild.'},
-            {key: 'ohne-kategorie', icon: TagIcon, count: data.noCategory, title: 'Ohne Kategorie', text: 'Fehlt auf allen Kategorieseiten.'},
-            {key: 'ohne-tipp', icon: DocumentTextIcon, count: data.noTip, title: 'Ohne Insider-Tipp', text: 'Das Popup auf der Map bleibt leer.'},
-            {
-              key: 'voruebergehend-zu',
-              icon: WarningOutlineIcon,
-              count: data.tempClosed,
-              title: 'Vorübergehend zu',
-              text: 'Ab und zu prüfen, ob wieder offen.',
-            },
-          ]
-        : [],
-    [data],
-  )
-
-  const firstName = user?.name?.split(' ')[0]
-
+  function open(_id: string, _type = 'restaurant') {
+    router.navigateIntent('edit', {id: baseId(_id), type: _type})
+  }
+  function section(k: Section) {
+    setActive(k)
+    searchFor('')
+  }
   return (
-    <Container width={3} padding={[3, 4, 5]}>
-      <Stack gap={5}>
-        <Flex align="center" gap={4} wrap="wrap" justify="space-between">
-          <Flex align="center" gap={3}>
-            <img src="/static/eat-this-icon.webp" alt="" width={48} height={48} style={{borderRadius: 10}} />
+    <Container width={3} padding={[2, 4, 5]}>
+      <Stack gap={[3, 4, 5]}>
+        <Flex align="center" justify="space-between" gap={3} wrap="wrap">
+          <Flex gap={3} align="center">
+            <img
+              src="/static/eat-this-icon.webp"
+              alt=""
+              width={46}
+              height={46}
+              style={{borderRadius: 10}}
+            />
             <Stack gap={2}>
               <Heading as="h1" size={3}>
-                {greeting()}
-                {firstName ? `, ${firstName}` : ''}
+                Redaktion
               </Heading>
-              <Text muted size={1}>
-                Redaktion von eatthisdot.com
+              <Text size={1} muted>
+                {data
+                  ? `${data.spots} Spots · ${data.articles} Artikel · ${data.mustEats} Must Eats`
+                  : 'Eat This'}
               </Text>
             </Stack>
           </Flex>
-          <Flex gap={2} wrap="wrap">
-            <Button icon={AddIcon} text="Neuer Spot" tone="primary" onClick={() => createDocument('restaurant')} />
-            <Button icon={DownloadIcon} text="Spot aus Google Maps" mode="ghost" onClick={() => openTool('restaurant-importer')} />
-            <Button icon={EditIcon} text="Neuer Artikel" mode="ghost" onClick={() => createDocument('newsArticle')} />
+          <Flex gap={1} wrap="wrap">
+            <Button
+              text="Neuer Spot"
+              padding={2}
+              fontSize={1}
+              tone="primary"
+              onClick={() => router.navigateIntent('create', {type: 'restaurant'})}
+            />
+            <Button
+              text="Maps-Import"
+              padding={2}
+              fontSize={1}
+              mode="ghost"
+              onClick={() => router.navigateUrl({path: '/restaurant-importer'})}
+            />
+            <Button
+              text="Neuer Artikel"
+              padding={2}
+              fontSize={1}
+              mode="ghost"
+              onClick={() => router.navigateIntent('create', {type: 'newsArticle'})}
+            />
           </Flex>
         </Flex>
-
-        {error ? (
-          <Card padding={4} radius={3} tone="critical" border>
-            <Text>Die Übersicht ließ sich nicht laden: {error}</Text>
+        {error && (
+          <Card tone="critical" padding={3} radius={2}>
+            <Text>{error}</Text>
           </Card>
-        ) : null}
-
-        {!data && !error ? (
-          <Flex justify="center" padding={6}>
-            <Spinner muted />
-          </Flex>
-        ) : null}
-
-        {data ? (
+        )}
+        {!data && !error && <Spinner />}
+        {data && (
           <>
-            <Grid gridTemplateColumns={[2, 3, 5]} gap={3}>
-              <Stat label="Spots" value={data.spots} onClick={() => openList('spots')} />
-              <Stat label="Artikel" value={data.articles} onClick={() => openList('magazin')} />
-              <Stat label="Must Eats" value={data.mustEats} onClick={() => openList('must-eats')} />
-              <Stat label="Bezirke" value={data.bezirke} onClick={() => openList('bezirke')} />
-              <Stat label="Kategorien" value={data.categories} onClick={() => openList('kategorien')} />
-            </Grid>
-
-            <Grid gridTemplateColumns={[1, 1, 2]} gap={4}>
-              <Card padding={4} radius={3} border>
-                <Stack gap={4}>
-                  <Flex align="center" justify="space-between">
-                    <Heading as="h2" size={1}>
-                      Noch nicht veröffentlicht
-                    </Heading>
-                    <Badge tone={data.drafts.length ? 'caution' : 'positive'}>{data.drafts.length}</Badge>
-                  </Flex>
-                  {data.drafts.length === 0 ? (
-                    <Text muted size={1}>
-                      Alles ist live.
-                    </Text>
-                  ) : (
-                    <Stack gap={1}>
-                      {data.drafts.slice(0, 12).map((draft) => (
-                        <Card
-                          key={draft._id}
-                          as="button"
-                          padding={3}
-                          radius={2}
-                          onClick={() => openDocument(draft._id, draft._type)}
-                          style={{textAlign: 'left'}}
-                        >
-                          <Flex align="center" gap={3}>
-                            <Box flex={1}>
-                              <Stack gap={2}>
-                                <Text weight="semibold" textOverflow="ellipsis">
-                                  {draft.title || 'Ohne Titel'}
-                                </Text>
-                                <Text muted size={1}>
-                                  {TYPE_LABEL[draft._type] ?? draft._type} · {ago(draft._updatedAt)}
-                                </Text>
-                              </Stack>
-                            </Box>
-                            <Badge tone={draft.isNew ? 'primary' : 'caution'}>{draft.isNew ? 'Neu' : 'Geändert'}</Badge>
-                          </Flex>
-                        </Card>
-                      ))}
-                      {data.drafts.length > 12 ? (
-                        <Text muted size={1}>
-                          und {data.drafts.length - 12} weitere
-                        </Text>
-                      ) : null}
-                    </Stack>
-                  )}
-                </Stack>
-              </Card>
-
-              <Card padding={4} radius={3} border>
-                <Stack gap={4}>
-                  <Heading as="h2" size={1}>
-                    Zu tun bei den Spots
-                  </Heading>
-                  <Stack gap={1}>
-                    {tasks.map((task) => (
-                      <Card
-                        key={task.key}
-                        as="button"
-                        padding={3}
-                        radius={2}
-                        onClick={() => openList(`spots;${task.key}`)}
-                        style={{textAlign: 'left'}}
-                        disabled={task.count === 0}
-                      >
-                        <Flex align="center" gap={3}>
-                          <Text size={2} muted>
-                            <task.icon />
-                          </Text>
-                          <Box flex={1}>
-                            <Stack gap={2}>
-                              <Text weight="semibold">{task.title}</Text>
-                              <Text muted size={1}>
-                                {task.count === 0 ? 'Erledigt.' : task.text}
-                              </Text>
-                            </Stack>
-                          </Box>
-                          <Text weight="semibold" size={2}>
-                            {task.count}
-                          </Text>
-                        </Flex>
-                      </Card>
-                    ))}
-                  </Stack>
-                </Stack>
-              </Card>
-            </Grid>
+            <Flex wrap="wrap" gap={1}>
+              {keys
+                .filter((k) => k !== 'unassigned' || data.unassigned.length || active === k)
+                .map((k) => (
+                  <Button
+                    key={k}
+                    padding={2}
+                    fontSize={1}
+                    mode="ghost"
+                    tone={active === k ? 'primary' : 'default'}
+                    selected={active === k}
+                    aria-pressed={active === k}
+                    text={sections[k] + ' · ' + data[k].length}
+                    onClick={() => section(k)}
+                  />
+                ))}
+            </Flex>
+            <Stack gap={3}>
+              <Flex gap={2} align="center" wrap="wrap">
+                <Heading as="h2" size={2}>
+                  {sections[active]}
+                </Heading>
+                <div style={{flex: '1 1 147px', maxWidth: 420, marginLeft: 'auto'}}>
+                  <TextInput
+                    icon={SearchIcon}
+                    aria-label="Suche in der Auswahl"
+                    placeholder={active === 'missing' ? 'Spot oder Motiv' : 'Einträge suchen'}
+                    value={search}
+                    onChange={(e) => searchFor(e.currentTarget.value)}
+                  />
+                </div>
+                <Button
+                  icon={RestoreIcon}
+                  title="Neu laden"
+                  aria-label="Neu laden"
+                  mode="ghost"
+                  onClick={() => void load()}
+                />
+              </Flex>
+              {active === 'missing' ? (
+                <Sources
+                  onSave={() => setActive('missing')}
+                  photos={data.photos}
+                  missing={data.missing}
+                  search={search}
+                  reload={load}
+                  open={open}
+                />
+              ) : (
+                <Entries
+                  reload={load}
+                  key={active}
+                  entries={data[active]}
+                  search={search}
+                  open={open}
+                  active={active}
+                />
+              )}
+            </Stack>
+            <Flex gap={1} wrap="wrap" align="center">
+              {types.map((k) => (
+                <Button
+                  key={k}
+                  mode="bleed"
+                  fontSize={1}
+                  text={
+                    {
+                      restaurant: 'Spots',
+                      newsArticle: 'Magazin',
+                      mustEat: 'Must Eats',
+                      category: 'Kategorien',
+                      bezirk: 'Bezirke',
+                      staticPage: 'Seiten',
+                    }[k]
+                  }
+                  onClick={() => router.navigateUrl({path: '/structure/' + paths[k]})}
+                />
+              ))}
+            </Flex>
           </>
-        ) : null}
-
-        <Flex gap={2} align="center">
-          <Text size={1} muted>
-            <PinIcon />
-          </Text>
-          <Text size={1} muted>
-            Fotos fügst du im Spot unter „Fotos“ per Link ein: Link einfügen, Copyright dazu, fertig.
-          </Text>
-        </Flex>
+        )}
+        {!data && error && <Button text="Erneut versuchen" onClick={() => void load()} />}
       </Stack>
     </Container>
   )
 }
 
-function Stat({label, value, onClick}: {label: string; value: number; onClick: () => void}) {
+function Entries({
+  entries,
+  search,
+  open,
+  active,
+  reload,
+}: {
+  reload: () => Promise<void>
+  entries: Entry[]
+  search: string
+  open: (id: string, type: string) => void
+  active: Section
+}) {
+  const [limit, show] = useState(24)
+  const [editing, edit] = useState<Entry>()
+  const [notice, notify] = useState('')
+  const quick = active === 'noTips' || active === 'withoutPhoto'
+  const [readyOnly, filterReady] = useState(false)
+  const ready = entries.filter((d) => 'ready' in d && d.ready)
+  const list = (readyOnly ? ready : entries).filter((d) =>
+    matches(d.title + ' ' + labels[d._type] + ' ' + (d.problems ?? []).join(' '), search),
+  )
   return (
-    <Card as="button" padding={4} radius={3} border onClick={onClick} style={{textAlign: 'left'}}>
-      <Stack gap={3}>
-        <Text size={1} muted>
-          {label}
+    <Stack gap={2}>
+      {notice && (
+        <Card role="status" tone="positive" padding={3} radius={2}>
+          <Text size={1}>{notice}</Text>
+        </Card>
+      )}
+      {editing && (
+        <QuickEdit
+          row={editing}
+          tip={active === 'noTips'}
+          close={() => edit(undefined)}
+          done={() => {
+            notify(editing.title + ' als Entwurf gespeichert.')
+            edit(undefined)
+            void reload()
+          }}
+        />
+      )}
+      {active === 'drafts' && (
+        <Stack gap={3}>
+          <Flex gap={2} wrap="wrap">
+            <Button
+              mode="ghost"
+              selected={!readyOnly}
+              fontSize={1}
+              text={'Alle Entwürfe · ' + entries.length}
+              onClick={() => filterReady(false)}
+            />
+            <Button
+              mode="ghost"
+              selected={readyOnly}
+              fontSize={1}
+              text={'Zur Freigabe · ' + ready.length}
+              onClick={() => filterReady(true)}
+            />
+          </Flex>
+          <Text muted size={1}>
+            „Zur Freigabe“ zeigt Spots und Artikel ohne offene Hinweise zu Texten oder Fotos. Prüfe
+            den Eintrag vor dem Veröffentlichen im Formular.
+          </Text>
+        </Stack>
+      )}
+      {active === 'hours' && (
+        <Text muted size={1}>
+          Bei diesen Spots fehlen Zeitangaben für einzelne Tage. Ein leerer Tag ist kein bestätigter
+          Ruhetag.
         </Text>
-        <Heading as="p" size={4}>
-          {value}
-        </Heading>
-      </Stack>
-    </Card>
+      )}
+      {!list.length && <Text muted>{search ? 'Keine Treffer.' : 'Hier ist alles erledigt.'}</Text>}
+      {list.slice(0, limit).map((row) => (
+        <Card key={row._id} radius={3} border padding={3}>
+          <Flex gap={2} justify="space-between" align="center" wrap="wrap">
+            <Card
+              as="button"
+              type="button"
+              onClick={() => open(row._id, row._type)}
+              style={{
+                textAlign: 'left',
+                cursor: 'pointer',
+                flex: '1 1 200px',
+                minWidth: 0,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              <Stack gap={2}>
+                <Text weight="semibold">
+                  {row.title}
+                  {row.order ? ' · ' + row.order : ''}
+                </Text>
+                <Text muted size={1}>
+                  {[labels[row._type], ...(row.problems ?? [])].join(' · ')}
+                </Text>
+              </Stack>
+            </Card>
+            {quick &&
+            (active === 'noTips' || (!row.gallery?.length && !row.image?._upload && !row.image)) ? (
+              <Button
+                text={active === 'noTips' ? 'Tipp eintragen' : 'Fotos hinzufügen'}
+                mode="ghost"
+                tone="primary"
+                fontSize={1}
+                onClick={() => {
+                  notify('')
+                  edit(row)
+                }}
+              />
+            ) : (
+              <Button
+                text="Öffnen"
+                mode="bleed"
+                fontSize={1}
+                onClick={() => open(row._id, row._type)}
+              />
+            )}
+            {row._id.startsWith('drafts.') &&
+              ('ready' in row && row.ready ? (
+                <Badge tone="positive">Zur Freigabe</Badge>
+              ) : (
+                <Badge tone="caution">{'isNew' in row && row.isNew ? 'Neu' : 'Entwurf'}</Badge>
+              ))}
+          </Flex>
+        </Card>
+      ))}
+      {limit < list.length && (
+        <Button
+          mode="ghost"
+          text={`Mehr anzeigen (${list.length - limit})`}
+          onClick={() => show(limit + 24)}
+        />
+      )}
+    </Stack>
+  )
+}
+
+function QuickEdit({
+  row,
+  tip,
+  close,
+  done,
+}: {
+  row: Entry
+  tip: boolean
+  close: () => void
+  done: () => void
+}) {
+  const client = useClient(config)
+  const [de, german] = useState('')
+  const [en, english] = useState(row.tipEn ?? '')
+  const [images, store] = useState<NewPhoto[]>([])
+  const [error, fail] = useState('')
+  const [saving, setSaving] = useState(false)
+  const batch = useUploads((photos) => {
+    const fresh = newImages(row, [...images, ...photos]).map(({asset, _type, ...data}) => ({
+      ...data,
+      assetId: asset._ref,
+    }))
+    store(fresh)
+    return fresh.length - images.length
+  }, saving)
+  const busy = saving || !!batch.progress
+  const photos = newImages(row, images)
+  async function save() {
+    const [main, ...gallery] = photos
+    if (busy || (!tip && (!main || row.image?._upload || row.gallery?.length))) return
+    setSaving(true)
+    try {
+      const set = tip
+        ? {tip: de.trim(), ...(en.trim() ? {tipEn: en.trim()} : {})}
+        : {image: main, ...(gallery.length ? {gallery: gallery.map(galleryImage)} : {})}
+      await saveDrafts(client, new Map([[row._id, {rev: row._rev, set}]]))
+      done()
+    } catch (e) {
+      fail(e instanceof Error ? e.message : 'Speichern fehlgeschlagen.')
+      setSaving(false)
+    }
+  }
+  return (
+    <Dialog id={useId()} header={row.title} width={1} onClose={busy ? undefined : close}>
+      <Card padding={4}>
+        <Stack gap={4}>
+          {tip ? (
+            <>
+              <TextInput
+                aria-label="Tipp Deutsch"
+                placeholder="Tipp auf Deutsch"
+                value={de}
+                disabled={busy}
+                onChange={(e) => german(e.currentTarget.value)}
+              />
+              <TextInput
+                aria-label="Tipp Englisch"
+                placeholder="Tipp auf Englisch"
+                value={en}
+                disabled={busy}
+                onChange={(e) => english(e.currentTarget.value)}
+              />
+            </>
+          ) : (
+            <PhotoUpload spot={row} batch={batch} readOnly={saving}>
+              <Text size={1}>
+                Das erste Foto wird Hauptbild. Alle weiteren kommen in die Galerie.
+              </Text>
+              <Flex gap={2} wrap="wrap">
+                {photos.map((photo, i) => (
+                  <div key={photo.asset._ref} style={{width: 120}}>
+                    <PhotoPreview photo={photo} width={240} />
+                    <Button
+                      mode="bleed"
+                      text="Entfernen"
+                      disabled={busy}
+                      fontSize={1}
+                      onClick={() => store(images.filter((_, j) => i !== j))}
+                    />
+                  </div>
+                ))}
+              </Flex>
+            </PhotoUpload>
+          )}
+          {error && (
+            <Text size={1} role="alert">
+              {error}
+            </Text>
+          )}
+          <Flex gap={2} wrap="wrap">
+            <Button
+              text="Als Entwurf speichern"
+              tone="primary"
+              disabled={busy || (tip ? !de.trim() || (!!row.tipEn && !en.trim()) : !photos.length)}
+              onClick={save}
+            />
+            <Button mode="bleed" text="Abbrechen" disabled={busy} onClick={close} />
+          </Flex>
+        </Stack>
+      </Card>
+    </Dialog>
+  )
+}
+
+function Sources({
+  photos,
+  missing,
+  search,
+  reload,
+  open,
+  onSave,
+}: {
+  onSave: () => void
+  photos: Picture[]
+  missing: Picture[]
+  search: string
+  reload: () => Promise<void>
+  open: (id: string) => void
+}) {
+  const client = useClient(config)
+  const [onlyMissing, filter] = useState(true)
+  const [selection, setSelection] = useState<{query: string; ids: string[]}>({query: '', ids: []})
+  const selected = selection.query === search ? selection.ids : []
+  function pick(ids: string[]) {
+    setSelection({query: search, ids})
+  }
+  const [limit, show] = useState(24)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const list = (onlyMissing ? missing : photos).filter((p) =>
+    matches([p.spot.name, p.photo.alt, p.photo.credit].join(' '), search),
+  )
+  const visible = list.slice(0, limit)
+  const selectable = visible.filter((p) => canConfirmOwn(p.photo))
+  const chosen = selectable.filter((p) => selected.includes(p.id))
+  const all = selectable.length > 0 && chosen.length === selectable.length
+  async function save(changes: Assignment[]) {
+    onSave()
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await saveSources(client, changes)
+      pick([])
+      setNotice(
+        changes.length === 1
+          ? 'Quelle als Entwurf gespeichert.'
+          : `${changes.length} Quellen als Entwurf gespeichert.`,
+      )
+      await reload()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Stack gap={3}>
+      <Flex align="center" gap={3} justify="space-between" wrap="wrap">
+        <Flex gap={1}>
+          <Button
+            mode="ghost"
+            fontSize={1}
+            selected={onlyMissing}
+            text="Quelle prüfen"
+            disabled={busy}
+            onClick={() => {
+              filter(true)
+              pick([])
+              show(24)
+            }}
+          />
+          <Button
+            mode="ghost"
+            fontSize={1}
+            selected={!onlyMissing}
+            text={`Alle Fotos · ${photos.length}`}
+            disabled={busy}
+            onClick={() => {
+              filter(false)
+              pick([])
+              show(24)
+            }}
+          />
+        </Flex>
+        {!!selectable.length && (
+          <Flex as="label" gap={2} align="center">
+            <Checkbox
+              checked={all}
+              disabled={busy}
+              onChange={() => pick(all ? [] : selectable.map((p) => p.id))}
+            />
+            <Text size={1}>Alle ohne Quelle ({selectable.length})</Text>
+          </Flex>
+        )}
+      </Flex>
+      {!!notice && (
+        <Card tone="positive" padding={3} radius={2} role="status">
+          <Text size={1}>{notice} Unter „Entwürfe“ prüfen und veröffentlichen.</Text>
+        </Card>
+      )}
+      {!!error && (
+        <Card tone="critical" padding={3} radius={2} role="alert">
+          <Text size={1}>{error}</Text>
+        </Card>
+      )}
+      {!!chosen.length ? (
+        <SourceActions items={chosen} busy={busy} onCancel={() => pick([])} onApply={save} />
+      ) : (
+        <Text size={1} muted>
+          {list.length
+            ? 'Eigene Aufnahmen ohne Quelle ankreuzen. Andere Bilder im Spot prüfen oder entfernen.'
+            : search
+              ? 'Keine passenden Fotos.'
+              : 'Alle Fotos haben einen Nachweis.'}
+        </Text>
+      )}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(min(162px,100%),1fr))',
+          gap: 10,
+        }}
+      >
+        {visible.map((p) => {
+          const checked = selected.includes(p.id)
+          return (
+            <Card
+              key={p.id}
+              tone={checked ? 'primary' : 'default'}
+              border
+              radius={3}
+              padding={2}
+              style={{
+                maxWidth: 340,
+                display: 'flex',
+                flexDirection: 'column',
+                overflowWrap: 'anywhere',
+                boxShadow: checked ? 'inset 0 0 0 2px var(--card-fg-color)' : undefined,
+              }}
+            >
+              <Stack gap={2} style={{height: '100%'}}>
+                <label style={{display: 'block', position: 'relative', cursor: 'pointer', flex: 1}}>
+                  <Stack gap={3}>
+                    <PhotoPreview photo={p.photo} width={420} />
+                    <Card
+                      padding={2}
+                      radius={2}
+                      style={{position: 'absolute', top: 5, left: 5, display: 'flex'}}
+                    >
+                      <Checkbox
+                        aria-label={p.spot.name + ' · ' + p.label}
+                        disabled={busy || !canConfirmOwn(p.photo)}
+                        checked={checked}
+                        onChange={() => {
+                          setNotice('')
+                          pick([
+                            ...chosen.filter((x) => x.id !== p.id).map((x) => x.id),
+                            ...(!checked ? [p.id] : []),
+                          ])
+                        }}
+                      />
+                    </Card>
+                    <Text size={1} weight="semibold">
+                      {p.spot.name}
+                    </Text>
+                    <Text size={1} muted>
+                      {p.label} · {p.photo.credit || 'Quelle fehlt'}
+                      {p.photo.credit && !p.photo.creditUrl ? ' · Link fehlt' : ''}
+                    </Text>
+                  </Stack>
+                </label>
+                <Button text="Spot öffnen" fontSize={1} mode="bleed" onClick={() => open(p.doc)} />
+              </Stack>
+            </Card>
+          )
+        })}
+      </div>
+      {limit < list.length && (
+        <Button mode="ghost" text="Weitere Fotos" onClick={() => show(limit + 24)} />
+      )}
+    </Stack>
   )
 }

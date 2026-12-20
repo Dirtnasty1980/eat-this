@@ -8,7 +8,7 @@
  *   npx tsx scripts/backfill-gallery.ts --limit 5            # first 5 restaurants only
  *   npx tsx scripts/backfill-gallery.ts --slug cafe-a --slug cafe-b
  *   npx tsx scripts/backfill-gallery.ts                      # full run (fills gaps only)
- *   npx tsx scripts/backfill-gallery.ts --force             # re-import ALL, overwriting existing galleries
+ *   npx tsx scripts/backfill-gallery.ts --force             # prepare replacements as drafts
  *
  * Without --force, restaurants with a non-empty gallery are skipped. Costs per
  * restaurant: 1 Place-Details call + up to 3 full-size photo calls.
@@ -23,6 +23,7 @@
 import { config as loadEnv } from 'dotenv';
 import { createClient } from '@sanity/client';
 import { randomUUID } from 'node:crypto';
+import { ownerPhotos } from './lib/photo-curation';
 import { importGalleryPhotos } from './import-from-url';
 import { filterBySlugs } from './lib/content-backlog';
 
@@ -38,7 +39,7 @@ if (!process.env.GOOGLE_API_KEY || !process.env.SANITY_API_WRITE_TOKEN) {
 const sanity = createClient({
   projectId: 'ehwjnjr2',
   dataset: 'production',
-  apiVersion: '2024-01-01',
+  apiVersion: '2025-02-19',
   token: process.env.SANITY_API_WRITE_TOKEN,
   useCdn: false,
 });
@@ -47,6 +48,7 @@ const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY!;
 
 interface Target {
   _id: string;
+  _rev: string;
   name: string;
   slug: string;
   googlePlaceId: string;
@@ -57,14 +59,14 @@ interface PlacePhotosResponse {
     name: string;
     authorAttributions?: { displayName?: string; uri?: string }[];
   }[];
-  googleMapsUri?: string;
+  id: string;
 }
 
 async function fetchPlacePhotos(placeId: string): Promise<PlacePhotosResponse | null> {
   const res = await fetch(`https://places.googleapis.com/v1/places/${placeId}?languageCode=de`, {
     headers: {
       'X-Goog-Api-Key': GOOGLE_API_KEY,
-      'X-Goog-FieldMask': 'photos,googleMapsUri',
+      'X-Goog-FieldMask': 'id,photos',
     },
   });
   if (!res.ok) {
@@ -101,9 +103,9 @@ async function main() {
 
   const galleryFilter = force ? '' : '&& (!defined(gallery) || count(gallery) == 0)';
   let targets = await sanity.fetch<Target[]>(
-    `*[_type == "restaurant" && defined(googlePlaceId) && !(_id in path("drafts.**"))
+    `*[_type == "restaurant" && defined(googlePlaceId) && !(_id in path("drafts.**")) && !(_id in path("versions.**"))
        ${galleryFilter}]
-       | order(name asc) { _id, name, "slug": slug.current, googlePlaceId }`
+       | order(name asc) { _id,_rev, name, "slug": slug.current, googlePlaceId }`
   );
   if (from) targets = targets.filter((t) => t.name.localeCompare(from) >= 0);
   targets = filterBySlugs(targets, slugs);
@@ -121,41 +123,40 @@ async function main() {
     // must not abort a batch over the whole catalog.
     try {
       const place = await fetchPlacePhotos(target.googlePlaceId);
-      if (!place) continue;
+      if (!place || place.id !== target.googlePlaceId) continue;
 
       if (dryRun) {
         // Candidate count only — the photo uploads are the expensive part
         // and stay off in dry-run.
-        const count = place.photos?.length ?? 0;
-        console.log(
-          `  candidates: ${Math.max(0, count - 1)} (photos minus hero) — would upload owner photos`
-        );
+        const count = ownerPhotos(place, target.name).length;
+        console.log('  matching owner photos:', count);
         continue;
       }
 
       const assets = await importGalleryPhotos(place, target.slug, target.name);
       if (!assets.length) {
-        // Re-importing can legitimately empty a gallery (a place with no owner
-        // photos left) — clear the stale one.
-        if (force) {
-          await sanity.patch(target._id).unset(['gallery']).commit();
-          console.log('  gallery:  nothing usable — cleared');
-        } else {
-          console.log('  gallery:  nothing usable — left empty');
-        }
+        console.log('  no matching photos, leaving gallery unchanged');
         continue;
       }
       const items = assets.map((g) => ({
         _key: randomUUID(),
         _type: 'image' as const,
         asset: { _type: 'reference' as const, _ref: g._id },
+        googleImport: target.googlePlaceId + '/' + g._id,
         alt: g.alt,
         ...(g.credit ? { credit: g.credit } : {}),
         ...(g.creditUrl ? { creditUrl: g.creditUrl } : {}),
       }));
-      await sanity.patch(target._id).set({ gallery: items }).commit();
+      // Never replace an editor's draft or apply photos to a changed place.
+      const current = await sanity.fetch<{ _rev: string; _id: string; _type: string }[]>(
+        '*[_id in $ids]',
+        { ids: [target._id, 'drafts.' + target._id] },
+        { perspective: 'raw' }
+      );
+      if (current.length !== 1 || current[0]._rev !== target._rev) continue;
+      await sanity.create({ ...current[0], _id: 'drafts.' + target._id, gallery: items });
       written++;
-      console.log(`  gallery:  ${items.length} photos written`);
+      console.log(`  gallery:  ${items.length} photos in draft`);
       await sleep(500); // be polite to both APIs
     } catch (err) {
       console.error(
@@ -165,7 +166,7 @@ async function main() {
     }
   }
   console.log(
-    `\nDone: ${attempted} attempted, ${written} galleries written, ${attempted - written} skipped.`
+    `\nDone: ${attempted} attempted, ${written} gallery drafts saved, ${attempted - written} skipped.`
   );
 }
 
