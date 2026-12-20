@@ -1,6 +1,13 @@
 import {useEffect, useMemo, useState} from 'react'
 import {Badge, Card, Flex, Spinner, Stack, Switch, Text} from '@sanity/ui'
-import {insert, setIfMissing, unset, useClient, useFormValue, type ArrayOfObjectsInputProps} from 'sanity'
+import {
+  insert,
+  setIfMissing,
+  unset,
+  useClient,
+  useFormValue,
+  type ArrayOfObjectsInputProps,
+} from 'sanity'
 import {addArticleMustEats} from '../../nextjs/lib/article-must-eats'
 import {liveRestaurant} from '../../nextjs/lib/sanity-filters'
 
@@ -23,8 +30,9 @@ const CARDS_QUERY = `*[_type == "mustEat" && ${liveRestaurant('restaurantRef->')
 /** Rohe Blöcke in die Form bringen, die die Website nach ihrer Abfrage sieht. */
 function resolved(blocks: Block[] | undefined, slugs: Map<string, string>): Block[] {
   return (blocks ?? []).map((block) => {
-    const ref = (block as {restaurantRef?: {_ref?: string}; mustEatRef?: {_ref?: string}})
-    if (block._type === 'spotCard') return {...block, restaurantSlug: slugs.get(ref.restaurantRef?._ref ?? '')}
+    const ref = block as {restaurantRef?: {_ref?: string}; mustEatRef?: {_ref?: string}}
+    if (block._type === 'spotCard')
+      return {...block, restaurantSlug: slugs.get(ref.restaurantRef?._ref ?? '')}
     if (block._type === 'mustEatCard') return {...block, mustEatId: ref.mustEatRef?._ref}
     return block
   })
@@ -48,7 +56,8 @@ function placedByHand(blocks: Block[] | undefined): Set<string> {
   )
 }
 
-const languages = (de: boolean, en: boolean) => [de && 'Deutsch', en && 'Englisch'].filter(Boolean).join(' und ')
+const languages = (de: boolean, en: boolean) =>
+  [de && 'Deutsch', en && 'Englisch'].filter(Boolean).join(' und ')
 
 /**
  * Die Website setzt Must Eats von selbst in den Text, sobald ein Spot mit
@@ -72,7 +81,10 @@ export function ArticleMustEatsInput(props: ArrayOfObjectsInputProps) {
     client
       .withConfig({perspective: 'published'})
       .fetch<Candidate[]>(CARDS_QUERY)
-      .then((list) => !cancelled && setCards(list.filter((c) => c.restaurant?.name && c.restaurant.slug)))
+      .then(
+        (list) =>
+          !cancelled && setCards(list.filter((c) => c.restaurant?.name && c.restaurant.slug)),
+      )
       .catch((e: Error) => !cancelled && setError(e.message))
     return () => {
       cancelled = true
@@ -122,7 +134,8 @@ export function ArticleMustEatsInput(props: ArrayOfObjectsInputProps) {
     return (
       <Card padding={3} radius={2} tone="transparent" border>
         <Text size={1} muted>
-          Keine Must Eats im Text. Sie kommen von selbst, sobald ein Spot mit Must Eat genannt oder als Spot eingefügt ist. Oder im Text über „Must Eat“ einfügen.
+          Keine Must Eats im Text. Sie kommen von selbst, sobald ein Spot mit Must Eat genannt oder
+          als Spot eingefügt ist. Oder im Text über „Must Eat“ einfügen.
         </Text>
       </Card>
     )
@@ -135,16 +148,26 @@ export function ArticleMustEatsInput(props: ArrayOfObjectsInputProps) {
         const switchable = Boolean(auto) || !hand
         const lines = [
           hand && `Von Hand im Text (${hand}).`,
-          auto && (shown ? `Kommt von selbst in den Text (${auto}).` : `Ausgeblendet. Käme sonst von selbst in den Text (${auto}).`),
+          auto &&
+            (shown
+              ? `Kommt von selbst in den Text (${auto}).`
+              : `Ausgeblendet. Käme sonst von selbst in den Text (${auto}).`),
           !auto && !shown && !hand && 'Ausgeblendet. Kommt im Text gerade nicht vor.',
         ].filter(Boolean)
         const visible = Boolean(hand) || (Boolean(auto) && shown)
         return (
-          <Card key={card._id} padding={3} radius={2} border tone={visible ? 'default' : 'transparent'}>
+          <Card
+            key={card._id}
+            padding={3}
+            radius={2}
+            border
+            tone={visible ? 'default' : 'transparent'}
+          >
             <Flex align="center" gap={3}>
               {switchable ? (
                 <Switch
                   checked={shown}
+                  disabled={props.readOnly}
                   onChange={(e) => toggle(card._id, e.currentTarget.checked)}
                   aria-label={`Must Eat bei ${card.restaurant.name} von selbst einsetzen`}
                 />

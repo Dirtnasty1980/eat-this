@@ -1,3 +1,4 @@
+import {TopSpotsInput} from '../components/TopSpotsInput'
 import {defineField, defineType} from 'sanity'
 import {TagIcon} from '@sanity/icons'
 
@@ -51,19 +52,21 @@ export default defineType({
     }),
     defineField({
       name: 'packPreview',
+      validation: (Rule) => Rule.required().warning('Die öffentliche Beispielkarte fehlt.'),
       title: 'Öffentliche Beispielkarte des Packs',
       type: 'reference',
       to: [{type: 'mustEat'}],
       description: 'Diese Karte liegt für alle offen – auch ohne Konto. Pro Pack genau ein Beispiel auswählen.',
       options: {
         filter: ({document}) => ({
-          filter: '$categoryId in restaurantRef->categories[]._ref && restaurantRef->isOpen != false',
+          filter: '$categoryId in restaurantRef->categories[]._ref && restaurantRef->isOpen != false && restaurantRef->isClosed != true',
           params: {categoryId: (document._id || '').replace(/^drafts\./, '')},
         }),
       },
     }),
     defineField({
       name: 'topSpots',
+      components: {input: TopSpotsInput},
       title: 'Bestenliste',
       type: 'array',
       of: [
@@ -76,9 +79,9 @@ export default defineType({
             // isOpen == false), im Picker wären sie stille Nieten.
             filter: ({document}) => {
               const categoryId = (document._id || '').replace(/^drafts\./, '')
-              if (!categoryId) return {filter: 'isOpen != false'}
+              if (!categoryId) return {filter: 'isOpen != false && isClosed != true'}
               return {
-                filter: '$categoryId in categories[]._ref && isOpen != false',
+                filter: '$categoryId in categories[]._ref && isOpen != false && isClosed != true',
                 params: {categoryId},
               }
             },

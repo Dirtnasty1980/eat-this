@@ -5,22 +5,55 @@
 
 export type TimeRange = {open: string; close: string}
 /** Ein Tag: zu, oder offen mit Zeiten. Offen ohne vollständige Zeit = keine Angabe. */
-export type DayHours = {closed: boolean; ranges: TimeRange[]}
+export type DayHours = {closed: boolean; allDay?: boolean; ranges: TimeRange[]}
 export type Week = DayHours[]
 export type DaySlot = {_type: 'daySlot'; _key: string; days: string; hours: string}
 
 /** Montag zuerst, wie man in Deutschland die Woche liest. */
-export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+export const WEEKDAYS = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+]
 const STORED_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const DAY_TOKENS: Record<string, number> = {
-  mon: 0, mo: 0, monday: 0, montag: 0,
-  tue: 1, tu: 1, di: 1, tuesday: 1, dienstag: 1,
-  wed: 2, we: 2, mi: 2, wednesday: 2, mittwoch: 2,
-  thu: 3, th: 3, do: 3, thursday: 3, donnerstag: 3,
-  fri: 4, fr: 4, friday: 4, freitag: 4,
-  sat: 5, sa: 5, saturday: 5, samstag: 5,
-  sun: 6, su: 6, so: 6, sunday: 6, sonntag: 6,
+  mon: 0,
+  mo: 0,
+  monday: 0,
+  montag: 0,
+  tue: 1,
+  tu: 1,
+  di: 1,
+  tuesday: 1,
+  dienstag: 1,
+  wed: 2,
+  we: 2,
+  mi: 2,
+  wednesday: 2,
+  mittwoch: 2,
+  thu: 3,
+  th: 3,
+  do: 3,
+  thursday: 3,
+  donnerstag: 3,
+  fri: 4,
+  fr: 4,
+  friday: 4,
+  freitag: 4,
+  sat: 5,
+  sa: 5,
+  saturday: 5,
+  samstag: 5,
+  sun: 6,
+  su: 6,
+  so: 6,
+  sunday: 6,
+  sonntag: 6,
 }
 
 const CLOSED = /closed|ruhetag|geschlossen/i
@@ -56,14 +89,15 @@ const pad = (n: string) => n.padStart(2, '0')
 
 function parseHours(raw: string): DayHours | null {
   const text = raw.trim()
+  if (/^24\s*(stunden?|hours?|h)?\s*(geöffnet|offen|open)?$|^24\/7$/i.test(text))
+    return {closed: false, allDay: true, ranges: [{open: '', close: ''}]}
   if (CLOSED.test(text)) return {closed: true, ranges: []}
   const ranges: TimeRange[] = []
   for (const m of text.matchAll(RANGE)) {
-    if (Number(m[1]) > 23 || Number(m[3]) > 23) return null
+    if (Number(m[1]) > 23 || Number(m[3]) > 23 || Number(m[2]) > 59 || Number(m[4]) > 59)
+      return null
     ranges.push({open: `${pad(m[1])}:${m[2]}`, close: `${pad(m[3])}:${m[4]}`})
   }
-  // Bleibt neben den Zeiten noch Text übrig („24Stundengeöffnet“), lieber
-  // nichts raten — dann bleibt die Liste.
   const rest = text.replace(RANGE, '').replace(/[\s,;/]|und|and/gi, '')
   if (!ranges.length || rest) return null
   return {closed: false, ranges}
@@ -71,6 +105,7 @@ function parseHours(raw: string): DayHours | null {
 
 const hoursKey = (day: DayHours): string | null => {
   if (day.closed) return 'closed'
+  if (day.allDay) return '24 Stunden geöffnet'
   const complete = day.ranges.filter((range) => range.open && range.close)
   return complete.length ? complete.map((range) => `${range.open}–${range.close}`).join(', ') : null
 }
@@ -89,18 +124,22 @@ export function parseWeek(slots: {days?: string; hours?: string}[] | undefined):
     for (const day of days) {
       if (!seen.has(day)) {
         seen.add(day)
-        week[day] = {closed: hours.closed, ranges: hours.closed ? [{open: '', close: ''}] : hours.ranges}
+        week[day] = {...hours, ranges: hours.closed ? [{open: '', close: ''}] : hours.ranges}
         continue
       }
       // Derselbe Tag in zwei Zeilen: Mittag und Abend getrennt eingetragen.
       // Zu und offen zugleich ist dagegen widersprüchlich.
       if (week[day].closed !== hours.closed) return null
-      if (hours.closed) continue
+      if (week[day].allDay !== hours.allDay) return null
+      if (hours.closed || hours.allDay) continue
       const merged = [...week[day].ranges, ...hours.ranges]
       week[day] = {
         closed: false,
         ranges: merged
-          .filter((range, i) => merged.findIndex((r) => r.open === range.open && r.close === range.close) === i)
+          .filter(
+            (range, i) =>
+              merged.findIndex((r) => r.open === range.open && r.close === range.close) === i,
+          )
           .sort((a, b) => a.open.localeCompare(b.open)),
       }
     }
@@ -134,4 +173,9 @@ export function sameSlots(a: {days?: string; hours?: string}[] | undefined, b: D
   const norm = (slots: {days?: string; hours?: string}[] | undefined) =>
     JSON.stringify((slots ?? []).map((slot) => [slot.days ?? '', slot.hours ?? '']))
   return norm(a) === norm(b)
+}
+
+export function unknownDays(slots?: {days?: string; hours?: string}[]) {
+  const week = parseWeek(slots)
+  return week ? WEEKDAYS.filter((_, index) => hoursKey(week[index]) === null) : null
 }

@@ -11,7 +11,7 @@ import {
   TagIcon,
   WarningOutlineIcon,
 } from '@sanity/icons'
-import {DASHBOARD_PARAMS, DASHBOARD_QUERY, SPOT_FILTERS} from './queries'
+import {dashboard, DASHBOARD_QUERY, SPOT_FILTERS} from './queries'
 
 const withCount = (title, n) => (typeof n === 'number' ? `${title} (${n})` : title)
 
@@ -30,7 +30,7 @@ function spotList(S, id, title, filter, params = {}) {
 // Dokumente tauchen in den Zählungen nach einem Neuladen auf.
 export async function structure(S, context) {
   const client = context.getClient({apiVersion: '2024-01-01'})
-  const c = await client.fetch(DASHBOARD_QUERY, DASHBOARD_PARAMS)
+  const c = dashboard(await client.fetch(DASHBOARD_QUERY, {}, {perspective: 'raw'}))
   // Die Listen laufen in der Entwurfs-Perspektive: Dort trägt ein Entwurf die
   // veröffentlichte ID, ohne „drafts.“. Beide Formen mitgeben, sonst bleibt
   // die Liste leer.
@@ -74,9 +74,15 @@ export async function structure(S, context) {
                 .title('Bezirk wählen')
                 .defaultOrdering([{field: 'name', direction: 'asc'}])
                 .child((bezirkId) =>
-                  spotList(S, `bezirk-${bezirkId}`, 'Spots im Bezirk', '_type == "restaurant" && bezirkRef._ref == $id', {
-                    id: bezirkId,
-                  }),
+                  spotList(
+                    S,
+                    `bezirk-${bezirkId}`,
+                    'Spots im Bezirk',
+                    '_type == "restaurant" && bezirkRef._ref == $id',
+                    {
+                      id: bezirkId,
+                    },
+                  ),
                 ),
             ),
           S.listItem()
@@ -88,9 +94,15 @@ export async function structure(S, context) {
                 .title('Kategorie wählen')
                 .defaultOrdering([{field: 'name', direction: 'asc'}])
                 .child((categoryId) =>
-                  spotList(S, `kategorie-${categoryId}`, 'Spots der Kategorie', '_type == "restaurant" && $id in categories[]._ref', {
-                    id: categoryId,
-                  }),
+                  spotList(
+                    S,
+                    `kategorie-${categoryId}`,
+                    'Spots der Kategorie',
+                    '_type == "restaurant" && $id in categories[]._ref',
+                    {
+                      id: categoryId,
+                    },
+                  ),
                 ),
             ),
           S.divider(),
@@ -99,21 +111,27 @@ export async function structure(S, context) {
             .title(withCount('Offene Änderungen', spotDraftIds.length))
             .icon(EditIcon)
             .child(
-              spotList(S, 'offene-aenderungen', 'Noch nicht veröffentlicht', '_type == "restaurant" && _id in $ids', {
-                ids: spotDraftMatchIds,
-              }),
+              spotList(
+                S,
+                'offene-aenderungen',
+                'Noch nicht veröffentlicht',
+                '_type == "restaurant" && _id in $ids',
+                {
+                  ids: spotDraftMatchIds,
+                },
+              ),
             ),
           S.listItem()
             .id('ohne-foto')
-            .title(withCount('Ohne Titelfoto', c.noPhoto))
+            .title(withCount('Ohne Hauptbild', c.noPhoto))
             .icon(ImageIcon)
-            .child(spotList(S, 'ohne-foto', 'Ohne Titelfoto', SPOT_FILTERS.noPhoto)),
+            .child(spotList(S, 'ohne-foto', 'Ohne Hauptbild', SPOT_FILTERS.noPhoto)),
           S.listItem()
-            .id('foto-unsichtbar')
-            .title(withCount('Foto wird nicht gezeigt', c.photoHidden))
+            .id('foto-quelle')
+            .title(withCount('Fotoquelle prüfen', c.photoSource))
             .icon(ErrorOutlineIcon)
             .child(
-              spotList(S, 'foto-unsichtbar', 'Copyright oder Quelle fehlt', SPOT_FILTERS.photoHidden, DASHBOARD_PARAMS),
+              spotList(S, 'foto-quelle', 'Fotoquelle prüfen', '_type == "restaurant" && _id in $ids', {ids: c.missing.flatMap(p => [p.doc, p.doc.replace(/^drafts\./, '')])}),
             ),
           S.listItem()
             .id('ohne-tipp')
@@ -162,6 +180,18 @@ export async function structure(S, context) {
             .defaultOrdering([{field: 'order', direction: 'asc'}]),
         ),
       S.divider(),
+      S.listItem()
+        .id('bezirke-mit-spots')
+        .title(withCount('Bezirke mit Spots', c.occupied.length))
+        .icon(EarthGlobeIcon)
+        .child(
+          S.documentList()
+            .title('Bezirke mit Spots')
+            .schemaType('bezirk')
+            .filter('_type == "bezirk" && _id in $ids')
+            .params({ids: c.occupied})
+            .defaultOrdering([{field: 'name', direction: 'asc'}]),
+        ),
       S.listItem()
         .id('bezirke')
         .title(withCount('Bezirke', c.bezirke))

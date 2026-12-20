@@ -202,7 +202,11 @@ export default defineType({
     {name: 'englisch', title: 'Englisch'},
     {name: 'cover', title: 'Cover & Google'},
   ],
-  fieldsets: [{name: 'details', title: 'Einordnung', options: {columns: 2}}],
+  fieldsets: [
+    {name: 'details', title: 'Einordnung', options: {columns: 2}},
+    {name: 'previewDe', title: 'Abweichende Kurzvorschau', options: {collapsible: true, collapsed: true}},
+    {name: 'previewEn', title: 'Abweichende Kurzvorschau', options: {collapsible: true, collapsed: true}},
+  ],
   fields: [
     // ── Artikel ───────────────────────────────────────────────────────────────
     defineField({
@@ -248,8 +252,8 @@ export default defineType({
       ],
       validation: (Rule) => Rule.required(),
     }),
-    defineField({ name: 'previewExcerptDe', title: 'Kurzvorschau für /news', type: 'text', group: 'artikel', rows: 2 }),
-    defineField({ name: 'previewExcerpt', title: 'Short preview for /en/news', type: 'text', group: 'englisch', rows: 2 }),
+    defineField({ name: 'previewExcerptDe', title: 'Magazinübersicht auf Deutsch', fieldset: 'previewDe', type: 'text', group: 'artikel', rows: 2 }),
+    defineField({ name: 'previewExcerpt', title: 'Magazinübersicht auf Englisch', fieldset: 'previewEn', type: 'text', group: 'englisch', rows: 2 }),
     defineField({
       name: 'contentDe',
       title: 'Text',

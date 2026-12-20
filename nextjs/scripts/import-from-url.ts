@@ -12,7 +12,7 @@ import { config as loadEnv } from 'dotenv';
 import { createClient } from '@sanity/client';
 import type { SanityClient } from '@sanity/client';
 import { randomUUID } from 'node:crypto';
-import { isOwnerPhoto, PLACES_PHOTO_MAX_WIDTH_PX } from './lib/photo-curation';
+import { ownerPhotos, PLACES_PHOTO_MAX_WIDTH_PX } from './lib/photo-curation';
 
 loadEnv({ path: '.env.local' });
 
@@ -206,7 +206,11 @@ interface Place {
   displayName?: { text: string };
   types?: string[];
   formattedAddress?: string;
-  addressComponents?: { longText: string; shortText?: string; types: string[] }[];
+  addressComponents?: {
+    longText: string;
+    shortText?: string;
+    types: string[];
+  }[];
   websiteUri?: string;
   internationalPhoneNumber?: string;
   regularOpeningHours?: { weekdayDescriptions?: string[] };
@@ -226,7 +230,11 @@ interface Place {
     name: string;
     widthPx?: number;
     heightPx?: number;
-    authorAttributions?: { displayName?: string; uri?: string; photoUri?: string }[];
+    authorAttributions?: {
+      displayName?: string;
+      uri?: string;
+      photoUri?: string;
+    }[];
   }[];
 }
 
@@ -524,44 +532,19 @@ async function lookupCategoryRefs(
 
 interface PhotoAsset {
   _id: string;
-  credit: string | null;
-  creditUrl: string | null;
+  credit: string;
+  creditUrl: string;
   sourcePhotoName: string;
 }
 
-function photoAttribution(
-  photo: NonNullable<Place['photos']>[number],
-  place: Pick<Place, 'googleMapsUri'>
-) {
-  const author = photo.authorAttributions?.[0];
-  const displayName = author?.displayName;
-  const isPlaceholder = !displayName || /copyrighted by their owners/i.test(displayName);
-  return {
-    credit: isPlaceholder ? 'Foto: Google Maps' : `Foto: ${displayName}`,
-    creditUrl: isPlaceholder ? (place.googleMapsUri ?? null) : (author?.uri ?? null),
-  };
-}
-
-/**
- * Owner-uploaded photos only; Google's terms require the attribution, kept as
- * credit/creditUrl.
- */
 async function importPhoto(
   place: Place,
   restaurantSlug: string,
   restaurantName: string,
   sanity: SanityClient
 ): Promise<PhotoAsset | null> {
-  const ownerPhotos = (place.photos ?? []).filter(
-    (p) => p?.name && isOwnerPhoto(p.authorAttributions?.[0]?.displayName, restaurantName)
-  );
-  if (!ownerPhotos.length) {
-    if (place.photos?.length)
-      console.warn('  photo:    no owner-uploaded Places photos — skipping image');
-    return null;
-  }
-
-  const photo = ownerPhotos[0];
+  const [photo] = ownerPhotos(place, restaurantName);
+  if (!photo) return null;
   try {
     const url = `https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=${PLACES_PHOTO_MAX_WIDTH_PX}&key=${GOOGLE_API_KEY}`;
     const res = await fetch(url, { redirect: 'follow' });
@@ -576,7 +559,7 @@ async function importPhoto(
       filename: `${restaurantSlug}.${ext}`,
       contentType,
     });
-    const { credit, creditUrl } = photoAttribution(photo, place);
+    const { credit, creditUrl } = photo;
     return { _id: asset._id, credit, creditUrl, sourcePhotoName: photo.name };
   } catch (err) {
     console.warn(`  photo upload failed: ${(err as Error).message} — skipping image`);
@@ -587,8 +570,8 @@ async function importPhoto(
 export interface GalleryAsset {
   _id: string;
   alt: string;
-  credit: string | null;
-  creditUrl: string | null;
+  credit: string;
+  creditUrl: string;
 }
 
 const MAX_GALLERY = 3;
@@ -597,15 +580,14 @@ const MAX_GALLERY = 3;
  * Up to three owner photos, never the hero again.
  */
 export async function importGalleryPhotos(
-  place: Pick<Place, 'photos' | 'googleMapsUri'>,
+  place: Pick<Place, 'photos' | 'id'>,
   restaurantSlug: string,
   restaurantName: string,
   excludePhotoName?: string,
   sanity: SanityClient = defaultSanity
 ): Promise<GalleryAsset[]> {
-  const candidates = (place.photos ?? [])
-    .filter((p) => p?.name && p.name !== excludePhotoName)
-    .filter((p) => isOwnerPhoto(p.authorAttributions?.[0]?.displayName, restaurantName))
+  const candidates = ownerPhotos(place, restaurantName)
+    .filter((p) => p.name !== excludePhotoName)
     .slice(0, MAX_GALLERY);
   if (!candidates.length) return [];
 
@@ -625,7 +607,7 @@ export async function importGalleryPhotos(
         filename: `${restaurantSlug}-gallery-${out.length + 1}.${ext}`,
         contentType,
       });
-      const { credit, creditUrl } = photoAttribution(photo, place);
+      const { credit, creditUrl } = photo;
       out.push({
         _id: asset._id,
         alt: `${restaurantName} – Foto`,
@@ -708,6 +690,7 @@ function buildDoc(parsed: ParsedUrl, place: Place, mapsUrl: string, ctx: BuildCo
     const image: Record<string, unknown> = {
       _type: 'image',
       asset: { _type: 'reference', _ref: ctx.photoAsset._id },
+      googleImport: place.id + '/' + ctx.photoAsset._id,
     };
     if (ctx.photoAsset.credit) image.credit = ctx.photoAsset.credit;
     if (ctx.photoAsset.creditUrl) image.creditUrl = ctx.photoAsset.creditUrl;
@@ -720,6 +703,7 @@ function buildDoc(parsed: ParsedUrl, place: Place, mapsUrl: string, ctx: BuildCo
         _key: randomUUID(),
         _type: 'image',
         asset: { _type: 'reference', _ref: g._id },
+        googleImport: place.id + '/' + g._id,
         alt: g.alt,
       };
       if (g.credit) item.credit = g.credit;
@@ -881,7 +865,10 @@ async function main() {
   console.log(`→ Resolving: ${url}`);
   let result: RunImportResult;
   try {
-    result = await runImport(url, { uploadPhoto: !dryRun, uploadGallery: !noGallery });
+    result = await runImport(url, {
+      uploadPhoto: !dryRun,
+      uploadGallery: !noGallery,
+    });
   } catch (err) {
     if (err instanceof ImportError) {
       console.error(`✗ ${err.message}`);

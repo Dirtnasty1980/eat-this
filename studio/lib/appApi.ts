@@ -1,5 +1,4 @@
-// Die Studio-Werkzeuge rufen Routen der App auf (Import, Vorschau, Fotos per
-// Link). Lokal ist das der Dev-Server, im deployten Studio die Live-Site;
+// Studio ruft Import und Vorschau lokal auf dem Dev-Server und sonst auf der Live-Site auf.
 // SANITY_STUDIO_API_BASE überschreibt beides, z. B. für einen zweiten Port.
 const studioEnv = (import.meta as unknown as {
   env: {DEV?: boolean; SANITY_STUDIO_API_BASE?: string}

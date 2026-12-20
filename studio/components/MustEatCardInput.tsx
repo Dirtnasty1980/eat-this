@@ -4,6 +4,7 @@ import {ImageIcon, UploadIcon, WarningOutlineIcon} from '@sanity/icons'
 import {useClient, useFormValue, type ObjectInputProps} from 'sanity'
 import {
   CARD_RATIO,
+  markCardDirty,
   MUST_EAT_CARD_SAVED,
   readMustEatCard,
   saveMustEatCard,
@@ -14,7 +15,11 @@ import {
 const EMPTY: MustEatCardText = {dish: '', description: '', descriptionEn: '', price: ''}
 const PREVIEW_WIDTH = 168
 
-type Load = {kind: 'idle'} | {kind: 'loading'} | {kind: 'ready'; card: MustEatCard | null} | {kind: 'error'; message: string}
+type Load =
+  | {kind: 'idle'}
+  | {kind: 'loading'}
+  | {kind: 'ready'; card: MustEatCard | null}
+  | {kind: 'error'; message: string}
 
 /**
  * Das Must Eat Formular plus die Karte: Bild zum Reinziehen, Gericht,
@@ -30,18 +35,27 @@ export function MustEatCardInput(props: ObjectInputProps) {
   const [text, setText] = useState<MustEatCardText>(EMPTY)
   const [file, setFile] = useState<{file: File; url: string; ratioOff: boolean} | null>(null)
   const [saving, setSaving] = useState(false)
+  const locked = Boolean(props.readOnly || saving)
   const [message, setMessage] = useState<{tone: 'positive' | 'critical'; text: string} | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!id || !spot) return
     let cancelled = false
+    setText(EMPTY)
+    setFile(null)
+    setMessage(null)
     setLoad({kind: 'loading'})
     readMustEatCard(client, id)
       .then((card) => {
         if (cancelled) return
         setLoad({kind: 'ready', card})
-        setText({dish: card.dish, description: card.description, descriptionEn: card.descriptionEn, price: card.price})
+        setText({
+          dish: card.dish,
+          description: card.description,
+          descriptionEn: card.descriptionEn,
+          price: card.price,
+        })
       })
       .catch((error: Error & {status?: number}) => {
         if (cancelled) return
@@ -75,16 +89,17 @@ export function MustEatCardInput(props: ObjectInputProps) {
       setFile({file: picked, url, ratioOff: Math.abs(ratio - CARD_RATIO) / CARD_RATIO > 0.02})
       setMessage(null)
     }
-    img.onerror = () => setMessage({tone: 'critical', text: 'Die Datei ließ sich nicht als Bild öffnen.'})
+    img.onerror = () =>
+      setMessage({tone: 'critical', text: 'Die Datei ließ sich nicht als Bild öffnen.'})
     img.src = url
   }, [])
 
   const onDrop = useCallback(
     (event: DragEvent) => {
       event.preventDefault()
-      pick(event.dataTransfer.files[0])
+      if (!locked) pick(event.dataTransfer.files[0])
     },
-    [pick],
+    [locked, pick],
   )
 
   const card = load.kind === 'ready' ? load.card : null
@@ -94,28 +109,44 @@ export function MustEatCardInput(props: ObjectInputProps) {
     text.descriptionEn !== (card?.descriptionEn ?? '') ||
     text.price !== (card?.price ?? '')
   const spotOutdated = Boolean(card?.exists && spot && card.restaurantId !== spot)
-  const complete = Boolean(text.dish.trim() && text.description.trim() && text.descriptionEn.trim() && (file || card?.exists || card?.preview))
-  const canSave = Boolean(id && spot) && load.kind === 'ready' && !saving && complete && (textChanged || Boolean(file) || spotOutdated)
+  const complete = Boolean(
+    text.dish.trim() &&
+    text.description.trim() &&
+    text.descriptionEn.trim() &&
+    (file || card?.exists || card?.preview),
+  )
+  const dirty = load.kind === 'ready' && (textChanged || Boolean(file) || spotOutdated)
+  const canSave = Boolean(id && spot) && !locked && complete && dirty
+  useEffect(() => {
+    if (!id || !spot || !dirty) return
+    return markCardDirty(id)
+  }, [dirty, id, spot])
 
   const save = useCallback(async () => {
-    if (!id) return
+    if (!id || !canSave) return
     setSaving(true)
     setMessage(null)
     try {
       const saved = await saveMustEatCard(client, id, text, file?.file ?? null)
       setLoad({kind: 'ready', card: saved})
       setFile(null)
-      setMessage({tone: 'positive', text: 'Karte gespeichert.'})
-      window.dispatchEvent(new CustomEvent(MUST_EAT_CARD_SAVED, {detail: id.replace(/^drafts\./, '')}))
+      setMessage({
+        tone: 'positive',
+        text: 'Entwurf gespeichert. Mit „Veröffentlichen“ wird die Karte sichtbar.',
+      })
+      window.dispatchEvent(
+        new CustomEvent(MUST_EAT_CARD_SAVED, {detail: id.replace(/^drafts\./, '')}),
+      )
     } catch (error) {
       setMessage({tone: 'critical', text: (error as Error).message})
     } finally {
       setSaving(false)
     }
-  }, [client, file, id, text])
+  }, [canSave, client, file, id, text])
 
   const set = (key: keyof MustEatCardText) => (event: {currentTarget: {value: string}}) => {
     const value = event.currentTarget.value
+    setMessage(null)
     setText((current) => ({...current, [key]: value}))
   }
 
@@ -131,7 +162,8 @@ export function MustEatCardInput(props: ObjectInputProps) {
             Karte
           </Text>
           <Text size={1} muted>
-            „Karte speichern“ sichert den Entwurf. Bild, Texte und Spot wechseln auf der Website erst mit „Veröffentlichen“.
+            „Karte speichern“ sichert den Entwurf. Bild, Texte und Spot wechseln auf der Website
+            erst mit „Veröffentlichen“.
           </Text>
         </Stack>
 
@@ -159,16 +191,39 @@ export function MustEatCardInput(props: ObjectInputProps) {
                   radius={2}
                   tone="transparent"
                   border
+                  disabled={locked}
                   onClick={() => fileInput.current?.click()}
                   onDragOver={(event: DragEvent) => event.preventDefault()}
                   onDrop={onDrop}
-                  style={{width: PREVIEW_WIDTH, aspectRatio: `${CARD_RATIO}`, padding: 0, overflow: 'hidden', cursor: 'pointer'}}
+                  style={{
+                    width: PREVIEW_WIDTH,
+                    aspectRatio: `${CARD_RATIO}`,
+                    padding: 0,
+                    overflow: 'hidden',
+                    cursor: 'pointer',
+                  }}
                   title="Karte wählen oder hierher ziehen"
                 >
                   {previewSrc ? (
-                    <img src={previewSrc} alt="" style={{display: 'block', width: '100%', height: '100%', objectFit: 'contain'}} />
+                    <img
+                      src={previewSrc}
+                      alt=""
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'contain',
+                      }}
+                    />
                   ) : (
-                    <Flex direction="column" align="center" justify="center" gap={3} padding={3} style={{height: '100%'}}>
+                    <Flex
+                      direction="column"
+                      align="center"
+                      justify="center"
+                      gap={3}
+                      padding={3}
+                      style={{height: '100%'}}
+                    >
                       <Text size={3} muted>
                         <ImageIcon />
                       </Text>
@@ -189,17 +244,23 @@ export function MustEatCardInput(props: ObjectInputProps) {
                   }}
                 />
 
-                <Stack gap={4} flex={1} style={{minWidth: 240}}>
+                <Stack gap={4} flex={1} style={{minWidth: 'min(100%,240px)'}}>
                   <Field label="Gericht">
-                    <TextInput value={text.dish} placeholder="z. B. Banh Mi Vegan" onChange={set('dish')} />
+                    <TextInput
+                      disabled={locked}
+                      value={text.dish}
+                      placeholder="z. B. Banh Mi Vegan"
+                      onChange={set('dish')}
+                    />
                   </Field>
                   <Field label="Preis" hint="Optional, z. B. 12 €">
-                    <TextInput value={text.price} onChange={set('price')} />
+                    <TextInput disabled={locked} value={text.price} onChange={set('price')} />
                   </Field>
                   <Button
                     icon={UploadIcon}
                     mode="ghost"
                     text={previewSrc ? 'Andere Karte wählen' : 'Karte wählen'}
+                    disabled={locked}
                     onClick={() => fileInput.current?.click()}
                   />
                 </Stack>
@@ -207,19 +268,40 @@ export function MustEatCardInput(props: ObjectInputProps) {
 
               <Grid gridTemplateColumns={[1, 1, 2]} gap={3}>
                 <Field label="Beschreibung Deutsch">
-                  <TextArea rows={3} value={text.description} placeholder="Zutaten, kurz" onChange={set('description')} />
+                  <TextArea
+                    disabled={locked}
+                    rows={3}
+                    value={text.description}
+                    placeholder="Zutaten, kurz"
+                    onChange={set('description')}
+                  />
                 </Field>
                 <Field label="Beschreibung Englisch">
-                  <TextArea rows={3} value={text.descriptionEn} placeholder="Ingredients, short" onChange={set('descriptionEn')} />
+                  <TextArea
+                    disabled={locked}
+                    rows={3}
+                    value={text.descriptionEn}
+                    placeholder="Ingredients, short"
+                    onChange={set('descriptionEn')}
+                  />
                 </Field>
               </Grid>
 
               {file?.ratioOff ? (
-                <Hint>Die Karte hat ein anderes Format als die übrigen (1026 × 1410). Gespeichert wird sie trotzdem.</Hint>
+                <Hint>
+                  Die Karte hat ein anderes Format als die übrigen (1026 × 1410). Gespeichert wird
+                  sie trotzdem.
+                </Hint>
               ) : null}
-              {spotOutdated ? <Hint>Die Karte gehört noch zum vorherigen Spot. Einmal speichern, dann passt es.</Hint> : null}
+              {spotOutdated ? (
+                <Hint>
+                  Die Karte gehört noch zum vorherigen Spot. Einmal speichern, dann passt es.
+                </Hint>
+              ) : null}
               {!card?.exists && !file ? (
-                <Hint>Noch keine Karte. Ohne Karte lässt sich die Must Eat nicht veröffentlichen.</Hint>
+                <Hint>
+                  Noch keine Karte. Ohne Karte lässt sich die Must Eat nicht veröffentlichen.
+                </Hint>
               ) : null}
 
               {message?.tone === 'critical' ? (
@@ -228,11 +310,23 @@ export function MustEatCardInput(props: ObjectInputProps) {
                 </Card>
               ) : null}
 
-              <Flex align="center" justify="space-between" gap={3}>
+              <Flex align="center" justify="space-between" gap={3} wrap="wrap">
                 <Text size={1} muted>
-                  {message?.tone === 'positive' ? message.text : ''}
+                  {dirty
+                    ? complete
+                      ? 'Änderungen noch nicht gespeichert.'
+                      : 'Bitte Bild, Gericht und beide Beschreibungen ergänzen.'
+                    : message?.tone === 'positive'
+                      ? message.text
+                      : ''}
                 </Text>
-                <Button tone="primary" text={saving ? 'Speichert …' : 'Karte speichern'} disabled={!canSave} loading={saving} onClick={save} />
+                <Button
+                  tone="primary"
+                  text={saving ? 'Speichert …' : 'Karte speichern'}
+                  disabled={!canSave}
+                  loading={saving}
+                  onClick={save}
+                />
               </Flex>
             </Stack>
           </Card>

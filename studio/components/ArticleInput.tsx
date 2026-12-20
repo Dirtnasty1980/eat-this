@@ -1,16 +1,6 @@
+import {articleIssues} from '../lib/editorChecks'
 import {useCallback, useEffect, useId, useRef, useState} from 'react'
-import {
-  Box,
-  Button,
-  Card,
-  Checkbox,
-  Dialog,
-  Flex,
-  Spinner,
-  Stack,
-  Text,
-  TextArea,
-} from '@sanity/ui'
+import {Box, Button, Card, Checkbox, Dialog, Flex, Spinner, Stack, Text, TextArea} from '@sanity/ui'
 import {useToast} from '@sanity/ui/toast'
 import {ComposeSparklesIcon, EyeOpenIcon} from '@sanity/icons'
 import {useClient, useFormValue, type ObjectInputProps} from 'sanity'
@@ -51,6 +41,7 @@ export function ArticleInput(props: ObjectInputProps) {
   }, [client, doc?._id, toast])
 
   const empty = !hasArticleText(doc)
+  const issues = doc && !empty ? articleIssues(doc) : []
   const saved = Boolean(doc?._createdAt)
 
   return (
@@ -67,14 +58,14 @@ export function ArticleInput(props: ObjectInputProps) {
                   : 'Die Vorschau zeigt den Entwurf auf der Website, nur für dich.'}
             </Text>
           </Flex>
-          <Flex gap={2}>
+          <Flex gap={2} wrap="wrap">
             <Button
               icon={ComposeSparklesIcon}
               text={writing ? 'Schreibt …' : 'Mit AI schreiben'}
               mode={empty && !writing ? 'default' : 'ghost'}
               tone="primary"
               fontSize={1}
-              disabled={writing}
+              disabled={writing || props.readOnly}
               onClick={() => setWriterOpen(true)}
             />
             <Button
@@ -94,6 +85,11 @@ export function ArticleInput(props: ObjectInputProps) {
         </Flex>
       </Card>
 
+      {!!issues.length && (
+        <Card padding={3} radius={2} tone="caution">
+          <Text size={1}>{issues.join(' · ')}</Text>
+        </Card>
+      )}
       {props.renderDefault(props)}
 
       {writerOpen && doc ? <WriterDialog doc={doc} onClose={() => setWriterOpen(false)} /> : null}

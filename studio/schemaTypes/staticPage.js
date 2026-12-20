@@ -37,7 +37,7 @@ export default {
       title: 'Adresse der Seite',
       type: 'slug',
       description: 'z. B. impressum, about, datenschutz. Nicht ändern — die Website sucht die Seite darüber.',
-      options: {source: 'title'},
+      readOnly: true,
       validation: (Rule) => Rule.required(),
     },
     {name: 'titleDe', title: 'Titel', type: 'string', group: 'de'},
