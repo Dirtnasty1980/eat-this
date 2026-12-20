@@ -1,7 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-// Nur der zur Bildschirmform passende Schriftzug blockiert das erste Bild.
 // Die Fotos laden über den Vorschauen in der zur Bildschirmdichte passenden Auflösung.
 const dir = 'public/pics/home/silver-hero';
 const assets = [
@@ -16,17 +15,17 @@ const assets = [
 
 const variables = await Promise.all(assets.map(async ([name, path, width, quality]) => {
   const image = await sharp(path).resize(width).webp({ quality, alphaQuality: 50, effort: 6 }).toBuffer();
-  return [name, `  --hero-${name}: url("data:image/webp;base64,${image.toString('base64')}");`] as const;
+  return `  --hero-${name}: url("data:image/webp;base64,${image.toString('base64')}");`;
 }));
 
-const header = '/* npx tsx scripts/build-hero-art.mts */\n';
-const shared: string[] = [];
-for (const [name, declaration] of variables) {
-  if (name === 'desktop' || name === 'mobile') {
-    await writeFile(`${dir}/slogan-${name}.css`, `${header}[data-hub-hero] {\n${declaration}\n}\n`);
-  } else {
-    shared.push(declaration);
-  }
+// The preload scanner gives only the matching slogan render priority.
+// Keep the original webp bytes at both breakpoints, including on rotation.
+const shared = variables.filter((_, i) => !['desktop', 'mobile'].includes(assets[i][0]));
+for (const variant of ['desktop', 'mobile']) {
+  const variable = variables[assets.findIndex(([name]) => name === variant)];
+  await writeFile(`public/hero-${variant}.css`,
+    `/* npx tsx scripts/build-hero-art.mts */\n[data-hub-hero] {\n${variable}\n}\n`);
 }
+
 await writeFile('app/components/HeroArtwork.generated.module.css',
-  `${header}.artwork {\n${shared.join('\n')}\n}\n`);
+  `/* npx tsx scripts/build-hero-art.mts */\n.artwork {\n${shared.join('\n')}\n}\n`);

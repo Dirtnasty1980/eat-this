@@ -380,7 +380,7 @@ export default function RestaurantList({
       {rows.map((r, index) => (
         /* data-list-row: how MapSection finds a row again — closing a detail
              scrolls the list to the spot it was showing. */
-        <form key={r._id} className={styles.rcardSlot} data-list-row={r._id}
+        <form key={r._id} className={styles.rcardSlot} data-list-row={r._id} data-list-slug={r.slug} suppressHydrationWarning
           action={() => onSelect(r)}>
           <Item
             restaurant={r}

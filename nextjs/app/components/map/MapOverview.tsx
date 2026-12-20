@@ -7,6 +7,7 @@ import { BERLIN_VIEW } from '@/lib/map/defaultView';
 import { COMPACT_OPENING_MEDIA, OVERVIEW_GRID, overviewBounds, overviewAsset } from '@/lib/map/cityOverview';
 import { transferPadding, type NavigationMap } from '@/lib/map/useDetailMap';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
+import type { OpeningPlane } from './MapOpening';
 import type { OverviewProps } from './LazyMapCanvasLayer';
 import { installOverviewPins } from './overviewPins';
 import { addOverviewStations } from './overviewStations';
@@ -58,7 +59,13 @@ export default function MapOverview(props: OverviewProps & {
     let padding = savedCamera && latest.current.fallback ? transferPadding(savedCamera, target.clientHeight) : opening.padding;
     const offset = () => L.point(((padding.left ?? 0) - (padding.right ?? 0)) / 2, ((padding.top ?? 0) - (padding.bottom ?? 0)) / 2);
     // Leaflet measures zoom in 256px tiles, the detail renderer in 512px tiles.
-    const zoom = opening.zoom + 1;
+    const plane = target.parentElement?.querySelector<OpeningPlane>('[data-opening-plane]');
+    const frame = plane?.takeCamera?.();
+    if (plane) plane.controlled = true;
+    const moved = frame && !selected && !savedCamera && !detailMap.requested && !latest.current.location;
+    const zoom = moved
+      ? OVERVIEW_GRID.zoom + 1 + Math.log2(frame.width / (OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize))
+      : opening.zoom + 1;
     const map = L.map(target, {
       zoomControl: false, zoomSnap: 0, minZoom: 3, maxZoom: 21, attributionControl: false,
       zoomAnimation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -85,7 +92,15 @@ export default function MapOverview(props: OverviewProps & {
         applyingCamera.current = false;
       },
     };
-    const center = map.unproject(map.project([opening.latitude, opening.longitude], zoom).subtract(offset()), zoom);
+    // Match the exact pixel under the viewport centre, including the sheet's
+    // asymmetric padding. Leaflet's world is 256 * 2^zoom pixels across.
+    const hostRect = target.getBoundingClientRect();
+    const center = moved
+      ? map.unproject(map.project(bounds.getNorthWest(), zoom).add([
+          hostRect.left + hostRect.width / 2 - frame.left,
+          hostRect.top + hostRect.height / 2 - frame.top,
+        ]), zoom)
+      : map.unproject(map.project([opening.latitude, opening.longitude], zoom).subtract(offset()), zoom);
     map.setView(center, zoom);
     const zoomGroupRef = latest.current.zoomGroupRef;
     zoomGroupRef.current = (lng, lat, targetZoom) => {
@@ -105,7 +120,6 @@ export default function MapOverview(props: OverviewProps & {
     let successful = false;
     tiles.on('tileload', () => { successful = true; });
     tiles.once('load', () => { if (successful) latest.current.onTilesReady(); });
-    const plane = target.parentElement?.querySelector<HTMLElement>('[data-opening-plane]');
     function positionOpening() {
       if (!plane?.isConnected) return;
       const corner = map.latLngToContainerPoint(bounds.getNorthWest());
@@ -152,7 +166,7 @@ export default function MapOverview(props: OverviewProps & {
     // Replace the small opening preview with sharp local tiles after first paint.
     // The full-city backing is only needed for a pan or a missing tile.
     tiles.once('tileerror', loadTiles);
-    if (!plane) loadTiles();
+    if (!plane || moved) loadTiles();
     else if (!selected && !detailMap.requested && !latest.current.location) loadOpeningTiles();
     const unsubscribe = subscribeTheme(() => {
       if (map.hasLayer(backing)) backing.setUrl(cityUrl());
@@ -168,7 +182,12 @@ export default function MapOverview(props: OverviewProps & {
       detailMap.overviewCamera.current = camera;
       return camera;
     }
-    saveCamera();
+    const initial = saveCamera();
+    if (moved) {
+      latest.current.onUserMoveStart?.();
+      latest.current.onMoveEnd({ viewState: initial, originalEvent: true });
+      if (Math.abs(zoom - opening.zoom - 1) > 0.01 || !bounds.contains(map.getBounds())) detailMap.open();
+    }
     const updatePins = () => pins.update();
     refresh.current = updatePins;
     let resizing = false;

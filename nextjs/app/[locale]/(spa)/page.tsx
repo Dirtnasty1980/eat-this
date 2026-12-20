@@ -91,6 +91,12 @@ export default async function HomePage({ params }: PageProps) {
 
   return (
     <>
+      {/* eslint-disable-next-line @next/next/no-css-tags -- preinit cannot restrict the render-blocking CSS to a media query. */}
+      <link rel="stylesheet" precedence="home" href="/hero-mobile.css?v=20261220"
+        media="(width < 600px) and (orientation: portrait), (max-width: 767.98px) and (orientation: landscape) and (height > 500px)" />
+      {/* eslint-disable-next-line @next/next/no-css-tags -- preinit cannot restrict the render-blocking CSS to a media query. */}
+      <link rel="stylesheet" precedence="home" href="/hero-desktop.css?v=20261220"
+        media="(width > 767.98px), (min-width: 600px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px)" />
       <link
         rel="preload"
         as="image"

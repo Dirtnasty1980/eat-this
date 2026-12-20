@@ -37,6 +37,7 @@ interface Props {
    * Schnappunkte rechnen.
    */
   inline?: boolean;
+  initialScroll?: number;
   /** Label for the "Alle …" reset row. Omit to skip the reset row. */
   allLabel?: string;
   allCount?: number;
@@ -58,6 +59,7 @@ export default function MapFilterPickerSheet({
   onClose,
   anchorEl,
   inline = false,
+  initialScroll,
   allLabel,
   allCount,
   closeAriaLabel,
@@ -130,8 +132,9 @@ export default function MapFilterPickerSheet({
 
     const initial =
       sheetEl.querySelector<HTMLElement>(`.${styles.pickerItemActive}`) ?? focusables()[0];
+    if (initialScroll !== undefined && initial?.parentElement) initial.parentElement.scrollTop = initialScroll;
     initial?.focus({ preventScroll: true });
-    if (grid && initial) {
+    if (initialScroll === undefined && grid && initial) {
       const list = initial.parentElement;
       if (list) {
         const overflow = initial.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
@@ -162,17 +165,40 @@ export default function MapFilterPickerSheet({
       if (!opener || !document.contains(opener)) return;
       if (sheetEl.contains(document.activeElement)) opener.focus({ preventScroll: true });
     };
-  }, [grid, inline, sheetEl]);
+  }, [grid, inline, sheetEl, initialScroll]);
 
   if (typeof document === 'undefined') return null;
 
   const sheet = (
+    <PickerContents {...{ title, grid, items, selectedValue, allLabel, allCount, closeAriaLabel, inline, onSelect, onClose }}
+      elementRef={setSheetEl} initialScroll={initialScroll} />
+  );
+
+  if (inline) return sheet;
+
+  return createPortal(
+    <>
+      <div className={styles.pickerBackdrop} onClick={onClose} aria-hidden="true" />
+      {sheet}
+    </>,
+    document.body
+  );
+}
+
+// The first document and the hydrated picker share the same button order,
+// artwork, disabled states and labels. Only the mounted sheet owns focus.
+export function PickerContents({
+  title, grid, items, selectedValue, allLabel, allCount, closeAriaLabel, inline,
+  onSelect, onClose, elementRef, preview, initialScroll,
+}: Props & { elementRef?: (el: HTMLDivElement | null) => void; preview?: boolean }) {
+  return (
     <div
-      ref={setSheetEl}
-      data-filter-grid={grid}
+      ref={elementRef}
+      style={initialScroll !== undefined ? { animation: 'none' } : undefined}
+      data-filter-grid={preview ? undefined : grid}
       className={`${styles.pickerSheet} ${inline ? styles.pickerSheetInline : ''}`}
-      role={inline ? 'group' : 'dialog'}
-      aria-modal={inline ? undefined : true}
+      role={preview ? undefined : inline ? 'group' : 'dialog'}
+      aria-modal={preview || inline ? undefined : true}
       aria-label={title}
     >
       <div className={styles.pickerHead}>
@@ -191,6 +217,7 @@ export default function MapFilterPickerSheet({
           <button
             type="button"
             className={`${styles.pickerItem} ${selectedValue === null ? styles.pickerItemActive : ''}`}
+            data-option=""
             aria-current={selectedValue === null ? 'true' : undefined}
             onClick={() => {
               onSelect(null);
@@ -212,6 +239,7 @@ export default function MapFilterPickerSheet({
           return (
             <button
               key={item.value}
+              data-option={item.value}
               data-illustrated={grid && !mustEats ? true : undefined}
               type="button"
               disabled={dead}
@@ -227,7 +255,7 @@ export default function MapFilterPickerSheet({
               {mustEats && (
                 <Image src="/pics/map/card-badge-64.webp" alt="" width={18} height={25} unoptimized />
               )}
-              {grid === 'bezirk' && <DistrictArt name={item.value} />}
+              {grid === 'bezirk' && <DistrictArt name={item.value} preview={preview} />}
               {grid === 'price' && <PriceArt id={item.value} />}
               {art && <Image src={art} alt="" width={48} height={76} draggable={false} />}
               <span className={styles.pickerItemLabel}>{item.label}</span>
@@ -240,16 +268,6 @@ export default function MapFilterPickerSheet({
       </div>
     </div>
   );
-
-  if (inline) return sheet;
-
-  return createPortal(
-    <>
-      <div className={styles.pickerBackdrop} onClick={onClose} aria-hidden="true" />
-      {sheet}
-    </>,
-    document.body
-  );
 }
 
 function spotCount(count: number) {
@@ -257,12 +275,13 @@ function spotCount(count: number) {
 }
 
 // District names are German in both locales, as in the Berlin map data.
-function DistrictArt({ name }: { name: string }) {
+function DistrictArt({ name, preview }: { name: string; preview?: boolean }) {
   const slug = name.toLowerCase().replaceAll('ö', 'oe').replaceAll('ü', 'ue')
     .replaceAll('ä', 'ae').replaceAll('ß', 'ss').replaceAll(' ', '-');
   return (
     <svg className={styles.districtArt} aria-hidden="true">
-      <use href={`/district-icons.svg#${slug}`} width="100%" height="100%" />
+      <use href={preview ? undefined : `/district-icons.svg#${slug}`}
+        data-icon={preview ? `/district-icons.svg#${slug}` : undefined} width="100%" height="100%" />
     </svg>
   );
 }

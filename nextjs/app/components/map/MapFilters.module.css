@@ -166,6 +166,19 @@
   from { transform: translateY(24px); }
   to { transform: translateY(0); }
 }
+dialog.firstPicker {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+dialog.firstPicker::backdrop { background: var(--et-scrim); }
 .pickerBackdrop {
   position: fixed;
   inset: 0;

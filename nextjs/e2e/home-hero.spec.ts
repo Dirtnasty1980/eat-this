@@ -84,10 +84,10 @@ test('only the visible slogan blocks the first frame and stays sharp on rotation
     [600, 900, 'desktop'], [1440, 900, 'desktop'],
   ] as const) {
     await page.setViewportSize({ width, height });
-    const matched = await page.locator('link[rel=stylesheet][href*="/slogan-"]').evaluateAll(
-      (links: HTMLLinkElement[]) => links.filter(l => matchMedia(l.media).matches).map(l => l.href.split('/').pop())
+    const matched = await page.locator('link[rel=stylesheet][href^="/hero-"]').evaluateAll(
+      (links: HTMLLinkElement[]) => links.filter(l => matchMedia(l.media).matches).map(l => new URL(l.href).pathname)
     );
-    expect(matched).toEqual(['slogan-' + variant + '.css']);
+    expect(matched).toEqual(['/hero-' + variant + '.css']);
     await expect(visible).toHaveCount(1);
     await expect(visible).toHaveCSS('background-image', /data:image\/webp/);
   }

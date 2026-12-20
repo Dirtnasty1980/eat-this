@@ -5,7 +5,7 @@ import styles from './HubSection.module.css';
 interface Props {
   locale: 'de' | 'en';
 }
-export const HERO_ART = '/pics/home/silver-hero';
+const ART = '/pics/home/silver-hero';
 
 /** One server-rendered hero for guests and members, independent of auth hydration. */
 export default function HubHeroCopy({ locale }: Props) {
@@ -51,7 +51,7 @@ export default function HubHeroCopy({ locale }: Props) {
             <span key={file} className={`${styles.heroCard} ${position}`} data-hero-card="">
               <span className={styles.heroFace}>
                 <SiteImage
-                  src={`${HERO_ART}/${file}`}
+                  src={`${ART}/${file}`}
                   width={1026}
                   height={1410}
                   sizes="(max-width: 767px) 137px, 17vw"

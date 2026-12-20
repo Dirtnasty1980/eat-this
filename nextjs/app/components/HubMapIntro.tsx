@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { optimizedImageSrc } from '@/lib/optimizedImage';
 import { useNearViewport } from '@/lib/dom/useNearViewport';
+import { warmMapAfterLoad } from './map/preloadMapSurface';
 import MapIntentLink from './MapIntentLink';
 import styles from './HubMapIntro.module.css';
 import phoneStyles from './PhoneDisplay.module.css';
@@ -10,13 +11,14 @@ import PhoneDisplay from './PhoneDisplay';
 
 export default function HubMapIntro({ locale }: { locale: 'de' | 'en' }) {
   const de = locale === 'de';
+  useEffect(warmMapAfterLoad, []);
   const video = useRef<HTMLVideoElement>(null);
   const near = useNearViewport(video);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const [inView, setInView] = useState(false);
   const [enabled, setEnabled] = useState(false);
-  const base = `/pics/home-map/map-demo-${locale}`;
+  const base = `/pics/home-map/map-demo-kitten-deli-bar-basta-${locale}`;
 
   useEffect(() => {
     const player = video.current;
@@ -87,8 +89,8 @@ export default function HubMapIntro({ locale }: { locale: 'de' | 'en' }) {
           className={phoneStyles.phone}
           aria-label={de ? 'Food Map öffnen' : 'Open the food map'}
           aria-description={de
-            ? 'Die Vorschau zeigt Hasir und Bar Basta auf der Food Map sowie das Wischen durch die Must-Eat-Karten.'
-            : 'The preview shows Hasir and Bar Basta on the food map and swiping through Must Eat cards.'}
+            ? 'Die Vorschau zeigt Kitten Deli und Bar Basta auf der Berliner Food Map sowie die Must-Eat-Karten für Sabich, Croissant und ODB Sandwich.'
+            : 'The preview shows Kitten Deli and Bar Basta on the Berlin food map, plus the Must Eat cards for Sabich, Croissant and ODB Sandwich.'}
         >
           <PhoneDisplay>
             <video
