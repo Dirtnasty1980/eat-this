@@ -1,22 +1,32 @@
 .gallery {
   max-width: var(--issue-wide);
   margin-inline: auto;
-  padding-top: calc(var(--site-nav-h) + 40px);
+  padding-block: calc(var(--site-nav-h) + clamp(32px, 4vw, 64px)) clamp(52px, 6vw, 88px);
+  container-type: inline-size;
 }
-.header { display: grid; grid-template-columns: 1fr; gap: 18px; }
-.kicker { margin: 0 0 -4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; line-height: 1.2; text-transform: uppercase; }
-.header h1 { margin: 0; font-size: clamp(52px, 6.8vw, 108px); font-weight: 700; line-height: .92; letter-spacing: -.055em; text-transform: none; text-wrap: balance; }
-.header p:not(.kicker) { max-width: 48ch; margin: 0; font-size: 18px; line-height: 1.55; }
+.header h1 {
+  margin: 0 0 0 -.046em;
+  font: 700 min(18cqi, 11vw, 158px) / .95 var(--et-font-display);
+  letter-spacing: -.055em;
+}
+.header h1::after {
+  content: '';
+  display: inline-block;
+  margin-left: .065em;
+  width: .155em;
+  height: .155em;
+  background: var(--et-red);
+}
 
 /* Farbblöcke: jede Kachel in der Farbe ihres Packs (--tile, aus
    lib/categoryArt.ts), darüber das Papierkorn der Seite. */
-.packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 48px 0 0; padding: 0; list-style: none; }
+.packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1.65vw, 24px); margin: clamp(30px, 3.6vw, 56px) 0 0; padding: 0; list-style: none; }
 .packs li { --tile-fg: #fff; min-width: 0; }
 .packs li.inkText { --tile-fg: var(--et-ink); }
 .packs a {
   position: relative;
   display: block;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   color: var(--tile-fg);
   text-decoration: none;
@@ -25,7 +35,7 @@
 /* Die Bühne endet über dem Namen; das Pack füllt ihre Höhe und bleibt
    darin (absolut verankert: in einem Grid ohne feste Zeile griffe
    height: 100% nicht, und das Pack lief über den Namen). */
-.stage { position: absolute; inset: 7% 0 25%; }
+.stage { position: absolute; inset: 8% 0 26%; }
 .stage img {
   --tilt: -6deg;
   position: absolute;
@@ -42,10 +52,10 @@
 .packs li:nth-child(3n) img { --tilt: -3deg; }
 .label {
   position: absolute;
-  left: 7%;
+  left: 6%;
   right: 7%;
   bottom: 6%;
-  font-size: clamp(24px, 2.6vw, 36px);
+  font-size: clamp(24px, 3.3vw, 48px);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -.04em;
@@ -56,19 +66,18 @@
   .packs a:hover img { rotate: 0deg; translate: 0 -10px; }
 }
 @media (max-width: 767.98px) {
-  .gallery { padding-top: calc(var(--site-nav-h) + 24px); }
-  .header { gap: 14px; }
-  .header h1 { font-size: clamp(46px, 14vw, 68px); }
-  .header p:not(.kicker) { font-size: 18px; }
+  .header h1 { font-size: 18cqi; }
+  .packs a { aspect-ratio: 4 / 5; }
   /* Zwei Spalten, damit die Packs groß genug bleiben; die letzte Kachel
      einer ungeraden Zahl läuft quer über beide. */
   .packs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
   .packs li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .packs li:last-child:nth-child(odd) a { aspect-ratio: 8 / 5; }
+  .packs li:last-child:nth-child(odd) a { aspect-ratio: 2 / 1; }
+  .packs li:last-child:nth-child(odd) .stage { inset: 9% 0 9% 50%; }
   .packs li:nth-child(n) img { --tilt: -6deg; }
   .packs li:nth-child(even) img { --tilt: 5deg; }
   .stage img { filter: drop-shadow(0 10px 12px rgb(0 0 0 / .3)); }
-  .label { font-size: clamp(20px, 6vw, 28px); }
+  .label { font-size: clamp(18px, 5.65vw, 30px); }
 }
 @media (prefers-reduced-motion: reduce) { .stage img { transition: none; } }
 
@@ -77,6 +86,8 @@
 .header h1 { font-size: 48px; }
 .packs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
 .packs li:last-child:nth-child(odd) { grid-column: auto; }
-.packs li:last-child:nth-child(odd) a { aspect-ratio: 4 / 5; }
+.packs li:last-child:nth-child(odd) a { aspect-ratio: 1; }
+.packs li:last-child:nth-child(odd) .stage { inset: 8% 0 26%; }
+.packs a { aspect-ratio: 1; }
 .label { font-size: 22px; }
 }

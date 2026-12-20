@@ -37,7 +37,7 @@ test('landscape cards align and district photos stay compact',async({page})=>{
  expect(Math.abs(card!.x-caption!.x)).toBeLessThan(2);
  await page.screenshot({path:'/tmp/eat-this-aligned-musteats.png'});
  await page.goto('/bezirk/mitte',{waitUntil:'domcontentloaded'});
- const photo=page.locator('[class*="HubIssue_districtSpots"] [class*="HubIssue_spotPhoto"]').first();
+ const photo=page.locator('#restaurants [data-spot-photo]').first();
  await photo.scrollIntoViewIfNeeded();
  expect((await photo.boundingBox())!.height).toBeLessThan(200);
  await page.screenshot({path:'/tmp/eat-this-compact-district.png'});

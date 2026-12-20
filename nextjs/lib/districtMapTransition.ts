@@ -17,11 +17,24 @@ export function transitionToDistrictMap(navigate: () => void) {
 
 export function districtMapReady() { finishNavigation?.(); }
 
+export function districtOutsideViewport(screen: DOMRect) {
+  const navBottom = document.getElementById('navbar')?.getBoundingClientRect().bottom ?? 0;
+  return screen.top < navBottom || screen.bottom > window.innerHeight;
+}
+
 /** Carry the selected shape to its actual position in the district header.
  *  `fill` is the colour the shape has at the moment of the click. */
-export function transitionToDistrict(path: SVGPathElement, slug: string, navigate: () => void, fill = '#000') {
-  const bounds = path.getBBox();
+export function transitionToDistrict(
+  path: SVGPathElement, slug: string, navigate: () => void, fill: string, trigger: Element,
+) {
   const screen = path.getBoundingClientRect();
+  // When the map has scrolled out of sight, start the shape at the chosen name.
+  if (!trigger.contains(path) && districtOutsideViewport(screen)) {
+    const name = (trigger.querySelector('span') ?? trigger).getBoundingClientRect();
+    screen.x = name.left + (name.width - screen.width) / 2;
+    screen.y = name.top + (name.height - screen.height) / 2;
+  }
+  const bounds = path.getBBox();
   const pad = Math.max(bounds.width, bounds.height) * .08;
   const scale = screen.width / bounds.width;
   const snapshot = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

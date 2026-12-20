@@ -274,6 +274,7 @@ describe('NewsArticleShell', () => {
     expect(link.getAttribute('href')).toBe('/restaurant/kitten-deli');
     expect(link.querySelector('img')?.alt).toBe('Tisch im Deli');
     expect(link.hasAttribute('data-spot-card')).toBe(true);
+    expect(link.querySelector('.et-label')?.textContent).toBe('Spot.');
     expect(link.textContent).toContain('Kitten Deli');
     expect(link.textContent).toContain('Kreuzberg');
     expect(link.querySelector('img[src*="card-back"]')).toBeNull();
@@ -312,11 +313,38 @@ describe('NewsArticleShell', () => {
     body.innerHTML = render([
       para('Kaffee.'), mustEat('Kolo', 'kolo'), para('Noch mehr Kaffee.'),
       { ...mustEat('Kolo', 'kolo'), _key: 'repeat' },
+      para('Und dazu.'),
       { ...spot('Kolo', 'kolo'), priceRange: { min: 10, max: 20 } },
     ]);
     const link = body.querySelector('[data-spot-card]')!;
     expect(link.querySelectorAll('img[src*="card-back"]')).toHaveLength(1);
     expect(link.textContent).toMatch(/10\s+–\s+20\s+€/);
+  });
+
+  it('omits the small backs when the large cards come directly before the spot', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      mustEat('Kolo', 'kolo'),
+      { ...mustEat('Kolo', 'kolo'), _key: 'second', mustEatId: 'second' },
+      spot('Kolo', 'kolo'),
+    ]);
+    const group = body.querySelector('[data-article-spot="kolo"]')!;
+    expect(group.querySelectorAll('[data-article-card-state]')).toHaveLength(2);
+    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(0);
+  });
+
+  it('only keeps the small card for a different Must Eat elsewhere in the article', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      mustEat('Comedor', 'comedor'),
+      { ...mustEat('Comedor', 'comedor'), _key: 'other', mustEatId: 'other' },
+      para('Noch ein Gericht.'),
+      spot('Comedor', 'comedor'),
+      { ...mustEat('Comedor', 'comedor'), _key: 'repeat' },
+    ]);
+    const group = body.querySelector('[data-article-spot="comedor"]')!;
+    expect(group.querySelectorAll('[data-article-card-state]')).toHaveLength(1);
+    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(1);
   });
 
   it('groups matching cards as separate links and leaves unrelated Must Eats independent', () => {
@@ -328,12 +356,12 @@ describe('NewsArticleShell', () => {
     ]);
     const group = body.querySelector('[data-article-spot="comedor"]')!;
     expect(group.querySelectorAll('a')).toHaveLength(3);
-    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(2);
+    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(0);
     expect(group.querySelectorAll('[data-article-card-state]')).toHaveLength(2);
     expect(group.textContent).not.toContain('Zum Must Eat');
     expect(group.querySelector('a[href="/map?me=id-Kolo"]')).toBeNull();
     expect(body.querySelector('a[href="/map?me=id-Kolo"]')).not.toBeNull();
-    expect(body.querySelector('[data-article-map] a')?.getAttribute('href')).toBe('/map');
+    expect(body.querySelector('.et-district-map a')?.getAttribute('href')).toBe('/map');
   });
 
   it('nofollows the must-eat map link with its card query', () => {
@@ -557,10 +585,11 @@ describe('NewsArticleShell', () => {
 
     it('shows the next issues as covers with their own numbers', () => {
       const html = renderWith(issues(['pizza', 'doener', 'eis', 'donuts']));
-      // Darunter liegen Hefte, also „Weitere Ausgaben".
       expect(html).toContain('>Weitere Ausgaben</h2>');
       expect(html).not.toContain('Weiter auf dem Teller');
       const related = html.slice(html.indexOf('Weitere Ausgaben'));
+      expect(related).toContain('href="/news"');
+      expect(related).toContain('Zum Magazin');
       expect(related).toContain('href="/news/pizza"');
       expect(related).toContain('data-cover-issue="4"');
       expect(related).toContain('href="/news/donuts"');

@@ -8,21 +8,17 @@
 
 .boundaries :is(path, use) {
   stroke: var(--et-ground);
-  stroke-opacity: .24;
+  stroke-opacity: .45;
   stroke-width: .7;
   vector-effect: non-scaling-stroke;
-  fill: var(--et-accent);
+  fill: var(--et-red);
   fill-opacity: 0;
 }
 
 .boundaries :is(path, use)[data-active] { fill-opacity: 1; }
 
 .marker {
-  fill: var(--et-accent);
+  fill: var(--et-red);
   stroke: var(--et-ground);
   stroke-width: 3;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .boundaries :is(path, use) { transition: fill-opacity 450ms ease; }
 }

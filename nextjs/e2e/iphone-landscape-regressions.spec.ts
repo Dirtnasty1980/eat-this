@@ -260,14 +260,15 @@ test('category packs: rows of three across, pairs upright with a full-width last
   expect(Math.round(last!.width)).toBe(Math.round(list!.width));
 });
 
-test('district hint stays above the landscape safe area, including a selected name', async ({ page }) => {
+test('district name and count stay above the landscape safe area', async ({ page }) => {
   for (const viewport of [{ width: 932, height: 430 }, { width: 852, height: 393 }, { width: 667, height: 375 }]) {
     await page.setViewportSize(viewport);
     await page.goto('/bezirk');
     const hint = page.locator('#discovery-announcement');
-    await expect(hint).toBeInViewport({ ratio: 1 });
     const districts = page.getByRole('navigation', { name: 'Alle Bezirke', exact: true });
     await districts.getByRole('link').first().focus();
+    await expect(hint).toContainText(/\d+ Spots?/);
+    await expect(hint).toBeInViewport({ ratio: 1 });
     await expect.poll(async () => {
       const box = (await hint.boundingBox())!;
       return box.y + box.height <= viewport.height - 16;
