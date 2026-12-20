@@ -82,3 +82,50 @@ test('early zoom and Must Eats selection work with the main scripts still pendin
   await expect(chip).toHaveAccessibleName(/Must Eats/i);
   await expect(page).toHaveURL(/cat=must-eats/);
 });
+
+test('the first controls work while the document is still streaming', async ({ page }) => {
+  const tail = Promise.withResolvers<void>();
+  // Execute the real input script before the map markup arrives. Hold the
+  // parser at the end of the body, like a slow final server response chunk.
+  await page.route('**/map', async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const script = html.match(/<script [^>]*src="(\/map-input\.js[^"]*)"[^>]*><\/script>/);
+    if (!script) throw new Error('Missing opening map script');
+    const body = html.replace(script[0], '')
+      .replace(/<body[^>]*>/, tag => tag + `<script src="${script[1]}"></script>`)
+      .replace('</body>', '<script src="/slow-end.js"></script></body>');
+    await route.fulfill({ response, body });
+  });
+  await page.route('**/slow-end.js', async route => {
+    await tail.promise;
+    await route.fulfill({ body: '', contentType: 'text/javascript' });
+  });
+  await page.route('**/_next/static/chunks/**', async route => {
+    await tail.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    const chip = page.locator('[data-filter-chip-row] button[value="category"]');
+    await expect(chip).toBeVisible();
+    await expect(page.locator('[data-opening-plane]')).toHaveAttribute('data-input-ready', '', { timeout: 3000 });
+    await chip.click();
+    await expect(page.locator('[data-filter-grid="category"]')).toBeVisible();
+    expect(await page.evaluate(() => document.readyState)).toBe('loading');
+    await page.locator('[data-filter-grid="category"] [data-option="must-eats"]').click();
+    const list = page.locator('[data-sheet-content]');
+    await list.evaluate(el => {
+      const row = document.createElement('form');
+      row.dataset.listSlug = 'unmatched-streamed-row';
+      el.appendChild(row);
+    });
+    const lateRow = list.locator('[data-list-slug="unmatched-streamed-row"]');
+    await expect(lateRow).toHaveJSProperty('hidden', true);
+    await lateRow.evaluate(el => el.remove());
+  } finally {
+    tail.resolve();
+  }
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(page.locator('[data-filter-chip-row] button[value="category"]')).toHaveAccessibleName(/Must Eats/i);
+});
