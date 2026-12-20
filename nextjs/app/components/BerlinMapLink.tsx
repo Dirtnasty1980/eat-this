@@ -19,9 +19,9 @@ export default function BerlinMapLink({ de, href, activeSlug, district, location
         className={styles.link}
         href={href}
         rel={href.includes('?') ? 'nofollow' : undefined}
-        aria-label={district ? `Berlin ${label} – ${district}` : undefined}
       >
         <BerlinMapContent label={label} activeSlug={activeSlug} location={location} />
+        {district && <span className={styles.district}> – {district}</span>}
       </Link>
     </nav>
   );

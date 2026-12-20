@@ -11,6 +11,15 @@
 }
 .link:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
 
+.district {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .copy {
   display: grid;
   justify-items: start;
