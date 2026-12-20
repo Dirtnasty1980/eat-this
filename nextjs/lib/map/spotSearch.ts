@@ -1,4 +1,4 @@
-import type { MapRestaurant, MapMustEat } from '@/lib/types';
+import type { MapRestaurant } from '@/lib/types';
 import { CUISINE_LABELS_DE } from '@/lib/cuisineLabels';
 
 /**
@@ -383,10 +383,13 @@ interface SearchEntry {
   words: string[];
 }
 
+export type SearchSpot = Pick<MapRestaurant, '_id' | 'name' | 'district' | 'bezirk' | 'address' | 'categories' | 'cuisineType' | 'searchText'>;
+export type SearchDish = { dish?: string; restaurant: { _id: string } };
+
 /** Jeder Spot einmal gefaltet, statt bei jedem Tastendruck jedes Feld neu. */
 export function buildSearchIndex(
-  restaurants: MapRestaurant[],
-  mustEats: MapMustEat[]
+  restaurants: SearchSpot[],
+  mustEats: SearchDish[]
 ): Map<string, SearchEntry> {
   const dishes = new Map<string, string[]>();
   for (const mustEat of mustEats) {
@@ -563,16 +566,16 @@ export function searchRank(entry: SearchEntry, query: QueryWord[]): number {
  * Der Tippfehler-Rückfall wie in der Liste (needsFuzzy), gezählt ohne `keep`,
  * die Chips des Aufrufers.
  */
-export function suggestSpots(
-  restaurants: MapRestaurant[],
+export function suggestSpots<T extends SearchSpot>(
+  restaurants: T[],
   index: Map<string, SearchEntry>,
   query: string,
-  { keep = () => true }: { keep?: (r: MapRestaurant) => boolean } = {}
-): MapRestaurant[] {
+  { keep = () => true }: { keep?: (r: T) => boolean } = {}
+): T[] {
   const words = parseQuery(query, index);
   if (!words.length) return [];
   const fuzzy = needsFuzzy(index, words);
-  const hits: { r: MapRestaurant; rank: number }[] = [];
+  const hits: { r: T; rank: number }[] = [];
   for (const r of restaurants) {
     const entry = index.get(r._id);
     if (!entry || !matchesSearch(entry, words, fuzzy) || !keep(r)) continue;

@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
-    "public/map-input.js",
     "e2e/seed-firebase.mts",
     "i18n/**/*.{ts,tsx}",
     "scripts/*.{ts,mts}",

@@ -165,7 +165,7 @@ jobs:
       # Webpack-Cache und Standalone-Bundle.
       - name: Build für die Browser-Prüfung packen
         if: steps.browser.outputs.run == 'true'
-        run: tar --zstd -cf /tmp/next-verify.tar.zst --exclude=.next-verify/cache/webpack --exclude=.next-verify/standalone --exclude=.next-verify/trace --exclude=.next-verify/types .next-verify
+        run: tar --zstd -cf /tmp/next-verify.tar.zst --exclude=.next-verify/cache/webpack --exclude=.next-verify/standalone --exclude=.next-verify/trace --exclude=.next-verify/types .next-verify public/map-input.js
       - uses: actions/upload-artifact@v4
         if: steps.browser.outputs.run == 'true'
         with:

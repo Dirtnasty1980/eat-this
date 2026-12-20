@@ -112,6 +112,9 @@ export default async function MapPage({ params, searchParams }: PageProps) {
     as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high',
   });
   if (!requestedRestaurantSlug) preloadCenter();
+  const earlySearch = !requestedRestaurantSlug && !['me', 'q', 'cat', 'bezirk', 'price', 'open', 'saved']
+    .some(key => key in query);
+  if (earlySearch) preload('/map-input.js?v=20261220c', { as: 'script', fetchPriority: 'high' });
   preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
@@ -175,10 +178,11 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
       {!initialRestaurantSlug && !query.me && (
-        <script async fetchPriority="high" src="/map-input.js?v=20261220b" />
+        <script async fetchPriority="high" src="/map-input.js?v=20261220c" />
       )}
       <MapDocument
         isActive
+        earlySearch={earlySearch}
         initialTheme={palette}
         initialMapData={packMapDocument(initialMapData, { deferredSearch: !query.q })}
         renderedAt={renderedAt}

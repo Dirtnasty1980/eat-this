@@ -21,6 +21,8 @@ import { isPhoneViewport } from '@/lib/map/viewport';
 import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
 import { formatMapPriceLabel } from './restaurantDetail.helpers';
 import MapListEmpty from './MapListEmpty';
+import RestaurantHero from './RestaurantHero';
+import hero from './RestaurantHero.module.css';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
 import { usePhotoRail } from './usePhotoRail';
 import styles from './RestaurantList.module.css';
@@ -296,6 +298,7 @@ interface RestaurantListProps {
   selectedId: string | null;
   onSelect: (r: MapRestaurant) => void;
   primaryMustEats: Map<string, MapMustEat>;
+  searchCards?: MapMustEat[];
   unlockedIds: Set<string>;
   revealedMustEatIds: Set<string>;
   onResetFilters?: () => void;
@@ -319,6 +322,7 @@ export default function RestaurantList({
   selectedId,
   onSelect,
   primaryMustEats,
+  searchCards,
   unlockedIds,
   revealedMustEatIds,
   onResetFilters,
@@ -328,6 +332,7 @@ export default function RestaurantList({
   visibleRows,
   onNeedMoreRows,
 }: RestaurantListProps) {
+  const { t, lang } = useTranslation();
   const [fullPhotoLead, setFullPhotoLead] = useState(selectedId !== null);
   useEffect(() => {
     if (fullPhotoLead || !isPhoneViewport()) return;
@@ -396,6 +401,33 @@ export default function RestaurantList({
           />
         </form>
       ))}
+      {searchCards && <template data-opening-templates="">
+        {typeof window === 'undefined' && <>
+          <RestaurantHero restaurant={restaurants[0]} locale={lang} closeTarget="list" onClose={() => {}} />
+          <MapListEmpty query="__query__" onClearSearch={onClearSearch} />
+          <MapListEmpty query="__query__" filtersActive onResetFilters={onResetFilters} />
+          <MapListEmpty filtersActive onResetFilters={onResetFilters} />
+        </>}
+      </template>}
+      {/* The standalone controller owns the contents only until hydration.
+          The server list is already sorted by the visit's Berlin time. */}
+      <div style={{ display: 'contents' }} data-first-results="" suppressHydrationWarning
+        data-catalogue={searchCards && typeof window === 'undefined' ? JSON.stringify({
+          rows: restaurants.map(r => ({
+            _id: r._id, slug: r.slug, name: r.name, district: r.district, bezirk: r.bezirk,
+            categories: r.categories, address: r.address, cuisineType: r.cuisineType,
+            photo: r.photo, priceRange: r.priceRange,
+            peek: resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds),
+          })),
+          dishes: searchCards.filter(c => c.dish).map(c => ({ restaurant: { _id: c.restaurant._id }, dish: c.dish })),
+          style: {
+            preview: hero.rdHeroPreview, heroMeta: hero.meta,
+            slot: styles.rcardSlot, card: styles.rcard, image: styles.rcardImg, photos: styles.rcardPhotos,
+            photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: styles.rcardMeta,
+            peek: styles.mustPeek, covered: t('mustEats.covered'), revealed: t('mustEats.revealed'),
+          },
+        }) : undefined}
+        dangerouslySetInnerHTML={{ __html: '' }} />
       {/* Messpunkt, keine Zeile: kommt er in Sichtweite, rendert die Liste die
           nächsten Karten. */}
       {hasMoreRows && <div ref={sentinelRef} className={styles.moreSentinel} aria-hidden="true" />}

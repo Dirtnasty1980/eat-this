@@ -1,17 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { MapRestaurant } from '@/lib/types';
 import type { SearchCompletion } from '@/lib/map/searchCompletions';
-import { localizedCuisine } from '@/lib/cuisineLabels';
-import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
+import { kinds, spotMeta, suggestionRows } from '@/lib/map/searchPresentation';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
 import styles from './MapControls.module.css';
-
-const kinds = {
-  de: { street: 'Straße', district: 'Bezirk / Kiez', dish: 'Gericht', term: 'Suchbegriff' },
-  en: { street: 'Street', district: 'District / neighbourhood', dish: 'Dish', term: 'Search term' },
-};
-
-type SpotSuggestion = { spot: MapRestaurant; name: string };
 
 export default function MapSearchSuggestions({
   query,
@@ -80,17 +72,6 @@ export default function MapSearchSuggestions({
     };
   }, []);
 
-  // Die Suche faltet „AERA“ zu „ara“. Ein ausgeschriebener Name steht vor
-  // solchen Begriffstreffern, in derselben Reihenfolge für Blick und Tastatur.
-  const typed = query.trim().toLowerCase();
-  const exact: SpotSuggestion[] = [];
-  const others: SpotSuggestion[] = [];
-  for (const spot of spots) {
-    const name = spotNameWithoutDistrict(spot.name, spot.district ?? spot.bezirk?.name);
-    const matches = name.toLowerCase() === typed || spot.name.toLowerCase() === typed;
-    (matches ? exact : others).push({ spot, name });
-  }
-
   return (
     <div
       ref={sheetRef}
@@ -109,7 +90,7 @@ export default function MapSearchSuggestions({
           role="list"
           aria-label={locale === 'en' ? 'Suggestions' : 'Vorschläge'}
         >
-          {[...exact, ...terms, ...others].map((row) => {
+          {suggestionRows(query, spots, terms).map((row) => {
             if ('label' in row) {
               const { label, kind } = row;
               return (
@@ -127,9 +108,7 @@ export default function MapSearchSuggestions({
               );
             }
             const { spot: r, name } = row;
-            const district = r.bezirk?.name ?? r.district ?? null;
-            const cuisine = r.cuisineType ? localizedCuisine(r.cuisineType, locale) : null;
-            const meta = [district, cuisine].filter(Boolean).join(' · ');
+            const meta = spotMeta(r, locale);
             return (
               <li key={r._id}>
                 <button
