@@ -406,6 +406,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
             type="button"
             className={`et-btn et-btn-paper et-btn-map-control ${controlStyles.mapBurger}`}
             data-map-burger=""
+            suppressHydrationWarning
             aria-controls="burgerDrawer"
             aria-expanded="false"
             aria-label={locale === 'en' ? 'Menu' : 'Menü'}

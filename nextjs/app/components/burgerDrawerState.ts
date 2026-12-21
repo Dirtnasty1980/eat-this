@@ -1,7 +1,17 @@
-'use client';
+declare global {
+  interface Window {
+    finishEarlyMenu?: () => void;
+  }
+}
 
 const BURGER_CANVAS_COLOR = '#ffffff';
-let focusBeforeDrawer: HTMLElement | null = null;
+
+// The DOM survives hydration, including the element that should regain focus.
+type Drawer = HTMLElement & { returnFocus?: HTMLElement };
+
+function getDrawer() {
+  return document.getElementById('burgerDrawer') as Drawer | null;
+}
 
 function tintMobileCanvasForDrawer() {
   if (!window.matchMedia('(max-width: 1023.98px)').matches) return;
@@ -71,11 +81,11 @@ function setTriggersExpanded(expanded: boolean) {
   });
 }
 
-export function openBurgerDrawer() {
-  const drawer = document.getElementById('burgerDrawer');
+export function openBurgerDrawer(trigger?: HTMLElement) {
+  const drawer = getDrawer();
   if (!drawer || drawer.classList.contains('active')) return;
 
-  focusBeforeDrawer = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  drawer.returnFocus = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
   drawer.hidden = false;
   drawer.removeAttribute('inert');
   drawer.removeAttribute('aria-hidden');
@@ -99,7 +109,7 @@ export function openBurgerDrawer() {
 }
 
 export function closeBurgerDrawer(restoreScroll = true) {
-  const drawer = document.getElementById('burgerDrawer');
+  const drawer = getDrawer();
   if (!drawer?.classList.contains('active')) return;
 
   drawer.classList.remove('active');
@@ -112,9 +122,32 @@ export function closeBurgerDrawer(restoreScroll = true) {
   drawer.hidden = true;
   void drawer.offsetWidth;
   unlockBody(restoreScroll);
-  const restoreTarget = focusBeforeDrawer;
-  focusBeforeDrawer = null;
+  const restoreTarget = drawer.returnFocus;
+  delete drawer.returnFocus;
   if (restoreScroll) {
     window.requestAnimationFrame(() => restoreTarget?.focus({ preventScroll: true }));
+  }
+}
+
+export function onDrawerKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    closeBurgerDrawer();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const drawer = getDrawer();
+  if (!drawer?.classList.contains('active')) return;
+  const focusable = Array.from(
+    drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]):not([tabindex="-1"])')
+  ).filter((element) => element.offsetParent !== null);
+  if (focusable.length === 0) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
   }
 }

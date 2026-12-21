@@ -174,6 +174,7 @@ export default function SiteNav() {
             className={styles.control}
             id="burgerBtn"
             aria-label={lang === 'de' ? 'Menü' : 'Menu'}
+            suppressHydrationWarning
             aria-controls="burgerDrawer"
             aria-expanded="false"
           >

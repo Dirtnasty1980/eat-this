@@ -84,6 +84,60 @@ test('retries the vector source while keeping the open spot', async ({ page }) =
   await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toHaveAttribute('aria-label', 'OKA Onigiri');
 });
 
+test('React menu and search work while Leaflet and its styles are still pending', async ({ page }) => {
+  const pending = new Set<string>();
+  const release = Promise.withResolvers<void>();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // Match the library and styles even if a future build splits them differently.
+  await page.route(/\/_next\/static\/(chunks|css)\/[^/]+\.(js|css)(\?|$)/, async route => {
+    const response = await route.fetch();
+    const text = await response.text();
+    const leaflet = text.includes('leaflet-proxy leaflet-zoom-animated');
+    const styles = text.includes('.leaflet-pane');
+    if (leaflet) pending.add('library');
+    if (styles) pending.add('styles');
+    if (leaflet || styles) await release.promise;
+    await route.fulfill({ response });
+  });
+
+  const input = page.getByRole('searchbox');
+  const suggestions = page.locator('[data-map-search-suggestions]');
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await expect.poll(() => pending.size).toBe(2);
+    await page.waitForFunction(() => !window.finishEarlyMenu);
+    await expect(page.locator('[data-opening-plane]')).toBeVisible();
+    await expect(page.locator('.leaflet-container')).toHaveCount(0);
+
+    const trigger = page.locator('[data-map-burger]:visible, #burgerBtn:visible').first();
+    await trigger.click();
+    const menu = page.getByRole('dialog', { name: 'Navigation' });
+    await menu.getByRole('button', { name: 'Dunkel' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    await page.getByRole('search').locator('label').click();
+    await input.fill('Piz');
+    // React renders outside the temporary server suggestion slot.
+    await expect(suggestions.getByRole('button').first()).toBeVisible();
+    await expect(page.locator('[data-first-suggestions]')).toBeEmpty();
+    await input.press('ArrowDown');
+    await expect(suggestions.getByRole('button').first()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(input).toBeFocused();
+  } finally {
+    release.resolve();
+  }
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(page.locator('.leaflet-map-pane')).toHaveCSS('position', 'absolute');
+  await expect(input).toHaveValue('Piz');
+  await expect(input).toBeFocused();
+  await expect(suggestions.getByRole('button').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 for (const english of [false, true]) {
   test('search suggestions support keyboard navigation ' + (english ? 'EN' : 'DE'), async ({ page }) => {
     await page.emulateMedia({ reducedMotion: english ? 'reduce' : 'no-preference' });

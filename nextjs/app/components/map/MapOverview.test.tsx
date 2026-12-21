@@ -5,6 +5,7 @@ import { useDetailMap } from '@/lib/map/useDetailMap';
 
 beforeAll(() => {
   vi.useFakeTimers();
+  vi.stubGlobal('LEAFLET_CSS', '.leaflet-pane { position: absolute; }');
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
 });

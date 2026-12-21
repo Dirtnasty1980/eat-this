@@ -259,6 +259,7 @@ html[data-theme='dark'] {
    Etiketten (aktiver
    Menüpunkt, Spot-Name im Artikel). Ansage 21.10.2026. */
 html[data-vintage] {
+  --et-grain: url('/pics/vintage/paper-grain-tile.webp');
   --et-wear: url('/pics/vintage/button-wear.webp?v=3');
   /* Ein Blatt: Korn und Fasern gekachelt, darüber die Gebrauchsspuren der
      Karte einmal über die ganze Fläche. */
@@ -385,6 +386,19 @@ html[data-vintage] .homeV2 > section {
    MagazineCover und KategorieBoost in ihren Modulen. */
 html[data-vintage][data-paper-later] :is(.homeV2 > section:not([data-hub-hero]), [data-site-footer]) {
   background-image: none;
+}
+
+/* Let the first frame paint before the Adobe faces join the download queue.
+   Without JS the brand font is always enabled. */
+html[data-vintage][data-opening] {
+  --et-font-body: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+html[data-vintage]:is([data-opening], [data-plain-paper]) {
+  --et-wear: none;
+  --et-grain: none;
+}
+html:is([data-opening], [data-plain-paper]) [data-paper-photo] {
+  display: none;
 }
 
 *,
