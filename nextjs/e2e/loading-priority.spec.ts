@@ -176,21 +176,50 @@ test('the phone loads only the matching cropped lead on a category page', async 
   expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
 });
 
-test('map scripts have identical Brotli and uncompressed responses', async ({ page }) => {
+test('map scripts and styles keep the same bytes and types with Brotli', async ({ page }) => {
   await page.goto('/map', { waitUntil: 'domcontentloaded' });
   const script = page.locator('head script[src*="/map-shared."]');
   await expect(script).toBeAttached();
-  const url = (await script.getAttribute('src'))!;
-  const request = (encoding: string) => page.request.get(url, { headers: { 'Accept-Encoding': encoding } });
-  const [compressed, plain] = await Promise.all([request('gzip, br'), request('identity, br;q=0')]);
-  for (const response of [compressed, plain]) {
-    expect(response.ok()).toBe(true);
-    expect(response.headers()['vary']).toMatch(/accept-encoding/i);
-    expect(response.headers()['content-type']).toContain('javascript');
+  const css = await page.locator('head link[rel="stylesheet"][href*="/_next/static/css/"]').evaluateAll(
+    links => links.map(link => (link as HTMLLinkElement).href)
+  );
+  expect(css.length).toBeGreaterThan(0);
+  for (const url of [(await script.getAttribute('src'))!, ...css]) {
+    const request = (encoding: string) => page.request.get(url, { headers: { 'Accept-Encoding': encoding } });
+    const [compressed, plain] = await Promise.all([request('gzip, br'), request('identity, br;q=0')]);
+    for (const response of [compressed, plain]) {
+      expect(response.ok(), url).toBe(true);
+      expect(response.headers()['vary']).toMatch(/accept-encoding/i);
+      expect(response.headers()['content-type']).toContain(css.includes(url) ? 'text/css' : 'javascript');
+    }
+    expect(compressed.headers()['content-encoding']).toBe('br');
+    expect(plain.headers()['content-encoding']).toBeUndefined();
+    expect((await compressed.body()).equals(await plain.body()), url).toBe(true);
   }
-  expect(compressed.headers()['content-encoding']).toBe('br');
-  expect(plain.headers()['content-encoding']).toBeUndefined();
-  expect((await compressed.body()).equals(await plain.body())).toBe(true);
+});
+
+test('the map loads the page and app in parallel without requesting bundled modules again', async ({ page }) => {
+  const held = Promise.withResolvers<void>();
+  const extra: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/_next/static/chunks/app/')) extra.push(path);
+  });
+  await page.route('**/_next/static/chunks/map-page.*', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    const app = page.waitForResponse(response => response.url().includes('/chunks/main-app-'));
+    await page.goto('/map', { waitUntil: 'commit' });
+    expect((await app).ok()).toBe(true);
+    await expect(page.locator('head script[src*="/map-page."]')).toBeAttached();
+    await expect(page.locator('[data-map-burger]')).toBeVisible();
+  } finally {
+    held.resolve();
+  }
+  await page.waitForFunction(() => !window.finishEarlyMenu);
+  expect(extra).toEqual([]);
 });
 
 test('the map starts the brand font before React and stays usable while fonts are pending', async ({ page }) => {
@@ -198,12 +227,14 @@ test('the map starts the brand font before React and stays usable while fonts ar
   const runtime = Promise.withResolvers<void>();
   const fonts = Promise.withResolvers<void>();
   const weights = new Set<string>();
+  const requests: string[] = [];
   // Hold all application scripts, including Leaflet and the map controller.
   await page.route('**/_next/static/chunks/**', async route => {
     await runtime.promise;
     await route.continue();
   });
   await page.route('https://use.typekit.net/af/**', async route => {
+    requests.push(route.request().url());
     weights.add(new URL(route.request().url()).searchParams.get('fvd') ?? '');
     await fonts.promise;
     await route.abort();
@@ -212,6 +243,10 @@ test('the map starts the brand font before React and stays usable while fonts ar
   try {
     await page.goto('/map', { waitUntil: 'commit' });
     await expect.poll(() => [...weights].sort()).toEqual(['n4', 'n7']);
+    const hints = page.locator('head link[rel="preload"][as="font"][type="font/woff2"][crossorigin]');
+    await expect(hints).toHaveCount(2);
+    const urls = await hints.evaluateAll(links => links.map(link => (link as HTMLLinkElement).href));
+    expect(urls.sort()).toEqual(requests.sort());
     await expect(page.locator('[data-map-burger]')).toHaveCSS('font-family', /neue-haas/);
     expect(await page.evaluate(() => Boolean(window.finishEarlyMenu))).toBe(true);
 
@@ -265,13 +300,17 @@ test('public pages keep Firebase Auth out of their initial scripts', async ({ pa
   const inspected = new Set<string>();
   for (const route of ['/restaurant/bar-basta', '/', '/map', '/news', '/en/kategorie/pizza']) {
     await page.goto(route, { waitUntil: 'domcontentloaded' });
-    // Include scripts started by the opening frame, even when DOMContentLoaded
-    // fired before React was requested.
+    // Include async and ordered startup scripts. Webpack marks transient
+    // dynamic imports with data-webpack and removes them after download.
     await page.waitForFunction(() => !window.finishEarlyMenu);
-    const urls = await page.locator('script[async][src*="/_next/static/chunks/"]').evaluateAll(
+    const urls = await page.locator('script[src*="/_next/static/chunks/"]:not([data-webpack])').evaluateAll(
       scripts => scripts.map(script => (script as HTMLScriptElement).src)
     );
-    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.some(url => url.includes('/main-app-')), route).toBe(true);
+    if (route === '/map') {
+      expect(urls.some(url => url.includes('/map-page.'))).toBe(true);
+      expect(urls.some(url => url.includes('/map-shared.'))).toBe(true);
+    }
     for (const url of urls) {
       if (inspected.has(url)) continue;
       const response = await page.request.get(url);

@@ -16,6 +16,8 @@ import { buildMapJsonLd } from '@/lib/json-ld';
 import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
+declare const MAP_TEXT_FONTS: string[];
+
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -172,6 +174,11 @@ export default async function MapPage({ params, searchParams }: PageProps) {
 
   return (
     <>
+      {/* React hoists these into the HTML head, including on hosts that strip Link headers. */}
+      {earlySearch && MAP_TEXT_FONTS.map(href => (
+        <link key={href} rel="preload" as="font" type="font/woff2" href={href}
+          crossOrigin="anonymous" media="(max-width: 767px)" fetchPriority="high" />
+      ))}
       <script
         id={`schema-map-${loc}`}
         type="application/ld+json"
