@@ -8,6 +8,18 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     const navMark = page.locator('[data-nav-logo] img');
     await expect(mark).toBeVisible();
     await expect(navMark).toBeHidden();
+    if (isMobile) {
+      // The server-rendered logo is visible before the navigation handles scroll.
+      // Exercise the menu to establish that the header is interactive.
+      const menu = page.getByRole('dialog', { name: 'Navigation' });
+      await expect(async () => {
+        if (!await menu.isVisible()) await page.locator('#burgerBtn').click();
+        await expect(menu).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 15_000 });
+      await menu.getByRole('button', { name: 'Schließen', exact: true }).click();
+      await expect(menu).toBeHidden();
+    }
+    await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => {
       const mark = document.querySelector('[data-hero-mark]');
       const distance = (mark?.getBoundingClientRect().bottom ?? 460) + 80;
