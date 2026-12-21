@@ -300,13 +300,17 @@ test('public pages keep Firebase Auth out of their initial scripts', async ({ pa
   const inspected = new Set<string>();
   for (const route of ['/restaurant/bar-basta', '/', '/map', '/news', '/en/kategorie/pizza']) {
     await page.goto(route, { waitUntil: 'domcontentloaded' });
-    // Include scripts started by the opening frame, even when DOMContentLoaded
-    // fired before React was requested.
+    // Include async and ordered startup scripts. Webpack marks transient
+    // dynamic imports with data-webpack and removes them after download.
     await page.waitForFunction(() => !window.finishEarlyMenu);
-    const urls = await page.locator('script[src*="/_next/static/chunks/"]').evaluateAll(
+    const urls = await page.locator('script[src*="/_next/static/chunks/"]:not([data-webpack])').evaluateAll(
       scripts => scripts.map(script => (script as HTMLScriptElement).src)
     );
-    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.some(url => url.includes('/main-app-')), route).toBe(true);
+    if (route === '/map') {
+      expect(urls.some(url => url.includes('/map-page.'))).toBe(true);
+      expect(urls.some(url => url.includes('/map-shared.'))).toBe(true);
+    }
     for (const url of urls) {
       if (inspected.has(url)) continue;
       const response = await page.request.get(url);
