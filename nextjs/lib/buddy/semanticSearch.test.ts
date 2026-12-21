@@ -1,6 +1,76 @@
-import { describe, it, expect } from 'vitest';
-import { cosine } from './voyage';
-import { applySemanticOrder } from './semanticSearch';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cosine, embed, VOYAGE_DIM } from './voyage';
+import { applySemanticOrder, semanticRank } from './semanticSearch';
+
+vi.mock('./voyage', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./voyage')>(),
+  embed: vi.fn(),
+}));
+
+describe('newly published spots', () => {
+  const spot = {
+    slug: 'fixture-new-spot', name: 'New Café', cuisineType: 'Bakery', bezirk: 'Mitte',
+    shortDescription: 'Fresh bread', tip: 'Sourdough', distanceLabel: '123 m',
+  };
+  const vector = Array.from({ length: VOYAGE_DIM }, (_, i) => i === 0 ? 1 : 0);
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.mocked(embed).mockReset();
+  });
+
+  it('ranks missing candidates and batches only public fields once across parallel searches', async () => {
+    vi.stubEnv('VOYAGE_API_KEY', 'test');
+    vi.mocked(embed).mockImplementation(async (texts) => texts.map(() => vector));
+    const spots = [spot, { ...spot, slug: 'fixture-second-spot', name: 'Second Café' }];
+    const run = () => semanticRank('bread', 'restaurants', spots);
+    const [first, second] = await Promise.all([run(), run()]);
+    expect(first?.slice(0, 2).map((s) => s.slug)).toEqual(spots.map((s) => s.slug));
+    expect(second).toEqual(first);
+    await run();
+    const docs = vi.mocked(embed).mock.calls.filter(([, type]) => type === 'document');
+    expect(docs).toHaveLength(1);
+    expect(docs[0][0]).toEqual([
+      'New Café. Bakery. Mitte. Fresh bread. Sourdough',
+      'Second Café. Bakery. Mitte. Fresh bread. Sourdough',
+    ]);
+  });
+
+  it('keeps the existing ranking if backfill fails and retries missing entries', async () => {
+    vi.stubEnv('VOYAGE_API_KEY', 'test');
+    const run = () => semanticRank('bread', 'restaurants', [{ ...spot, name: 'Retry Café' }]);
+    vi.mocked(embed).mockImplementation(async (_, type) => {
+      if (type === 'document') throw new Error('offline');
+      return [vector];
+    });
+    const ranked = await run();
+    expect(ranked?.length).toBeGreaterThan(0);
+    expect(ranked).toEqual(await semanticRank('bread', 'restaurants'));
+    expect(ranked?.some((result) => result.slug === spot.slug)).toBe(false);
+    vi.mocked(embed).mockResolvedValue([vector]);
+    expect((await run())?.[0].slug).toBe(spot.slug);
+  });
+
+  it('keeps the valid result of a partially invalid batch', async () => {
+    vi.stubEnv('VOYAGE_API_KEY', 'test');
+    const spots = [
+      { ...spot, name: 'Invalid row' },
+      { ...spot, name: 'Valid row', slug: 'fixture-valid-row' },
+    ];
+    vi.mocked(embed).mockImplementation(async (_, type) =>
+      type === 'document' ? [[NaN], vector] : [vector]
+    );
+    const ranked = await semanticRank('bread', 'restaurants', spots);
+    expect(ranked?.[0].slug).toBe('fixture-valid-row');
+    expect(ranked?.some((result) => result.slug === spot.slug)).toBe(false);
+  });
+
+  it('makes no requests without a key', async () => {
+    vi.stubEnv('VOYAGE_API_KEY', '');
+    expect(await semanticRank('bread', 'restaurants', [spot])).toBeNull();
+    expect(embed).not.toHaveBeenCalled();
+  });
+});
 
 describe('cosine', () => {
   it('is 1 for identical direction, 0 for orthogonal, -1 for opposite', () => {

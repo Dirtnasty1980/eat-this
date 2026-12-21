@@ -6,10 +6,9 @@
  * `lib/buddy/article-embeddings.json` werden von Hand gebaut (`npm run
  * embed:restaurants`, `npm run embed:articles`) und zur Laufzeit von
  * `lib/buddy/semanticSearch.ts` gelesen. Nichts hält sie mit Sanity synchron.
- * Was nach dem letzten Bau dazukam, fehlt darin, und `applySemanticOrder` gibt
- * allem Unbekannten Rang `Infinity`. Es wird also nicht herausgefiltert, landet
- * aber hinter jedem indizierten Kandidaten. Von außen sieht das aus wie eine
- * Kuratierungslücke, nicht wie ein Defekt.
+ * Für neue Spot-Kandidaten kann Remy Vektoren zur Laufzeit nachladen.
+ * Ohne Treffer landen sie am Ende der Liste. Für Artikel zählt der statische
+ * Index. Die Prüfung misst für beide die Abdeckung vor dem Nachladen.
  *
  * Dieses Modul trägt beides, worauf sich der Wächter stützt: den Schnitt, den
  * jeder Index abbilden soll, und die Prüfungen darauf. Die Prüfungen sind rein;

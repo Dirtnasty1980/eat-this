@@ -22,9 +22,17 @@ import { notify } from '@/lib/notice';
 const STORAGE_KEY = 'eatthis_pending_heart';
 const PENDING_TTL_MS = 10 * 60 * 1000;
 
-export function rememberPendingHeart(restaurantId: string): void {
+export function rememberPendingHeart(restaurantId: string) {
+  const marker = JSON.stringify({ id: restaurantId, at: Date.now() });
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ id: restaurantId, at: Date.now() }));
+    sessionStorage.setItem(STORAGE_KEY, marker);
+    return () => {
+      try {
+        if (sessionStorage.getItem(STORAGE_KEY) === marker) sessionStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Storage can become unavailable during the popup.
+      }
+    };
   } catch {
     /* private mode — der URL-Traeger deckt den Mail-Weg trotzdem ab */
   }
@@ -55,13 +63,13 @@ function takeFromStorage(): string | null {
 function takeFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
   const id = params.get(HEART_PARAM);
-  if (!id) return null;
+  if (!id || (params.get('mode') === 'signIn' && params.has('oobCode'))) return null;
   params.delete(HEART_PARAM);
   const query = params.toString();
   window.history.replaceState(
     window.history.state,
     '',
-    `${window.location.pathname}${query ? `?${query}` : ''}`
+    `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
   );
   return id;
 }
@@ -103,9 +111,13 @@ let settling: { uid: string; promise: Promise<boolean> } | null = null;
  */
 export function settlePendingHeart(uid: string, locale: string): Promise<boolean> {
   if (settling?.uid === uid) return settling.promise;
-  const restaurantId = takeFromUrl() ?? takeFromStorage();
+  const fromUrl = takeFromUrl();
+  const fromStorage = takeFromStorage();
+  const restaurantId = fromUrl ?? fromStorage;
   if (!restaurantId) return Promise.resolve(false);
-  const promise = applyPendingHeart(uid, restaurantId, locale);
+  const promise = applyPendingHeart(uid, restaurantId, locale).finally(() => {
+    if (settling?.promise === promise) settling = null;
+  });
   settling = { uid, promise };
   return promise;
 }

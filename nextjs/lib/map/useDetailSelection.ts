@@ -131,8 +131,12 @@ export function useDetailSelection({
       detailEntryPushedRef.current = true;
     }
 
-    if (action === 'push') window.history.pushState(window.history.state, '', next);
-    else if (action === 'replace') window.history.replaceState(window.history.state, '', next);
+    if (action === 'push') {
+      // Only the list entry owns the return to the unfiltered map.
+      const state = { ...window.history.state };
+      delete state.eatThisFilterBase;
+      window.history.pushState(state, '', next);
+    } else if (action === 'replace') window.history.replaceState(window.history.state, '', next);
     else if (action === 'back') window.history.back();
     else if (action === 'backToList') window.history.go(-2);
     else if (action === 'backToSpot') {

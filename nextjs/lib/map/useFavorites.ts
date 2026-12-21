@@ -3,7 +3,7 @@ import { useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'r
 import { useLocale } from 'next-intl';
 import { loadDb } from '@/lib/firebase/loadDb';
 import { useLoginModal } from '@/lib/auth';
-import { rememberPendingHeart, settlePendingHeart } from './pendingHeart';
+import { settlePendingHeart } from './pendingHeart';
 import { notify } from '@/lib/notice';
 
 /* Der erste gespeicherte Spot zeigt einmal pro Gerät den Hinweis aufs Profil. */
@@ -106,6 +106,8 @@ function createFavoriteStore(uid: string | null) {
   const listeners = new Set<() => void>();
   const store = {
     inFlight: { current: new Set<string>() },
+    // Confirmed edits take precedence over a pending read or removal rollback.
+    confirmedNotes: new Map<string, string>(),
     pendingRead: {
       current: null as { uid: string; changed: Set<string>; entries?: FavoriteEntry[] } | null,
     },
@@ -230,7 +232,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
             if (!active) return;
             const entries: FavoriteEntry[] = snap.docs.flatMap((d) => {
               const entry = parseFavoriteEntry(d.data() as unknown, d.id);
-              return entry ? [{ ...entry, note: entry.note ?? '' }] : [];
+              return entry ? [{ ...entry, note: store.confirmedNotes.get(d.id) ?? entry.note ?? '' }] : [];
             });
             read.entries = entries;
             setState((current) => {
@@ -283,11 +285,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
       district?: string;
     }): Promise<boolean> => {
       if (!uid) {
-        /* Der Tap geht nicht verloren: er wartet auf das Konto und wird
-           eingeloest, sobald eines da ist (siehe pendingHeart). Das Modal
-           bekommt dieselbe Absicht mit, damit sie auch den Umweg ueber den
-           Posteingang uebersteht. */
-        rememberPendingHeart(r._id);
+        // Erst der Anmeldeversuch übernimmt die Auswahl aus dem Dialog.
         openLoginModal({
           kind: 'heart',
           restaurantId: r._id,
@@ -356,16 +354,17 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
           }),
         });
         if (!res.ok) throw new Error(`heart ${res.status}`);
+        if (!adding) store.confirmedNotes.delete(r._id);
       } catch {
         // Failed writes give the authoritative read its vote back. It may
         // already have arrived while the optimistic heart was on screen.
         if (!previouslyChanged) read?.changed.delete(r._id);
         if (!previouslyChanged && read?.entries) {
           previous = read.entries.find((entry) => entry.restaurantId === r._id);
-          apply(Boolean(previous));
-        } else {
-          apply(!adding);
         }
+        const note = store.confirmedNotes.get(r._id);
+        if (previous && note !== undefined) previous = { ...previous, note };
+        apply(Boolean(previous));
         notify('actionFailed', locale);
         return false;
       } finally {
@@ -386,6 +385,11 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
       const [{ doc, updateDoc }, db] = await Promise.all([import('firebase/firestore'), loadDb()]);
       const ref = doc(db, 'users', uid, 'favorites', restaurantId);
       await updateDoc(ref, { note });
+      if (pendingRead.current || inFlight.current.has(restaurantId)) {
+        store.confirmedNotes.set(restaurantId, note);
+      } else {
+        store.confirmedNotes.delete(restaurantId);
+      }
       setState((current) => {
         if (current.ownerUid !== uid) return current;
         const next = current.favorites.map((favorite) =>
@@ -399,7 +403,7 @@ export function useFavorites(uid: string | null): UseFavoritesResult {
         return { ...current, favorites: next };
       });
     },
-    [uid, setState]
+    [uid, store, setState, pendingRead, inFlight]
   );
 
   return { favoriteIds, favorites, toggle, updateNote, loading };
