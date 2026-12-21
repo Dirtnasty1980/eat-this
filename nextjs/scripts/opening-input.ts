@@ -15,12 +15,14 @@ if (page === 'start' || page === 'kategorie') {
   window.addEventListener('load', () => afterOpeningPaint(showPaper), { once: true });
 }
 
-// On phones let the opening images use the connection before the font files.
+// The map overview needs Roman and Bold as soon as the first labels are laid out.
 if (matchMedia('(max-width: 767px)').matches && !location.hash &&
     (page === 'start' || page === 'map' || page === 'news' || page === 'restaurant' ||
       (page === 'kategorie' && location.pathname.includes('/kategorie/')))) {
-  root.setAttribute('data-opening', '');
-  afterOpeningPaint(() => root.removeAttribute('data-opening'));
+  if (page !== 'map' || location.search) {
+    root.setAttribute('data-opening', '');
+    afterOpeningPaint(() => root.removeAttribute('data-opening'));
+  }
 
   // Paper textures are decorative. Load them when the phone has bandwidth
   // again, immediately on input, or at the deadline if a transfer stalls.

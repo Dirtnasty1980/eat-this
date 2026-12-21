@@ -60,7 +60,9 @@
     :global([data-sheet-content]):has(> .rcardSlot:first-child > .rcard:not([data-paper])):not(:focus-within) .rcard {
     background-image: none;
   }
-  /* The italic label sits below the fold on the compact opening. */
+  /* Later rows can be text-only. Only a text-only first row needs the
+     italic face before the visitor scrolls the compact opening. */
+  :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcardSlot + .rcardSlot .mustPeek em,
   :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcard:not([data-paper]) .mustPeek em {
     font-family: Helvetica, Arial, sans-serif;
   }
