@@ -391,7 +391,7 @@ div.page {
    bricht eine dicke gelbe an jeder Unterlänge), kein Marker-Streifen (liest
    sich als Hervorhebung, nicht als Link). Unter der Maus werden sie rot wie die
    Kapitel. Spot, Must Eat und Magazin haben eigene Linkstile. */
-.content a:not([data-spot-card]):not(.mustEat):not(.inlineIssue) {
+.content a:not([data-spot-card]):not(.mustEat):not(.inlineIssue a) {
   color: inherit;
   font-weight: 700;
   text-decoration: none;
@@ -400,7 +400,7 @@ div.page {
 
 @media (hover: hover) {
   .content
-    a:not([data-spot-card]):not(.mustEat):not(.inlineIssue):hover {
+    a:not([data-spot-card]):not(.mustEat):not(.inlineIssue a):hover {
     color: var(--article-head);
   }
 }
@@ -428,25 +428,10 @@ div.page {
 /* --------------------------------------------------------- must-eat ----- */
 
 .spotNote {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  margin: clamp(42px, 5vw, 64px) 0;
+  margin-block: clamp(22px, 2.4vw, 32px);
   container-type: inline-size;
 }
-
-.spotNote figure {
-  width: min(100%, 480px);
-  margin: 0 auto;
-}
-
-.spotCards {
-  display: flex;
-  justify-content: center;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 14px 7%;
-  margin: 18px 0 clamp(44px, 8cqi, 58px);
-}
+.spotNote figure { margin: 0; }
 
 .mustEat {
   --et-press-opacity: 1;
@@ -459,26 +444,47 @@ div.page {
   text-decoration: none;
 }
 
-.spotCards .mustEat { margin: 0; }
-.spotCards .mustEat:nth-child(2) { --lift-delay: 400ms; }
-.spotCards .mustEat:nth-child(3) { --lift-delay: 580ms; }
-
-.spotCards:has(a + a) .mustEat {
-  width: min(27%, 156px);
+/* Ein Fächer pro Spot. Die überlappenden Bilder lassen die Links getrennt. */
+.spotCards {
+  --card-width: clamp(54px, 14cqi, 78px);
+  position: absolute;
+  top: clamp(16px, 5cqi, 30px);
+  right: clamp(16px, 5cqi, 30px);
+  display: flex;
+  justify-content: center;
+  min-width: calc(var(--card-width) + 22px);
 }
-
-.spotCards:has(a + a) .mustEatPh { width: 100%; margin-bottom: 5%; }
-.spotCards:has(a:nth-of-type(2):last-of-type) .mustEat { width: min(40%, 184px); }
-.spotCards:has(a + a) .mustEatPh::before,
-.spotCards:has(a + a) .mustEatPh::after { content: none; }
-.spotCards:has(a + a) .mustEat:first-child { rotate: -5deg; }
-.spotCards:has(a + a) .mustEat:last-of-type { rotate: 5deg; }
-.spotCards:has(a + a) .mustEat:is(:hover, :focus-visible) { z-index: 1; }
-
-.groupLabel {
+.spotCards .mustEat {
+  width: var(--card-width);
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+.spotCards .mustEat + .mustEat { margin-left: max(calc(44px - var(--card-width)), calc(-.32 * var(--card-width))); }
+.spotCards .mustEat:first-of-type:not(:last-of-type) { rotate: -10deg; }
+.spotCards .mustEat:last-of-type { rotate: 9deg; }
+.spotCards .mustEat:has([data-article-card-state='open']) { z-index: 1; }
+.spotCards .mustEat:focus-visible { z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  .spotCards .mustEat:hover { z-index: 2; }
+}
+.spotCards .mustEatPh {
   width: 100%;
-  text-align: center;
+  margin: 0;
+}
+.spotCards .mustEatPh::before, .spotCards .mustEatPh::after { content: none; }
+.spotCards .mustEatPh img {
+  aspect-ratio: 760 / 1044;
+  object-fit: contain;
+  transform: none;
+  filter: drop-shadow(0 2px 4px rgb(21 18 14 / .27));
+}
+.spotCards em {
+  position: absolute;
+  bottom: -8px;
+  z-index: 3;
   pointer-events: none;
+  font-size: clamp(14px, 3.8cqi, 19px);
+  white-space: nowrap;
 }
 
 .mustEat:is(:active, [data-et-pressed]) { scale: 0.99; }
@@ -518,7 +524,7 @@ div.page {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mustEatPh[data-in-view] img { animation: liftCard 1.35s var(--lift-delay, 220ms) ease-in-out; }
+  .content > .mustEat .mustEatPh[data-in-view] img { animation: liftCard 1.35s 220ms ease-in-out; }
   .mustEatPh::before, .mustEatPh::after, .mustEatPh img {
     transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
   }
@@ -644,106 +650,19 @@ div.page {
   }
 }
 
-.hubLink {
-  --et-ground: #bd352b;
-  --et-fg: var(--et-white);
-  --et-solid: var(--et-white);
-  --et-on-solid: var(--et-ink);
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: 12px 40px;
-  margin: 64px 0 0;
-  padding: 36px;
-  background: var(--et-ground) url('/pics/paper/folded-white.webp?v=20261028-hq') center / cover;
-  background-blend-mode: multiply;
-  color: var(--et-fg);
-  text-decoration: none;
-}
-.hubLinkKicker { align-self: end; font: 700 12px/1.3 var(--et-font-display); }
-.hubLinkLabel { font-size: clamp(26px, 3.4vw, 38px); font-weight: 700; line-height: 1.1; text-wrap: balance; }
-.hubLinkCta { justify-self: start; align-self: start; margin-top: 12px; }
-.hubLink:focus-visible { outline: 3px solid var(--et-ink); outline-offset: 4px; }
-@media (hover: hover) { .hubLink:hover { outline: 2px solid var(--et-ink); outline-offset: 4px; } }
-@media (max-width: 600px) {
-  .hubLink { padding: 28px 20px; gap: 12px 28px; }
-  .hubLinkLabel { font-size: 24px; }
-}
-
-/* ------------------------------------------------------------- share ---- */
-
 .shareRow {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  margin-top: clamp(32px, 4vw, 56px);
+  margin-top: clamp(18px, 2vw, 28px);
+  text-align: center;
 }
 
-/* Verweis auf einen anderen Artikel im Text: das Heft links, Rubrik · Datum
-   und Titel daneben – wie „Im Magazin“ auf der Spot-Seite
-   (RestaurantArticlesSection.module.css), nur in der Lesespalte. */
+.column:has(+ [aria-labelledby="more-issues"]) { margin-bottom: 0; }
+
 .inlineIssue {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 28px;
-  align-items: center;
-  margin: clamp(36px, 5vw, 64px) 0;
-  color: var(--article-fg);
-  text-decoration: none;
+  background: var(--et-subtle);
+  margin: clamp(24px, 3vw, 36px) 0;
 }
-
-.inlineIssueCover {
-  display: block;
-  rotate: -1.2deg;
-}
-
-.inlineIssueText {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
-.inlineIssueMeta {
-  font-family: var(--et-font-display);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.3;
-  text-transform: none;
-}
-
-.inlineIssueTitle {
-  color: var(--article-head);
-  font-family: var(--et-font-display);
-  font-size: clamp(22px, 2.2vw, 28px);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-  text-transform: none;
-  text-wrap: balance;
-}
-
-.inlineIssue:active {
-  scale: var(--et-press-tile);
-}
-
-.inlineIssue:focus-visible {
-  outline: 3px solid var(--article-fg);
-  outline-offset: 8px;
-}
-
-@media (max-width: 767.98px) {
-  .inlineIssue {
-    grid-template-columns: 130px minmax(0, 1fr);
-    gap: 18px;
-  }
-
-  .inlineIssueTitle {
-    font-size: 20px;
-  }
-}
-
+.spotNote + .inlineIssue { margin-top: 10px; }
+.spotNote:has(+ .inlineIssue) { margin-bottom: 0; }
 /* ------------------------------------------------------------ states ---- */
 
 .mustEat:focus-visible {
@@ -797,6 +716,7 @@ div.page {
     margin-inline: -16px;
   }
 
+  .imageRow > p,
   .imageRow figcaption {
     padding-inline: 16px;
   }
@@ -872,17 +792,31 @@ div.page {
 }
 @media (min-width: 768px) {
   /* Nur Paare reichen bis an beide Außenkanten, auch in gemischten Bildfolgen. */
-  .imageRow:has(> figure:nth-child(2):last-child) {
+  .imageRow:has(> figure:nth-of-type(2):last-child) {
     margin-inline: calc(50% - 50vw);
     column-gap: clamp(24px, 2.5vw, 48px);
   }
 
-  .imageRow:has(> figure:nth-child(2):last-child) figcaption {
+  .imageRow:has(> figure:nth-of-type(2):last-child) figcaption {
     padding-inline: 18px;
+  }
+
+  /* Der Absatz bleibt in der Lesereihenfolge zwischen den Fotos. */
+  .imageSpread:has(.imageRow > p) { margin-bottom: 0; }
+  .imageRow:has(> p) {
+    flex-wrap: wrap;
+    row-gap: clamp(30px, 5vw, 60px);
+  }
+  .imageRow > p {
+    order: 1;
+    flex-basis: 100%;
+    padding-inline: max(0px, (100% - var(--article-measure)) / 2);
+    margin: 0;
   }
 }
 @media (max-width: 767.98px) {
   .imageRow { flex-direction: column; gap: 24px; }
+  .imageRow > p { margin: 0; }
   .imageRow figure { width: 100%; flex: auto; }
 }
 
@@ -894,3 +828,7 @@ div.page {
     margin-top: 24px;
   }
 }
+
+/* Im Guide hängen Name, Beschreibung und Spot an derselben Textkante. */
+.content[data-guide] h2 { text-align: left; letter-spacing: -.045em; }
+.content[data-guide] p { text-wrap: pretty; }

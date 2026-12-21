@@ -241,23 +241,35 @@ test('pack tiles navigate from their blank area and expose one keyboard target',
   await expect(page).toHaveURL(new RegExp(`${href}$`));
 });
 
-test('category packs: rows of three across, pairs upright with a full-width last tile', async ({ page }) => {
+test('category packs stay beside their labels in portrait and landscape', async ({ page }) => {
   await page.goto('/kategorie');
-  const tiles = page.locator('[class*="CategoryGallery_packs_"] > li');
+  const gallery = page.getByRole('navigation', { name: 'Alle Kategorien' });
+  const tiles = gallery.getByRole('listitem');
   await expect(tiles).toHaveCount(9);
-  const rowSizes = () => tiles.evaluateAll(elements => {
-    const tops = elements.map(e => Math.round(e.getBoundingClientRect().top));
-    return [...new Set(tops)].map(y => tops.filter(top => top === y).length);
-  });
-  await page.setViewportSize({ width: 852, height: 393 });
-  expect(await rowSizes()).toEqual([3, 3, 3]);
-  await page.setViewportSize({ width: 393, height: 852 });
-  expect(await rowSizes()).toEqual([2, 2, 2, 2, 1]);
-  const [list, last] = await Promise.all([
-    page.locator('[class*="CategoryGallery_packs_"]').boundingBox(),
-    tiles.last().boundingBox(),
-  ]);
-  expect(Math.round(last!.width)).toBe(Math.round(list!.width));
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height, columns] of [[852, 393, 3], [393, 852, 1], [320, 740, 1]]) {
+    await page.setViewportSize({ width, height });
+    const dimensions = await tiles.evaluateAll(items => items.map(tile => {
+      const row = tile.getBoundingClientRect();
+      const image = tile.querySelector('img')!.getBoundingClientRect();
+      const title = tile.querySelector('a > span:last-child')!.getBoundingClientRect();
+      const count = tile.lastElementChild!.getBoundingClientRect();
+      return {
+        top: Math.round(row.top),
+        fits: image.top >= row.top - 1 && image.bottom <= row.bottom + 1
+          && image.right <= row.right + 1 && title.right < image.left && count.top >= title.bottom - 1,
+      };
+    }));
+    expect(new Set(dimensions.map(item => item.top)).size).toBe(9 / columns);
+    expect(dimensions.every(item => item.fits)).toBe(true);
+  }
+  const last = tiles.last();
+  await last.scrollIntoViewIfNeeded();
+  const link = last.getByRole('link');
+  const href = await link.getAttribute('href');
+  const box = (await last.boundingBox())!;
+  await last.click({ position: { x: 32, y: box.height - 16 } });
+  await expect(page).toHaveURL(href!);
 });
 
 test('district name and count stay above the landscape safe area', async ({ page }) => {

@@ -10,23 +10,21 @@
  * Versäumnis: die Lücken-Guides (Italiener, Vietnamesisch, Vegan, …) haben
  * keinen Hub, genau deshalb gibt es sie.
  */
-interface ArticleHubLink {
-  /** i18n-Pfad, wird durch den `Link` aus i18n/navigation lokalisiert. */
-  href: string;
-  labelDe: string;
-  labelEn: string;
-}
+type ArticleHubLink =
+  | { href: string; category: string; labelDe: string; labelEn: string }
+  | { href: string; district: string; slug: string };
 
 const CATEGORY = (slug: string, de: string, en: string): ArticleHubLink => ({
   href: `/kategorie/${slug}`,
+  category: slug,
   labelDe: de,
   labelEn: en,
 });
 
-const BEZIRK = (slug: string, name: string): ArticleHubLink => ({
+const BEZIRK = (slug: string, district: string): ArticleHubLink => ({
   href: `/bezirk/${slug}`,
-  labelDe: `Die besten Restaurants in ${name}`,
-  labelEn: `The best restaurants in ${name}`,
+  slug,
+  district,
 });
 
 const HUB_BY_ARTICLE: Record<string, ArticleHubLink> = {
@@ -101,8 +99,4 @@ const HUB_BY_ARTICLE: Record<string, ArticleHubLink> = {
 
 export function articleHubLink(articleSlug: string): ArticleHubLink | null {
   return Object.hasOwn(HUB_BY_ARTICLE, articleSlug) ? HUB_BY_ARTICLE[articleSlug] : null;
-}
-
-export function articleHubLabel(link: ArticleHubLink, locale: 'de' | 'en'): string {
-  return locale === 'en' ? link.labelEn : link.labelDe;
 }

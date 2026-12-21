@@ -106,9 +106,9 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
   const restaurantsById = useMemo(
     () =>
       new Map(
-        ownedRestaurants.map(({ _id, slug, photo, lat, lng }) => [
+        ownedRestaurants.map(({ _id, slug, photo, lat, lng, district, cuisineType, priceRange, mustEatCount }) => [
           _id,
-          { slug, lat, lng, photo: hasFetchedRestaurants ? photo : undefined },
+          { slug, lat, lng, district, cuisineType, priceRange, mustEatCount, photo: hasFetchedRestaurants ? photo : undefined },
         ])
       ),
     [ownedRestaurants, hasFetchedRestaurants]

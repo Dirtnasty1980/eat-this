@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import {
   getRestaurantPageData,
+  getGuideTeaser,
   getAllRestaurantSlugs,
   getAllRestaurantsLite,
 } from '@/lib/sanity.server';
@@ -18,7 +19,7 @@ import {
 } from '@/lib/seo/restaurantMeta';
 import { SITE_URL } from '@/lib/constants';
 import { localizedCuisine } from '@/lib/cuisineLabels';
-import { normalizeName } from '@/lib/normalizeName';
+import { normalizeName, spotTitle } from '@/lib/normalizeName';
 import { buildHreflangAlternates, restaurantRobots, toOgLocale } from '@/lib/seo/metadata';
 import { metadataSource } from '@/lib/seo/metadataSource';
 import { routing } from '@/i18n/routing';
@@ -35,7 +36,9 @@ import { buildSpotFlow, type SpotSection } from '@/lib/spotFlow';
 import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
 import MustEatTeaserSection from '@/app/components/MustEatTeaserSection';
 import RestaurantDiscovery from '@/app/components/RestaurantDiscovery';
-import RestaurantCategories from '@/app/components/RestaurantCategories';
+import RestaurantRecommendations from '@/app/components/RestaurantRecommendations';
+import { categoryGuideSlugs } from '@/lib/seo/crossLinks';
+import { localizedCategoryName } from '@/lib/categories';
 import SpotArrival from '@/app/components/SpotArrival';
 import RestaurantArticlesSection from '@/app/components/RestaurantArticlesSection';
 import MapIntentLink from '@/app/components/MapIntentLink';
@@ -223,17 +226,23 @@ export default async function RestaurantPage({ params }: PageProps) {
     }
     notFound();
   }
-  const { restaurant: r, mustEats, articles, siblings, categoryPicks } = page;
+  const { restaurant: r, mustEats, articles, siblings, recommendation } = page;
   const mapHref = restaurantMapHref(r);
-  const initialMustEatData = await getInitialSpotMustEatData(mapHref ? mustEats.map(card => card._id) : []);
-
   const loc = locale === 'de' ? 'de' : 'en';
   const de = loc === 'de';
+  const category = r.categories?.find(c => c?.slug && c.slug === recommendation?.slug);
+  const categoryName = category && localizedCategoryName(category, loc);
+  const guideSlug = !articles.length && category && categoryGuideSlugs(category.slug)[0];
+  const [initialMustEatData, guide] = await Promise.all([
+    getInitialSpotMustEatData(mapHref ? mustEats.map(card => card._id) : []),
+    guideSlug ? getGuideTeaser(guideSlug, loc) : null,
+  ]);
 
   const description = pickLocale(r.description, r.descriptionEn, loc) || '';
   const shortDescription = pickLocale(r.shortDescription, r.shortDescriptionEn, loc);
   const tipText = pickLocale(r.tip, r.tipEn, loc);
   const displayName = normalizeName(r.name);
+  const heading = spotTitle(r.name);
   const heroAssetKey = imageAssetKey(r.photo);
   // The hero photo is NOT a gallery item: prepended here, it would show the
   // same picture twice on every spot that has no extra gallery images — header
@@ -260,9 +269,6 @@ export default async function RestaurantPage({ params }: PageProps) {
   const heroAlt = cuisineLabel
     ? `${displayName} – ${cuisineLabel} in ${districtName ? `Berlin-${districtName}` : 'Berlin'}`
     : displayName;
-  const categoryLinks = (r.categories ?? []).filter(
-    (c): c is typeof c & { slug: string; name: string } => Boolean(c?.slug && c?.name)
-  );
   const mapLabel = de ? 'Zur Map' : 'On the map';
   const telHref = r.phone ? `tel:${r.phone.replace(/\s+/g, '')}` : null;
   const address = addressLines(r.address).join(', ');
@@ -369,7 +375,7 @@ export default async function RestaurantPage({ params }: PageProps) {
           <header className={styles.head}>
             {districtName && <p className={styles.eyebrow}>Berlin · {districtName}</p>}
             <h1 id="spot-title" className={styles.title} style={titleFitStyle(displayName)}>
-              {displayName}
+              {heading}
             </h1>
             {shortDescription && <p className={styles.lede}>{shortDescription}</p>}
             {mapHref && (
@@ -416,7 +422,7 @@ export default async function RestaurantPage({ params }: PageProps) {
 
             <section className={styles.brief} aria-labelledby="spot-facts">
               <h2 id="spot-facts" className={styles.briefTitle}>
-                {displayName}
+                {heading}
               </h2>
               {metaParts.length > 0 && (
                 <p className={styles.briefMeta}>
@@ -425,7 +431,7 @@ export default async function RestaurantPage({ params }: PageProps) {
                       ? [part]
                       : [
                           <span key={`dot-${i}`} aria-hidden="true">
-                            ·
+                            {'\u00a0· '}
                           </span>,
                           part,
                         ]
@@ -502,18 +508,17 @@ export default async function RestaurantPage({ params }: PageProps) {
           </div>
         </article>
 
-        <RestaurantCategories
-          key={slug}
-          categories={categoryLinks.map(category => ({
-            ...category,
-            spots: categoryPicks.find(pick => pick.slug === category.slug)?.spots ?? [],
-          }))}
-          locale={loc}
-        />
-        <RestaurantArticlesSection
-          articles={articles}
-          locale={loc}
-        />
+        {category && categoryName && recommendation && (
+          <RestaurantRecommendations
+            variant="featured"
+            heading={de ? `Noch mehr ${categoryName}` : `More ${categoryName}`}
+            spots={recommendation.spots}
+            href={`/kategorie/${category.slug}`}
+            label={de ? `Alle ${categoryName}-Spots` : `All ${categoryName} spots`}
+            locale={loc}
+          />
+        )}
+        <RestaurantArticlesSection article={articles[0]} guide={guide} locale={loc} />
         <RestaurantDiscovery
           siblings={siblings}
           district={districtName}

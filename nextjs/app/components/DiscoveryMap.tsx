@@ -1,19 +1,14 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Link, useRouter } from '@/i18n/navigation';
 import geography from '@/lib/berlin-discovery-map.json';
 import type { DiscoveryEntry, MapArea } from './DiscoveryExplorer';
 import styles from './DiscoveryExplorer.module.css';
-import { districtMapReady, districtOutsideViewport, transitionToDistrict } from '@/lib/districtMapTransition';
+import { districtMapReady, transitionToDistrict } from '@/lib/districtMapTransition';
 
 const FULL_VIEW = '0 0 640 550';
 
-export interface DistrictMapHandle {
-  openDistrict(event: React.MouseEvent<HTMLAnchorElement>, entry: DiscoveryEntry): void;
-}
-
-export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
-  ref: React.Ref<DistrictMapHandle>;
+export default function DiscoveryMap({ entries, de, pointed, onPoint }: {
   entries: DiscoveryEntry[];
   de: boolean;
   pointed: MapArea | null;
@@ -21,11 +16,19 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
 }) {
   const router = useRouter();
   const svg = useRef<SVGSVGElement>(null);
-  const entrance = useRef<gsap.core.Tween | null>(null);
   const transition = useRef<gsap.core.Timeline | null>(null);
   const opening = useRef(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const mapId = useId();
   const entriesBySlug = new Map(entries.map(entry => [entry.slug, entry]));
+  const areas = geography.regions.map(area => ({
+    area,
+    entry: area.spotSlugs.map(slug => entriesBySlug.get(slug)).find(Boolean),
+  }));
+  // Paint links above empty areas. Extra touch space is clipped to those empty
+  // areas so it can never cover a neighbouring restaurant link.
+  const empty = areas.filter(({ entry }) => !entry);
+  const links = areas.filter(({ entry }) => entry);
 
   useEffect(() => {
     const surface = svg.current?.closest<HTMLElement>('[data-discovery]');
@@ -64,13 +67,6 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
     const element = svg.current;
     if (!element) return;
     districtMapReady();
-    // Only decorative boundaries fade. Links and the Berlin silhouette are
-    // already visible and usable in the server-rendered page.
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion: no-preference)', () => {
-      entrance.current = gsap.fromTo(element.querySelector('[data-map-boundaries]'),
-        { opacity: 0 }, { opacity: 1, duration: 1.4, ease: 'power1.out', clearProps: 'opacity' });
-    });
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const finish = () => { if (motion.matches) transition.current?.progress(1); };
     const restore = () => {
@@ -88,7 +84,6 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
     motion.addEventListener('change', finish);
     window.addEventListener('pageshow', restore);
     return () => {
-      media.revert();
       transition.current?.kill();
       window.removeEventListener('keydown', cancelZoom);
       motion.removeEventListener('change', finish);
@@ -121,13 +116,9 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
     const go = () => router.push(entry.href);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
 
-    entrance.current?.progress(1);
     if (typeof document.startViewTransition === 'function') {
       transitionToDistrict(path, entry.slug, go, 'var(--et-red)', event.currentTarget);
       return;
-    }
-    if (area !== event.currentTarget && districtOutsideViewport(path.getBoundingClientRect())) {
-      element.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
     const bounds = path.getBBox();
     const width = Math.max(bounds.width, bounds.height * 640 / 550) * 1.65;
@@ -147,8 +138,6 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
       }, 0);
   }
 
-  useImperativeHandle(ref, () => ({ openDistrict }));
-
   const current = pointed && entriesBySlug.get(pointed.slug);
   return (
     <div className={styles.mapSection} data-map-opening={Boolean(selected)}>
@@ -159,8 +148,12 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
             if (!opening.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) onPoint(null);
           }}>
           <path d={geography.outline} className={styles.cityFill} fillRule="evenodd" data-map-silhouette />
-          {geography.regions.map(area => {
-            const entry = area.spotSlugs.map(slug => entriesBySlug.get(slug)).find(Boolean);
+          <defs>
+            <clipPath id={`${mapId}-empty`}>
+              {empty.map(({ area }) => <use key={area.slug} href={`#${mapId}-${area.slug}`} />)}
+            </clipPath>
+          </defs>
+          {[...empty, ...links].map(({ area, entry }) => {
             const path = <path d={area.path} fillRule="evenodd" vectorEffect="non-scaling-stroke" />;
             if (!entry) return (
               <g key={area.slug} className={styles.region} role="button" tabIndex={0}
@@ -180,10 +173,14 @@ export default function DiscoveryMap({ ref, entries, de, pointed, onPoint }: {
               data-highlighted={pointed?.slug === entry.slug} data-selected={selected === entry.slug}
               className={styles.region}
               onPointerEnter={() => pointAt(entry)} onPointerLeave={leaveArea} onFocus={() => pointAt(entry)}
-              onClick={event => openDistrict(event, entry)}>{path}</Link>;
+              onClick={event => openDistrict(event, entry)}>
+              {path}
+              <use href={`#${mapId}-${area.slug}`} className={styles.touchEdge} data-minor={area.minor}
+                clipPath={`url(#${mapId}-empty)`} aria-hidden="true" />
+            </Link>;
           })}
           <g className={styles.boundaries} data-map-boundaries aria-hidden="true">
-            {geography.regions.map(area => <path key={area.slug} d={area.path}
+            {geography.regions.map(area => <path key={area.slug} id={`${mapId}-${area.slug}`} d={area.path}
               fillRule="evenodd" vectorEffect="non-scaling-stroke" />)}
           </g>
           <path d={geography.outline} className={styles.cityBoundary} fillRule="evenodd"

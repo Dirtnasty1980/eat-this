@@ -1,11 +1,4 @@
-/**
- * Nur die gestalteten Verweise bewegen sich: Magazine und das
- * Booster-Pack. Lesetext, Kapitel, Fotos und Map-Links bleiben wie in den
- * 032c-Referenzartikeln beim Scrollen ruhig. IntersectionObserver löst jede
- * Szene einmal aus, ohne Scroll-Schleife. Reduced Motion und der bestehende
- * CSS-Auftritt des Kopfs bleiben erhalten.
- */
-
+/** Das Booster-Pack neigt sich beim Eintritt in den sichtbaren Bereich. */
 import gsap from 'gsap';
 
 interface Scene {
@@ -21,18 +14,6 @@ function handBack(timeline: gsap.core.Timeline, el: HTMLElement): gsap.core.Time
   return timeline.eventCallback('onComplete', () => gsap.set(el, { clearProps: 'transform' }));
 }
 
-/** Einzelne Magazinempfehlung im Lesetext: nur das Cover wird eingeschoben.
- * Der unbewegte Link ist der Trigger; Titel und Trefferfläche bleiben stehen. */
-function issue(card: HTMLElement): Scene | null {
-  const cover = card.querySelector<HTMLElement>('[data-motion-part="cover"]');
-  if (!cover) return null;
-  gsap.set(cover, { x: -64, y: 16, rotation: -8 });
-  const timeline = gsap
-    .timeline({ paused: true })
-    .to(cover, { x: 0, y: 0, rotation: 0, duration: 0.75, ease: 'power3.out' });
-  return { trigger: card, timeline: handBack(timeline, cover), targets: [cover] };
-}
-
 /** Das Pack bleibt durchgehend sichtbar und neigt sich beim Eintreten leicht. */
 function toss(board: HTMLElement): Scene | null {
   const pack = board.querySelector<HTMLElement>('[data-motion-part="pack"]');
@@ -46,7 +27,6 @@ function toss(board: HTMLElement): Scene | null {
 
 function scenesOf(root: HTMLElement): Scene[] {
   const scenes: (Scene | null)[] = [];
-  root.querySelectorAll<HTMLElement>('[data-motion="issue"]').forEach((el) => scenes.push(issue(el)));
   root.querySelectorAll<HTMLElement>('[data-motion="toss"]').forEach((el) => scenes.push(toss(el)));
   return scenes.filter((scene): scene is Scene => scene !== null);
 }

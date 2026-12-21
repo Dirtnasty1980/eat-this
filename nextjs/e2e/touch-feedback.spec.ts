@@ -13,6 +13,37 @@ function nativeTapHighlights(controls: Locator) {
     })));
 }
 
+for (const route of ['/bezirk/steglitz', '/kategorie/pizza']) {
+  test(`favorite name stays above the photo during a press: ${route}`, async ({ page }) => {
+    await page.goto(route);
+    const card = page.locator('[data-spot-variant="featured"]').filter({
+      has: page.locator('[data-spot-photo] img'),
+    }).first();
+    const photo = card.locator('[data-spot-photo]');
+    await page.evaluate(() => document.fonts.ready);
+    await card.scrollIntoViewIfNeeded();
+    const box = (await photo.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+    // Compare only the part of the first line that overlaps the photo.
+    const clip = await card.locator('h3 a').evaluate((link, bottom) => {
+      const { x, y, width } = link.getClientRects()[0];
+      return { x: x + 3, y: y + 3, width: width - 6, height: bottom - y - 6 };
+    }, box.y + box.height);
+    expect(clip.height).toBeGreaterThan(0);
+    const before = await page.screenshot({ clip, animations: 'disabled' });
+    await page.mouse.down();
+    try {
+      await expect(photo).toHaveCSS('opacity', '0.85');
+      const pressed = await page.screenshot({ clip, animations: 'disabled' });
+      expect(pressed.equals(before)).toBe(true);
+    } finally {
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+  });
+}
+
 test('map list photos stay opaque when a swipe starts', async ({ page }) => {
   await page.goto('/map');
   // Offene Spots stehen oben, nachts oft welche ohne Foto.
@@ -198,7 +229,7 @@ test('map menu hover only responds to a mouse', async ({ page, isMobile }) => {
 test('article link separates touch, mouse hover and keyboard focus', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/news/essen-trinken-schoeneberg');
-  const link = page.locator('.et-paper-link');
+  const link = page.locator('.et-district-map a[href="/bezirk/schoeneberg"]');
   await expect(link).toBeVisible();
   if (isMobile) {
     // Stay on this page to inspect the synthetic hover left behind by a tap.
@@ -206,8 +237,9 @@ test('article link separates touch, mouse hover and keyboard focus', async ({ pa
     await link.tap();
     await expect(link).toHaveCSS('outline-style', 'none');
   } else {
+    const color = await link.evaluate(node => getComputedStyle(node).color);
     await link.hover();
-    await expect(link).toHaveCSS('outline-style', 'solid');
+    await expect(link).not.toHaveCSS('color', color);
     await page.mouse.move(0, 0);
     await expect(link).toHaveCSS('outline-style', 'none');
   }
@@ -224,8 +256,11 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     for (const theme of ['light', 'dark']) {
       await footer.getByRole('button', { name: theme === 'dark' ? 'Dunkel' : 'Hell', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(footer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      await expect(footer.getByRole('link', { name: 'Kontakt', exact: true })).toHaveCSS('color', 'rgb(21, 18, 14)');
+      const dark = theme === 'dark';
+      await expect(footer).toHaveCSS('background-color', dark ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+      await expect(footer.getByRole('link', { name: 'Kontakt', exact: true })).toHaveCSS(
+        'color', dark ? 'rgb(255, 255, 255)' : 'rgb(21, 18, 14)'
+      );
       for (const control of [
         footer.getByRole('link', { name: 'Kontakt', exact: true }),
         footer.getByRole('button', { name: 'EN — English', exact: true }),

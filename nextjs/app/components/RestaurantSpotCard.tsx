@@ -1,57 +1,115 @@
-import type { RestaurantRecommendation } from '@/lib/types';
-import { normalizeName } from '@/lib/normalizeName';
+import type { ReactNode } from 'react';
+import type { RestaurantCard } from '@/lib/types';
+import { normalizeName, spotTitle } from '@/lib/normalizeName';
 import { localizedCuisine } from '@/lib/cuisineLabels';
-import { sanityImagePosition, sanitySrcSet } from '@/lib/sanity-image-presets';
-import { formatMapPriceLabel } from './map/restaurantDetail.helpers';
-import Link from './MapIntentLink';
+import { sanityCroppedSources, sanityImagePosition, sanitySrcSet } from '@/lib/sanity-image-presets';
+import { formatPriceLabel } from './map/restaurantDetail.helpers';
+import MapIntentLink from './MapIntentLink';
+import SpotLink from './SpotLink';
 import styles from './RestaurantSpotCard.module.css';
 
+type Spot = Pick<RestaurantCard, 'name' | 'slug' | 'photo' | 'district' | 'priceRange' | 'cuisineType' | 'mustEatCount'>;
+
 interface Props {
-  spot: Omit<RestaurantRecommendation, '_id'> & { district?: string };
+  spot: Spot;
   locale: 'de' | 'en';
+  variant?: 'standard' | 'featured' | 'directory' | 'nearby' | 'article';
+  description?: string;
+  tip?: string;
   photoAlt?: string;
-  variant: 'article' | 'recommendation';
+  cardLink?: ReactNode;
+  heart?: ReactNode;
+  mapLink?: { href: string; label?: string; onSelect?: () => void };
+  photoProps?: { srcSet?: string; sizes: string; onError?: () => void };
+  priceLabel?: string;
+  distance?: string;
+  status?: ReactNode;
 }
 
-export default function RestaurantSpotCard({ spot, locale, photoAlt = '', variant }: Props) {
-  const Name = variant === 'recommendation' ? 'h3' : 'span';
-  const price = formatMapPriceLabel(spot, locale);
+export default function RestaurantSpotCard({
+  spot, locale, variant = 'standard', description, tip, photoAlt = '', cardLink,
+  heart, mapLink, photoProps, priceLabel, distance, status,
+}: Props) {
+  const { name, slug, photo, district } = spot;
+  const href = `/restaurant/${slug}`;
+  const price = priceLabel ?? formatPriceLabel(spot, locale);
   const cuisine = spot.cuisineType && localizedCuisine(spot.cuisineType, locale);
-  const meta = [!price && spot.district, cuisine].filter(Boolean).join(' · ');
-  return (
-    <Link className={styles.spot} href={`/restaurant/${spot.slug}`} data-spot-card="">
-      {spot.photo && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className={styles.photo}
-          src={spot.photo}
-          srcSet={sanitySrcSet(spot.photo, [320, 480, 640, 960, 1440])}
-          sizes="(max-width: 520px) calc(100vw - 32px), 480px"
-          style={{ objectPosition: sanityImagePosition(spot.photo) }}
-          alt={photoAlt}
-          loading="lazy"
-          decoding="async"
-        />
-      )}
+
+  const featured = variant === 'featured';
+  const directory = variant === 'directory';
+  const nearby = variant === 'nearby';
+  const article = variant === 'article';
+  const hub = featured || directory || nearby;
+  const onPhoto = nearby || article;
+  const Name = hub ? 'h3' : 'span';
+  const details = hub || article ? [district, cuisine].filter(Boolean).join(' · ') : cuisine;
+  const count = directory || onPhoto ? 0 : Math.min(3, spot.mustEatCount ?? 0);
+  const crop = photo && hub
+    ? sanityCroppedSources(photo, directory
+      ? [144, 192, 240, 320, 400, 480, 640]
+      : [320, 400, 540, 640, 750, 828, 960, 1320], directory ? 1 : 4 / 3, 75)
+    : undefined;
+  const image = photo && (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={styles.photo} alt={photoAlt} src={crop?.src ?? photo}
+      srcSet={crop?.srcSet ?? sanitySrcSet(photo, [320, 480, 640, 960, 1440])}
+      sizes={nearby ? '(max-width: 580px) 94vw, (max-width: 767px) 540px, 360px'
+        : article ? '(max-width: 800px) 94vw, 768px'
+        : directory ? '(max-width: 385px) 32vw, (max-width: 599px) 210px, 190px'
+        : '(max-width: 520px) calc(100vw - 32px), 480px'}
+      style={{ objectPosition: sanityImagePosition(photo) }}
+      loading="lazy" decoding="async" {...photoProps} />
+  );
+  const content = (
+    <>
+      {hub ? (
+        <span data-spot-photo="">
+          {image || <span className={styles.initial} aria-hidden="true">{normalizeName(name).charAt(0)}</span>}
+        </span>
+      ) : image || (article && <span className={styles.initial} aria-hidden="true">{normalizeName(name).charAt(0)}</span>)}
+      {status}
       <div className={styles.caption}>
-        {variant === 'article' && <span className={`et-label ${styles.spotLabel}`}>Spot.</span>}
-        <Name className={styles.name}>{normalizeName(spot.name)}</Name>
-        {(meta || price) && (
-          <span className={styles.meta}>
-            {meta}{meta && price && ' · '}{price && <span className={styles.price}>{price}</span>}
-          </span>
-        )}
-        {spot.mustEatCount > 0 && (
-          <span className={styles.cards}>
-            {Array.from({ length: Math.min(spot.mustEatCount, 3) }, (_, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={index} src="/pics/card-back-360.webp?v=20261104"
-                alt={index === 0 ? (locale === 'de' ? 'Must-Eat-Karte' : 'Must Eat card') : ''}
-                loading="lazy" decoding="async" />
-            ))}
+        <Name className={styles.name}>
+          {hub ? (
+            <SpotLink href={href} className={featured || nearby ? 'et-label' : undefined}>{spotTitle(name)}</SpotLink>
+          ) : article ? <span className="et-label">{spotTitle(name)}</span> : spotTitle(name)}
+        </Name>
+        {!hub && !article && district && <span className={styles.meta}>{district}</span>}
+        {(details || price || distance) && (
+          <span className={onPhoto ? `et-label et-label-paper ${styles.meta}` : styles.meta}>
+            {details}{details && price && ' · '}{price && <span className={styles.price}>{price}</span>}
+            {distance && <>{(details || price) && ' · '}{distance}</>}
           </span>
         )}
       </div>
-    </Link>
+      {description && <p className={styles.description}>{description}</p>}
+      {tip && <p className={styles.description}><strong>{tip}</strong></p>}
+      {!cardLink && count > 0 && (
+        <span className={styles.cards}>
+          {Array.from({ length: count }, (_, index) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={index} src="/pics/card-back-360.webp?v=20261104"
+              alt={index === 0 ? (locale === 'de' ? 'Must-Eat-Karte' : 'Must Eat card') : ''}
+              loading="lazy" decoding="async" />
+          ))}
+          <em className="et-label-must-eat">{count > 1 ? 'Must Eats.' : 'Must Eat.'}</em>
+        </span>
+      )}
+    </>
+  );
+
+  return (
+    <div className={styles.frame} data-spot-variant={variant}
+      data-cards={count} data-media={photo || hub || article ? '' : undefined}>
+      {hub ? <div className={styles.spot}>{content}</div> : (
+        <MapIntentLink className={styles.spot} data-spot-card=""
+          href={mapLink?.href ?? href} aria-label={mapLink?.label} onClick={mapLink?.onSelect}
+          rel={mapLink ? 'nofollow' : undefined}>
+          {content}
+        </MapIntentLink>
+      )}
+      {cardLink}
+      {heart && <div className={styles.heart}>{heart}</div>}
+    </div>
   );
 }

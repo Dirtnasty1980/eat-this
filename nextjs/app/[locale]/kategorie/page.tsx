@@ -12,6 +12,13 @@ import MagazineShelf from '@/app/components/MagazineShelf';
 import CategoryGallery from '@/app/components/CategoryGallery';
 import { latestIssues } from '@/lib/home/getHomeData';
 
+const categoryOrder = ['breakfast', 'coffee', 'lunch', 'fast-food', 'pizza', 'dinner', 'fine-dining', 'drinks', 'sweets'];
+
+function categoryPosition(slug: string) {
+  const index = categoryOrder.indexOf(slug);
+  return index < 0 ? categoryOrder.length : index;
+}
+
 interface PageProps {
   params: Promise<{ locale: string }>;
 }
@@ -64,7 +71,9 @@ export default async function KategorieIndexPage({ params }: PageProps) {
     getAllCategoriesWithStats(),
     latestIssues(3, loc),
   ]);
-  const categories = allCategories.filter((c) => (c.restaurantCount ?? 0) > 0);
+  const categories = allCategories
+    .filter((c) => (c.restaurantCount ?? 0) > 0)
+    .sort((a, b) => categoryPosition(a.slug) - categoryPosition(b.slug));
 
   const jsonLd = serializeJsonLd({
     '@context': 'https://schema.org',
@@ -111,6 +120,7 @@ export default async function KategorieIndexPage({ params }: PageProps) {
           items={categories.map((category) => ({
             slug: category.slug,
             label: localizedCategoryName(category, loc),
+            count: category.restaurantCount,
           }))}
         />
 

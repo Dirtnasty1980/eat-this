@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { formatArticleDate } from '@/lib/articleDate';
 import { Link } from '@/i18n/navigation';
 import MagazineCover from './MagazineCover';
 import MagazineLink from './MagazineLink';
@@ -9,27 +10,53 @@ type Issue = Pick<ComponentProps<typeof MagazineCover>, 'title' | 'date' | 'issu
   imageUrl?: string;
 };
 
-export default function MagazineShelf({ issues, heading, locale }: {
+type Locale = 'de' | 'en';
+
+export function MagazineStory({ issue, locale, compact = false }: {
+  issue: Issue;
+  locale: Locale;
+  compact?: boolean;
+}) {
+  const { slug, imageUrl, ...cover } = issue;
+  const date = formatArticleDate(cover.date, locale);
+  const number = cover.issue ? `Issue ${cover.issue}` : '';
+  return (
+    <MagazineLink
+      href={`/news/${slug}`}
+      className={compact ? `${styles.story} ${styles.compact}` : styles.story}
+    >
+      <span className={styles.cover} aria-hidden="true">
+        <MagazineCover {...cover} image={imageUrl} locale={locale}
+          sizes="(max-width: 600px) 22vw, 132px" widths={[160, 240, 320, 480]} />
+      </span>
+      <span className={styles.text}>
+        {(number || date) && (
+          <span className={styles.meta}>
+            {number && <span>{number}</span>}
+            {number && date && ' · '}
+            {date && <time dateTime={cover.date ?? undefined}>{date}</time>}
+          </span>
+        )}
+        <strong className={styles.caption}>{cover.title}</strong>
+      </span>
+    </MagazineLink>
+  );
+}
+
+export default function MagazineShelf({ issues, heading, locale, inArticle = false }: {
+  inArticle?: boolean;
   issues: Issue[];
   heading: string;
-  locale: 'de' | 'en';
+  locale: Locale;
 }) {
   if (!issues.length) return null;
-  const sizes = issues.length === 1
-    ? '(max-width: 767px) min(46vw, 230px), 220px'
-    : issues.length === 2
-      ? '(max-width: 767px) min(40vw, 206px), 220px'
-      : '(max-width: 767px) min(30vw, 154px), 164px';
-
   return (
-    <section className={styles.shelf} aria-labelledby="more-issues">
+    <section className={inArticle ? `${styles.rows} ${styles.article}` : styles.rows} aria-labelledby="more-issues">
       <h2 className={styles.title} id="more-issues">{heading}</h2>
-      <ul className={styles.fan} role="list">
-        {issues.map(({ slug, imageUrl, ...issue }, index) => (
-          <li key={slug}>
-            <MagazineLink href={`/news/${slug}`} className={styles.card} scrollPeek={index === 0}>
-              <MagazineCover {...issue} image={imageUrl} locale={locale} sizes={sizes} widths={[320, 480, 800]} />
-            </MagazineLink>
+      <ul className={styles.issues} role="list">
+        {issues.map(issue => (
+          <li key={issue.slug}>
+            <MagazineStory issue={issue} locale={locale} compact={inArticle} />
           </li>
         ))}
       </ul>

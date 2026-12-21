@@ -64,13 +64,12 @@ export function addArticleMustEats(content: PortableTextBlock[], cards: ArticleM
   return placePortraitCards(output);
 }
 
-// Im Porträt teilen sich die Empfehlungen die Textpausen. Ein Guide behält
-// die Karten beim jeweiligen Spot, auch im letzten Kapitel.
+// Eine einzelne Empfehlung bleibt beim Schlussbild. Mehrere verteilen sich im Porträt.
 function placePortraitCards(blocks: PortableTextBlock[]): PortableTextBlock[] {
   let tail = blocks.length;
   while (tail > 0 && blocks[tail - 1]._type === 'mustEatCard' && blocks[tail - 1]._key?.startsWith('auto-must-eat-')) tail--;
   const spot = blocks[tail - 1];
-  if (tail === blocks.length || spot?._type !== 'spotCard'
+  if (blocks.length - tail < 2 || spot?._type !== 'spotCard'
     || blocks.filter(b => b._type === 'spotCard').length !== 1) return blocks;
 
   const cards = blocks.slice(tail);
@@ -82,9 +81,7 @@ function placePortraitCards(blocks: PortableTextBlock[]): PortableTextBlock[] {
     return [i];
   });
   const betweenParagraphs = breaks.filter(i => !rest[i].style || rest[i].style === 'normal');
-  const sections = breaks.filter(i => rest[i].style === 'h2' && i >= tail / 4 && i <= tail * 3 / 4);
-  const slots = cards.length === 1 && sections.length ? sections
-    : betweenParagraphs.length >= cards.length ? betweenParagraphs : breaks;
+  const slots = betweenParagraphs.length >= cards.length ? betweenParagraphs : breaks;
   if (slots.length < cards.length) return blocks;
 
   // Die erste Empfehlung hat ihren Platz in der Mitte. Weitere Karten

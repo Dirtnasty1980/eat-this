@@ -4,7 +4,6 @@ import { client } from './sanity';
 import { SANITY_REVALIDATE_SECONDS } from './constants';
 import {
   restaurantPageQuery,
-  RESTAURANT_ARTICLE_LIMIT,
   allRestaurantSlugsQuery,
   articleBySlugQuery,
   allArticleSlugsQuery,
@@ -103,20 +102,19 @@ export interface MustEatPreview {
   order?: number;
 }
 
-const RESTAURANT_SIBLING_LIMIT = 4;
-const PICKS_PER_PACK = 2;
+const RESTAURANT_SIBLING_LIMIT = 3;
+const CATEGORY_LIMIT = 2;
 
-// Platz für Überschneidungen mit bis zu fünf Packs. Seite, Metadaten und
-// CDN-Prüfung verwenden denselben Cache-Key.
+// Der Bezirk füllt Überschneidungen mit den Kategorie-Empfehlungen auf.
 const restaurantPageParams = (slug: string) => ({
   slug,
-  siblingLimit: RESTAURANT_SIBLING_LIMIT + 5 * PICKS_PER_PACK,
-  articleLimit: RESTAURANT_ARTICLE_LIMIT,
+  siblingLimit: RESTAURANT_SIBLING_LIMIT + CATEGORY_LIMIT,
+  articleLimit: 1,
 });
 
 interface CategoryPicks {
   slug: string;
-  spots: Pick<RestaurantCard, 'slug' | 'name' | 'district' | 'photo'>[];
+  spots: RestaurantRecommendation[];
 }
 
 interface RestaurantPageRow extends Restaurant {
@@ -128,7 +126,7 @@ interface RestaurantPageRow extends Restaurant {
 }
 
 interface RestaurantPageData {
-  categoryPicks: CategoryPicks[];
+  recommendation?: CategoryPicks;
   restaurant: Restaurant;
   mustEats: MustEatPreview[];
   articles: RestaurantArticleCard[];
@@ -162,8 +160,6 @@ export async function getRestaurantPageData(slug: string): Promise<RestaurantPag
   if (!row) return null;
 
   const { mustEats, articles, categoryPicks, siblingsAfter, siblingsWrap, ...restaurant } = row;
-  // Erst alle Packs belegen, auch die inaktiven. Der Bezirk füllt die
-  // übrigen Plätze in alphabetischer Reihenfolge, ohne Spots zu wiederholen.
   const used = new Set([slug]);
   function takeUnused<T extends { slug: string; photo?: string }>(candidates: T[], limit: number): T[] {
     const selected: T[] = [];
@@ -176,12 +172,14 @@ export async function getRestaurantPageData(slug: string): Promise<RestaurantPag
     return selected;
   }
 
-  const picks = (categoryPicks ?? []).map(category => ({
-    slug: category.slug,
-    spots: takeUnused(category.spots, PICKS_PER_PACK),
-  }));
+  // Konkrete Kategorien wie Pizza haben Vorrang vor den allgemeinen Mahlzeiten.
+  const available = categoryPicks?.filter(category =>
+    category.spots.some(spot => spot.slug !== slug && spot.photo?.trim())
+  );
+  const chosen = available?.find(category => !['dinner', 'lunch'].includes(category.slug))
+    ?? available?.[0] ?? categoryPicks?.[0];
   return {
-    categoryPicks: picks,
+    recommendation: chosen && { slug: chosen.slug, spots: takeUnused(chosen.spots, CATEGORY_LIMIT) },
     restaurant: restaurant as Restaurant,
     mustEats: mustEats ?? [],
     articles: articles ?? [],
@@ -214,7 +212,7 @@ export async function getRestaurantsByBezirk(slug: string): Promise<RestaurantCa
     {
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,
-        tags: [`bezirk:${slug}`, 'bezirk', 'sitemap-restaurants'],
+        tags: [`bezirk:${slug}`, 'bezirk', 'sitemap-restaurants', 'mustEat'],
       },
     }
   );
@@ -227,7 +225,7 @@ export async function getRestaurantsByCategory(categorySlug: string): Promise<Re
     {
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,
-        tags: [`category:${categorySlug}`, 'category-list'],
+        tags: [`category:${categorySlug}`, 'category-list', 'mustEat'],
       },
     }
   );

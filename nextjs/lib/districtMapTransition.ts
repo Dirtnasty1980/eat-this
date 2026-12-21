@@ -17,7 +17,7 @@ export function transitionToDistrictMap(navigate: () => void) {
 
 export function districtMapReady() { finishNavigation?.(); }
 
-export function districtOutsideViewport(screen: DOMRect) {
+function districtOutsideViewport(screen: DOMRect) {
   const navBottom = document.getElementById('navbar')?.getBoundingClientRect().bottom ?? 0;
   return screen.top < navBottom || screen.bottom > window.innerHeight;
 }
@@ -73,4 +73,42 @@ export function transitionToDistrict(
     path.style.visibility = oldVisibility;
     delete document.documentElement.dataset.districtEntering;
   });
+}
+
+/** Let the link navigate normally. Move the actual heading from the list
+ *  label's position and type size, keeping the letters sharp as they grow. */
+export function transitionToDistrictName(name: HTMLElement, slug: string) {
+  const start = name.getBoundingClientRect();
+  const size = parseFloat(getComputedStyle(name).fontSize);
+  const selector = `[data-district-header="${CSS.escape(slug)}"] #district-title`;
+  const observer = new MutationObserver(() => {
+    const title = document.querySelector<HTMLElement>(selector);
+    if (!title) return;
+    observer.disconnect();
+    clearTimeout(timeout);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const end = title.getBoundingClientRect();
+    const scale = size / parseFloat(getComputedStyle(title).fontSize);
+    const x = start.left - end.left;
+    const y = start.top - end.top;
+    title.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${scale})`, transformOrigin: 'top left' },
+      { transform: 'none', transformOrigin: 'top left' },
+    ], { id: 'district-name', duration: 540, easing: 'cubic-bezier(.25, .75, .25, 1)' });
+
+    // Fade in the surrounding header as the name clears the intro.
+    const heading = title.parentElement!;
+    for (const part of [title, heading]) {
+      for (const sibling of Array.from(part.parentElement!.children)) {
+        if (sibling === part) continue;
+        sibling.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 480,
+          easing: part === title ? 'cubic-bezier(.65, 0, .7, 0)' : 'ease-in-out',
+        });
+      }
+    }
+  });
+  const timeout = window.setTimeout(() => observer.disconnect(), 2000);
+  observer.observe(document.body, { childList: true, subtree: true });
 }

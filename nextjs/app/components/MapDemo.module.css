@@ -1,0 +1,8 @@
+.player { container-type: inline-size; --phone-unit: min(1px, .333333cqw); perspective: 1400px; }
+.screen { display: block; width: 100%; min-height: 0; flex: 1; object-fit: cover; object-position: top; pointer-events: none; }
+.controls { display: flex; justify-content: center; height: 44px; margin-top: 20px; }
+.pause { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--et-fg); cursor: pointer; }
+.pause:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 2px; }
+@media (min-width: 600px) {
+  .controls { margin-top: 12px; }
+}

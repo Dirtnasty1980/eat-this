@@ -1,9 +1,7 @@
-import RestaurantSpotCard from './RestaurantSpotCard';
+import RestaurantRecommendations from './RestaurantRecommendations';
 import BerlinMapLink from './BerlinMapLink';
 import type { RestaurantRecommendation } from '@/lib/types';
 import type { LatLng } from '@/lib/buddy/geo';
-import styles from './RestaurantDiscovery.module.css';
-import sectionStyles from './RestaurantSection.module.css';
 
 export default function RestaurantDiscovery({
   siblings,
@@ -20,21 +18,16 @@ export default function RestaurantDiscovery({
 }) {
   if (!district || (!siblings.length && !districtSlug)) return null;
   const de = locale === 'de';
-  const heading = de ? `Mehr in ${district}` : `More in ${district}`;
   return (
     <>
-      {siblings.length > 0 && (
-        <section aria-labelledby="discovery-next" className={sectionStyles.band}>
-          <h2 id="discovery-next" className={sectionStyles.heading}>{heading}</h2>
-          <ul className={styles.spots}>
-            {siblings.map(spot => (
-              <li key={spot._id}>
-                <RestaurantSpotCard spot={spot} locale={locale} variant="recommendation" />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <RestaurantRecommendations
+        variant="nearby"
+        heading={de ? `Entdecke ${district}` : `Explore ${district}`}
+        spots={siblings}
+        href={districtSlug ? `/bezirk/${districtSlug}` : undefined}
+        label={de ? `Alle Spots in ${district}` : `All spots in ${district}`}
+        locale={locale}
+      />
       {districtSlug && (
         <BerlinMapLink
           de={de}

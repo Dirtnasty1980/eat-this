@@ -1,6 +1,7 @@
 export type Locale = 'de' | 'en';
 
 export interface SpotCandidate {
+  mustEatCount?: number;
   _id: string;
   name: string;
   slug: string;

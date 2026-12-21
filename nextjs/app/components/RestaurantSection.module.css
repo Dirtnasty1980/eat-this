@@ -2,7 +2,6 @@
   margin-inline: calc(-1 * var(--gut));
   padding: clamp(52px, 5.5vw, 84px) var(--gut);
   color: var(--et-fg);
-  background-color: var(--et-ground);
 }
 
 .heading {
@@ -11,4 +10,13 @@
   letter-spacing: -0.055em;
   text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+.heading::after {
+  content: '';
+  display: inline-block;
+  width: .155em;
+  height: .155em;
+  margin-left: .065em;
+  background: var(--et-red);
 }

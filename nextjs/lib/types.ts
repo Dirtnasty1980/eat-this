@@ -175,10 +175,8 @@ export interface NewsArticle {
   seo?: NewsArticleSeo;
 }
 
-/** Artikel-Karte für den „Wir waren da"-Block der Restaurant-Seite. */
+/** Magazinbeitrag zu einem Restaurant auf der Spot-Seite und der Map. */
 export interface RestaurantArticleCard {
-  summaryDe?: string;
-  summary?: string;
   _id: string;
   slug: string;
   title: string;
@@ -225,6 +223,7 @@ export interface BezirkWithStats extends Pick<BezirkDoc, '_id' | 'name' | 'slug'
 }
 
 export interface RestaurantCard {
+  mustEatCount?: number;
   _id: string;
   name: string;
   slug: string;
@@ -241,7 +240,8 @@ export interface RestaurantCard {
 }
 
 export type RestaurantRecommendation = Pick<
-  RestaurantCard, '_id' | 'name' | 'slug' | 'cuisineType' | 'priceRange' | 'photo'
+  RestaurantCard, '_id' | 'name' | 'slug' | 'district' | 'cuisineType' | 'priceRange' | 'photo'
+  | 'shortDescription' | 'shortDescriptionEn'
 > & { mustEatCount: number };
 
 export interface MapRestaurant {

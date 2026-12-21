@@ -99,6 +99,29 @@ it('links to the saved map and spot, saves notes on blur and confirms removal', 
 const oldPhoto = 'https://cdn.sanity.io/images/test/staging/old-800x800.jpg';
 const currentPhoto = 'https://cdn.sanity.io/images/test/staging/current-1200x800.jpg';
 
+it('uses standard labels with current metadata, notes and a separate removal action', () => {
+  const { container } = render(
+    <ProfileSpotsContent
+      restaurantsById={new Map([['a', {
+        slug: 'fleischerei', district: 'Prenzlauer Berg', cuisineType: 'Steakhouse',
+        priceRange: { min: 30, max: 90 }, mustEatCount: 1, photo: currentPhoto,
+      }]])}
+      loading={false}
+      toggle={vi.fn()}
+      updateNote={vi.fn()}
+      favorites={[{ restaurantId: 'a', name: 'Fleischerei', note: 'Schnitzel' }]}
+    />
+  );
+  const label = container.querySelector('[data-spot-variant="standard"]')!;
+  expect(label.querySelector('a')?.getAttribute('href')).toBe('/map?r=fleischerei');
+  expect(label.textContent).toContain('Prenzlauer Berg');
+  expect(label.textContent).toContain('Steakhouse · 30–90 €');
+  expect(label.querySelector('em')?.textContent).toBe('Must Eat.');
+  expect(label.querySelector('a button')).toBeNull();
+  expect(label.querySelector('button[aria-expanded]')).not.toBeNull();
+  expect(screen.getByDisplayValue('Schnitzel')).toBeTruthy();
+});
+
 it('shows the current catalog photo in place of an older saved URL', () => {
   const catalog = new Map([['a', { slug: 'sofi', photo: currentPhoto }]]);
   const { container } = render(
