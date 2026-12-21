@@ -49,7 +49,7 @@
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .map { transition: transform 280ms ease; }
-  .link:is(:hover, :focus-visible) .map { transform: scale(1.05); }
+  :is(.link, .mapLink):is(:hover, :focus-visible) .map { transform: scale(1.05); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -65,4 +65,40 @@
   32% { transform: scale(1.24); }
   60% { transform: scale(.96); }
   80% { transform: scale(1.06); }
+}
+
+.guide {
+  max-width: 784px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44%;
+  gap: 5%;
+  align-items: center;
+}
+.directory, .mapLink {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  color: var(--et-fg);
+  text-decoration: none;
+}
+.directory {
+  container-type: inline-size;
+  font: 700 clamp(16px, 3.8vw, 26px) / 1.15 var(--et-font-display);
+  letter-spacing: -.035em;
+}
+.directory .title {
+  font-size: min(33cqi, 162cqi / var(--longest));
+  white-space: normal;
+  text-wrap: balance;
+}
+.mapLink { justify-items: center; gap: 14px; }
+.mapLink .artwork { width: 100%; }
+.directory:focus-visible, .mapLink:focus-visible {
+  outline: 2px solid var(--et-fg);
+  outline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .directory:hover { color: var(--et-link); }
 }

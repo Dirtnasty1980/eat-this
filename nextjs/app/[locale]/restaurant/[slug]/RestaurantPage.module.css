@@ -213,12 +213,10 @@
 }
 
 .briefMeta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 6px;
+  text-wrap: balance;
+  letter-spacing: -.015em;
   margin: 12px 0 0;
-  font-size: clamp(14px, 2vw, 16px);
+  font-size: clamp(min(4.1vw, 14px), 2vw, 16px);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

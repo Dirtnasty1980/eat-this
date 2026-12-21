@@ -1,13 +1,14 @@
-import { Fragment, type CSSProperties } from 'react';
-import Image from '@/app/components/SiteImage';
+import { getPublicCards } from '@/lib/map/server-initial-map-data';
+import { HOME_CARD_ART } from './homeCardArt';
+import { MustEatCardZoomProvider, MustEatZoomCard } from './MustEatCardZoom';
+import SiteImage from './SiteImage';
+import FounderPortrait from './FounderPortrait';
+import MapDemo from './MapDemo';
 import { PortableTextRenderer } from '@/lib/PortableTextRenderer';
 import type { PortableTextBlock, StaticPageDoc } from '@/lib/types';
 import HubFragRemy from './HubFragRemy';
 import SiteFooter from './SiteFooter';
-import AboutStoryMotion from './AboutStoryMotion';
-import FoldedPaperBackdrop from './FoldedPaperBackdrop';
 import styles from './AboutPage.module.css';
-import MapPhoneArtwork from './MapPhoneArtwork';
 
 type Locale = 'de' | 'en';
 
@@ -16,69 +17,6 @@ type Block = PortableTextBlock & {
   listItem?: string;
   children?: { text?: string }[];
 };
-
-type Figure = {
-  src: string;
-  width: number;
-  height: number;
-  cards?: string[];
-  /** Rendered width in px. Not uniform on purpose — optical weight is not
-   *  area. The card back is a solid field of yellow, black and red; at the
-   *  plate's width it shouted down the section it belongs to. */
-  renderWidth: number;
-  tilt: number;
-  /** The homepage Remy stage follows this section. */
-  remyAfter?: true;
-  alt: { de: string; en: string };
-};
-
-/* Editorial furniture, keyed by section order — the About copy lives in Sanity
-   and its headings get rewritten, so matching on heading text would break the
-   first time a word changes. Order is the stable part.
-
-   Shorter than the section list on purpose: whatever follows the last figure
-   ("Berlin ist der Anfang", "Schreib mir") is gathered into the coda instead
-   of getting a picture each. A figure per paragraph turned the page into a
-   contact sheet. */
-const FIGURES: (Figure | null)[] = [
-  {
-    src: '/pics/home-map/iphone-screen-4-frame.webp',
-    width: 534,
-    height: 1044,
-    // Wide enough to read as a phone beside the desktop copy.
-    renderWidth: 300,
-    tilt: -2,
-    alt: {
-      de: 'Die Spot-Liste mit Slice Society, Gazzo und Romeo’s Sandwiches',
-      en: 'The spot list with Slice Society, Gazzo and Romeo’s Sandwiches',
-    },
-  },
-  {
-    src: '/pics/card-front-sabich.webp?v=6',
-    width: 760,
-    height: 1044,
-    renderWidth: 300,
-    tilt: 5,
-    alt: {
-      de: 'Eine aufgedeckte Eat-This-Sammelkarte mit dem Sabich',
-      en: 'A revealed Eat This trading card featuring sabich',
-    },
-  },
-  {
-    // Original card artwork, including the back, opens into a five-card fan.
-    src: '/pics/card-back.webp?v=20261028',
-    width: 760,
-    height: 1044,
-    cards: ['/pics/card-back.webp?v=20261028', '/pics/home/hero-must-eat.webp?v=20261103', '/pics/home/must-eat-008.webp?v=20261103', '/pics/home/must-eat-012.webp?v=20261103', '/pics/home/must-eat-011.webp?v=20261103'],
-    renderWidth: 1000,
-    tilt: 0,
-    remyAfter: true,
-    alt: {
-      de: 'Fünf Eat-This-Sammelkarten als Fächer: eine Rückseite, Hamachi Head, Rinderschaufel, Cappuccino und ODB Sandwich',
-      en: 'Five Eat This trading cards in a fan: a card back, Hamachi Head, Rinderschaufel, Cappuccino and ODB Sandwich',
-    },
-  },
-];
 
 function blockText(block: Block): string {
   return (block.children ?? []).map((c) => c.text ?? '').join('');
@@ -93,39 +31,6 @@ function isPlainParagraph(block: PortableTextBlock | undefined): boolean {
   if (!block) return false;
   const b = block as Block;
   return b._type === 'block' && !b.listItem && (b.style ?? 'normal') === 'normal';
-}
-
-/* The first opening paragraph introduces the story above the portrait;
-   the second becomes the founder's quote below it. Both remain in Sanity. */
-const LEDE_PARAGRAPHS = 2;
-
-/* A short plain paragraph in the intro is a line, not a paragraph — "Das
-   Problem ist, den Überblick zu behalten." Set as body copy it drowned under
-   the long paragraph before it; set in the brand face it carries the story's
-   turn. Length is the only signal the copy gives: Sanity has no style for
-   it, and the lines move when the text does. */
-const ONE_LINER_MAX = 60;
-
-function isOneLiner(block: PortableTextBlock): boolean {
-  return isPlainParagraph(block) && blockText(block as Block).length <= ONE_LINER_MAX;
-}
-
-type BridgePart = { line: string } | { blocks: PortableTextBlock[] };
-
-/** Runs of body paragraphs stay together for the renderer; each one-liner
- *  breaks out on its own. */
-function splitBridge(blocks: PortableTextBlock[]): BridgePart[] {
-  const parts: BridgePart[] = [];
-  for (const block of blocks) {
-    if (isOneLiner(block)) {
-      parts.push({ line: blockText(block as Block) });
-      continue;
-    }
-    const last = parts.at(-1);
-    if (last && 'blocks' in last) last.blocks.push(block);
-    else parts.push({ blocks: [block] });
-  }
-  return parts;
 }
 
 /** Everything before the first heading is the intro; each heading opens a
@@ -188,7 +93,7 @@ function CodaContent({ blocks }: { blocks: PortableTextBlock[] }) {
           <PortableTextRenderer blocks={before} />
         </div>
       )}
-      <a className={`et-btn et-btn-lg et-btn-light-hover ${styles.email}`} href={`mailto:${match[0]}`}>
+      <a className={`et-btn et-btn-lg ${styles.email}`} href={`mailto:${match[0]}`}>
         {match[0]}
       </a>
       {after.length > 0 && (
@@ -200,144 +105,128 @@ function CodaContent({ blocks }: { blocks: PortableTextBlock[] }) {
   );
 }
 
+async function AboutCards({ locale }: { locale: Locale }) {
+  const { mustEats, revealedMustEatIds } = await getPublicCards();
+  // Pair the four contrasting card colors, then fill vacancies from other open cards.
+  const preferred = new Set(['mustead-main-14', 'mustead-main-13', 'mustead-main-10', 'mustead-main-9']);
+  const cards = mustEats
+    .filter(
+      (card) => revealedMustEatIds.includes(card._id) && card.image && card.dish && HOME_CARD_ART[card._id]
+    )
+    .sort((a, b) => Number(preferred.has(b._id)) - Number(preferred.has(a._id)))
+    .slice(0, 4);
+  if (!cards.length) return null;
+
+  return (
+    <div className={styles.collection} role="group" aria-label="Must Eats">
+      <MustEatCardZoomProvider>
+        {cards.map((card) => {
+          const image = HOME_CARD_ART[card._id];
+          const caption = card.dish + ' · ' + card.restaurant.name;
+          return (
+            <MustEatZoomCard
+              key={card._id}
+              className={styles.card}
+              card={card}
+              imageUrl={image}
+              imageAlt={caption}
+              aria-label={locale === 'de' ? caption + ' vergrößern' : 'Enlarge ' + caption}
+            >
+              <SiteImage
+                src={image}
+                alt=""
+                width={720}
+                height={989}
+                sizes="(max-width: 699px) 42vw, (max-width: 1210px) 19vw, 230px"
+              />
+            </MustEatZoomCard>
+          );
+        })}
+      </MustEatCardZoomProvider>
+    </div>
+  );
+}
+
 export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale: Locale }) {
   const de = locale === 'de';
   const { intro, sections } = splitSections(doc.body ?? []);
-  let ledeCount = 0;
-  while (ledeCount < LEDE_PARAGRAPHS && isPlainParagraph(intro[ledeCount])) ledeCount += 1;
-  const ledes = intro.slice(0, ledeCount).map((block) => blockText(block as Block));
-  // The rest of the intro bridges into the first chapter.
-  const bridge = splitBridge(intro.slice(ledeCount));
-  const story = sections.slice(0, FIGURES.length);
-  const coda = sections.slice(FIGURES.length);
+  // Sanity keeps the intro, two origin chapters, Must Eats and contact in reading order.
+  const [lead, quote, ...bridge] = intro;
+  const [origin, selection, mustEats, ...closing] = sections;
 
   return (
     <main className={styles.page} data-page="about" id="staticPageAbout">
-      <FoldedPaperBackdrop id={`about-paper-${locale}`} />
-      <AboutStoryMotion className={styles.inner}>
-        <header className={styles.hero}>
-          <div className={styles.heroCopy}>
-            <h1 className={styles.title} id="staticPageAbout-title">
-              {de ? 'Über mich' : 'About me'}
-            </h1>
-            {ledes[0] && <p className={styles.lede}>{ledes[0]}</p>}
-          </div>
-          <figure className={styles.heroArt}>
-            <Image
-              src="/pics/founder-cutout.webp"
-              alt={
-                de
-                  ? 'Der Gründer von Eat This als Cartoon im braunen Anzug mit Sonnenbrille: zurückgelehnt auf einem Holzstuhl, ein Glas in der Hand, zwei Teller auf dem Tisch daneben'
-                  : 'A cartoon of the Eat This founder in a brown suit and sunglasses, leaning back on a wooden chair with a glass in hand and two plates on the table beside him'
-              }
-              width={1040}
-              height={1228}
-              sizes="(min-width: 768px) 420px, 280px"
-              priority
-              className={styles.heroFigure}
-            />
-          </figure>
-          {ledes[1] && (
-            <blockquote className={styles.ledeQuote}>
-              {de ? '„' : '“'}{ledes[1]}{de ? '“' : '”'}
-            </blockquote>
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <h1 className={styles.title} id="staticPageAbout-title">
+            {de ? 'Über' : 'About'} <span>{de ? 'mich' : 'me'}</span>
+          </h1>
+          {lead && (
+            <div className={styles.lede}>
+              <PortableTextRenderer blocks={[lead]} />
+            </div>
           )}
-        </header>
+        </div>
+        <FounderPortrait locale={locale} />
+      </header>
 
+      {quote && (
+        <blockquote className={styles.quote}>
+          <PortableTextRenderer blocks={[quote]} />
+        </blockquote>
+      )}
+      <div className={styles.story}>
         {bridge.length > 0 && (
           <div className={styles.bridge}>
-            {bridge.map((part, index) =>
-              'line' in part ? (
-                <p key={index} className={styles.oneLiner}>
-                  {part.line}
-                </p>
-              ) : (
-                <div key={index} className={styles.body}>
-                  <PortableTextRenderer blocks={part.blocks} />
-                </div>
-              )
-            )}
+            <PortableTextRenderer blocks={bridge} />
           </div>
         )}
-
-        {story.map((section, index) => {
-          const figure = FIGURES[index] ?? null;
-          const flipped = Boolean(figure) && index % 2 === 0;
-          return (
-            <Fragment key={section.title || index}>
-              <section className={`${styles.section}${flipped ? ` ${styles.flip}` : ''}${index === 1 ? ` ${styles.selection}` : ''}${figure?.cards ? ` ${styles.cardChapter}` : ''}`} data-about-chapter="">
-                {figure && (
-                  <figure
-                    className={`${styles.figure}${figure.cards ? ` ${styles.fanFigure}` : ''}`}
-                    style={{ '--fig-w': `${figure.renderWidth}px` } as CSSProperties}
-                  >
-                    <div>
-                      {figure.cards ? (
-                        <div className={styles.fan} data-about-fan="" role="img" aria-label={de ? figure.alt.de : figure.alt.en}>
-                          {figure.cards.map((src, cardIndex) => {
-                            const offset = cardIndex - (figure.cards!.length - 1) / 2;
-                            return (
-                              <Image
-                                key={src}
-                                src={src}
-                                alt=""
-                                width={760}
-                                height={1044}
-                                sizes="(min-width: 768px) 320px, 120px"
-                                loading="lazy"
-                                className={styles.fanCard}
-                                data-about-card=""
-                                data-fan-angle={offset * 12}
-                                data-fan-x={offset * 14}
-                                style={{ '--fan-angle': `${offset * 12}deg`, '--fan-x': `${offset * 14}%` } as CSSProperties}
-                              />
-                            );
-                          })}
-                        </div>
-                      ) : figure.src === '/pics/home-map/iphone-screen-4-frame.webp' ? (
-                        <div className={`${styles.figureImg} ${styles.phoneFigure}`}><MapPhoneArtwork alt={de ? figure.alt.de : figure.alt.en} /></div>
-                      ) : (
-                        <Image
-                          src={figure.src}
-                          alt={de ? figure.alt.de : figure.alt.en}
-                          width={figure.width}
-                          height={figure.height}
-                          sizes={`${figure.renderWidth}px`}
-                          loading="lazy"
-                          className={styles.figureImg}
-                          style={{ '--tilt': `${figure.tilt}deg` } as CSSProperties}
-                        />
-                      )}
-                    </div>
-                  </figure>
-                )}
-                <div className={styles.sectionCopy}>
-                  <h2 className={styles.sectionTitle}>{section.title}</h2>
-                  <div className={styles.body}>
-                    <PortableTextRenderer blocks={section.blocks} />
-                  </div>
-                </div>
-
-              </section>
-              {figure?.remyAfter && (
-                <div className={styles.remy}>
-                  <HubFragRemy compact />
-                </div>
-              )}
-            </Fragment>
-          );
-        })}
-        {coda.length > 0 && (
-          <div className={styles.coda}>
-            {coda.map((section, index) => (
-              <section key={section.title || index} className={styles.codaSection}>
-                <h2 className={styles.sectionTitle}>{section.title}</h2>
-                <CodaContent blocks={section.blocks} />
-              </section>
-            ))}
-          </div>
+        {origin && (
+          <section className={styles.chapter}>
+            <h2 className={styles.heading}>{origin.title}</h2>
+            <div className={styles.body}>
+              <PortableTextRenderer blocks={origin.blocks} />
+            </div>
+          </section>
         )}
-      </AboutStoryMotion>
+        {selection && (
+          <section className={styles.map}>
+            <div>
+              <h2 className={styles.heading}>{selection.title}</h2>
+              <div className={styles.body}>
+                <PortableTextRenderer blocks={selection.blocks} />
+              </div>
+            </div>
+            <div className={styles.demo}>
+              <MapDemo locale={locale} />
+            </div>
+          </section>
+        )}
+      </div>
+
+      {mustEats && (
+        <>
+          <section className={styles.feature}>
+            <h2 className={styles.heading}>{mustEats.title}</h2>
+            <AboutCards locale={locale} />
+            <div className={styles.body}>
+              <PortableTextRenderer blocks={mustEats.blocks} />
+            </div>
+          </section>
+          <HubFragRemy compact />
+        </>
+      )}
+
+      {closing.length > 0 && (
+        <div className={styles.closing}>
+          {closing.map((section) => (
+            <section key={section.title}>
+              <h2 className={styles.heading}>{section.title}</h2>
+              <CodaContent blocks={section.blocks} />
+            </section>
+          ))}
+        </div>
+      )}
       <SiteFooter />
     </main>
   );

@@ -66,7 +66,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
           {current ? (
             <section className={styles.lead} aria-labelledby="news-current">
               <div className={styles.fan}>
-                <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="" scrollPeek>
+                <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="">
                   <MagazineCover
                     title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
                     locale={locale} cover={current.cover} priority
@@ -94,7 +94,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
         {recent.length > 0 && <section className={styles.recent} data-recent-issues>
           <ul className={styles.featureList} role="list">
             {recent.map((article, index) => <li key={article.slug} className={styles.feature}>
-              <MagazineLink href={`/news/${article.slug}`} className={styles.featureLink} scrollPeek={index === 1}>
+              <MagazineLink href={`/news/${article.slug}`} className={styles.featureLink}>
                 <span className={styles.featureMedia} aria-hidden="true">
                   <MagazineCover
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
@@ -117,7 +117,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
           </div>
           <ul className={styles.archiveList} role="list">
             {archive.map((article, index) => <li key={article.slug} className={styles.archiveItem}>
-              <MagazineLink href={`/news/${article.slug}`} className={styles.archiveLink} scrollPeek={index % 6 === 0}>
+              <MagazineLink href={`/news/${article.slug}`} className={styles.archiveLink}>
                 <span className={styles.archiveCover} aria-hidden="true">
                   <MagazineCover
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 3)} date={article.date}

@@ -36,87 +36,72 @@ for (const route of [
   });
 }
 
-test('restaurant links categories and lays out district recommendations by viewport', async ({ page, isMobile }) => {
-  await page.goto('/restaurant/bar-basta');
-  const end = page.getByRole('region', { name: /^Mehr in / });
+test('restaurant shows two pizza picks and a compact district list before the map', async ({ page, isMobile }) => {
+  await page.goto('/restaurant/al-catzone-pizzeria');
+  const category = page.getByRole('region', { name: 'Noch mehr Pizza' });
+  const featured = category.locator('[data-spot-variant="featured"]');
+  await expect(featured).toHaveCount(2);
+  await expect(featured.locator('h3 a.et-label')).toHaveText(['Gazzo', 'Mater']);
+  await expect(featured.getByRole('button', { name: /merken$/ })).toHaveCount(2);
+  await expect(category.locator('[aria-controls]')).toHaveCount(0);
+  await expect(category.getByRole('link', { name: 'Alle Pizza-Spots' })).toHaveAttribute('href', '/kategorie/pizza');
+  await expect(page.locator('#magazin a')).toHaveAttribute('href', '/news/beste-pizzerien-berlin');
+  const end = page.getByRole('region', { name: 'Entdecke Kreuzberg' });
+  const district = end.locator('[data-spot-variant="nearby"]');
+  await expect(district).toHaveCount(3);
+  await expect(district.locator('h3 a')).toHaveCount(3);
+  await expect(district.getByRole('button')).toHaveCount(0);
+  await expect(district.locator('img[src*="card-back"], em')).toHaveCount(0);
+  await expect(end.getByRole('link', { name: 'Alle Spots in Kreuzberg' })).toHaveAttribute('href', '/bezirk/kreuzberg');
+  await expect(page.locator('.et-district-map a')).toHaveAttribute('href', '/map?bezirk=kreuzberg');
+  await page.evaluate(() => document.fonts.ready);
+  const [first, second] = await featured.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+  if (isMobile) expect(second.top).toBeGreaterThan(first.bottom);
+  else {
+    expect(second.top).toBeCloseTo(first.top);
+    expect(second.left).toBeGreaterThan(first.right);
+  }
   await end.scrollIntoViewIfNeeded();
-  await expect.poll(() => end.locator('img').evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  const categories = page.getByRole('navigation', { name: 'Kategorien dieses Spots' });
-  await expect(categories.locator('a[href^="/kategorie/"]')).toHaveCount(3);
-  const links = end.locator('a[href^="/restaurant/"]');
-  await expect(links).toHaveCount(4);
-  for (const link of await links.all()) {
-    await expect(link.locator('.et-label')).toHaveCount(0);
-    await expect(link).not.toContainText(/\d+\s+Must Eats?\b/i);
-    await expect(link).not.toContainText(/\d+\s*(km|m)\b/i);
-    await expect(link.getByRole('img', { name: 'Must-Eat-Karte' })).toBeVisible();
-  }
-  await expect(links.locator('h3')).toHaveCount(4);
-  await expect(links.locator('h3').first()).toHaveCSS('text-align', 'left');
-  expect(await links.evaluateAll(cards => cards.every(card => {
-    const photo = card.querySelector(':scope > img');
-    return card.querySelector('img[src*="card-back"]') !== null
-      && !card.querySelector('.et-label')
-      && card.scrollWidth <= card.clientWidth + 1
-      && photo !== null && Math.abs(photo.clientWidth - card.clientWidth) <= 1;
-  }))).toBe(true);
-  const rows = await links.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
-  const columns = isMobile ? 1 : 2;
-  for (let i = columns; i < rows.length; i++) {
-    expect(rows[i].top).toBeGreaterThanOrEqual(rows[i - columns].bottom);
-  }
-  if (!isMobile) {
-    expect(rows[1].top).toBeCloseTo(rows[0].top);
-    expect(rows[1].left).toBeGreaterThan(rows[0].right);
-  }
-  if (!isMobile) {
-    const spot = end.locator('a[href^="/restaurant/"]').first();
-    await spot.hover();
-    expect(await spot.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe('none');
-  }
+  await expect.poll(() => district.locator('[data-spot-photo] img').evaluateAll(imgs =>
+    imgs.every(img => (img as HTMLImageElement).naturalWidth > 0)
+  )).toBe(true);
   const result = await new AxeBuilder({ page })
-    .include('section[aria-labelledby="discovery-next"]')
+    .include('#kategorien').include('#magazin').include('section[aria-labelledby="discovery-next"]')
     .analyze();
-  expect(result.violations).toEqual([]);
-  await page.screenshot({
-    path: `/tmp/eat-this-kiez-qa/${test.info().project.name}-restaurant-end.png`,
-  });
+  expect(result.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
+  const link = district.first().locator('h3 a');
+  const href = await link.getAttribute('href');
+  await district.first().click({ position: { x: 55, y: 58 } });
+  await expect(page).toHaveURL(href!);
 });
 
-test('district recommendations have equal heights with wrapped spot names', async ({ page, isMobile }) => {
-  await page.goto('/restaurant/oka-onigiri');
-  const spots = page.locator('[aria-labelledby="discovery-next"] [data-spot-card]');
-  await expect(spots).toHaveCount(4);
+test('district recommendations use equal photos and keep long labels inside the image', async ({ page, isMobile }) => {
+  await page.goto('/restaurant/gazzo');
+  const end = page.getByRole('region', { name: 'Entdecke Neukölln' });
+  const spots = end.locator('[data-spot-card]');
+  await expect(spots).toHaveCount(3);
+  await expect(spots.locator('button, p, em')).toHaveCount(0);
+  await expect(spots.locator('h3 a.et-label')).toHaveText(['Kitten Deli', 'Knödelwirtschaft SÜD', 'Mogg']);
+  await expect(spots.locator('.et-label-paper')).toHaveCount(3);
   await page.evaluate(() => document.fonts.ready);
-  for (const width of isMobile ? [320, 467] : [900, 1440]) {
+  for (const width of isMobile ? [320, 390, 430] : [768, 900, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const dimensions = await spots.evaluateAll(links => links.map(link => ({
-      height: link.clientHeight,
-      nameHeight: link.querySelector('h3')!.clientHeight,
-      fits: link.scrollHeight <= link.clientHeight + 1 && link.scrollWidth <= link.clientWidth + 1,
-    })));
-    expect(new Set(dimensions.map(d => d.nameHeight)).size).toBeGreaterThan(1);
-    expect(new Set(dimensions.map(d => d.height)).size).toBe(1);
-    expect(dimensions.every(d => d.fits)).toBe(true);
+    const boxes = await spots.evaluateAll(items => items.map(item => {
+      const photo = item.querySelector('img')!.getBoundingClientRect();
+      const labels = Array.from(item.querySelectorAll('.et-label'), label => label.getBoundingClientRect());
+      return {
+        width: Math.round(photo.width), height: Math.round(photo.height), y: photo.y,
+        fits: labels.every(label => label.left >= photo.left && label.right <= photo.right &&
+          label.top >= photo.top && label.bottom <= photo.bottom),
+      };
+    }));
+    expect(boxes.every(box => box.fits && Math.abs(box.width - boxes[0].width) <= 1 && box.height === boxes[0].height)).toBe(true);
+    expect(new Set(boxes.map(box => box.y)).size).toBe(isMobile ? 3 : 1);
   }
-});
-
-test('district recommendations keep long words clear of the card', async ({ page, isMobile }) => {
-  await page.goto('/restaurant/jules-geisberg');
-  const title = page.getByRole('heading', { name: 'Schüsseldienst', exact: true });
-  await title.scrollIntoViewIfNeeded();
-  await page.evaluate(() => document.fonts.ready);
-  for (const width of isMobile ? [320, 390, 594] : [1440]) {
-    await page.setViewportSize({ width, height: 804 });
-    expect(await title.evaluate(node => {
-      const word = document.createRange();
-      word.setStart(node.firstChild!, 0);
-      word.setEnd(node.firstChild!, 'Schüsseldienst'.length);
-      const card = node.closest('a')!.querySelector('img[src*="card-back"]')!;
-      return word.getClientRects().length === 1 &&
-        word.getBoundingClientRect().right < card.getBoundingClientRect().left;
-    }), `Name at ${width}px`).toBe(true);
-  }
+  const magazine = page.locator('#magazin');
+  await expect(magazine).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(magazine.locator('strong')).toBeVisible();
+  await expect(magazine.locator('time')).toBeVisible();
 });
 
 for (const path of ['/bezirk/charlottenburg', '/restaurant/893-ryotei', '/news/restaurants-kantstrasse']) {
@@ -153,7 +138,7 @@ test('320px phone keeps district labels and restaurant recommendations within th
   }));
   expect(labelsFit).toBe(true);
   await page.goto('/restaurant/bar-basta');
-  const end = page.getByRole('region', { name: /^Mehr in / });
+  const end = page.getByRole('region', { name: /^Entdecke / });
   await end.scrollIntoViewIfNeeded();
   await expect.poll(() => end.locator('img').evaluateAll((images) => images.every((image) => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   expect(await page.locator('body').evaluate((body) => body.scrollWidth <= innerWidth + 1)).toBe(true);

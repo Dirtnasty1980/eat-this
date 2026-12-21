@@ -59,11 +59,10 @@ for (const locale of ['de', 'en'] as const) {
         new MutationObserver(() => widths.push(Number(node.getAttribute('viewBox')!.split(' ')[2])))
           .observe(node, { attributes: true, attributeFilter: ['viewBox'] });
       });
-      // The entrance finishes without changing the camera, so there is no
-      // unsolicited zoom even when animations are enabled.
-      if (motion === 'no-preference') await expect(map.locator('[data-map-boundaries]')).not.toHaveAttribute('style', /opacity:/);
+      await expect(map.locator('[data-map-boundaries]')).toHaveCSS('opacity', '1');
       await expect(map).toHaveAttribute('viewBox', '0 0 640 550');
       expect(await page.evaluate(() => (window as unknown as { discoveryWidths: number[] }).discoveryWidths)).toEqual([]);
+      const shared = await observeDistrictZoom(map.locator('[data-map-area="mitte"] path'));
       const outline = await map.locator('[data-map-area="mitte"] path').getAttribute('d');
       await page.screenshot({ path: `/tmp/eat-this-map-redesign/qa/${isMobile ? 'phone' : 'desktop'}-${locale}-${motion}-overview.png` });
       await selectDistrict(page, 'mitte', isMobile);
@@ -75,8 +74,8 @@ for (const locale of ['de', 'en'] as const) {
       await expect.poll(() => page.locator('#restaurants img').first().evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       expect(await page.locator('body').evaluate(node => node.scrollWidth <= innerWidth + 1)).toBe(true);
       const widths = await page.evaluate(() => (window as unknown as { discoveryWidths: number[] }).discoveryWidths);
-      const sharedZoom = await page.evaluate(() => typeof document.startViewTransition === 'function');
-      if (motion === 'reduce' || sharedZoom) expect(widths).toEqual([]);
+      if (shared && motion !== 'reduce') await expect(page.locator('html')).toHaveAttribute('data-zoom', 'shared');
+      if (motion === 'reduce' || shared) expect(widths).toEqual([]);
       else {
         expect(widths.some(width => width > 200 && width < 640)).toBe(true);
         expect(widths.every((width, index) => index === 0 || width <= widths[index - 1])).toBe(true);
@@ -138,6 +137,34 @@ test('every map area responds and Friedenau opens directly', async ({ page, isMo
   await expect(page.locator('[data-district-outline="friedenau"]')).toBeVisible();
 });
 
+test('Friedenau has extra touch space without covering adjoining spots', async ({ page, isMobile }) => {
+  await page.goto('/bezirk');
+  const target = await page.locator('[data-map-area="friedenau"] path').evaluate(node => {
+    const path = node as SVGPathElement;
+    const matrix = path.getScreenCTM()!;
+    const center = new DOMPoint(236, 330).matrixTransform(matrix);
+    function areaAt(point: DOMPoint) {
+      return document.elementFromPoint(point.x, point.y)?.closest('[data-map-area]')?.getAttribute('data-map-area');
+    }
+    const west = new DOMPoint(center.x - 12, center.y);
+    return {
+      x: west.x, y: west.y,
+      west: areaAt(west),
+      east: areaAt(new DOMPoint(249, 330).matrixTransform(matrix)),
+      south: areaAt(new DOMPoint(236, 347).matrixTransform(matrix)),
+    };
+  });
+  expect(target.east).toBe('schoeneberg');
+  expect(target.south).toBe('steglitz');
+  if (isMobile) {
+    expect(target.west).toBe('friedenau');
+    await page.touchscreen.tap(target.x, target.y);
+    await expect(page).toHaveURL('/bezirk/friedenau');
+  } else {
+    expect(target.west).toBe('wilmersdorf');
+  }
+});
+
 test('district list, counts and map stay in sync', async ({ page, isMobile }) => {
   await page.goto('/bezirk');
   const map = page.getByRole('group', { name: 'Berlin-Karte' });
@@ -190,24 +217,37 @@ test('districts with spots stand out from empty areas without motion', async ({ 
   await expect(page.getByRole('navigation', { name: 'Bezirke als Liste' })).not.toContainText('Spandau');
 });
 
-for (const mode of ['shared', 'fallback', 'reduce'] as const) {
-  test(`district names open with the map zoom (${mode})`, async ({ page, isMobile }) => {
-    await page.emulateMedia({ reducedMotion: mode === 'reduce' ? 'reduce' : 'no-preference' });
-    if (mode === 'fallback') {
-      await page.addInitScript(() => Object.defineProperty(document, 'startViewTransition', { value: undefined }));
-    }
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`district names open without moving the map (${motion})`, async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: motion });
     await page.goto('/bezirk');
-    const link = page.getByRole('navigation', { name: 'Bezirke als Liste' }).getByRole('link', { name: /^Wedding / });
-    if (isMobile) await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    const region = page.locator('[data-map-area="wedding"] path');
-    const outline = await region.getAttribute('d');
-    const shared = await observeDistrictZoom(region);
-    if (isMobile) await link.tap();
-    else await link.click();
-    await expect(page).toHaveURL('/bezirk/wedding');
-    await expect(page.locator('[data-district-outline="wedding"] path')).toHaveAttribute('d', outline!);
-    const root = page.locator('html');
-    if (mode === 'reduce') await expect(root).not.toHaveAttribute('data-zoom');
-    else await expect(root).toHaveAttribute('data-zoom', shared ? 'shared' : 'fallback');
+    const link = page.getByRole('navigation', { name: 'Bezirke als Liste' }).getByRole('link', { name: /^Steglitz / });
+    await link.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await observeDistrictZoom(page.locator('[data-map-area="steglitz"] path'));
+    const name = link.getByText('Steglitz', { exact: true });
+    const start = (await name.boundingBox())!;
+    if (isMobile) await name.tap();
+    else await name.click();
+    await expect(page).toHaveURL('/bezirk/steglitz');
+    const title = page.locator('#district-title');
+    await expect(title).toHaveText('Steglitz');
+    const origin = await title.evaluate(element => {
+      const flight = element.getAnimations().find(animation => animation.id === 'district-name');
+      if (!flight) return null;
+      const frame = (flight.effect as KeyframeEffect).getKeyframes()[0];
+      const transform = new DOMMatrix(String(frame.transform));
+      return { dx: transform.m41, dy: transform.m42, scale: transform.a };
+    });
+    if (motion === 'reduce') expect(origin).toBeNull();
+    else {
+      expect(origin).not.toBeNull();
+      expect(origin!.scale).toBeLessThan(1);
+      await expect.poll(() => title.evaluate(el => el.getAnimations().length)).toBe(0);
+      const end = (await title.boundingBox())!;
+      expect(end.x + origin!.dx).toBeCloseTo(start.x, 0);
+      expect(end.y + origin!.dy).toBeCloseTo(start.y, 0);
+    }
+    await expect(page.locator('[data-district-outline="steglitz"]')).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-zoom');
   });
 }

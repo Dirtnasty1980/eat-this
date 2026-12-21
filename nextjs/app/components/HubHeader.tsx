@@ -4,9 +4,29 @@ import Image from './SiteImage';
 import { Link } from '@/i18n/navigation';
 import geography from '@/lib/berlin-discovery-map.json';
 import { districtFrame } from '@/lib/districtFrame';
-import { IssuePhoto } from './HubIssue';
+import { sanityCroppedSources, sanityImagePosition, sanitySrcSet } from '@/lib/sanity-image-presets';
 import MapIntentLink from './MapIntentLink';
 import styles from './HubHeader.module.css';
+
+const photoWidths = [200, 320, 400, 480, 640, 800, 960];
+
+function HeaderPhoto({ src }: { src: string }) {
+  const crop = sanityCroppedSources(src, photoWidths, 1, 65);
+  return (
+    /* Sanity liefert die Bildgrößen direkt vom CDN. */
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={crop?.src ?? src}
+      srcSet={crop?.srcSet ?? sanitySrcSet(src, photoWidths, 75)}
+      sizes="(max-width: 639px) 48vw, (max-width: 1480px) 30vw, 440px"
+      style={{ objectPosition: sanityImagePosition(src) }}
+      alt=""
+      loading="eager"
+      fetchPriority="high"
+      decoding="auto"
+    />
+  );
+}
 
 /** Erster Satz samt Satzzeichen; ohne Satzzeichen der ganze Text. */
 function firstSentence(text: string): string {
@@ -30,10 +50,11 @@ export default function HubHeader({ kind, slug, name, titlePrefix, description, 
   const frame = area && districtFrame(area.path);
   // Platz für breite Großbuchstaben und den roten Punkt reservieren.
   const longestWord = Math.max(...name.split(' ').map(word => word.length));
-  const titleWidth = longestWord <= 5 ? 2.75 : longestWord * .6 + .25;
+  const titleWidth = longestWord * .6 + .25;
+  const lastWordStart = name.lastIndexOf(' ') + 1;
 
   return (
-    <header className={styles.header} data-district-header={!category || undefined}>
+    <header className={styles.header} data-district-header={category ? undefined : slug}>
       <div className={styles.heading}>
         {category ? (
           <Link className={styles.back} href="/kategorie">{de ? 'Kategorien' : 'Categories'}</Link>
@@ -45,7 +66,8 @@ export default function HubHeader({ kind, slug, name, titlePrefix, description, 
         <h1 className={styles.title} tabIndex={-1} id={category ? 'category-title' : 'district-title'}
           aria-label={titlePrefix ? titlePrefix + name : undefined}
           style={{ '--title-fit': `${100 / titleWidth}cqi` } as CSSProperties}>
-          {titlePrefix && <span className={styles.prefix}>{titlePrefix}</span>}{name}
+          {titlePrefix && <span className={styles.prefix}>{titlePrefix}</span>}
+          {name.slice(0, lastWordStart)}<span className={styles.ending}>{name.slice(lastWordStart)}</span>
           {category && <span className={styles.prefix}> in Berlin</span>}
         </h1>
         {description && <p className={styles.description}>{firstSentence(description)}</p>}
@@ -56,9 +78,7 @@ export default function HubHeader({ kind, slug, name, titlePrefix, description, 
       <div className={styles.prints}>
         {photos.map(src => (
           <span className={styles.print} key={src}>
-            <IssuePhoto src={src} name={name} aspectRatio={1} eager
-              sizes="(max-width: 639px) 48vw, (max-width: 1480px) 30vw, 440px"
-              widths={[200, 320, 400, 480, 640, 800, 960]} />
+            <HeaderPhoto src={src} />
           </span>
         ))}
         {pack && (

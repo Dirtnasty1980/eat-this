@@ -1,4 +1,4 @@
-import { specialHoursProjection } from '@/lib/queries';
+import { mustEatCountProjection, specialHoursProjection } from '@/lib/queries';
 import { client as sanityClient } from '@/lib/sanity';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
 import { OPEN_STATUS_LABELS, DAY_LABELS, berlinNow, getOpenStatus } from '@/lib/map/openingHours';
@@ -24,6 +24,7 @@ const clamp = (n: number, lo: number, hi: number) =>
 
 const SPOTS_PROJECTION = `{
   _id,
+  ${mustEatCountProjection},
   name,
   "slug": slug.current,
   cuisineType,

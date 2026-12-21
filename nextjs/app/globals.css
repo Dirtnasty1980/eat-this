@@ -235,6 +235,7 @@
 html[data-theme='dark'] {
   color-scheme: dark;
   --et-ground: #15120e;
+  --et-black-paper-filter: grayscale(1) invert(1) contrast(1.17) brightness(.68);
   --et-fg: #fff;
   --et-muted: #b7b3ae;
   --et-filter-fg: #e5e5e5;

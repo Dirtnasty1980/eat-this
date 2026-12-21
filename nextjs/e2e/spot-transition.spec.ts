@@ -125,6 +125,31 @@ test('category recommendations navigate without JavaScript', async ({ browser, b
   } finally { await context.close(); }
 });
 
+test('category headings keep the dot on the baseline and spot grids stay uniform', async ({ page }) => {
+  for (const slug of ['lunch', 'sweets', 'pizza', 'drinks']) {
+    await page.goto(`/kategorie/${slug}`);
+    await page.evaluate(() => document.fonts.ready);
+    const lines = await page.locator('#category-title').evaluate(title =>
+      title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight));
+    expect(lines, slug).toBeCloseTo(1, 1);
+    for (const section of ['#restaurants', '#alle']) {
+      const sizes = await page.locator(`${section} [data-spot-variant]`).evaluateAll(cards =>
+        cards.map(card => {
+          const { width, height } = card.getBoundingClientRect();
+          const name = card.querySelector('h3')!.getBoundingClientRect();
+          const description = card.querySelector('p')?.getBoundingClientRect();
+          return { width, height, overlap: description && description.top < name.bottom };
+        }));
+      expect(sizes.length, slug).toBeGreaterThan(0);
+      expect(sizes.some(size => size.overlap), slug).toBe(false);
+      expect(sizes.every(size => Math.abs(size.width - sizes[0].width) < 1), slug).toBe(true);
+      if (page.viewportSize()!.width >= 900) {
+        expect(sizes.every(size => Math.abs(size.height - sizes[0].height) < 1), slug).toBe(true);
+      }
+    }
+  }
+});
+
 test('further categories show four illustrated packs with keyboard navigation', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   if (isMobile) await page.setViewportSize({ width: 320, height: 850 });
@@ -133,11 +158,26 @@ test('further categories show four illustrated packs with keyboard navigation', 
   await categories.scrollIntoViewIfNeeded();
   await expect(categories.getByRole('link')).toHaveCount(4);
   await expect(categories.locator('img')).toHaveCount(4);
+  const items = categories.getByRole('listitem');
+  await expect(items).toHaveCount(4);
+  for (const tile of await items.all()) {
+    await expect(tile).toContainText(/\d+ Spots?$/);
+    await expect(tile.locator('img')).toHaveAttribute('loading', 'lazy');
+    expect(await tile.evaluate(el => {
+      const row = el.getBoundingClientRect();
+      const label = el.querySelector('a > span:last-child')!.getBoundingClientRect();
+      const image = el.querySelector('img')!.getBoundingClientRect();
+      return label.right < image.left && image.bottom <= row.bottom + 1
+        && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)';
+    })).toBe(true);
+  }
+  const lines = await items.evaluateAll(tiles => new Set(tiles.map(tile => tile.getBoundingClientRect().top)).size);
+  expect(lines).toBe(isMobile ? 4 : 2);
   await expect(categories.locator('a[href="/kategorie/sweets"]')).toHaveCount(0);
   expect(await categories.getByRole('link').evaluateAll(links => links.every(link => link.scrollWidth <= link.clientWidth + 1))).toBe(true);
   const breakfast = categories.getByRole('link', { name: 'Frühstück', exact: true });
   await breakfast.focus();
-  expect(await breakfast.evaluate(node => getComputedStyle(node).outlineStyle)).toBe('solid');
+  expect(await breakfast.evaluate(node => getComputedStyle(node, '::after').outlineStyle)).toBe('solid');
   await breakfast.press('Enter');
   await expect(page).toHaveURL(/\/kategorie\/breakfast$/);
 });

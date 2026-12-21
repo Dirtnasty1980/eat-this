@@ -112,15 +112,10 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
     print.remove();
   }, { once: true });
   if (onScroll) {
-    // The news lead is already in view on arrival. Let the first scroll
-    // lift it from rest instead of showing an open cover on page load.
-    const lead = link.hasAttribute('data-current-issue');
     const stop = whileVisible(cover, () => {
       const rect = cover.getBoundingClientRect();
       const center = (rect.top + rect.height / 2) / window.innerHeight;
-      const distance = lead
-        ? Math.abs(window.scrollY / (rect.height * .45) - 1)
-        : Math.abs(center - .52) / .37;
+      const distance = Math.abs(center - .52) / .37;
       if (distance >= 1) {
         if (strips.length) clear();
         return;

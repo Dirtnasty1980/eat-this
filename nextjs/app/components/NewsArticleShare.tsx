@@ -16,7 +16,7 @@ export default function NewsArticleShare({ title, excerpt, label, copiedLabel }:
 
   return (
     <>
-      <button type="button" className="et-btn" onClick={onShare}>
+      <button type="button" className="et-btn et-btn-text" onClick={onShare}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="5" cy="12" r="3" />
           <circle cx="18" cy="5" r="3" />

@@ -48,19 +48,23 @@ describe('IssueSpots', () => {
   });
 
   it('prints description, cuisine and price', () => {
+    expect(html).toContain('data-spot-variant="featured"');
+    expect(html).not.toContain('>Mitte</span>');
     expect(html).toContain('Sandwiches.');
     expect(html.replace(/<[^>]+>/g, '')).toContain('Italienisch · 10–20 €');
     // Jeder Teil bleibt beisammen: der Preis bricht nie mitten durch.
-    expect(html).toMatch(/metaPart[^"]*">10–20 €<\/span>/);
+    expect(html).toMatch(/price[^"]*">10–20 €<\/span>/);
   });
 });
 
 describe('IssueSpots on a category page', () => {
-  it('balances ten spots across three complete rows with landscape photos', () => {
+  it('groups the final four spots into pairs with the same photo size', () => {
     const html = renderToStaticMarkup(
-      <IssueSpots restaurants={Array.from({ length: 10 }, (_, n) => spot(`spot-${n}-1200x800`))} locale="en" />
+      <IssueSpots restaurants={Array.from({ length: 10 }, (_, n) => spot(`spot-${n}-1200x800`))} locale="en" kind="category" />
     );
-    expect([...html.matchAll(/data-columns="(\d)"/g)].map(m => m[1]).join('')).toBe('3333334444');
+    const cards = html.split('<article ').slice(1);
+    expect(cards.map((card, i) => card.includes('data-pair-start') ? i + 1 : null).filter(Boolean)).toEqual([7, 9]);
+    expect(html.match(/444px/g)).toHaveLength(10);
     expect(html).toContain('w=640&amp;h=480');
     expect(html).toContain('loading="lazy"');
   });
@@ -73,6 +77,7 @@ describe('IssueSpots on a category page', () => {
           spot('other', { tip: 'Zum Teilen bestellen.' }),
         ]}
         locale="en"
+        kind="category"
         showTipsInline
       />
     );
@@ -86,10 +91,23 @@ describe('IssueSpots on a category page', () => {
       <IssueSpots
         restaurants={[spot('stoke', { bezirk: { name: 'Kreuzberg' } })]}
         locale="de"
-        showDistrict
+        kind="category"
       />
     );
-    expect(html.replace(/<[^>]+>/g, '')).toContain('Italienisch · Kreuzberg · 10–20 €');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('Kreuzberg · Italienisch · 10–20 €');
+  });
+
+  it.each([1, 13])('uses the directory layout without Must Eat labels for %i more spots', count => {
+    const restaurants = Array.from({ length: count }, (_, n) =>
+      spot(`spot-${n}`, { district: 'Mitte', mustEatCount: 1, shortDescription: 'Pizza aus dem Holzofen.' })
+    );
+    const html = renderToStaticMarkup(
+      <IssueSpots restaurants={restaurants} locale="de" kind="category" layout="directory" />
+    );
+    expect(html.match(/data-spot-variant="directory"/g)).toHaveLength(count);
+    expect(html).toContain('Mitte · Italienisch');
+    expect(html).toContain('Pizza aus dem Holzofen.');
+    expect(html).not.toContain('Must Eat');
   });
 });
 

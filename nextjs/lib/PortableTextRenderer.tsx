@@ -161,7 +161,7 @@ export function PortableTextRenderer({
   renderMustEatCard?: (block: MustEatCardBlock) => ReactNode;
   renderSpotCard?: (block: SpotCardBlock) => ReactNode;
   renderImage?: (block: ArticleImageBlock) => ReactNode;
-  renderImageGroup?: (blocks: ArticleImageBlock[]) => ReactNode;
+  renderImageGroup?: (blocks: ArticleImageBlock[], between?: ReactNode) => ReactNode;
   renderArticleCard?: (block: ArticleCardBlock) => ReactNode;
 }) {
   if (!blocks?.length) return null;
@@ -242,12 +242,26 @@ export function PortableTextRenderer({
     if (raw._type === 'image') {
       flushList();
       const images = [raw as unknown as ArticleImageBlock];
+      let between: ReactNode;
       if (renderImageGroup) {
-        while (blocks[index + 1]?._type === 'image') {
+        const paragraph = blocks[index + 1] as Block | undefined;
+        const second = blocks[index + 2];
+        // Zwei einzelne Fotos ohne Bildunterschrift mit genau einem Absatz
+        // dazwischen bilden ein Desktop-Paar. Bestehende Bildreihen bleiben ganz.
+        if (images[0].imageUrl && !images[0].caption
+          && paragraph?._type === 'block' && !paragraph.listItem
+          && (paragraph.style ?? 'normal') === 'normal' && headingText(paragraph.children).trim()
+          && second?._type === 'image' && second.imageUrl && !second.caption
+          && blocks[index + 3]?._type !== 'image') {
+          between = <p>{renderChildren(paragraph.children, paragraph.markDefs)}</p>;
+          images.push(second as ArticleImageBlock);
+          index += 2;
+        }
+        while (!between && blocks[index + 1]?._type === 'image') {
           images.push(blocks[++index] as unknown as ArticleImageBlock);
         }
       }
-      const figure = renderImageGroup ? renderImageGroup(images) : renderImage?.(images[0]);
+      const figure = renderImageGroup ? renderImageGroup(images, between) : renderImage?.(images[0]);
       if (figure) sink().push(<Fragment key={raw._key ?? sink().length}>{figure}</Fragment>);
       continue;
     }

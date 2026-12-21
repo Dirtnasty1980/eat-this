@@ -274,13 +274,13 @@ describe('NewsArticleShell', () => {
     expect(link.getAttribute('href')).toBe('/restaurant/kitten-deli');
     expect(link.querySelector('img')?.alt).toBe('Tisch im Deli');
     expect(link.hasAttribute('data-spot-card')).toBe(true);
-    expect(link.querySelector('.et-label')?.textContent).toBe('Spot.');
+    expect(link.querySelector('.et-label')?.textContent).toBe('Kitten Deli');
     expect(link.textContent).toContain('Kitten Deli');
     expect(link.textContent).toContain('Kreuzberg');
     expect(link.querySelector('img[src*="card-back"]')).toBeNull();
     expect(link.querySelector('svg')).toBeNull();
     expect(link.closest('aside')).toBeNull();
-    expect(link.nextElementSibling?.textContent).toBe('Foto: Anna');
+    expect(link.closest('figure')?.querySelector('figcaption')?.textContent).toBe('Foto: Anna');
     expect(body.querySelector('[data-article-spot]')?.textContent).not.toContain('Sabich.');
     expect(body.querySelectorAll('[data-article-content] img')).toHaveLength(1);
   });
@@ -308,7 +308,7 @@ describe('NewsArticleShell', () => {
     expect(body.querySelector('[data-article-spot] img')?.getAttribute('src')).toBe('/coffee.jpg');
   });
 
-  it('shows the price and counts distinct Must Eats from earlier paragraphs on the spot', () => {
+  it('shows the price without repeating Must Eats from earlier paragraphs', () => {
     const body = document.createElement('div');
     body.innerHTML = render([
       para('Kaffee.'), mustEat('Kolo', 'kolo'), para('Noch mehr Kaffee.'),
@@ -317,8 +317,8 @@ describe('NewsArticleShell', () => {
       { ...spot('Kolo', 'kolo'), priceRange: { min: 10, max: 20 } },
     ]);
     const link = body.querySelector('[data-spot-card]')!;
-    expect(link.querySelectorAll('img[src*="card-back"]')).toHaveLength(1);
-    expect(link.textContent).toMatch(/10\s+–\s+20\s+€/);
+    expect(link.querySelectorAll('img[src*="card-back"]')).toHaveLength(0);
+    expect(link.textContent).toMatch(/10–20\s+€/);
   });
 
   it('omits the small backs when the large cards come directly before the spot', () => {
@@ -333,7 +333,7 @@ describe('NewsArticleShell', () => {
     expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(0);
   });
 
-  it('only keeps the small card for a different Must Eat elsewhere in the article', () => {
+  it('only labels the attached card when a different Must Eat occurs elsewhere', () => {
     const body = document.createElement('div');
     body.innerHTML = render([
       mustEat('Comedor', 'comedor'),
@@ -344,7 +344,8 @@ describe('NewsArticleShell', () => {
     ]);
     const group = body.querySelector('[data-article-spot="comedor"]')!;
     expect(group.querySelectorAll('[data-article-card-state]')).toHaveLength(1);
-    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(1);
+    expect(group.querySelectorAll('[data-spot-card] img[src*="card-back"]')).toHaveLength(0);
+    expect(group.querySelectorAll('.et-label-must-eat')).toHaveLength(1);
   });
 
   it('groups matching cards as separate links and leaves unrelated Must Eats independent', () => {
@@ -407,7 +408,8 @@ describe('NewsArticleShell', () => {
     const spotLink = reading.querySelector('a[href="/restaurant/bonvivant"]')!;
     const mustEat = reading.querySelector('[aria-label="Must Eat bei Bonvivant ansehen"]')!;
     expect(description.compareDocumentPosition(mustEat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(mustEat.compareDocumentPosition(spotLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(spotLink.compareDocumentPosition(mustEat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(spotLink.closest('[data-article-spot]')?.contains(mustEat)).toBe(true);
     expect(body.querySelector('a[href="#bonvivant"]')).not.toBeNull();
   });
 
@@ -601,7 +603,7 @@ describe('NewsArticleShell', () => {
       ({ _type: 'articleCard', _key: `ac-${articleSlug}`, articleSlug }) as unknown as PortableTextBlock;
 
     it('zeigt einen Artikel-Verweis im Text als Heft mit dem aktuellen Titel', () => {
-      const content = [para('Text.'), articleCard('pizza')];
+      const content = [para('Text.'), articleCard('pizza'), para('Weiter.')];
       const html = renderWith(issues(['pizza', 'doener']), { content, contentDe: content });
       const body = html.slice(0, html.indexOf('Weitere Ausgaben'));
       expect(body).toContain('href="/news/pizza"');
@@ -629,6 +631,10 @@ describe('NewsArticleShell', () => {
       const aside = html.slice(html.indexOf('data-block="conclusion"'), html.indexOf('</aside>'));
       expect(aside).toContain('Schluss.');
       expect(aside).not.toContain('href="/news/pizza"');
+      const body = document.createElement('div');
+      body.innerHTML = html;
+      expect(body.querySelectorAll('a[href="/news/pizza"]')).toHaveLength(1);
+      expect(body.querySelector('[aria-labelledby="more-issues"] li a')?.getAttribute('href')).toBe('/news/pizza');
     });
   });
 });

@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
 import {
   getRestaurantsByCategory,
   getCategoryBySlug,
@@ -23,7 +22,8 @@ import { metadataSource } from '@/lib/seo/metadataSource';
 import { buildBrandedTitle } from '@/lib/seo/metadata-text';
 import { routing } from '@/i18n/routing';
 import styles from '@/app/components/HubIssue.module.css';
-import { FavoritesTitle, IssueGuides, IssueCategories, IssueSpots } from '@/app/components/HubIssue';
+import { CategoryRecommendations } from '@/app/components/CategoryGallery';
+import { FavoritesTitle, IssueGuides, IssueSpots } from '@/app/components/HubIssue';
 import HubHeader from '@/app/components/HubHeader';
 import HubBackToTop from '@/app/components/HubBackToTop';
 import KategorieBoost from '@/app/components/KategorieBoost';
@@ -164,6 +164,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
     .map((x) => ({
       slug: x.slug,
       label: localizedCategoryName(x, loc),
+      count: x.restaurantCount,
     }));
 
   const restaurantUrl = (rSlug: string) => `/restaurant/${rSlug}`;
@@ -249,14 +250,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
             {curated ? <FavoritesTitle /> : (
               <h2 className={styles.secTitle}>{de ? 'Unsere Empfehlungen' : 'Our recommendations'}</h2>
             )}
-            <IssueSpots restaurants={opening} locale={loc} showDistrict showTipsInline={showCuratedPizzaTips} />
-            {slug === 'lunch' && (
-              <p className={styles.relatedPilotPage}>
-                <Link href="/bezirk/mitte">
-                  {de ? 'Restaurants in Berlin-Mitte' : 'Where to eat in Berlin Mitte'}
-                </Link>
-              </p>
-            )}
+            <IssueSpots restaurants={opening} locale={loc} kind="category" showTipsInline={showCuratedPizzaTips} />
           </section>
         )}
 
@@ -267,12 +261,12 @@ export default async function KategorieDetailPage({ params }: PageProps) {
             <h2 id="more-spots-title" className={styles.secTitle}>
               {de ? 'Weitere Spots' : 'More spots'}
             </h2>
-            <IssueSpots restaurants={directory} locale={loc} showDistrict layout="directory" />
+            <IssueSpots restaurants={directory} locale={loc} kind="category" layout="directory" />
           </section>
         )}
 
         <KategorieBoost categorySlug={c.slug} categoryName={label} locale={loc} />
-        <IssueCategories
+        <CategoryRecommendations
           items={nachbarKategorien}
           heading={de ? 'Oder doch …?' : 'Or maybe …?'}
         />

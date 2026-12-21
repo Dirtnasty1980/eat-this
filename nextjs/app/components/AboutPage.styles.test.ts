@@ -7,30 +7,7 @@ const cssPath = fileURLToPath(new URL('./AboutPage.module.css', import.meta.url)
 const source = readFileSync(cssPath, 'utf8');
 const root = postcss.parse(source, { from: cssPath });
 
-/** Last-winning value of `prop` for a class across the whole file. */
-function effective(className: string, prop: string): string | undefined {
-  let winner: string | undefined;
-  root.walkRules((rule) => {
-    if (!rule.selectors.some((s) => new RegExp(`\\.${className}(?![\\w-])`).test(s))) return;
-    rule.walkDecls(prop, (declaration) => {
-      winner = declaration.value;
-    });
-  });
-  return winner;
-}
-
 describe('AboutPage styles', () => {
-  /**
-   * A width together with a max-height does not scale a picture, it squashes
-   * it. The figures carry a width and nothing else.
-   */
-  it('never constrains a figure in both axes at once', () => {
-    const width = effective('figureImg', 'width');
-    expect(width).toBeTruthy();
-    expect(effective('figureImg', 'max-height') ?? 'none').toBe('none');
-    expect(effective('figureImg', 'height')).toBe('auto');
-  });
-
   /** An empty selector slot is what a bad edit leaves behind. */
   it('leaves no dangling selector fragments', () => {
     const dangling: string[] = [];
