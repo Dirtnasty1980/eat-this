@@ -14,6 +14,21 @@ import type { MapRestaurant } from '@/lib/types';
 type Row = SearchSpot & Pick<MapRestaurant, 'slug' | 'photo' | 'priceRange'> & { peek: Peek };
 type Catalogue = { rows: Row[]; dishes: SearchDish[]; style: Record<string, string> };
 
+export type OpeningCatalogue = Omit<Catalogue, 'rows'> & {
+  columns: { [K in keyof Row]-?: Row[K][] };
+};
+
+function readCatalogue(source: string): Catalogue {
+  const { columns, dishes, style } = JSON.parse(source) as OpeningCatalogue;
+  const rows = columns._id.map((_id, i) => ({
+    _id, slug: columns.slug[i], name: columns.name[i], district: columns.district[i],
+    bezirk: columns.bezirk[i], categories: columns.categories[i], address: columns.address[i],
+    cuisineType: columns.cuisineType[i], searchText: columns.searchText[i], photo: columns.photo[i],
+    priceRange: columns.priceRange[i], peek: columns.peek[i],
+  }));
+  return { rows, dishes, style };
+}
+
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string) {
   const node = document.createElement(tag);
   node.className = className;
@@ -211,7 +226,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
   }
 
   function createEngine() {
-    data ??= JSON.parse(results!.dataset.catalogue!);
+    data ??= readCatalogue(results!.dataset.catalogue!);
     const rows = data.rows;
     const index = buildSearchIndex(rows, data.dishes);
     const complete = buildCompletions(rows, data.dishes);
@@ -280,7 +295,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
 
   function renderList() {
     const allowed = eligible();
-    data ??= JSON.parse(results!.dataset.catalogue!);
+    data ??= readCatalogue(results!.dataset.catalogue!);
     const filtered = (submitted ? hits : data.rows).filter(r => allowed.has(r.slug));
     const signature = JSON.stringify(filtered.map(row => row._id));
     if (filtered.length && signature === lastRows) return;
@@ -354,7 +369,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     }
     const card = event.target;
     if (!(card instanceof HTMLFormElement) || !original.includes(card)) return;
-    data ??= JSON.parse(results.dataset.catalogue!);
+    data ??= readCatalogue(results.dataset.catalogue!);
     const row = data.rows.find(r => r._id === card.dataset.listRow);
     if (!row) return;
     event.preventDefault();

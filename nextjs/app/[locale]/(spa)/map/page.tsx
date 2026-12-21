@@ -16,6 +16,8 @@ import { buildMapJsonLd } from '@/lib/json-ld';
 import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
+declare const MAP_TEXT_FONTS: string[];
+
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -114,7 +116,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   if (!requestedRestaurantSlug) preloadCenter();
   const earlySearch = !requestedRestaurantSlug && !['me', 'q', 'cat', 'bezirk', 'price', 'open', 'saved']
     .some(key => key in query);
-  if (earlySearch) preload('/map-input.js?v=20261220d', { as: 'script', fetchPriority: 'high' });
+  if (earlySearch) preload('/map-input.js?v=20261221b', { as: 'script', fetchPriority: 'high' });
   preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
@@ -172,13 +174,18 @@ export default async function MapPage({ params, searchParams }: PageProps) {
 
   return (
     <>
+      {/* React hoists these into the HTML head, including on hosts that strip Link headers. */}
+      {earlySearch && MAP_TEXT_FONTS.map(href => (
+        <link key={href} rel="preload" as="font" type="font/woff2" href={href}
+          crossOrigin="anonymous" media="(max-width: 767px)" fetchPriority="high" />
+      ))}
       <script
         id={`schema-map-${loc}`}
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
       {!initialRestaurantSlug && !query.me && (
-        <script async fetchPriority="high" src="/map-input.js?v=20261220d" />
+        <script async fetchPriority="high" src="/map-input.js?v=20261221b" />
       )}
       <MapDocument
         isActive

@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, type ComponentProps } from 'react';
+import { lazy, Suspense, type ComponentProps } from 'react';
 import dynamic from 'next/dynamic';
 // These styles apply to the server-rendered opening, including when JavaScript
 // is disabled. The controller and its gesture handlers load independently.
@@ -17,14 +17,15 @@ import type MapSection from '../MapSection';
 import { preloadMapSurface } from './preloadMapSurface';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
-// A direct import lets Next hint the search controller at low priority in the
-// initial HTML. Keep execution behind first paint or the first interaction.
-const MapController = dynamic(async () => {
+// The native search and pins are ready while the controller loads.
+const MapController = lazy(async () => {
   if (typeof window !== 'undefined') {
     await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
+    // The runtime is ready. Warm Leaflet in parallel with the remaining
+    // controls, without making search or menu hydration wait for it.
     void preloadMapSurface();
   }
-  const controller = await import('../MapSection');
+  const controller = await import(/* webpackChunkName: "map-controller" */ '../MapSection');
   if (typeof document !== 'undefined') {
     // Let an active tap finish on the same DOM nodes, even if the controller
     // finished downloading while the visitor was typing or touching a result.

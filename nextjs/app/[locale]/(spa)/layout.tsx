@@ -56,7 +56,7 @@ export default async function SPALayout({
 
   return (
     <>
-      <link rel="manifest" href="/manifest.json" />
+      <noscript><link rel="manifest" href="/manifest.json" /></noscript>
 
       {/* Den Fuß bringen die Seiten selbst mit, im Scroll-Container. */}
       <SpaChrome>

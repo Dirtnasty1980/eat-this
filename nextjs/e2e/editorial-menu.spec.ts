@@ -189,7 +189,7 @@ test('English menu has readable contrast and routes to the magazine', async ({ p
   await expect(page).toHaveURL(/\/en\/news$/);
 });
 
-for (const path of ['/agb', '/en/map']) {
+for (const path of ['/', '/agb', '/en/map']) {
   test(`one early menu activation survives the script download on ${path}`, async ({ page }) => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -203,18 +203,29 @@ for (const path of ['/agb', '/en/map']) {
       // React may stop native propagation at a still-hydrating boundary.
       await trigger.evaluate(button => button.addEventListener('click', event => event.stopPropagation(), { once: true }));
       await trigger.click();
+      await expect(page.locator('#burgerClose')).toBeFocused({ timeout: 1500 });
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      const menu = page.getByRole('dialog', { name: 'Navigation' });
+      await expect(menu).toBeVisible();
+      await menu.locator('a[href$="/contact"]').focus();
+      await page.keyboard.press('Tab');
+      await expect(menu.locator('a').first()).toBeFocused();
+      if (path === '/') await menu.getByRole('button', { name: 'Dunkel' }).click();
     } finally {
       release();
     }
+    await page.waitForFunction(() => !('finishEarlyMenu' in window));
     const menu = page.getByRole('dialog', { name: 'Navigation' });
     await expect(menu).toBeVisible();
+    if (path === '/') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(menu.locator('a[href$="/widerruf"]')).toBeVisible();
     await page.locator('#burgerClose').click();
     await expect(menu).toBeHidden();
+    await expect(page.locator(path.endsWith('/map') ? '[data-map-burger]' : '#burgerBtn')).toBeFocused();
   });
 }
 
-test('Escape cancels an early menu request', async ({ page }) => {
+test('Escape and Close dismiss the menu before hydration', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/_next/static/chunks/**', async (route) => {
@@ -225,11 +236,18 @@ test('Escape cancels an early menu request', async ({ page }) => {
   try {
     await page.goto('/agb', { waitUntil: 'commit' });
     await trigger.click();
+    const close = page.locator('#burgerClose');
+    await expect(close).toBeFocused();
     await page.keyboard.press('Escape');
+    await expect(close).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await close.click();
+    await expect(close).toBeHidden();
   } finally {
     release();
   }
-  await page.waitForFunction(() => !('takeEarlyMenuButton' in window));
+  await page.waitForFunction(() => !('finishEarlyMenu' in window));
   const menu = page.getByRole('dialog', { name: 'Navigation' });
   await expect(menu).toBeHidden();
   await trigger.click();
@@ -251,7 +269,7 @@ test('a cancelled click before hydration leaves the menu closed', async ({ page 
   } finally {
     release();
   }
-  await page.waitForFunction(() => !('takeEarlyMenuButton' in window));
+  await page.waitForFunction(() => !('finishEarlyMenu' in window));
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
   await button.click();
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible();

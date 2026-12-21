@@ -129,3 +129,47 @@ test('the first controls work while the document is still streaming', async ({ p
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await expect(page.locator('[data-filter-chip-row] button[value="category"]')).toHaveAccessibleName(/Must Eats/i);
 });
+
+test('the map stays usable while its controller is still downloading', async ({ page }) => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/map-controller*.js*', async route => {
+    started.resolve();
+    await release.promise;
+    await route.continue();
+  });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await started.promise;
+    await expect(page.locator('[data-opening-plane]')).toBeVisible();
+    // The main runtime must be running before the tap. Otherwise this
+    // would only exercise the initial HTML, not the handoff in progress.
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(
+      entry => entry.name.includes('/chunks/main-app-')
+    ));
+    const trigger = page.locator('[data-map-burger]:visible, #burgerBtn:visible').first();
+    await trigger.click();
+
+    const menu = page.getByRole('dialog', { name: 'Navigation' });
+    await menu.getByRole('button', { name: 'Dunkel' }).click();
+    await expect(page.locator('[data-opening-plane]')).toBeAttached();
+  } finally {
+    release.resolve();
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test.describe('server map', () => {
+  test.use({ javaScriptEnabled: false });
+  test('the opening map and list are readable without scripts', async ({ page }) => {
+    await page.goto('/map');
+    await expect(page.locator('[data-opening-plane] picture img')).toBeVisible();
+    await expect(page.locator('[data-list-row]').first()).toBeVisible();
+  });
+});

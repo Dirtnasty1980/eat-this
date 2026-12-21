@@ -6,7 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 import { useAuth, useLoginModal } from '@/lib/auth';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
-import { closeBurgerDrawer, openBurgerDrawer } from './burgerDrawerState';
+import { closeBurgerDrawer, onDrawerKeyDown, openBurgerDrawer } from './burgerDrawerState';
 import { dispatchBuddyAsk } from '@/lib/buddy/homeStage';
 import { ThemeSwitch } from './ThemeSwitch';
 import styles from './BurgerDrawer.module.css';
@@ -80,42 +80,14 @@ export default function BurgerDrawer() {
       }
     };
     document.addEventListener('click', onOpen);
-    const early = (window as Window & { takeEarlyMenuButton?: () => HTMLButtonElement | null })
-      .takeEarlyMenuButton?.();
-    if (early) openBurgerDrawer();
-    return () => document.removeEventListener('click', onOpen);
-  }, []);
-
-  // Escape is global; visible controls below use React handlers.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeBurger(true);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const drawer = document.getElementById('burgerDrawer');
-      if (!drawer?.classList.contains('active')) return;
-      const focusable = Array.from(
-        drawer.querySelectorAll<HTMLElement>('a[href], button:not([disabled]):not([tabindex="-1"])')
-      ).filter((element) => element.offsetParent !== null);
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onDrawerKeyDown);
+    window.finishEarlyMenu?.();
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      closeBurger(false);
+      document.removeEventListener('click', onOpen);
+      document.removeEventListener('keydown', onDrawerKeyDown);
+      closeBurgerDrawer(false);
     };
-  }, [closeBurger]);
+  }, []);
 
   const handleLoginBtn = useCallback(() => {
     // Scrollposition zurückfahren darf nur, wer auf der Seite bleibt: nicht
@@ -151,7 +123,7 @@ export default function BurgerDrawer() {
   );
 
   return (
-    <div ref={drawerRef} className={styles.drawer} id="burgerDrawer" aria-hidden="true" hidden>
+    <div suppressHydrationWarning ref={drawerRef} className={styles.drawer} id="burgerDrawer" aria-hidden="true" hidden>
       <button className={styles.backdrop} id="burgerBackdrop" type="button" tabIndex={-1}
         aria-label={lang === 'de' ? 'Menü schließen' : 'Close menu'} onClick={() => closeBurger(true)} />
       <div className={styles.panel} onClick={onPanelClick} role="dialog" aria-modal="true"

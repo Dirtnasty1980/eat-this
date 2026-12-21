@@ -2,12 +2,12 @@
 
 // Share the overview import with the speculative download.
 export function loadMapOverview() {
-  return import('./MapOverview');
+  return import(/* webpackChunkName: "map-overview" */ './MapOverview');
 }
 
 // Navigation retries the controller import if speculation fails.
 export function preloadMapPage() {
-  void import('../MapSection').catch(() => {});
+  void import(/* webpackChunkName: "map-controller" */ '../MapSection').catch(() => {});
   void preloadMapSurface();
 }
 

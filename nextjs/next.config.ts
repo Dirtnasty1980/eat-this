@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
-import { randomUUID } from 'crypto';
+import type { webpack as Webpack } from 'next/dist/compiled/webpack/webpack';
+import { createHash, randomUUID } from 'crypto';
 import path from 'path';
+import { readFileSync } from 'node:fs';
+import { brotliCompressSync } from 'node:zlib';
+import { buildSync } from 'esbuild';
 import createNextIntlPlugin from 'next-intl/plugin';
 import { withSentryConfig } from '@sentry/nextjs/config';
 
@@ -17,6 +21,23 @@ const GUIDE_TO_CATEGORY = [
   ['beste-fast-food-berlin', 'fast-food'],
   ['beste-cafes-berlin', 'coffee'],
 ] as const;
+
+// Keep the normal faces in sync with Adobe's URLs in the stylesheet.
+// The build only reads the CSS. Font files stay on Adobe's servers.
+const textFonts = readFileSync(path.join(__dirname, 'app/globals.css'), 'utf8')
+  .match(/https:\/\/use\.typekit\.net\/af\/[^'")\s]+&fvd=n[47]&[^'")\s]+/g) ?? [];
+
+// Use the same filename patterns when emitting and serving Brotli variants.
+const staticAssets = [
+  { dir: 'chunks', pattern: '[a-z0-9-]+[.-][a-f0-9]{16}\\.js', type: 'application/javascript' },
+  { dir: 'css', pattern: '[a-f0-9]{16}\\.css', type: 'text/css' },
+].map(({ dir, pattern, type }) => ({
+  match: new RegExp(`^static/${dir}/${pattern}$`),
+  source: `/_next/static/${dir}/:file(${pattern})`,
+  destination: `/_next/static/${dir}/:file.br`,
+  type,
+}));
+const acceptsBrotli = [{ type: 'header' as const, key: 'accept-encoding', value: '(?:[^,]+,)* *br *(?:,.*)?' }];
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -61,9 +82,123 @@ const nextConfig: NextConfig = {
   // Next bündelt den Cache-Handler auch in die Edge-Middleware, wo sich
   // Firestore nicht übersetzen lässt. Dort bleibt es leer; der Node-Server lädt
   // den Handler ungebündelt und mit Firestore.
-  webpack(config, { nextRuntime, isServer, dev }) {
+  webpack(config, { nextRuntime, isServer, dev, webpack }) {
+    // Bundle the same menu controls into the first HTML response, before React.
+    if (isServer && nextRuntime === 'nodejs') {
+      const opening = buildSync({
+        entryPoints: [path.join(__dirname, 'scripts/opening-input.ts')],
+        bundle: true, minify: true, target: 'es2020', write: false,
+      });
+      config.plugins.push(new webpack.DefinePlugin({
+        MAP_TEXT_FONTS: JSON.stringify(textFonts),
+        OPENING_BOOTSTRAP: JSON.stringify(opening.outputFiles[0].text),
+      }));
+    }
+    // Next routes async CSS through the app router. A pending stylesheet
+    // there suspends unrelated updates, including live search suggestions.
+    // Ship Leaflet's styles and icons with the lazy overview instead.
+    if (!isServer) {
+      const leaflet = buildSync({
+        entryPoints: [require.resolve('leaflet/dist/leaflet.css')],
+        bundle: true, minify: true, write: false, loader: { '.png': 'dataurl' },
+      });
+      config.plugins.push(new webpack.DefinePlugin({
+        LEAFLET_CSS: JSON.stringify(leaflet.outputFiles[0].text),
+      }));
+    }
     // Limit parallel script requests competing with the first photo.
     if (!dev && !isServer) {
+      config.plugins.push({
+        apply(compiler: Webpack.Compiler) {
+          compiler.hooks.compilation.tap('OpeningPaint', (compilation: Webpack.Compilation) => {
+            compilation.hooks.processAssets.tap({
+              name: 'OpeningPaint',
+              stage: webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT,
+            }, () => {
+              const asset = 'build-manifest.json';
+              const manifest = JSON.parse(compilation.getAsset(asset).source.source());
+              // Only change document launches. React still resolves Flight
+              // references normally on client navigation and for async imports.
+              // If Next changes its manifest shape, keep its normal startup.
+              if (!manifest.rootMainFiles?.length || !manifest.rootMainFilesTree) return;
+              for (const route of ['(spa)', '(spa)/news', '(spa)/map', 'kategorie/[slug]', 'restaurant/[slug]']) {
+                const page = `/[locale]/${route}/page`;
+                const name = `server/app${page}_client-reference-manifest.js`;
+                const original = compilation.getAsset(name)?.source.source().toString();
+                const hints = '"moduleLoading":{"prefix":"/_next/"}';
+                if (!original?.includes(hints) || manifest.rootMainFilesTree[page]) continue;
+                // Fetch just this page and its ancestor layouts with React.
+                const segments = ('app' + page).split('/');
+                const entries = segments.slice(1).map((_, i) => segments.slice(0, i + 1).join('/') + '/layout');
+                // Flight references these boundaries on every locale route.
+                // Discovering them after the runtime costs an extra round trip.
+                entries.push('app/[locale]/not-found', 'app/[locale]/error', 'app/global-error', 'app' + page);
+                const files = new Set<string>(manifest.rootMainFiles);
+                // On direct map visits, queue the controls just behind React.
+                // Webpack registers these chunks without evaluating MapSection.
+                // Leaflet is a separate import and gets no startup priority.
+                if (route === '(spa)/map') {
+                  for (const file of compilation.namedChunkGroups.get('map-controller')?.getFiles() ?? []) {
+                    if (file.endsWith('.js')) files.add(file);
+                  }
+                }
+                for (const entry of entries) {
+                  for (const file of compilation.entrypoints.get(entry)?.getFiles() ?? []) {
+                    if (file.endsWith('.js')) files.add(file);
+                  }
+                }
+                let runtime = [...files];
+                if (route === '(spa)/map') {
+                  // Register the shared dependencies together. Keep the framework
+                  // and the controller independent so Webpack can still retry it.
+                  const group = compilation.namedChunkGroups.get('map-controller');
+                  const shared = new Set(group?.getFiles());
+                  const controller = compilation.namedChunks.get('map-controller');
+                  const separate = new Set([...manifest.rootMainFiles, ...(controller?.files ?? [])]);
+                  const pack = (parts: string[], label: string) => {
+                    if (parts.length < 2) return parts;
+                    const code = parts.map(part => compilation.getAsset(part)!.source.source().toString()).join('\n;\n');
+                    const hash = createHash('sha256').update(code).digest('hex').slice(0, 16);
+                    const file = `static/chunks/map-${label}.${hash}.js`;
+                    compilation.emitAsset(file, new webpack.sources.RawSource(code));
+                    return [file];
+                  };
+                  const deps = runtime.filter(file => !separate.has(file));
+                  runtime = [
+                    ...runtime.filter(file => separate.has(file)),
+                    ...pack(deps.filter(file => shared.has(file)), 'shared'),
+                    ...pack(deps.filter(file => !shared.has(file)), 'page'),
+                  ];
+                }
+                const loader = buildSync({
+                  entryPoints: [path.join(__dirname, 'scripts/start-client.ts')],
+                  define: { RUNTIME_FILES: JSON.stringify(runtime) },
+                  bundle: true, minify: true, target: 'es2020', write: false,
+                }).outputFiles[0].text;
+                const hash = createHash('sha256').update(loader).digest('hex').slice(0, 16);
+                const file = `static/chunks/start-${hash}.js`;
+                compilation.emitAsset(file, new webpack.sources.RawSource(loader));
+                const updated = original.replace(hints, '"moduleLoading":null');
+                compilation.updateAsset(name, new webpack.sources.RawSource(updated));
+                manifest.rootMainFilesTree[page] = [file];
+              }
+              compilation.updateAsset(asset, new webpack.sources.RawSource(JSON.stringify(manifest)));
+            });
+
+            // Compression also runs if the loader keeps Next's default manifest.
+            compilation.hooks.processAssets.tap({
+              name: 'BrotliAssets',
+              stage: webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT + 1,
+            }, () => {
+              for (const { name, source } of compilation.getAssets()) {
+                if (!staticAssets.some(asset => asset.match.test(name))) continue;
+                const encoded = brotliCompressSync(source.source());
+                compilation.emitAsset(name + '.br', new webpack.sources.RawSource(encoded));
+              }
+            });
+          });
+        },
+      });
       const split = config.optimization.splitChunks;
       split.maxInitialRequests = 8;
       // Keep the spot page's CSS in one blocking request, without merging scripts or layouts.
@@ -136,6 +271,13 @@ const nextConfig: NextConfig = {
     ];
 
     return [
+      ...(process.env.NODE_ENV === 'production' ? staticAssets.flatMap(({ source, type }) => [
+        { source, headers: [{ key: 'Vary', value: 'Accept-Encoding' }] },
+        { source, has: acceptsBrotli, headers: [
+          { key: 'Content-Encoding', value: 'br' },
+          { key: 'Content-Type', value: `${type}; charset=utf-8` },
+        ] },
+      ]) : []),
       {
         source: '/pics/:path*',
         headers: replaceableAssetHeaders,
@@ -181,12 +323,16 @@ const nextConfig: NextConfig = {
     // Same-origin Firebase Auth helper (Firebase's "Option 3" reverse proxy):
     // the popup credential returns same-origin, and Google's consent screen
     // names our domain. The helper also fetches /__/firebase/init.json.
-    return [
-      {
+    return {
+      beforeFiles: process.env.NODE_ENV === 'production'
+        ? staticAssets.map(({ source, destination }) => ({ source, destination, has: acceptsBrotli }))
+        : [],
+      afterFiles: [{
         source: '/__/:path*',
         destination: `https://${firebaseAuthProjectId}.firebaseapp.com/__/:path*`,
-      },
-    ];
+      }],
+      fallback: [],
+    };
   },
 
   async redirects() {

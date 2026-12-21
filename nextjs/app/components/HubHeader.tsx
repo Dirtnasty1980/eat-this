@@ -84,7 +84,7 @@ export default function HubHeader({ kind, slug, name, titlePrefix, description, 
         {pack && (
           <div className={styles.pack} data-category-pack={slug} aria-hidden="true">
             <Image src={pack} alt="" width={400} height={600} sizes="(max-width: 639px) 36vw, 260px"
-              loading="eager" fetchPriority="low" />
+              loading="eager" fetchPriority="high" />
           </div>
         )}
         {area && frame && (

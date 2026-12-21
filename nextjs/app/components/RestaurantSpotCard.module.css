@@ -84,6 +84,16 @@
   justify-items: center;
 }
 
+/* The featured photo and the absolute card stack reserve their own area. */
+:global(html[data-later-photos] [data-issue-spots="featured"] article + article [data-spot-photo]) .photo,
+:global(html[data-later-photos] #kategorien [data-spot-photo]) .photo,
+:global(html[data-later-backs]) .cards > * {
+  display: none;
+}
+:global(html[data-later-backs]) .cards {
+  aspect-ratio: 1539 / 2115;
+}
+
 .cards img {
   grid-area: 1 / 1;
   width: 100%;

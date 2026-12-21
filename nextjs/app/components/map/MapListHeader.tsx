@@ -160,6 +160,12 @@ export default function MapListHeader({
       }
     }
   });
+  // The next submit may arrive before React commits the opening selection.
+  // Toggle the latest intent, including a change made by the native filter.
+  const requestedOpenOnly = useRef(openOnly);
+  useLayoutEffect(() => {
+    requestedOpenOnly.current = openOnly;
+  }, [openOnly]);
   useLayoutEffect(() => {
     const bar = form.current;
     if (!bar || bar.hasController) return;
@@ -171,7 +177,10 @@ export default function MapListHeader({
       initialScroll.current = early.scroll;
       setOpenChip(early.open);
     }
-    if (early.opened !== undefined) onOpenOnly(early.opened);
+    if (early.opened !== undefined) {
+      requestedOpenOnly.current = early.opened;
+      onOpenOnly(early.opened);
+    }
     applySelection(early.pending);
   }, [onOpenOnly]);
 
@@ -189,8 +198,10 @@ export default function MapListHeader({
         action={fields => {
           // React replays a native submit made during the controller download.
           const chip = fields.get('chip');
-          if (chip === 'open') onOpenOnly(!openOnly);
-          else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
+          if (chip === 'open') {
+            requestedOpenOnly.current = !requestedOpenOnly.current;
+            onOpenOnly(requestedOpenOnly.current);
+          } else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
             initialScroll.current = undefined;
             setOpenChip(previous => previous === chip ? null : chip);
           }

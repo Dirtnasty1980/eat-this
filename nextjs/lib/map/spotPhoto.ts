@@ -24,8 +24,12 @@ export function detailPhotoSources(src: string) {
   };
 }
 
+// The sheet shows a cropped thumbnail, never the full gallery image. Keep
+// its smaller variants shared by the server, the first search and the list.
+const LIST_PHOTO_WIDTHS = [400, 600, 740, 800, 900, 1200, 1600, 2400];
+
 export function listPhotoSources(src: string) {
-  return sanityCroppedSources(src, [...SPOT_PHOTO_WIDTHS], 20 / 11) ?? {
+  return sanityCroppedSources(src, LIST_PHOTO_WIDTHS, 20 / 11, 65) ?? {
     src: sanityImageLoader({ src, width: 600 }),
     srcSet: sanitySrcSet(src, [...SPOT_PHOTO_WIDTHS]),
   };

@@ -158,7 +158,10 @@ test('the phone loads only the matching cropped lead on a category page', async 
   });
   const response = await page.goto('/en/kategorie/pizza');
   expect(response?.headers().link).toContain('<https://cdn.sanity.io>; rel=preconnect');
-  await expect(page.locator('[data-category-pack] img')).toHaveAttribute('fetchpriority', 'low');
+  const pack = page.locator('[data-category-pack] img');
+  await expect(pack).toBeInViewport();
+  await expect(pack).toHaveAttribute('fetchpriority', 'high');
+  await expect(pack).toHaveAttribute('loading', 'eager');
   const lead = page.locator('main > header img[src*="cdn.sanity.io"]').first();
   await expect(lead).toHaveAttribute('fetchpriority', 'high');
   const preload = page.locator('head link[as="image"][imagesrcset*="cdn.sanity.io"]').first();
@@ -171,6 +174,97 @@ test('the phone loads only the matching cropped lead on a category page', async 
   expect(url.searchParams.get('q')).toBe('65');
   expect(await preload.getAttribute('imagesrcset')).toContain(url.href);
   expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
+});
+
+test('map scripts and styles keep the same bytes and types with Brotli', async ({ page }) => {
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  const script = page.locator('head script[src*="/map-shared."]');
+  await expect(script).toBeAttached();
+  const css = await page.locator('head link[rel="stylesheet"][href*="/_next/static/css/"]').evaluateAll(
+    links => links.map(link => (link as HTMLLinkElement).href)
+  );
+  expect(css.length).toBeGreaterThan(0);
+  for (const url of [(await script.getAttribute('src'))!, ...css]) {
+    const request = (encoding: string) => page.request.get(url, { headers: { 'Accept-Encoding': encoding } });
+    const [compressed, plain] = await Promise.all([request('gzip, br'), request('identity, br;q=0')]);
+    for (const response of [compressed, plain]) {
+      expect(response.ok(), url).toBe(true);
+      expect(response.headers()['vary']).toMatch(/accept-encoding/i);
+      expect(response.headers()['content-type']).toContain(css.includes(url) ? 'text/css' : 'javascript');
+    }
+    expect(compressed.headers()['content-encoding']).toBe('br');
+    expect(plain.headers()['content-encoding']).toBeUndefined();
+    expect((await compressed.body()).equals(await plain.body()), url).toBe(true);
+  }
+});
+
+test('the map loads the page and app in parallel without requesting bundled modules again', async ({ page }) => {
+  const held = Promise.withResolvers<void>();
+  const extra: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/_next/static/chunks/app/')) extra.push(path);
+  });
+  await page.route('**/_next/static/chunks/map-page.*', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    const app = page.waitForResponse(response => response.url().includes('/chunks/main-app-'));
+    await page.goto('/map', { waitUntil: 'commit' });
+    expect((await app).ok()).toBe(true);
+    await expect(page.locator('head script[src*="/map-page."]')).toBeAttached();
+    await expect(page.locator('[data-map-burger]')).toBeVisible();
+  } finally {
+    held.resolve();
+  }
+  await page.waitForFunction(() => !window.finishEarlyMenu);
+  expect(extra).toEqual([]);
+});
+
+test('the map starts the brand font before React and stays usable while fonts are pending', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const runtime = Promise.withResolvers<void>();
+  const fonts = Promise.withResolvers<void>();
+  const weights = new Set<string>();
+  const requests: string[] = [];
+  // Hold all application scripts, including Leaflet and the map controller.
+  await page.route('**/_next/static/chunks/**', async route => {
+    await runtime.promise;
+    await route.continue();
+  });
+  await page.route('https://use.typekit.net/af/**', async route => {
+    requests.push(route.request().url());
+    weights.add(new URL(route.request().url()).searchParams.get('fvd') ?? '');
+    await fonts.promise;
+    await route.abort();
+  });
+
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await expect.poll(() => [...weights].sort()).toEqual(['n4', 'n7']);
+    const hints = page.locator('head link[rel="preload"][as="font"][type="font/woff2"][crossorigin]');
+    await expect(hints).toHaveCount(2);
+    const urls = await hints.evaluateAll(links => links.map(link => (link as HTMLLinkElement).href));
+    expect(urls.sort()).toEqual(requests.sort());
+    await expect(page.locator('[data-map-burger]')).toHaveCSS('font-family', /neue-haas/);
+    expect(await page.evaluate(() => Boolean(window.finishEarlyMenu))).toBe(true);
+
+    runtime.resolve();
+    await page.waitForFunction(() => !window.finishEarlyMenu);
+    await page.locator('[data-map-burger]').click();
+    const menu = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await page.getByRole('search').locator('label').click();
+    await page.getByRole('searchbox').fill('Piz');
+    await expect(page.locator('[data-map-search-suggestions]').getByRole('button').first()).toBeVisible();
+    await expect(page.locator('[data-first-suggestions]')).toBeEmpty();
+  } finally {
+    runtime.resolve();
+    fonts.resolve();
+  }
 });
 
 test('the compact map gives the sharp centre precedence over the fallback', async ({ page }) => {
@@ -206,10 +300,17 @@ test('public pages keep Firebase Auth out of their initial scripts', async ({ pa
   const inspected = new Set<string>();
   for (const route of ['/restaurant/bar-basta', '/', '/map', '/news', '/en/kategorie/pizza']) {
     await page.goto(route, { waitUntil: 'domcontentloaded' });
-    const urls = await page.locator('script[async][src*="/_next/static/chunks/"]').evaluateAll(
+    // Include async and ordered startup scripts. Webpack marks transient
+    // dynamic imports with data-webpack and removes them after download.
+    await page.waitForFunction(() => !window.finishEarlyMenu);
+    const urls = await page.locator('script[src*="/_next/static/chunks/"]:not([data-webpack])').evaluateAll(
       scripts => scripts.map(script => (script as HTMLScriptElement).src)
     );
-    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.some(url => url.includes('/main-app-')), route).toBe(true);
+    if (route === '/map') {
+      expect(urls.some(url => url.includes('/map-page.'))).toBe(true);
+      expect(urls.some(url => url.includes('/map-shared.'))).toBe(true);
+    }
     for (const url of urls) {
       if (inspected.has(url)) continue;
       const response = await page.request.get(url);
@@ -218,4 +319,50 @@ test('public pages keep Firebase Auth out of their initial scripts', async ({ pa
       inspected.add(url);
     }
   }
+});
+
+test('opening pages paint before the runtime and hand off to React', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  for (const route of ['/', '/news', '/map', '/en/kategorie/pizza', '/restaurant/engelbecken']) {
+    await page.goto(route, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !window.finishEarlyMenu);
+    await expect(page.locator('html')).not.toHaveAttribute('data-opening');
+    if (['/', '/news', '/map'].includes(route)) {
+      await expect(page.locator('head link[rel="manifest"]')).toHaveAttribute('href', '/manifest.json');
+    }
+    const timing = await page.evaluate(() => ({
+      paint: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
+      runtime: performance.getEntriesByType('resource')
+        .filter(entry => entry.name.includes('/_next/static/chunks/webpack-'))
+        .map(entry => entry.startTime),
+    }));
+    expect(timing.runtime, route).toHaveLength(1);
+    // Browsers without paint timing start immediately. Paint entries can be
+    // rounded up to the nearest frame by the browser.
+    if (browserName === 'chromium') expect(timing.runtime[0], route).toBeGreaterThanOrEqual(timing.paint - 16);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('scrolling to featured photos releases them before hydration', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/**', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/en/kategorie/pizza', { waitUntil: 'domcontentloaded' });
+    const target = page.locator('[data-issue-spots="featured"] article + article [data-spot-photo]').first();
+    await target.scrollIntoViewIfNeeded();
+    const photo = target.locator('img');
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => Boolean(window.finishEarlyMenu))).toBe(true);
+  } finally {
+    held.resolve();
+  }
+  await page.waitForFunction(() => !window.finishEarlyMenu);
 });
