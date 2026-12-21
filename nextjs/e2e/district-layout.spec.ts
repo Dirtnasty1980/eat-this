@@ -44,7 +44,7 @@ for (const prefix of ['', '/en']) {
     for (const link of await magazine.locator('li a').all()) {
       const title = (await link.locator('strong').boundingBox())!;
       expect(title.x).toBeGreaterThan(first.x + first.width);
-      await expect(link).toHaveAccessibleDescription(/^Issue \d+ · /);
+      await expect(link).toHaveAccessibleName(/^Issue \d+ · .+/);
     }
     await expect(magazine.locator('a.et-btn')).toHaveAttribute('href', prefix + '/news');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
