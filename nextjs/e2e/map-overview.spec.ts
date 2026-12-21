@@ -90,9 +90,14 @@ test('loads the paper below the first photo on early scroll without waiting for 
     test.skip(await first.getAttribute('data-paper') !== null, 'A text-only row needs the paper immediately.');
     expect(await first.locator('h2').evaluate(title => title.getBoundingClientRect().top)).toBeGreaterThan(844);
     expect(await first.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
+    // A lower row without a photo also has a label, below the fold.
+    const label = page.locator('[data-list-row] + [data-list-row] .et-label-must-eat').first();
+    await label.evaluate(el => el.closest('button')!.setAttribute('data-paper', ''));
+    await expect(label).not.toHaveCSS('font-family', /neue-haas/);
     const loaded = page.waitForResponse(paper);
     await page.evaluate(() => window.scrollBy(0, 200));
     await expect(first).toHaveCSS('background-image', paper);
+    await expect(label).toHaveCSS('font-family', /neue-haas/);
     expect((await loaded).ok()).toBe(true);
   } finally {
     held.resolve();
