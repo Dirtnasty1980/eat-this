@@ -17,6 +17,11 @@
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
 }
 .card { height: auto; }
+/* Native lazy loading starts several screens ahead. The photo frame already
+   reserves the card's aspect ratio below the hero and the map demo. */
+/* A cached document can fire load before the hero's first paint. */
+:global(html[data-opening]) .photo img[loading='lazy'],
+:global(html[data-later-deck]) .photo img[loading='lazy'] { display: none; }
 .cardLink:focus-visible { outline: 3px solid #d9382a; outline-offset: 5px; }
 .cardLink:is(:active, [data-et-pressed]) { scale: 0.98; }
 .meta { display: none; }

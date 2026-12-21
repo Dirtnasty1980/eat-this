@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import * as L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
 import { COMPACT_OPENING_MEDIA, OVERVIEW_GRID, overviewBounds, overviewAsset } from '@/lib/map/cityOverview';
@@ -12,6 +11,8 @@ import type { OverviewProps } from './LazyMapCanvasLayer';
 import { installOverviewPins } from './overviewPins';
 import { addOverviewStations } from './overviewStations';
 import styles from './MapOverview.module.css';
+
+declare const LEAFLET_CSS: string;
 
 const [west, south, east, north] = overviewBounds;
 const bounds = L.latLngBounds([south, west], [north, east]);
@@ -285,6 +286,9 @@ export default function MapOverview(props: OverviewProps & {
     const marker = L.circleMarker(point, { radius: 7, color: 'white', fillColor: '#2176bb', fillOpacity: 1 }).addTo(map);
     return () => { marker.remove(); };
   }, [props.fallback, props.location]);
-  return <div ref={host} className={styles.overview} data-overview-map=""
-    role="region" aria-label={props.locale === 'en' ? 'Interactive Berlin map' : 'Interaktive Berlin-Karte'} />;
+  return <>
+    <style>{LEAFLET_CSS}</style>
+    <div ref={host} className={styles.overview} data-overview-map=""
+      role="region" aria-label={props.locale === 'en' ? 'Interactive Berlin map' : 'Interaktive Berlin-Karte'} />
+  </>;
 }

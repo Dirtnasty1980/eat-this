@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
 import { hasLocale } from 'next-intl';
 import { setRequestLocale, getMessages } from 'next-intl/server';
@@ -14,6 +13,8 @@ import AnalyticsPageViews from '@/app/components/AnalyticsPageViews';
 import WebVitalsReporter from '@/app/components/WebVitalsReporter';
 import { THEME_BOOTSTRAP } from '@/lib/theme';
 import { buildSiteJsonLd } from '@/lib/json-ld';
+
+declare const OPENING_BOOTSTRAP: string;
 
 const PAPER_GRAIN = '/pics/vintage/paper-grain-tile.webp';
 
@@ -40,13 +41,6 @@ export function generateStaticParams() {
 // never mutates React-owned text: a stale hint must not create a hydration
 // mismatch before Firebase resolves the real identity.
 const CRITICAL_BOOTSTRAP = `(function(){
-  // Capture before React can stop a native click on a hydrating boundary.
-  var pendingMenu;
-  function rememberMenu(e){var button=e.target.closest&&e.target.closest('button[aria-controls="burgerDrawer"]');pendingMenu=button?{button:button,event:e}:null;}
-  function cancelMenu(e){if(e.key==='Escape')pendingMenu=null;}
-  document.addEventListener('click',rememberMenu,true);
-  document.addEventListener('keydown',cancelMenu,true);
-  window.takeEarlyMenuButton=function(){document.removeEventListener('click',rememberMenu,true);document.removeEventListener('keydown',cancelMenu,true);delete window.takeEarlyMenuButton;return pendingMenu&&!pendingMenu.event.defaultPrevented&&pendingMenu.button.isConnected?pendingMenu.button:null;};
   var extensionAttrs=['bis_skin_checked'];
   function cleanExtensionAttrs(root){try{if(!root||root.nodeType!==1)return;for(var i=0;i<extensionAttrs.length;i++)root.removeAttribute(extensionAttrs[i]);var nodes=root.querySelectorAll?root.querySelectorAll('[bis_skin_checked]'):[];for(var j=0;j<nodes.length;j++){for(var k=0;k<extensionAttrs.length;k++)nodes[j].removeAttribute(extensionAttrs[k]);}}catch(_){}}
   cleanExtensionAttrs(document.documentElement);
@@ -61,6 +55,7 @@ const CRITICAL_BOOTSTRAP = `(function(){
   else if(p.indexOf('/news/')===0&&p.length>6)slug='news-article';
   else slug=p.replace(/^\\//,'').split('/')[0];
   document.documentElement.setAttribute('data-active-page',slug);
+  ${OPENING_BOOTSTRAP}
   var emailLink=/[?&]mode=signIn(&|$)/.test(location.search)&&/[?&]oobCode=[^&]/.test(location.search);
   if(emailLink)document.documentElement.setAttribute('data-email-link','');
   try{if(slug==='news-article'&&document.visibilityState==='visible'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.setAttribute('data-article-intro','');}catch(_){}
@@ -81,11 +76,6 @@ const CRITICAL_BOOTSTRAP = `(function(){
     document.documentElement.setAttribute('data-map-at-top','');
     document.addEventListener('scroll',function(){document.documentElement.removeAttribute('data-map-at-top');},{capture:true,passive:true,once:true});
   }
-  // Startseite und Kategorien: Die Papier-Texturen unterhalb des ersten
-  // Bildschirms teilen sich am Telefon die Leitung mit dem grössten Bild. Sie
-  // kommen erst nach dem Laden oder beim ersten Scrollen (data-paper-later:
-  // globals.css, MagazineCover, HubIssue, KategorieBoost).
-  if(slug==='start'||slug==='kategorie'){var de=document.documentElement;de.setAttribute('data-paper-later','');var paperNow=function(){de.removeAttribute('data-paper-later');removeEventListener('load',paperNow);document.removeEventListener('scroll',paperNow,true);};addEventListener('load',paperNow);document.addEventListener('scroll',paperNow,{capture:true,passive:true});}
   // Auf Restaurantseiten beginnt das Papier erst bei Must Eat oder Steckbrief.
   // Direktlinks und kurze Artikel bekommen die Texturen auch ohne Scrollen.
   if(slug==='restaurant'&&!location.hash){
@@ -137,13 +127,10 @@ export default async function LocaleLayout({
       lang={locale}
       data-scroll-behavior="smooth"
       data-vintage=""
-      style={{ '--et-grain': `url("${PAPER_GRAIN}")` } as CSSProperties}
       suppressHydrationWarning
     >
       <head suppressHydrationWarning>
-        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=20261114" />
         <link rel="icon" type="image/png" sizes="48x48" href="/pics/favicon-48.png?v=20261114" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/pics/favicon-192.png?v=20261114" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261114" />
         <link rel="preconnect" href="https://use.typekit.net" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://cdn.sanity.io" />

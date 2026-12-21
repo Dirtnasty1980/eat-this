@@ -85,7 +85,7 @@ export default function RestaurantSpotCard({
       {description && <p className={styles.description}>{description}</p>}
       {tip && <p className={styles.description}><strong>{tip}</strong></p>}
       {!cardLink && count > 0 && (
-        <span className={styles.cards}>
+        <span className={styles.cards} data-spot-backs="">
           {Array.from({ length: count }, (_, index) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={index} src="/pics/card-back-360.webp?v=20261104"

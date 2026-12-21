@@ -1,4 +1,5 @@
 'use client';
+import type { OpeningCatalogue } from '@/lib/map/openingSearch';
 import { afterOpeningPaint } from './afterOpeningPaint';
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { MapRestaurant, MapMustEat, OpenStatus } from '@/lib/types';
@@ -413,12 +414,22 @@ export default function RestaurantList({
           The server list is already sorted by the visit's Berlin time. */}
       <div style={{ display: 'contents' }} data-first-results="" suppressHydrationWarning
         data-catalogue={searchCards && typeof window === 'undefined' ? JSON.stringify({
-          rows: restaurants.map(r => ({
-            _id: r._id, slug: r.slug, name: r.name, district: r.district, bezirk: r.bezirk,
-            categories: r.categories, address: r.address, cuisineType: r.cuisineType, searchText: r.searchText,
-            photo: r.photo, priceRange: r.priceRange,
-            peek: resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds),
-          })),
+          // Keep the search projection column-oriented like the map document.
+          // Repeated categories and districts then fit in the compression window.
+          columns: {
+            _id: restaurants.map(r => r._id),
+            slug: restaurants.map(r => r.slug),
+            name: restaurants.map(r => r.name),
+            district: restaurants.map(r => r.district),
+            bezirk: restaurants.map(r => r.bezirk),
+            categories: restaurants.map(r => r.categories),
+            address: restaurants.map(r => r.address),
+            cuisineType: restaurants.map(r => r.cuisineType),
+            searchText: restaurants.map(r => r.searchText),
+            photo: restaurants.map(r => r.photo),
+            priceRange: restaurants.map(r => r.priceRange),
+            peek: restaurants.map(r => resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)),
+          },
           dishes: searchCards.filter(c => c.dish).map(c => ({ restaurant: { _id: c.restaurant._id }, dish: c.dish })),
           style: {
             preview: hero.rdHeroPreview, heroMeta: hero.meta,
@@ -426,7 +437,7 @@ export default function RestaurantList({
             photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: styles.rcardMeta,
             peek: styles.mustPeek, covered: t('mustEats.covered'), revealed: t('mustEats.revealed'),
           },
-        }) : undefined}
+        } satisfies OpeningCatalogue) : undefined}
         dangerouslySetInnerHTML={{ __html: '' }} />
       {/* Messpunkt, keine Zeile: kommt er in Sichtweite, rendert die Liste die
           nächsten Karten. */}

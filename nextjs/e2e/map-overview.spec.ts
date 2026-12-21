@@ -42,10 +42,9 @@ test('shows the sharp dark centre while Leaflet is still loading', async ({ isMo
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
   const held = Promise.withResolvers<void>();
-  await page.route('**/_next/static/css/**', async route => {
-    const response = await route.fetch();
-    if ((await response.text()).includes('.leaflet-pane')) await held.promise;
-    await route.fulfill({ response });
+  await page.route('**/_next/static/chunks/map-overview*.js*', async route => {
+    await held.promise;
+    await route.continue();
   });
   const centre = /\/basemap\/overview\/dark\/2200-1343\.webp\?/;
   const requests: string[] = [];

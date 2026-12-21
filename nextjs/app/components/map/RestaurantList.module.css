@@ -60,6 +60,23 @@
     :global([data-sheet-content]):has(> .rcardSlot:first-child > .rcard:not([data-paper])):not(:focus-within) .rcard {
     background-image: none;
   }
+  /* The italic label sits below the fold on the compact opening. */
+  :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcard:not([data-paper]) .mustPeek em {
+    font-family: Helvetica, Arial, sans-serif;
+  }
+  /* The first visible strip only contains the list photo. The card badges
+     sit below it. Their slots keep the exact aspect ratio. */
+  :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcardSlot + .rcardSlot .mustPeek img,
+  :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcard:not([data-paper]) .mustPeek img {
+    display: none;
+  }
+  :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcardSlot + .rcardSlot .mustPeek::before,
+  :global(html[data-map-at-top] [data-map-body]:has([data-opening-plane][data-compact])) .rcard:not([data-paper]) .mustPeek::before {
+    content: '';
+    width: clamp(52px, 19.5cqi, 80px);
+    aspect-ratio: 1539 / 2115;
+    margin-bottom: -6px;
+  }
 }
 .rcard:focus-visible::after {
   content: '';
