@@ -37,7 +37,7 @@ interface Args extends MapFilterState {
  * and survivable across a reload.
  *
  * The push rule: the first time a chip filter goes active we push one history
- * entry and then keep replacing it for the rest of the visit. Back therefore
+ * entry and replace it until the original URL is restored. Back therefore
  * returns to the unfiltered map instead of leaving it, and ten chip changes
  * still cost exactly one back press. Typing in the search box only ever
  * replaces: a query is a keystroke stream, not a decision.
@@ -101,7 +101,6 @@ export function useMapFilterUrl({
     }
   }, [hydrated, isActive, restaurants, index, sheetView, setSnap]);
 
-  const pushedRef = useRef(false);
   useEffect(() => {
     if (!hydrated || !isActive) return;
     const state: MapFilterState = { category, bezirk, price, search, openOnly, savedOnly };
@@ -110,13 +109,21 @@ export function useMapFilterUrl({
     const next = urlWithParams(params);
     if (next === currentUrl()) return;
 
-    if (hasActiveChips(state) && !pushedRef.current) {
-      pushedRef.current = true;
-      window.history.pushState(window.history.state, '', next);
+    const history = window.history;
+    const base = history.state?.eatThisFilterBase;
+    if (hasActiveChips(state) && !base &&
+        !hasActiveChips(resolveMapFilterState(window.location.search, index))) {
+      history.pushState({ ...history.state, eatThisFilterBase: currentUrl() }, '', next);
       return;
     }
-    window.history.replaceState(window.history.state, '', next);
-  }, [hydrated, isActive, category, bezirk, price, search, openOnly, savedOnly, index]);
+    // Only undo our own entry when its predecessor exactly matches the target.
+    // A changed query, a detail link or an inbound filter stays in this entry.
+    if (base === next && sheetView === 'list') {
+      history.back();
+      return;
+    }
+    history.replaceState(history.state, '', next);
+  }, [hydrated, isActive, sheetView, category, bezirk, price, search, openOnly, savedOnly, index]);
 
   useEffect(() => {
     if (!isActive) return;

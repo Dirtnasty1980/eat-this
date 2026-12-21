@@ -75,6 +75,10 @@ export async function generateStaticParams() {
 // statisch lesbaren Wert, deshalb die Zahl statt der Konstante.
 export const revalidate = 86400;
 
+function closedLabel(locale: string) {
+  return locale === 'de' ? 'Dauerhaft geschlossen' : 'Permanently closed';
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   // Dieselbe Query wie im Seitenrumpf, damit Next die beiden Aufrufe zu EINER
@@ -84,6 +88,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!page) return {};
   const r = page.restaurant;
   const loc = locale === 'de' ? 'de' : 'en';
+
+  if (r.isOpen === false) {
+    const title = `${r.name} – ${closedLabel(loc)}`;
+    const alternates = buildHreflangAlternates(`/restaurant/${slug}`, loc);
+    return {
+      title: { absolute: title },
+      description: title,
+      robots: restaurantRobots(r),
+      alternates,
+      openGraph: { title, description: title, url: alternates.canonical, locale: toOgLocale(loc) },
+      twitter: { card: 'summary', title, description: title },
+    };
+  }
 
   const districtName = r.bezirk?.name ?? r.district ?? null;
 
@@ -230,6 +247,30 @@ export default async function RestaurantPage({ params }: PageProps) {
   const mapHref = restaurantMapHref(r);
   const loc = locale === 'de' ? 'de' : 'en';
   const de = loc === 'de';
+  const displayName = normalizeName(r.name);
+  const districtName = r.bezirk?.name ?? r.district ?? null;
+  const bezirkSlug = r.bezirk?.slug;
+  const discovery = (
+    <RestaurantDiscovery
+      siblings={siblings}
+      district={districtName}
+      districtSlug={bezirkSlug}
+      origin={{ lat: r.lat, lng: r.lng }}
+      locale={loc}
+    />
+  );
+  if (r.isOpen === false) {
+    return (
+      <main className={styles.page} data-page="restaurant">
+        <SpotArrival slug={slug} />
+        <header className={styles.head}>
+          <h1 className={styles.title} style={titleFitStyle(displayName)}>{displayName}</h1>
+          <p className={styles.closed}>{closedLabel(loc)}</p>
+        </header>
+        {discovery}
+      </main>
+    );
+  }
   const category = r.categories?.find(c => c?.slug && c.slug === recommendation?.slug);
   const categoryName = category && localizedCategoryName(category, loc);
   const guideSlug = !articles.length && category && categoryGuideSlugs(category.slug)[0];
@@ -241,7 +282,6 @@ export default async function RestaurantPage({ params }: PageProps) {
   const description = pickLocale(r.description, r.descriptionEn, loc) || '';
   const shortDescription = pickLocale(r.shortDescription, r.shortDescriptionEn, loc);
   const tipText = pickLocale(r.tip, r.tipEn, loc);
-  const displayName = normalizeName(r.name);
   const heading = spotTitle(r.name);
   const heroAssetKey = imageAssetKey(r.photo);
   // The hero photo is NOT a gallery item: prepended here, it would show the
@@ -262,8 +302,6 @@ export default async function RestaurantPage({ params }: PageProps) {
   const websiteInfo = classifyWebsite(r.website);
   const websiteUrl = websiteInfo?.url ?? null;
   const cuisineLabel = r.cuisineType ? localizedCuisine(r.cuisineType, loc) : null;
-  const districtName = r.bezirk?.name ?? r.district ?? null;
-  const bezirkSlug = r.bezirk?.slug;
   // Beschreibender Alt-Text statt des bloßen Namens — „SOFI" sagt einem
   // Screenreader (und der Bilder-SERP) nichts über das Bild.
   const heroAlt = cuisineLabel
@@ -519,13 +557,7 @@ export default async function RestaurantPage({ params }: PageProps) {
           />
         )}
         <RestaurantArticlesSection article={articles[0]} guide={guide} locale={loc} />
-        <RestaurantDiscovery
-          siblings={siblings}
-          district={districtName}
-          districtSlug={bezirkSlug}
-          origin={{ lat: r.lat, lng: r.lng }}
-          locale={loc}
-        />
+        {discovery}
       </main>
     </>
   );

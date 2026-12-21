@@ -57,7 +57,7 @@ export interface LoginControls {
 
 export default function LoginBoard(props: LoginBoardProps) {
   const mail = useMagicLink();
-  const google = useGoogleSignIn(props.intent?.starterMustEatId);
+  const google = useGoogleSignIn(props.intent?.starterMustEatId, props.intent?.heartRestaurantId);
   return <LoginForm {...props} mail={mail} google={google} />;
 }
 

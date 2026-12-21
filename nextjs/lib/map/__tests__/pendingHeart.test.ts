@@ -32,8 +32,6 @@ beforeEach(() => {
 });
 
 async function freshSettle(uid: string) {
-  // Das Modul merkt sich pro Dokument, dass es eingeloest hat — jeder Test
-  // faengt deshalb mit einer frischen Kopie an.
   const { settlePendingHeart: settle } = await import('../pendingHeart');
   return settle(uid, 'de');
 }
@@ -91,6 +89,25 @@ describe('pendingHeart', () => {
     await Promise.all([settle('user-1', 'de'), settle('user-1', 'de')]);
 
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows another heart on the same account after the first request settles', async () => {
+    rememberPendingHeart('a');
+    await freshSettle('user-1');
+    rememberPendingHeart('b');
+    await freshSettle('user-1');
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(mocks.fetch.mock.calls[1][1].body).restaurantId).toBe('b');
+    expect(sessionStorage.getItem('eatthis_pending_heart')).toBeNull();
+  });
+
+  it('consumes both markers and keeps the profile tab when the URL wins', async () => {
+    rememberPendingHeart('old');
+    window.history.replaceState({}, '', '/profile?heart=new#spots');
+    await freshSettle('user-1');
+    expect(window.location.hash).toBe('#spots');
+    expect(JSON.parse(mocks.fetch.mock.calls[0][1].body).restaurantId).toBe('new');
+    expect(sessionStorage.getItem('eatthis_pending_heart')).toBeNull();
   });
 
   it('sagt Bescheid, wenn das Einloesen scheitert', async () => {

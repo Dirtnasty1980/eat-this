@@ -62,6 +62,23 @@ describe('useFavorites uid isolation', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(['Neu', ''])('keeps a confirmed note "%s" when an older read arrives', async (note) => {
+    const key = 'eatthis_favorites_notes';
+    const spot = { restaurantId: 'a', name: 'Cached', note: 'Alt' };
+    localStorage.setItem(key, JSON.stringify([spot]));
+    let finish!: (value: unknown) => void;
+    mocks.getDocs.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const { result } = renderHook(() => useFavorites('notes'));
+    await waitFor(() => expect(mocks.getDocs).toHaveBeenCalledOnce());
+    await act(async () => result.current.updateNote('a', note));
+    await act(async () => {
+      finish({ docs: [{ id: 'a', data: () => ({ ...spot, name: 'Fresh' }) }] });
+    });
+    const expected = [{ ...spot, name: 'Fresh', note }];
+    expect(result.current.favorites).toEqual(expected);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual(expected);
+  });
+
   it('atomically clears the previous account on uid change and sign-out', async () => {
     window.localStorage.setItem(
       'eatthis_favorites_user-a',
@@ -126,10 +143,7 @@ describe('useFavorites uid isolation', () => {
     );
   });
 
-  /* Der Tap eines Ausgeloggten geht nicht verloren: die Absicht wartet auf das
-     Konto, im sessionStorage fuer den Google-Weg, am Modal fuer die
-     Continue-URL des Magic-Links. */
-  it('merkt sich das Herz eines Ausgeloggten und gibt es dem Login mit', async () => {
+  it('keeps the heart in the login dialog until sign-in starts', async () => {
     window.sessionStorage.clear();
     const { result } = renderHook(() => useFavorites(null));
 
@@ -142,9 +156,7 @@ describe('useFavorites uid isolation', () => {
       restaurantId: 'restaurant-a',
       name: 'Spot A',
     });
-    expect(JSON.parse(window.sessionStorage.getItem('eatthis_pending_heart') ?? '{}').id).toBe(
-      'restaurant-a'
-    );
+    expect(window.sessionStorage.getItem('eatthis_pending_heart')).toBeNull();
   });
 
   it('ignores a previous uid read that resolves after an account switch', async () => {
@@ -187,9 +199,6 @@ describe('useFavorites — Speichern', () => {
   const showNotice = vi.fn();
   const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
 
-  /* Eigene Konten je Test: pendingHeart merkt sich das eingeloeste Herz pro
-     Seite und uid, und ein frueherer Test dieser Datei hinterlaesst eines
-     fuer user-a. */
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
@@ -200,6 +209,28 @@ describe('useFavorites — Speichern', () => {
     mocks.getDb.mockResolvedValue({});
   });
 
+
+  it.each(['Neu', ''])('restores the latest confirmed note "%s" when removal fails', async (note) => {
+    const uid = 'rollback-note';
+    const spot = { restaurantId: 'a', name: 'Spot', note: 'Alt' };
+    mocks.getDocs.mockResolvedValue({ docs: [{ id: 'a', data: () => spot }] });
+    const { result } = mountFavorites(uid);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const { updateDoc } = await import('firebase/firestore');
+    let save!: () => void;
+    vi.mocked(updateDoc).mockImplementationOnce(() => new Promise<void>((done) => { save = done; }));
+    const writing = result.current.updateNote('a', note);
+    await waitFor(() => expect(save).toBeTypeOf('function'));
+    let fail!: (value: { ok: boolean }) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => { fail = resolve; }));
+    let removal!: Promise<boolean>;
+    act(() => { removal = result.current.toggle({ _id: 'a', name: 'Spot' }); });
+    await waitFor(() => expect(fail).toBeTypeOf('function'));
+    await act(async () => { save(); await writing; });
+    await act(async () => { fail({ ok: false }); await removal; });
+    expect(result.current.favorites).toEqual([{ ...spot, note }]);
+    expect(JSON.parse(localStorage.getItem('eatthis_favorites_' + uid)!)).toEqual(result.current.favorites);
+  });
 
   it.each(['add', 'remove'] as const)('keeps a %s made while the initial read is pending', async (action) => {
     const uid = `read-race-${action}`;
