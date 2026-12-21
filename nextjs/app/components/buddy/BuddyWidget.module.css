@@ -2,6 +2,7 @@
    (HubFragRemy): Papierkorn, weiße Schrift, weiße Felder und Karten mit
    Ink-Schrift. Das Rot bleibt in Hell und Dunkel gleich, wie dort. */
 .session {
+  --buddy-spot-fg: var(--et-fg);
   position: fixed;
   inset: var(--dialog-viewport-top, 0px) 0 auto;
   height: var(--dialog-viewport-height, 100dvh);
@@ -333,47 +334,9 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Ein Spot wie eine Karte der Map-Liste: Das Foto ist die Karte, Name und
-   Angaben kleben als Etiketten (et-label, globals.css) darauf. Die Etiketten
-   behalten ihren festen Kontrast, auch im Dunkelmodus. */
 .spotCard {
-  --et-label-bg: var(--et-ink);
-  --et-wear: none;
-  position: relative;
+  --et-fg: var(--buddy-spot-fg);
   min-width: 0;
-}
-.spotCardLink {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-.spotCardLink:focus-visible { outline: none; }
-.spotCardLink:focus-visible .spotThumb { outline: 3px solid #fff; outline-offset: 3px; }
-
-.spotThumb {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  /* Ohne Foto (oder bis es da ist) steht eine Fläche da, kein Loch. */
-  background: var(--buddy-chip);
-}
-.spotImg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border: none;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-}
-.spotImg[data-ready='false'] { opacity: 0; }
-@media (hover: hover) {
-  .spotCardLink:hover .spotImg { transform: scale(1.04); }
 }
 
 /* Öffnungszustand oben links (Aussehen: et-label). */
@@ -386,30 +349,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Name und Bezirk · Küche · Preis unten links im Foto. */
-.spotLabels {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 14px;
-  z-index: 2;
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-}
-.spotName {
-  max-width: 100%;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.22;
-  overflow-wrap: anywhere;
-}
-.spotMeta {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.spotCard :not([data-media]) > a > .spotStatus {
+  display: block;
+  position: static;
+  margin: 12px 0 0 12px;
 }
 .spotDesc {
+  margin-top: 10px;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -417,32 +363,6 @@
   font-size: 15px;
   line-height: 1.4;
 }
-
-.spotSave {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  z-index: 3;
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  color: #fff;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-.spotSave svg {
-  width: 24px;
-  height: 24px;
-  filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #000);
-  color: currentColor;
-  stroke: currentColor;
-}
-@media (hover: hover) { .spotSave:hover { color: var(--et-heart); } }
-.spotSave[data-saved='true'] { color: var(--et-heart); }
-.spotSave:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* Ein Artikel als dunklere Fläche auf dem Rot, wie die Fragen-Pillen. */
 .articleCard {
@@ -668,7 +588,6 @@
   .chip { min-height: 44px; padding: 10px 16px; font-size: 15px; }
   .msgUser { max-width: 90%; }
   .msgBot { font-size: 16px; }
-  .spotName { font-size: 20px; }
   .packCard { --pack-w: 96px; gap: 18px; }
   .packName { font-size: 28px; }
   .form {

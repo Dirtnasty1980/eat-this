@@ -115,6 +115,9 @@ export default async function BezirkDetailPage({ params }: PageProps) {
   const description = pickLocale(b.description, b.descriptionEn, loc)?.trim() ?? '';
   const isMitte = slug === 'mitte';
   const { curated, opening, directory } = hubSections(restaurants, b.topSpots);
+  const moreTitle = directory.length === 1
+    ? (de ? 'Noch ein Spot in' : 'One more spot in')
+    : (de ? 'Weitere Spots in' : 'More spots in');
   // Für Mitte bilden Bar und Pizza das Titelmotiv. Es kommen nur aktuell
   // freigegebene Fotos aus diesem Bezirk infrage.
   const cover = isMitte ? ['coccodrillo', 'w-pizza-mitte'] : [];
@@ -166,7 +169,7 @@ export default async function BezirkDetailPage({ params }: PageProps) {
         {directory.length > 0 && (
           <section aria-labelledby="district-more-title">
             <h2 id="district-more-title" className={styles.secTitle}>
-              {de ? `Weitere Spots in ${b.name}` : `More spots in ${b.name}`}
+              {moreTitle} {b.name}
             </h2>
             <IssueSpots restaurants={directory} locale={loc} layout="directory" />
           </section>

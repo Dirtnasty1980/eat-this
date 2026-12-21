@@ -110,8 +110,8 @@ describe('getRestaurantPageData', () => {
 
     expect(result?.restaurant).toEqual({ _id: 'abc', name: 'Ramen Place', slug: 'ramen-place' });
     expect(result?.mustEats).toEqual([{ _id: 'm1', order: 1 }]);
-    // tail + wrap, gekappt auf vier
-    expect(result?.siblings.map((r) => r.slug)).toEqual(['b1', 'b2', 'b3', 'b4']);
+    // tail + wrap, gekappt auf drei
+    expect(result?.siblings.map((r) => r.slug)).toEqual(['b1', 'b2', 'b3']);
     expect(result?.siblings[0].mustEatCount).toBe(2);
   });
 
@@ -128,7 +128,7 @@ describe('getRestaurantPageData', () => {
     expect(query).toContain('"articles"');
     expect(query).toContain('"siblingsAfter"');
     expect(query).toContain('"siblingsWrap"');
-    expect(params).toEqual({ slug: 'ramen-place', siblingLimit: 14, articleLimit: 3 });
+    expect(params).toEqual({ slug: 'ramen-place', siblingLimit: 5, articleLimit: 1 });
     expect(options).toMatchObject({
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,
@@ -173,14 +173,14 @@ describe('getRestaurantPageData', () => {
     expect(result?.articles).toEqual([]);
   });
 
-  it('requires other Must Eat spots for packs and both district windows before limiting', async () => {
+  it('requires other Must Eat spots for recommendations and both district windows before limiting', async () => {
     mockFetch.mockResolvedValue(row as never);
 
     await getRestaurantPageData('ramen-place');
 
     const [query] = mockFetch.mock.calls[0];
     const filter = '_id in *[_type == "mustEat"].restaurantRef._ref';
-    expect(query).toContain(`${filter} && _id != ^.^._id`);
+    expect(query).toContain(`${filter} && slug.current != $slug`);
     for (const key of ['siblingsAfter', 'siblingsWrap']) {
       const beforeLimit = query.split(`"${key}":`)[1].split('[0...$siblingLimit]')[0];
       expect(beforeLimit).toContain(filter);
@@ -195,21 +195,21 @@ describe('getRestaurantPageData', () => {
     expect(await getRestaurantPageData('unknown')).toBeNull();
   });
 
-  it('keeps the first two eligible photos per pack without repeating a spot', async () => {
+  it('prefers a specific category and takes the first two distinct spots with photos', async () => {
     const spots = ['one', 'two', 'three', 'four'].map(slug => ({ slug, photo: slug + '.webp' }));
     mockFetch.mockResolvedValue({
       ...row,
       categoryPicks: [
         { slug: 'dinner', spots: [{ slug: 'no-photo' }, ...spots] },
-        { slug: 'drinks', spots },
+        { slug: 'pizza', spots: [{ slug: 'no-photo' }, spots[0], ...spots] },
       ],
     } as never);
     const page = await getRestaurantPageData('ramen-place');
-    expect(page?.categoryPicks.map(pick => pick.spots.map(spot => spot.slug)))
-      .toEqual([['one', 'two'], ['three', 'four']]);
+    expect(page?.recommendation?.slug).toBe('pizza');
+    expect(page?.recommendation?.spots.map(spot => spot.slug)).toEqual(['one', 'two']);
   });
 
-  it('fills district slots after excluding recommendations from every pack', async () => {
+  it('fills district slots excluding only visible recommendations', async () => {
     const spots = ['b1', 'one', 'b2', 'two', 'b3'].map(slug => ({ slug, photo: slug + '.webp' }));
     mockFetch.mockResolvedValue({
       ...row,
@@ -219,17 +219,17 @@ describe('getRestaurantPageData', () => {
       ],
     } as never);
     const page = await getRestaurantPageData(row.slug);
-    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b3', 'b4', 'b5', 'b6']);
+    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b2', 'b3', 'b4']);
   });
 
-  it('skips missing photos in both district windows and fills the four places with other spots', async () => {
+  it('skips missing photos in both district windows and fills the three places with other spots', async () => {
     mockFetch.mockResolvedValue({
       ...row,
       siblingsAfter: [{ slug: 'unavailable', photo: null }, ...row.siblingsAfter],
       siblingsWrap: [{ slug: 'missing' }, { slug: 'empty', photo: '' }, ...row.siblingsWrap],
     } as never);
     const page = await getRestaurantPageData(row.slug);
-    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b1', 'b2', 'b3']);
   });
 
   it('shows fewer district spots when all other options have already appeared', async () => {

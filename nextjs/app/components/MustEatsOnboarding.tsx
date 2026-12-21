@@ -327,7 +327,7 @@ export default function MustEatsOnboarding({
                 ) : (
                   <>
                     <div className={styles.phone} aria-hidden="true">
-                      <MapPhoneArtwork alt="" fit>
+                      <MapPhoneArtwork>
                         <div className={styles.screens}>
                           <Image
                             src={`/pics/must-eats/kitten-deli-kiez-${lang}.webp`}

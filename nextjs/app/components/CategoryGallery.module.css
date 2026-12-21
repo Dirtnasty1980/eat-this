@@ -1,13 +1,23 @@
 .gallery {
   max-width: var(--issue-wide);
   margin-inline: auto;
-  padding-block: calc(var(--site-nav-h) + clamp(32px, 4vw, 64px)) clamp(52px, 6vw, 88px);
+  padding-top: calc(var(--site-nav-h) + clamp(24px, 3vw, 48px));
   container-type: inline-size;
 }
-.header h1 {
-  margin: 0 0 0 -.046em;
-  font: 700 min(18cqi, 11vw, 158px) / .95 var(--et-font-display);
+.recommendations {
+  max-width: var(--issue-wide);
+  margin: var(--section-gap) auto 0;
+  container-type: inline-size;
+  --columns: 2;
+}
+.header h1, .recommendations h2 {
+  margin: 0 0 clamp(24px, 3vw, 44px) -.046em;
+  font: 700 min(18cqi, 9.5vw, 140px) / .95 var(--et-font-display);
   letter-spacing: -.055em;
+}
+.recommendations h2 {
+  font-size: min(15cqi, 8vw, 116px);
+  scroll-margin-top: calc(var(--site-nav-h) + 28px);
 }
 .header h1::after {
   content: '';
@@ -18,76 +28,101 @@
   background: var(--et-red);
 }
 
-/* Farbblöcke: jede Kachel in der Farbe ihres Packs (--tile, aus
-   lib/categoryArt.ts), darüber das Papierkorn der Seite. */
-.packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1.65vw, 24px); margin: clamp(30px, 3.6vw, 56px) 0 0; padding: 0; list-style: none; }
-.packs li { --tile-fg: #fff; min-width: 0; }
-.packs li.inkText { --tile-fg: var(--et-ink); }
-.packs a {
-  position: relative;
-  display: block;
-  aspect-ratio: 1 / 1;
-  overflow: hidden;
-  color: var(--tile-fg);
-  text-decoration: none;
-  background: var(--tile, var(--et-ink)) var(--et-grain) 0 0 / 192px repeat;
+.packs {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-/* Die Bühne endet über dem Namen; das Pack füllt ihre Höhe und bleibt
-   darin (absolut verankert: in einem Grid ohne feste Zeile griffe
-   height: 100% nicht, und das Pack lief über den Namen). */
-.stage { position: absolute; inset: 8% 0 26%; }
-.stage img {
-  --tilt: -6deg;
+
+.packs li {
+  --inset: 6.5cqi;
+  --tilt: -8deg;
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--tile, var(--et-ink)) var(--et-grain, none) 0 0 / 192px;
+  color: var(--et-white);
+  overflow: hidden;
+  scroll-margin-top: var(--site-nav-h);
+}
+.packs li[data-ink] {
+  color: var(--et-ink);
+  background-color: color-mix(in srgb, var(--tile) 90%, var(--et-white));
+}
+.packs li:nth-child(even) { --tilt: 7deg; }
+.packs li:nth-child(3n) { --tilt: -4deg; }
+.packs li:nth-child(6n) { --tilt: 5deg; }
+
+.packs a {
+  display: block;
+  padding: 12cqi 35cqi 0 var(--inset);
+  color: inherit;
+  text-decoration: none;
+}
+.packs a::after {
+  content: '';
   position: absolute;
   inset: 0;
-  margin: auto;
-  width: auto;
-  height: 100%;
-  object-fit: contain;
-  rotate: var(--tilt);
-  filter: drop-shadow(0 16px 18px rgb(0 0 0 / .32));
-  transition: rotate 350ms cubic-bezier(.2,.8,.2,1), translate 350ms cubic-bezier(.2,.8,.2,1);
 }
-.packs li:nth-child(3n + 2) img { --tilt: 5deg; }
-.packs li:nth-child(3n) img { --tilt: -3deg; }
 .label {
+  display: block;
+  margin-left: -.04em;
+  font: 700 11cqi / 1 var(--et-font-display);
+  letter-spacing: -.055em;
+  overflow-wrap: anywhere;
+}
+.count {
+  padding: 1.7cqi 35cqi 12cqi var(--inset);
+  font: 500 clamp(14px, 4.1cqi, 20px) / 1.1 var(--et-font-body);
+  letter-spacing: -.02em;
+}
+.stage {
   position: absolute;
-  left: 6%;
-  right: 7%;
-  bottom: 6%;
-  font-size: clamp(24px, 3.3vw, 48px);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -.04em;
-  text-transform: none;
+  right: 7cqi;
+  top: 0;
+  display: grid;
+  width: 22cqi;
+  height: 100%;
+  place-items: center;
 }
-.packs a:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 4px; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .packs a:hover img { rotate: 0deg; translate: 0 -10px; }
+.stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  rotate: var(--tilt);
+  filter: drop-shadow(0 1.6cqi 1.5cqi rgb(21 18 14 / .27));
 }
-@media (max-width: 767.98px) {
+
+.packs a:focus-visible::after { outline: 3px solid currentColor; outline-offset: -6px; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .stage img { transition: rotate 280ms ease-out, scale 280ms ease-out; }
+  .packs a:hover img { rotate: 0deg; scale: 1.08; }
+}
+@media (max-width: 767.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 501px) {
   .header h1 { font-size: 18cqi; }
-  .packs a { aspect-ratio: 4 / 5; }
-  /* Zwei Spalten, damit die Packs groß genug bleiben; die letzte Kachel
-     einer ungeraden Zahl läuft quer über beide. */
-  .packs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
-  .packs li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .packs li:last-child:nth-child(odd) a { aspect-ratio: 2 / 1; }
-  .packs li:last-child:nth-child(odd) .stage { inset: 9% 0 9% 50%; }
-  .packs li:nth-child(n) img { --tilt: -6deg; }
-  .packs li:nth-child(even) img { --tilt: 5deg; }
-  .stage img { filter: drop-shadow(0 10px 12px rgb(0 0 0 / .3)); }
-  .label { font-size: clamp(18px, 5.65vw, 30px); }
+  .recommendations h2 { font-size: 15cqi; }
+  .packs {
+    margin-inline: calc(-1 * var(--issue-gutter));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .packs li { --inset: var(--issue-gutter); }
+  .packs a { padding-block-start: 7cqi; }
+  .count { padding-block-end: 7cqi; }
+  .stage { right: 7cqi; width: 16.8cqi; }
+  .label { font-size: 11.6cqi; }
 }
-@media (prefers-reduced-motion: reduce) { .stage img { transition: none; } }
-
+@media (min-width: 768px) {
+  .gallery { padding-bottom: clamp(36px, 5vw, 72px); }
+}
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
-
-.header h1 { font-size: 48px; }
-.packs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
-.packs li:last-child:nth-child(odd) { grid-column: auto; }
-.packs li:last-child:nth-child(odd) a { aspect-ratio: 1; }
-.packs li:last-child:nth-child(odd) .stage { inset: 8% 0 26%; }
-.packs a { aspect-ratio: 1; }
-.label { font-size: 22px; }
+  .header h1, .recommendations h2 { font-size: 48px; }
+  .gallery { padding-bottom: 32px; }
+  .packs li { --inset: 6cqi; }
+  .packs a { padding-block-start: 11cqi; }
+  .count { padding-block-end: 11cqi; }
+  .stage { right: 7cqi; width: 21cqi; }
 }

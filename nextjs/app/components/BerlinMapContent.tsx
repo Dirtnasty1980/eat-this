@@ -10,23 +10,27 @@ interface Props {
   returnToDistricts?: boolean;
 }
 
-export default function BerlinMapContent({ label, activeSlug, location, returnToDistricts }: Props) {
+export function BerlinMapArtwork({ activeSlug, location, returnToDistricts }: Omit<Props, 'label'>) {
   const map = (
     <svg className={styles.map} data-map-view={returnToDistricts ? 'return' : undefined} viewBox="0 0 640 550" aria-hidden="true">
       <BerlinDistrictMap external={!!location} activeSlug={activeSlug} location={location} />
     </svg>
   );
+  return returnToDistricts ? (
+    <span className={styles.artwork}>{map}</span>
+  ) : (
+    <InViewArtwork className={styles.artwork}>{map}</InViewArtwork>
+  );
+}
+
+export default function BerlinMapContent({ label, ...artwork }: Props) {
   return (
     <>
       <span className={styles.copy}>
         <span className={styles.title}>Berlin</span>
         <span className="et-btn et-btn-sm et-btn-square">{label}</span>
       </span>
-      {returnToDistricts ? (
-        <span className={styles.artwork}>{map}</span>
-      ) : (
-        <InViewArtwork className={styles.artwork}>{map}</InViewArtwork>
-      )}
+      <BerlinMapArtwork {...artwork} />
     </>
   );
 }

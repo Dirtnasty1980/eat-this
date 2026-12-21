@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -8,10 +9,15 @@ for (const [theme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(21
     await page.goto('/news');
     const link = page.locator('[data-current-issue]');
     const href = await link.getAttribute('href');
-    if (isMobile) await page.evaluate(() => window.scrollTo({ top: 72, behavior: 'instant' }));
-    else await link.hover();
-    await expect(link.locator('[data-issue-preview]')).toBeVisible();
-    await expect(page.locator('[data-sheet]')).toHaveCount(1);
+    if (isMobile) {
+      await page.evaluate(() => window.scrollTo({ top: 72, behavior: 'instant' }));
+      await expect(link.locator('[data-issue-preview]')).toBeHidden();
+      await expect(page.locator('#news [data-sheet], #news [data-print]')).toHaveCount(0);
+    } else {
+      await link.hover();
+      await expect(link.locator('[data-issue-preview]')).toBeVisible();
+      await expect(page.locator('[data-sheet]')).toHaveCount(1);
+    }
     await expect(page.locator('html')).toHaveCSS('background-color', ground);
 
     if (isMobile) await link.tap();
@@ -51,6 +57,12 @@ for (const locale of ['de', 'en'] as const) {
       await expect(page.getByRole('link', { name: locale === 'de' ? 'Im Archiv stöbern' : 'Browse the archive', exact: true })).toHaveCount(0);
       const recent = page.locator('[data-recent-issues]');
       await expect(recent.getByRole('link')).toHaveCount(2);
+      if (isMobile && !reduced) {
+        for (const cover of await recent.locator('[data-magazine-cover]').all()) {
+          await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await expect(cover).toBeInViewport();
+        }
+      }
       if (width > height) {
         await recent.getByRole('heading', { level: 2 }).first().scrollIntoViewIfNeeded();
         await page.screenshot({ path: `/tmp/eat-this-magazine-recent-${locale}-${width}.png` });
@@ -72,8 +84,9 @@ for (const locale of ['de', 'en'] as const) {
       await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       if (!isMobile) await frame.hover();
       const inside = frame.locator('[data-issue-preview]');
-      if (reduced) {
+      if (isMobile || reduced) {
         await expect(inside).toBeHidden();
+        await expect(page.locator('#news [data-sheet], #news [data-print]')).toHaveCount(0);
       } else {
         await expect(inside).toBeVisible();
         const print = inside.locator('[data-print]');
@@ -94,3 +107,115 @@ for (const locale of ['de', 'en'] as const) {
     });
   }
 }
+
+for (const [name, path, count] of [
+  ['category', '/kategorie', 3],
+  ['restaurant', '/restaurant/al-catzone-pizzeria', 1],
+  ['category single', '/kategorie/pizza', 1],
+  ['category pair', '/kategorie/drinks', 2],
+  ['category trio', '/kategorie/sweets', 3],
+  ['district', '/bezirk/charlottenburg', 1],
+  ['district pair', '/bezirk/mitte', 2],
+] as const) {
+  test(`${name} magazines show their titles and only open on deliberate activation`, async ({
+    page, isMobile, browserName,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    if (isMobile) await page.setViewportSize({ width: 430, height: 804 });
+    await page.goto(path);
+    const shelf = page.getByRole('region', { name: name === 'restaurant' ? 'Im Magazin' : 'Magazin', exact: true });
+    const links = shelf.locator('a[href^="/news/"]');
+    await expect(links).toHaveCount(count);
+    for (const link of await links.all()) {
+      const title = link.locator('strong');
+      await expect(title).toBeVisible();
+      const coverBox = (await link.locator('[data-magazine-cover]').boundingBox())!;
+      const titleBox = (await title.boundingBox())!;
+      expect(titleBox.x).toBeGreaterThan(coverBox.x + coverBox.width);
+      const date = link.locator('time[datetime]');
+      await expect(date).toBeVisible();
+      const issue = await link.locator('[data-magazine-cover]').getAttribute('data-cover-issue');
+      await expect(link).toHaveAccessibleName(`Issue ${issue} · ${await date.innerText()} ${await title.textContent()}`);
+      const metaBox = (await date.locator('..').boundingBox())!;
+      expect(metaBox.y + metaBox.height).toBeLessThan(titleBox.y);
+      expect(metaBox.x).toBeGreaterThan(coverBox.x + coverBox.width);
+      expect((metaBox.y + titleBox.y + titleBox.height) / 2).toBeCloseTo(coverBox.y + coverBox.height / 2, 0);
+    }
+    if (name !== 'restaurant') {
+      const heading = shelf.getByRole('heading', { level: 2 });
+      await expect(heading).toHaveCSS('text-align', 'left');
+      const rows = await links.evaluateAll(items => items.map(item => ({
+        top: item.getBoundingClientRect().top,
+        bottom: item.getBoundingClientRect().bottom,
+        width: item.querySelector<HTMLElement>('[data-magazine-cover]')!.offsetWidth,
+        background: getComputedStyle(item.parentElement!).backgroundColor,
+      })));
+      expect(new Set(rows.map(row => row.width)).size).toBe(1);
+      for (let i = 1; i < rows.length; i++) {
+        expect(rows[i].top).toBeCloseTo(rows[i - 1].bottom, 0);
+        expect(rows[i].background).not.toBe(rows[i - 1].background);
+        expect(rows[i].background).toBe(rows[i % 2].background);
+      }
+    }
+
+    const first = links.first();
+    const href = await first.getAttribute('href');
+    const cover = first.locator('[data-magazine-cover]');
+    await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    if (isMobile) {
+      if (browserName === 'chromium') {
+        await swipeCover(page, cover);
+      }
+      await expect(page).toHaveURL(path);
+      await expect(shelf.locator('[data-sheet], [data-print]')).toHaveCount(0);
+      await cover.tap();
+    } else {
+      await cover.hover();
+      await expect(cover.locator('[data-sheet]')).toBeVisible();
+      await first.locator('strong').click();
+    }
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+}
+
+async function swipeCover(page: Page, cover: Locator) {
+  const session = await page.context().newCDPSession(page);
+  const before = await page.evaluate(() => scrollY);
+  const box = (await cover.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let dy = 10; dy <= 120; dy += 10) {
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - dy }] });
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await session.detach();
+}
+
+test('Mitte keeps inline and closing issues still on touch and opens only the tapped article', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile, 'Touch layout');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/news/restaurants-mitte');
+  const inline = page.locator('[data-article-content] a:has([data-magazine-cover])');
+  const related = page.locator('[aria-labelledby="more-issues"] li a');
+  await expect(inline).toHaveCount(1);
+  await expect(related).toHaveCount(3);
+  await expect(related.first()).toHaveAttribute('href', '/news/essen-torstrasse');
+  await expect(page.locator('article a[href="/news/essen-torstrasse"]')).toHaveCount(1);
+  for (const link of [inline, related.first()]) {
+    const cover = link.locator('[data-magazine-cover]');
+    await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const pose = () => cover.locator('..').evaluate(el => [getComputedStyle(el).transform, getComputedStyle(el).rotate]);
+    const initial = await pose();
+    if (browserName === 'chromium') await swipeCover(page, cover);
+    await expect(page).toHaveURL('/news/restaurants-mitte');
+    expect(await pose()).toEqual(initial);
+    await expect(link.locator('[data-issue-preview]')).toBeHidden();
+    await expect(link.locator('[data-sheet], [data-print]')).toHaveCount(0);
+    await expect(link.locator('time')).toBeVisible();
+  }
+  await related.first().tap();
+  await expect(page).toHaveURL('/news/essen-torstrasse');
+});

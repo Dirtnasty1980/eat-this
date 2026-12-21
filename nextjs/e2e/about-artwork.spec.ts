@@ -1,36 +1,99 @@
 import { expect, test } from './test';
 
 for (const locale of ['de', 'en']) {
-  test(`About artwork remains still and cards stay open with reduced motion (${locale})`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(locale === 'de' ? '/about' : '/en/about');
-    await expect(page.getByRole('heading', { name: locale === 'de' ? 'Über mich' : 'About me', exact: true })).toBeVisible();
-    const portrait = page.locator('img[src*="founder-cutout"]');
-    await expect(portrait).toBeVisible();
-    await expect(portrait).toHaveCSS('transform', 'none');
-    const heading = page.locator('h1');
-    const size = await heading.evaluate(el => getComputedStyle(el).fontSize);
-    for (const chapter of await page.locator('[data-about-chapter] h2').all()) await expect(chapter).toHaveCSS('font-size', size);
-    if (page.viewportSize()!.width >= 768) {
-      const copy = await heading.locator('..').boundingBox();
-      expect((await portrait.boundingBox())!.x).toBeGreaterThan(copy!.x + copy!.width);
-    }
+  const de = locale === 'de';
+  const prefix = de ? '' : '/en';
+  for (const reduced of [false, true]) {
+    test(`About portrait and Must Eats demo (${locale}, reduced ${reduced})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+      await page.goto(`${prefix}/about`);
+      const main = page.locator('#staticPageAbout');
+      await expect(main.locator('image[href*="/pics/paper/"], img[src*="/pics/paper/"]')).toHaveCount(1);
+      await expect(main).toHaveCSS('background-image', 'none');
+      const heading = main.getByRole('heading', { level: 1 });
+      await expect(heading).toHaveAccessibleName(de ? 'Über mich' : 'About me');
+      const portrait = main.getByRole('img', { name: de ? /Gründer/ : /founder/ });
+      await expect(portrait).toBeVisible();
+      const bounds = await portrait.boundingBox();
+      expect(bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      expect(bounds!.height / bounds!.width).toBeCloseTo(1228 / 1040, 1);
+      const toggle = main.getByRole('button', { name: de ? /Porträtanimation/ : /portrait animation/ });
+      const states = () =>
+        portrait.evaluate((el) =>
+          [...el.querySelectorAll('g')].map((joint) => getComputedStyle(joint).animationPlayState)
+        );
+      if (reduced) {
+        await expect(toggle).toHaveCount(0);
+        expect(await portrait.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+      } else {
+        await expect.poll(states).toContain('running');
+        await expect
+          .poll(() =>
+            portrait.evaluate((el) =>
+              ['face', 'jacket', 'loafer'].every((part) => {
+                const joint = el.querySelector('use[clip-path*="-' + part + ')"]')?.parentElement;
+                if (!joint) return false;
+                const style = getComputedStyle(joint);
+                return (
+                  style.animationIterationCount === 'infinite' &&
+                  style.transform !== 'none' &&
+                  !new DOMMatrixReadOnly(style.transform).isIdentity
+                );
+              })
+            )
+          )
+          .toBe(true);
+        await toggle.click();
+        await expect(toggle).toHaveAccessibleName(de ? /fortsetzen/ : /Resume/);
+        await expect.poll(states).not.toContain('running');
+        await toggle.press('Enter');
+        await expect.poll(states).toContain('running');
+      }
 
-    const fan = page.locator('[data-about-fan]');
-    const cards = fan.locator('img');
-    await expect(cards).toHaveCount(5);
-    await fan.scrollIntoViewIfNeeded();
-    await expect.poll(() => cards.evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
-    const angles = () => cards.evaluateAll(images => images.map(image => {
-      const matrix = new DOMMatrixReadOnly(getComputedStyle(image).transform);
-      return Math.round(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI);
-    }));
-    expect(await angles()).toEqual([-24, -12, 0, 12, 24]);
-    await page.getByRole('heading', { name: locale === 'de' ? 'Über mich' : 'About me', exact: true }).scrollIntoViewIfNeeded();
-    await fan.scrollIntoViewIfNeeded();
-    expect(await angles()).toEqual([-24, -12, 0, 12, 24]);
-    await expect(portrait).toHaveCSS('transform', 'none');
-    await expect(page.locator('[data-about-chapter] figcaption')).toHaveCount(0);
-    if (page.viewportSize()!.width >= 768) expect((await cards.first().boundingBox())!.width).toBeGreaterThan(200);
-  });
+      const video = main.locator('video');
+      await expect(video).not.toHaveAttribute('src');
+      await video.scrollIntoViewIfNeeded();
+      if (!reduced) await expect.poll(states).not.toContain('running');
+      await expect(video).toHaveAttribute(
+        'poster',
+        `/pics/home-map/map-demo-kitten-deli-bar-basta-${locale}.webp`
+      );
+      if (reduced) {
+        await expect(video).not.toHaveAttribute('src');
+        await main.getByRole('button', { name: de ? 'Video abspielen' : 'Play video' }).click();
+      }
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+      await main.getByRole('button', { name: de ? 'Video pausieren' : 'Pause video' }).click();
+      await expect(video).toHaveJSProperty('paused', true);
+      await expect(
+        main.getByRole('link', { name: de ? 'Map öffnen' : 'Explore the map', exact: true })
+      ).toHaveCount(0);
+      const cards = main.getByRole('group', { name: 'Must Eats' });
+      await expect(main.locator('section').filter({ has: cards }).locator('video')).toHaveCount(0);
+      await expect(cards.getByRole('button')).toHaveCount(4);
+      const card = cards.getByRole('button').first();
+      await card.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+      await card.click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(main.locator('a[href^="mailto:"]')).toBeVisible();
+      await expect(main.locator('[data-hub-fragremy]')).toBeVisible();
+      const closing = main.locator('div:has(> section a[href^="mailto:"])');
+      await expect(closing).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(closing).toHaveCSS('background-image', 'none');
+      const footer = main.getByRole('contentinfo');
+      await expect(footer.locator('[data-paper-photo]')).toHaveCount(1);
+      await footer.getByRole('button', { name: de ? 'Dunkel' : 'Dark', exact: true }).click();
+      await expect(closing).toHaveCSS('background-color', 'rgb(21, 18, 14)');
+      await expect(closing).toHaveCSS('color', 'rgb(255, 255, 255)');
+      await expect(footer).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+      await expect(footer.locator('[data-paper-photo]')).toHaveCSS('filter', /invert\(1\)/);
+      await expect(footer.locator('h2 img')).toHaveCSS('filter', 'invert(1)');
+    });
+  }
 }

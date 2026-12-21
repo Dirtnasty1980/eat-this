@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { articleContent } from '@/lib/article-content';
 import Image from '@/app/components/SiteImage';
 import { PortableTextRenderer, extractHeadings } from '@/lib/PortableTextRenderer';
@@ -14,19 +15,18 @@ import RestaurantSpotCard from './RestaurantSpotCard';
 import { articleCardText } from '@/lib/articleCard';
 import { categoryArt } from '@/lib/categoryArt';
 import { normalizeName } from '@/lib/normalizeName';
+import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import SiteFooter from './SiteFooter';
 import NewsArticleShare from './NewsArticleShare';
 import ArticleMotion from './ArticleMotion';
-import MagazineCover from './MagazineCover';
-import MagazineLink from './MagazineLink';
-import MagazineShelf from './MagazineShelf';
-import { articleHubLink, articleHubLabel } from '@/lib/seo/articleHubLinks';
+import MagazineShelf, { MagazineStory } from './MagazineShelf';
+import { articleHubLink } from '@/lib/seo/articleHubLinks';
 import { chapterShortLabel } from '@/lib/headingDeck';
 import { sanityImageSize } from '@/lib/sanity-image-presets';
 import { safeHttpUrl } from '@/lib/safeHttpUrl';
 import styles from './NewsArticleShell.module.css';
 import { PhotoCredit, shownPhotoCredit } from './PhotoCredit';
-import BerlinMapLink from './BerlinMapLink';
+import BerlinMapLink, { DistrictGuideLinks } from './BerlinMapLink';
 import geography from '@/lib/berlin-discovery-map.json';
 import ArticleMustEatArtwork from './ArticleMustEatArtwork';
 
@@ -212,7 +212,9 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
   if (heroKey) seen.add(heroKey);
   const heroDetail = !heroKey ? undefined : content.find(block => block._type === 'image'
     && imageKey(block.imageUrl) === heroKey);
-  const last = content.at(-1);
+  const tail = content.at(-1);
+  const last = tail?._type === 'mustEatCard' && tail._key?.startsWith('auto-must-eat-')
+    ? content.at(-2) : tail;
   const portrait = last?._type === 'spotCard' && last.restaurantName && last.restaurantSlug
     && content.filter(block => block._type === 'spotCard').length === 1 ? last : undefined;
   const photo = imageKey(portrait?.restaurantPhoto);
@@ -228,14 +230,7 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
   for (const cover of covers) firstUse(cover.imageUrl);
   const blocks: PortableTextBlock[] = [];
   const cards = new Map<SpotCardBlock, MustEatCardBlock[]>();
-  // Kleine Karten am Spot verweisen auf Must Eats an anderen Stellen im Artikel.
-  const cardIds = new Map<string, Set<string>>();
   for (const block of articleReadingOrder(editorial)) {
-    if (block._type === 'mustEatCard' && typeof block.restaurantSlug === 'string' && typeof block.mustEatId === 'string') {
-      const ids = cardIds.get(block.restaurantSlug) ?? new Set<string>();
-      ids.add(block.mustEatId);
-      cardIds.set(block.restaurantSlug, ids);
-    }
     const previous = blocks.at(-1);
     if (block._type === 'mustEatCard' && previous?._type === 'spotCard'
       && previous.restaurantName && previous.restaurantSlug && previous.restaurantSlug === block.restaurantSlug
@@ -245,7 +240,7 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
       group.push(block as MustEatCardBlock);
       cards.set(spot, group);
     } else if (block._type === 'spotCard') {
-      const spot = firstUse(block.restaurantPhoto) ? block : { ...block, restaurantPhoto: undefined };
+      const spot = block === portrait || firstUse(block.restaurantPhoto) ? block : { ...block, restaurantPhoto: undefined };
       // Direkt vorausgehende Must Eats gehören ebenfalls zum Spot.
       let start = blocks.length;
       while (start > 0 && blocks[start - 1]._type === 'mustEatCard'
@@ -258,7 +253,7 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
       blocks.push(block);
     }
   }
-  return { blocks, cards, cardIds, portrait, portraitDetail, heroDetail: heroDetail as ArticleImageBlock | undefined };
+  return { blocks, cards, portrait, portraitDetail, heroDetail: heroDetail as ArticleImageBlock | undefined };
 }
 
 // Article detail, the inside of the issue: a tap on a cover opens the magazine
@@ -294,10 +289,8 @@ export default function NewsArticleShell({
     )
   );
   const hubLink = articleHubLink(article.slug);
-  // Nur Kategorie-Hubs haben ein Booster-Pack; Bezirke nicht.
-  const hubPack = hubLink?.href.startsWith('/kategorie/')
-    ? categoryArt(hubLink.href.replace('/kategorie/', ''))
-    : null;
+  const category = hubLink && 'category' in hubLink ? hubLink : null;
+  const hubPack = category && categoryArt(category.category);
   const showLede = Boolean(excerpt) && !ledeDuplicatesOpening(excerpt, content);
   const shareLabel = de ? 'Teilen' : 'Share';
   const copiedLabel = de ? 'Kopiert' : 'Copied';
@@ -310,9 +303,24 @@ export default function NewsArticleShell({
     return at < 0 ? null : relatedArticles.length - at;
   };
 
-  const inlineIssues = new Set(content.filter(block => block._type === 'articleCard').map(block => block.articleSlug));
-  const covers = relatedArticles.filter(issue => issue.slug !== article.slug && inlineIssues.has(issue.slug));
-  const { blocks, cards, cardIds, portrait, portraitDetail, heroDetail } = articleLayout(content, covers, article.imageUrl);
+  // Redaktionell platzierte Schlusshefte eröffnen die gemeinsame Leseliste.
+  let end = content.length;
+  while (end > 0 && content[end - 1]._type === 'articleCard') end--;
+  const body = content.slice(0, end);
+  const inlineIssues = new Set(body.filter(block => block._type === 'articleCard').map(block => block.articleSlug));
+  const others = relatedArticles.filter(issue => issue.slug !== article.slug);
+  const covers = others.filter(issue => inlineIssues.has(issue.slug));
+  const recommendations = new Map<string, NewsArticle>();
+  for (const block of content.slice(end)) {
+    if (block._type !== 'articleCard') continue;
+    const target = others.find(issue => issue.slug === block.articleSlug);
+    if (target && !inlineIssues.has(target.slug)) recommendations.set(target.slug, target);
+  }
+  for (const issue of others) {
+    if (recommendations.size >= 3) break;
+    if (!inlineIssues.has(issue.slug)) recommendations.set(issue.slug, issue);
+  }
+  const { blocks, cards, portrait, portraitDetail, heroDetail } = articleLayout(body, covers, article.imageUrl);
   const heroCredit = shownPhotoCredit(article.credit || heroDetail?.credit);
   const heroCreditUrl = article.credit ? article.creditUrl : heroDetail?.creditUrl;
   const districts = new Set(content.filter(block => block._type === 'spotCard').map(block => block.district).filter(Boolean));
@@ -339,7 +347,7 @@ export default function NewsArticleShell({
         }
       >
         <ArticleMustEatArtwork id={block.mustEatId} />
-        {!number && <em className="et-label-must-eat">Must Eat.</em>}
+        {!paired && <em className="et-label-must-eat">Must Eat.</em>}
         {!paired && restName && <span className={styles.mustEatName}>{restName}</span>}
       </Link>
     );
@@ -348,33 +356,29 @@ export default function NewsArticleShell({
   const renderSpotCard = (block: SpotCardBlock) => {
     if (!block.restaurantName || !block.restaurantSlug) return null;
     const group = cards.get(block);
-    const remaining = new Set(cardIds.get(block.restaurantSlug));
-    for (const card of group ?? []) {
-      if (card.mustEatId) remaining.delete(card.mustEatId);
-    }
-    const detail = block === portrait ? portraitDetail : undefined;
+    const isPortrait = block === portrait;
+    const detail = isPortrait ? portraitDetail : undefined;
     return (
       <div className={styles.spotNote} data-article-spot={block.restaurantSlug}>
-        {group && (
-          <div className={styles.spotCards}>
-            {group.map((card, index) => renderMustEatCard(card, true, group.length > 1 ? index + 1 : undefined))}
-            {group.length > 1 && <span className={styles.groupLabel}><em className="et-label-must-eat">Must Eats.</em></span>}
-          </div>
-        )}
         <figure>
           <RestaurantSpotCard
             variant="article"
             spot={{
               slug: block.restaurantSlug,
-              name: block.restaurantName,
+              name: spotNameWithoutDistrict(block.restaurantName, block.district),
               district: block.district,
               cuisineType: block.cuisineType,
               priceRange: block.priceRange,
               photo: block.restaurantPhoto,
-              mustEatCount: remaining.size,
             }}
             locale={coverLocale}
-            photoAlt={detail?.alt}
+            cardLink={group && (
+              <div className={styles.spotCards}>
+                {group.map((card, index) => renderMustEatCard(card, true, group.length > 1 ? index + 1 : undefined))}
+                <em className="et-label-must-eat">{group.length > 1 ? 'Must Eats.' : 'Must Eat.'}</em>
+              </div>
+            )}
+            photoAlt={detail?.alt ?? (isPortrait && imageKey(block.restaurantPhoto) === imageKey(article.imageUrl) ? article.alt : undefined)}
           />
           {detail && renderCaption({ credit: detail.credit, creditUrl: detail.creditUrl })}
         </figure>
@@ -419,7 +423,7 @@ export default function NewsArticleShell({
     );
   };
 
-  const renderImageGroup = (blocks: ArticleImageBlock[]) => {
+  const renderImageGroup = (blocks: ArticleImageBlock[], between?: React.ReactNode) => {
     const images = blocks.filter((block) => block.imageUrl);
     if (images.length < 2) return images[0] ? renderImage(images[0]) : null;
     const rows: React.ReactNode[] = [];
@@ -435,14 +439,18 @@ export default function NewsArticleShell({
             const width = dimensions?.width || block.imageWidth || 1440;
             const height = dimensions?.height || block.imageHeight || 1080;
             return (
-            <figure key={block._key ?? imageIndex} data-gif={isGif(block.imageUrl) ? '' : undefined}
-              style={{ '--img-ratio': width / height } as React.CSSProperties}>
-              <Image src={block.imageUrl!} alt={block.alt || ''}
-                width={width} height={height}
-                sizes="(max-width: 767.98px) 100vw, (max-width: 1023.98px) 50vw, 70vw" />
-              {renderCaption(block)}
-            </figure>
-          ); })}
+              <Fragment key={block._key ?? imageIndex}>
+                {imageIndex === 1 && between}
+                <figure data-gif={isGif(block.imageUrl) ? '' : undefined}
+                  style={{ '--img-ratio': width / height } as React.CSSProperties}>
+                  <Image src={block.imageUrl!} alt={block.alt || ''}
+                    width={width} height={height}
+                    sizes="(max-width: 767.98px) 100vw, (max-width: 1023.98px) 50vw, 70vw" />
+                  {renderCaption(block)}
+                </figure>
+              </Fragment>
+            );
+          })}
         </div>
       );
       index += count;
@@ -450,47 +458,25 @@ export default function NewsArticleShell({
     return <div className={styles.imageSpread}>{rows}</div>;
   };
 
-  // Verweis auf einen anderen Artikel: das Heft wie unter „Weitere Ausgaben“,
-  // daneben Rubrik · Datum und Titel wie „Im Magazin“ auf der Spot-Seite.
-  // Titel, Bild und Cover kommen aus `relatedArticles` – so stimmt der Titel
-  // auch dann, wenn der andere Artikel umbenannt wird. Ein Verweis auf einen
-  // unveröffentlichten oder gelöschten Artikel fällt weg.
+  const magazineIssue = (target: NewsArticle) => ({
+    slug: target.slug,
+    title: articleCardText(target, coverLocale).title,
+    issue: issueOf(target.slug),
+    imageUrl: target.imageUrl,
+    date: target.date,
+    cover: target.cover,
+  });
+
   const renderArticleCard = (block: ArticleCardBlock) => {
-    if (!block.articleSlug || block.articleSlug === article.slug) return null;
-    const target = relatedArticles.find((a) => a.slug === block.articleSlug);
+    const target = covers.find(issue => issue.slug === block.articleSlug);
     if (!target) return null;
-    const { title: targetTitle, kicker, date } = articleCardText(target, coverLocale);
     return (
-      <MagazineLink
-        href={`/news/${target.slug}`}
-        className={styles.inlineIssue}
-        scrollPeek={target === covers[0]}
-        data-motion="issue"
-      >
-        <span className={styles.inlineIssueCover} data-motion-part="cover">
-          <MagazineCover
-            title={targetTitle}
-            image={target.imageUrl}
-            issue={issueOf(target.slug)}
-            date={target.date}
-            locale={coverLocale}
-            cover={target.cover}
-            sizes="(max-width: 767.98px) 130px, 180px"
-            widths={[320, 480]}
-          />
-        </span>
-        <span className={styles.inlineIssueText}>
-          <span className={styles.inlineIssueMeta}>
-            {[kicker, date].filter(Boolean).join(' · ')}
-          </span>
-          <span className={styles.inlineIssueTitle}>{targetTitle}</span>
-        </span>
-      </MagazineLink>
+      <div className={styles.inlineIssue}>
+        <MagazineStory compact issue={magazineIssue(target)} locale={coverLocale} />
+      </div>
     );
   };
 
-  const recommendations = relatedArticles.filter((a) => a.slug !== article.slug && !inlineIssues.has(a.slug)).slice(0, 3);
-  // Darunter liegen Hefte, also „Weitere Ausgaben".
   const moreLabel = de ? 'Weitere Ausgaben' : 'More issues';
   // Nicht „Kapitel": Die Zeile zählt die Spots auf.
   const chaptersLabel = de ? 'Die Spots' : 'The spots';
@@ -580,6 +566,7 @@ export default function NewsArticleShell({
               className={styles.content}
               data-reading-content
               data-article-content=""
+              data-guide={chapters.length > 1 || undefined}
               data-insight-content=""
               data-lede={showLede ? '' : undefined}
             >
@@ -601,43 +588,27 @@ export default function NewsArticleShell({
                 copiedLabel={copiedLabel}
               />
             </div>
-
-            {hubLink && !hubPack && (
-              <Link href={hubLink.href} className={`et-paper-link ${styles.hubLink}`}>
-                <span className={styles.hubLinkKicker}>
-                  {de ? 'Der ganze Katalog' : 'The full catalogue'}
-                </span>
-                <span className={styles.hubLinkLabel}>
-                  {articleHubLabel(hubLink, de ? 'de' : 'en')}
-                </span>
-                <span className={`et-btn ${styles.hubLinkCta}`} aria-hidden="true">
-                  {de ? 'Ansehen' : 'View'}
-                </span>
-              </Link>
-            )}
           </div>
 
-          {hubLink && hubPack && (
-            <Link href={hubLink.href} className={`et-paper-link ${styles.packFeature}`} data-motion="toss">
+          {category && hubPack && (
+            <Link href={category.href} className={`et-paper-link ${styles.packFeature}`} data-motion="toss">
               <Image src={hubPack} alt="" width={550} height={813} sizes="(max-width: 488px) 50vw, 244px"
                 className={styles.packArt} data-motion-part="pack" />
-              <span className={styles.packTitle}>{articleHubLabel(hubLink, coverLocale)}</span>
+              <span className={styles.packTitle}>{de ? category.labelDe : category.labelEn}</span>
             </Link>
           )}
 
           <MagazineShelf
             heading={moreLabel}
             locale={coverLocale}
-            issues={recommendations.map(rec => ({
-              slug: rec.slug,
-              title: (de ? rec.titleDe : rec.title) || rec.title || '',
-              imageUrl: rec.imageUrl,
-              issue: issueOf(rec.slug),
-              date: rec.date,
-              cover: rec.cover,
-            }))}
+            inArticle
+            issues={Array.from(recommendations.values(), magazineIssue)}
           />
-          <BerlinMapLink de={de} href="/map" activeSlug={mapDistrict} />
+          {hubLink && 'district' in hubLink ? (
+            <DistrictGuideLinks de={de} hub={hubLink} />
+          ) : (
+            <BerlinMapLink de={de} href="/map" activeSlug={mapDistrict} />
+          )}
         </article>
       </main>
 

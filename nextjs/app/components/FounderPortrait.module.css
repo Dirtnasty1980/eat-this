@@ -1,0 +1,137 @@
+.portrait {
+  width: 100%;
+  max-width: 650px;
+  justify-self: center;
+  position: relative;
+}
+.toggle {
+  position: absolute;
+  inset: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.toggle:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 4px; }
+.portrait svg { display: block; width: 100%; height: auto; overflow: visible; }
+@media (max-width: 699.98px) {
+  .portrait { width: min(81vw, 370px); }
+}
+
+/* Pivots and local rotations in the illustration's 1040 × 1228 coordinate system. */
+.portrait g {
+  animation-duration: 10s;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+  animation-play-state: paused;
+}
+.portrait[data-playing='true'] g { animation-play-state: running; }
+
+.torso { transform-origin: 368px 528px; animation-name: torso; }
+@keyframes torso {
+  0% { transform: rotate(0deg); }
+  3.33% { transform: rotate(0.45deg); }
+  8% { transform: rotate(-1.7deg); }
+  13% { transform: rotate(-4.7deg); }
+  17.67% { transform: rotate(-4.1deg); }
+  22% { transform: rotate(-4.3deg); }
+  31% { transform: rotate(0.45deg); }
+  36.33% { transform: rotate(-0.27deg); }
+  40% { transform: rotate(0deg); }
+  48.67% { transform: rotate(-0.55deg); }
+  58% { transform: rotate(-0.15deg); }
+  68% { transform: rotate(-1.85deg); }
+  76% { transform: rotate(-1.38deg); }
+  87.67% { transform: rotate(0.24deg); }
+  94.67% { transform: rotate(-0.15deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.head { transform-origin: 548px 222px; animation-name: head; }
+@keyframes head {
+  0% { transform: rotate(0deg); }
+  4.33% { transform: rotate(1.3deg); }
+  8.33% { transform: rotate(-1.5deg); }
+  11.67% { transform: rotate(-10.5deg); }
+  15.67% { transform: rotate(-2deg); }
+  20% { transform: rotate(-4.7deg); }
+  26.33% { transform: rotate(-2.4deg); }
+  33.33% { transform: rotate(1.1deg); }
+  39% { transform: rotate(0deg); }
+  40% { transform: rotate(0deg); }
+  50% { transform: rotate(-1.4deg); }
+  59% { transform: rotate(0.9deg); }
+  66% { transform: rotate(1.3deg); }
+  72% { transform: rotate(-3.4deg); }
+  79% { transform: rotate(-0.45deg); }
+  88.33% { transform: rotate(0.55deg); }
+  96% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.elbow { transform-origin: 561px 378px; animation-name: elbow; }
+@keyframes elbow {
+  0% { transform: rotate(0deg); }
+  4% { transform: rotate(-0.4deg); }
+  8.67% { transform: rotate(1.5deg); }
+  14% { transform: rotate(4.5deg); }
+  20.67% { transform: rotate(4deg); }
+  32% { transform: rotate(-0.3deg); }
+  40% { transform: rotate(0deg); }
+  48.33% { transform: rotate(0.51deg); }
+  59% { transform: rotate(0.18deg); }
+  68.67% { transform: rotate(1.7deg); }
+  76.67% { transform: rotate(1.26deg); }
+  88.33% { transform: rotate(-0.22deg); }
+  94.67% { transform: rotate(0.15deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.shin { transform-origin: 310px 566px; animation-name: shin; }
+@keyframes shin {
+  0% { transform: rotate(0deg); }
+  5.67% { transform: rotate(-1.1deg); }
+  11.67% { transform: rotate(-5.7deg); }
+  19.33% { transform: rotate(-0.8deg); }
+  26.33% { transform: rotate(-3.3deg); }
+  34.67% { transform: rotate(-0.3deg); }
+  40% { transform: rotate(0deg); }
+  45% { transform: rotate(-0.55deg); }
+  50% { transform: rotate(-4.7deg); }
+  55% { transform: rotate(-0.75deg); }
+  59.33% { transform: rotate(-3.45deg); }
+  64.33% { transform: rotate(-0.2deg); }
+  71.67% { transform: rotate(-1.25deg); }
+  78% { transform: rotate(-0.52deg); }
+  85.33% { transform: rotate(-2.5deg); }
+  92% { transform: rotate(-0.1deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.shoe { transform-origin: 164px 865px; animation-name: shoe; }
+@keyframes shoe {
+  0% { transform: rotate(0deg); }
+  4.67% { transform: rotate(0.8deg); }
+  10.33% { transform: rotate(3.8deg); }
+  16% { transform: rotate(-1.9deg); }
+  21.33% { transform: rotate(1.4deg); }
+  28.33% { transform: rotate(-0.8deg); }
+  35% { transform: rotate(0.3deg); }
+  40% { transform: rotate(0deg); }
+  47.67% { transform: rotate(-0.85deg); }
+  51.67% { transform: rotate(3.55deg); }
+  55.33% { transform: rotate(-1.05deg); }
+  60.67% { transform: rotate(2.25deg); }
+  66.33% { transform: rotate(-1.4deg); }
+  72.33% { transform: rotate(0.42deg); }
+  77% { transform: rotate(-0.4deg); }
+  86.33% { transform: rotate(1.66deg); }
+  91.67% { transform: rotate(-0.68deg); }
+  96.67% { transform: rotate(0.14deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait g { animation: none; }
+  .toggle { display: none; }
+}

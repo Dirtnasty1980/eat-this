@@ -15,6 +15,7 @@ vi.mock('@/lib/map/UserLocationContext', () => ({
   useUserLocationContext: () => ({ location: null, loading: false, error: null, request: vi.fn() }),
 }));
 vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => ({ prefetch: vi.fn() }),
   Link: ({
     children,
     href,
@@ -114,6 +115,7 @@ describe('BuddyWidget expression policy', () => {
             _id: 'restaurant-beast',
             name: 'Beast Berlin',
             slug: 'beast-berlin',
+            mustEatCount: 1,
             cuisineType: 'Bar',
             bezirk: 'Mitte',
             shortDescription: 'Steakhauskultur im Pressecafé.',
@@ -139,7 +141,10 @@ describe('BuddyWidget expression policy', () => {
 
     // Fakten ja, Beschreibung nein: Remys Absatz steht direkt darüber und
     // formuliert genau dieses Feld aus.
-    expect(document.body.textContent).toContain('Mitte · Bar · 30-80 €');
+    expect(link?.closest('[data-spot-variant="standard"]')).not.toBeNull();
+    expect(link?.querySelector('em')?.textContent).toBe('Must Eat.');
+    expect(link?.textContent).toContain('Mitte');
+    expect(link?.textContent).toContain('Bar · 30-80 €');
     expect(document.body.textContent).toContain('Offen · bis 01:00');
     expect(document.body.textContent).not.toContain('Steakhauskultur im Pressecafé.');
 

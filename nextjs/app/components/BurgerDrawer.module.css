@@ -34,7 +34,10 @@
   pointer-events: none;
   background: url('/pics/paper/folded-white.webp?v=20261028-hq') center / cover no-repeat;
 }
-:global(html[data-theme='dark']) .panel::before { filter: invert(1); opacity: .65; }
+:global(html[data-theme='dark']) .panel { --et-ground: #000; }
+:global(html[data-theme='dark']) .panel::before {
+  filter: var(--et-black-paper-filter);
+}
 :global(html[data-theme='dark']) .logo img { filter: invert(1); }
 .drawer:global(.active) .panel { transform: none; }
 .topbar {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import MapIntentLink from '@/app/components/MapIntentLink';
-import SiteImage from '@/app/components/SiteImage';
+import RestaurantSpotCard from '../RestaurantSpotCard';
 import { useFavorites } from '@/lib/map/useFavorites';
 import { normalizeName } from '@/lib/normalizeName';
 import { HeartIcon } from '../map/icons';
@@ -14,12 +14,11 @@ function focusSearch(node: HTMLInputElement | null) {
   node?.focus();
 }
 
-type Catalog = ReadonlyMap<
-  string,
-  Pick<MapRestaurant, 'slug' | 'photo'> & Partial<Pick<MapRestaurant, 'lat' | 'lng'>>
->;
+type CatalogSpot = Pick<MapRestaurant, 'slug' | 'photo'> & Partial<Pick<MapRestaurant,
+  'lat' | 'lng' | 'district' | 'cuisineType' | 'priceRange' | 'mustEatCount'>>;
+type Catalog = ReadonlyMap<string, CatalogSpot>;
 type Saved = ReturnType<typeof useFavorites>;
-type Spot = Saved['favorites'][number] & Partial<Pick<MapRestaurant, 'lat' | 'lng'>>;
+type Spot = Saved['favorites'][number] & Partial<CatalogSpot>;
 type Actions = Pick<Saved, 'toggle' | 'updateNote'>;
 
 export default function ProfileSpots({
@@ -68,6 +67,10 @@ export function ProfileSpotsContent({
         name: normalizeName(spot.name),
         slug: restaurant?.slug ?? spot.slug,
         photo: restaurant?.photo,
+        district: restaurant?.district || spot.district,
+        cuisineType: restaurant?.cuisineType,
+        priceRange: restaurant?.priceRange,
+        mustEatCount: restaurant?.mustEatCount,
         lat: restaurant?.lat,
         lng: restaurant?.lng,
       };
@@ -189,49 +192,25 @@ export function ProfileSpotsContent({
   );
 }
 
-function SpotPhoto({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  return (
-    <SiteImage
-      src={src}
-      alt=""
-      fill
-      sizes="(max-width: 760px) 46vw, 300px"
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
 function SpotTile({ spot, toggle, updateNote }: Actions & { spot: Spot }) {
   const t = useTranslations('profile');
+  const locale = useLocale() === 'en' ? 'en' : 'de';
+  const [failedPhoto, setFailedPhoto] = useState<string>();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <article className={styles.spotTile}>
-      <MapIntentLink
-        href={spot.slug ? '/map?r=' + encodeURIComponent(spot.slug) : '/map?saved=1'}
-        rel="nofollow"
-        className={styles.spotCard}
-      >
-        {spot.photo && <SpotPhoto key={spot.photo} src={spot.photo} />}
-        <span className={styles.spotCaption}>
-          <b className="et-label et-label-tape">{spot.name}</b>
-          {spot.district && (
-            <span className="et-label et-label-paper et-label-tape">{spot.district}</span>
-          )}
-        </span>
-      </MapIntentLink>
-      <button
-        type="button"
-        className={styles.spotHeart}
-        aria-label={t('removeSaved', { name: spot.name })}
-        aria-expanded={confirm}
-        onClick={() => setConfirm(!confirm)}
-      >
-        <HeartIcon filled />
-      </button>
+      <RestaurantSpotCard locale={locale}
+        spot={{ ...spot, slug: spot.slug ?? '', photo: spot.photo === failedPhoto ? undefined : spot.photo }}
+        photoProps={{ sizes: '(max-width: 760px) 90vw, 320px', onError: () => setFailedPhoto(spot.photo) }}
+        mapLink={{ href: spot.slug ? '/map?r=' + encodeURIComponent(spot.slug) : '/map?saved=1' }}
+        heart={
+          <button type="button" aria-label={t('removeSaved', { name: spot.name })}
+            aria-expanded={confirm} onClick={() => setConfirm(!confirm)}>
+            <HeartIcon filled />
+          </button>
+        }
+      />
       {confirm && (
         <div className={styles.spotActions}>
           <p>{t('spotRemoveConfirm')}</p>

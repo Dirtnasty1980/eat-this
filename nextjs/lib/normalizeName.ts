@@ -23,3 +23,8 @@ const SPECIAL: Record<string, string> = {
 export function normalizeName(name: string): string {
   return name.replace(/[ğĞşŞçÇıİłŁøØōŌ]/g, (c) => SPECIAL[c] ?? c);
 }
+
+/** Der Trennstrich bleibt am vorhergehenden Namensteil. */
+export function spotTitle(name: string): string {
+  return normalizeName(name).replace(/ ([-–—]) /g, '\u00a0$1 ');
+}

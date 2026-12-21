@@ -13,31 +13,6 @@
   font-family: var(--et-font-display);
 }
 
-.deck {
-  font-family: var(--et-font-display);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.3;
-  text-transform: none;
-}
-
-.spotPhoto img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Ohne publizierbares Foto die Initiale auf ruhiger Fläche. */
-.initial {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  font-size: clamp(40px, 6vw, 72px);
-  font-weight: 700;
-}
-
 .secTitle {
   overflow-wrap: anywhere;
   max-width: var(--issue-wide);
@@ -64,109 +39,10 @@
   scroll-margin-top: calc(var(--site-nav-h) + 24px);
 }
 
-.spotName {
-  overflow-wrap: anywhere;
-  margin: 0;
-  color: var(--et-fg);
-  font-size: clamp(23px, 2vw, 28px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  text-align: left;
-  text-transform: none;
-  text-wrap: balance;
-}
-
-.spotName a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.spotName a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-}
-.spotName a:focus-visible { outline: none; }
-.spotName a:focus-visible::after { outline: 2px solid var(--et-fg); outline-offset: 6px; }
-
-/* Keep the stretched link above the photo during the whole press. Opacity
-   on the link would trap its overlay in a separate stacking context. */
-.spot .spotName a:is(:active, [data-et-pressed]) {
-  opacity: 1;
-  color: var(--et-link);
-}
-
-/* The title link covers the card; its press must also reach the photo. */
-.spot:has(.spotName a:is(:active, [data-et-pressed])) .spotPhotoCrop {
-  opacity: 0.85;
-  transition-property: none;
-}
-
-@media (hover: hover) {
-  .spot:has(.spotName a:hover) .spotName { color: var(--et-link); }
-}
-
-.metaPart {
-  white-space: nowrap;
-}
-
-.deck {
-  margin: 10px 0 0;
-  font-size: 13px;
-  text-align: left;
-}
-
-.spotPhoto {
-  position: relative;
-  grid-row: 1;
-  display: block;
-  order: -1;
-  margin: 0 0 16px;
-  overflow: visible;
-}
-.spotPhotoCrop {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: var(--et-quiet);
-}
-
-.text {
-  display: grid;
-  gap: 12px;
-  margin-top: 14px;
-  font-family: var(--et-font-body);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.text p {
-  margin: 0;
-}
-
-.categoryMenu { max-width: var(--issue-wide); margin: 96px auto 0; }
-.categoryMenu .secTitle { color: var(--et-fg); font-size: var(--et-type-heading); }
-.categoryMenu ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px; margin: 48px 0 0; padding: 0; list-style: none; }
-.categoryMenu a { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 16px 8px; color: var(--et-fg); font-size: 24px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; }
-.categoryMenu .shelfPack { display: block; width: min(100%, 200px); height: auto; rotate: -5deg; transition: rotate 240ms ease, translate 240ms ease; }
-.categoryMenu li:nth-child(even) .shelfPack { rotate: 5deg; }
-.categoryMenu a:focus-visible { outline: 2px solid var(--et-fg); outline-offset: 6px; }
-@media (hover: hover) { .categoryMenu a:hover { color: var(--et-link); } }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .categoryMenu a:hover .shelfPack { rotate: 0deg; translate: 0 -8px; }
-}
+.page.galleryPage { padding-bottom: clamp(36px, 5vw, 72px); }
 @media (max-width: 767.98px) {
-  .categoryMenu { margin-top: 56px; }
-  .categoryMenu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; margin-top: 28px; }
-  .categoryMenu .shelfPack { width: min(100%, 128px); }
-  .categoryMenu a { font-size: 21px; gap: 16px; }
+  .galleryPage > section + section { margin-top: 32px; }
 }
-@media (prefers-reduced-motion: reduce) { .categoryMenu .shelfPack { transition: none; } }
-
-.page.galleryPage { padding-bottom: 0; }
 
 .page.detailPage {
   --section-gap: clamp(52px, 6vw, 88px);
@@ -197,8 +73,6 @@
 
 .spots.featured {
   gap: 48px 24px;
-  align-items: start;
-  margin-top: 24px;
 }
 
 .featured .spot {
@@ -207,18 +81,6 @@
   margin: 0;
 }
 
-@media (min-width: 1024px) {
-  .spots.featured { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .featured > .spot { grid-column: span 4; }
-  .featured > .spot[data-columns="2"] { grid-column: span 6; }
-  .featured > .spot[data-columns="4"] { grid-column: span 3; }
-}
-
-.featured .spotPhoto { order: -1; width: 100%; aspect-ratio: 4 / 3; margin: 0 0 16px; }
-.featured .spotPhotoCrop { position: absolute; inset: 0; }
-.featured .spotName { font-size: clamp(25px, 2.65vw, 40px); line-height: 1.02; letter-spacing: -.045em; text-wrap: pretty; }
-.featured .deck { margin-top: 8px; font-size: 15px; letter-spacing: -.01em; }
-.featured .text { margin-top: 12px; font-size: 16px; line-height: 1.45; }
 .secTitle.favoritesTitle {
   display: flex;
   align-items: center;
@@ -228,16 +90,17 @@
 .favoritesTitle img { display: block; width: 3.35em; height: auto; }
 :global(html[data-theme='dark']) .favoritesTitle img { filter: invert(1); }
 
-@media (min-width: 768px) and (max-width: 1023.98px) and ((orientation: portrait) or (height > 500px)) {
-  .spots.featured { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 56px 24px; }
-  .featured > .spot { grid-column: span 3; }
-  .featured:has(> :last-child:nth-child(odd)) > .spot:nth-last-child(-n+3) { grid-column: span 2; }
+@media (min-width: 768px) {
+  .spots.featured {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+  .featured > .spot { grid-column: span 2; }
+  .featured > .spot[data-pair-start] { grid-column: 2 / span 2; }
+  .featured > .spot:only-child { grid-column: 3 / span 2; }
 }
 @media (max-width:767.98px) {
   .spots.featured { grid-template-columns: 1fr; gap: 48px; margin-top: 28px; }
-  .featured .spotPhoto { margin-bottom: 20px; }
-  .featured .spotName { font-size: 28px; }
-  .featured .text { font-size: 16px; margin-top: 14px; }
   .secTitle.favoritesTitle { font-size: clamp(31px, 10.6vw, 54px); }
 }
 
@@ -246,86 +109,23 @@
 .page.discoveryPage { min-height: 100svh; padding-inline: 0; padding-bottom: 0; }
 
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
-
-.spots.featured { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 20px; margin-top: 24px; }
-.featured > .spot { grid-column: span 2; }
-.featured > .spot:is([data-columns="2"], [data-columns="4"]) { grid-column: span 3; }
-.featured .spotPhoto { margin-bottom: 12px; }
-.featured .spotName { font-size: 22px; }
-.featured .text { margin-top: 10px; font-size: 15px; line-height: 1.5; }
-.featured .deck { margin-top: 8px; }
-.categoryMenu ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-.categoryMenu a { font-size: 18px; }
-.categoryMenu .shelfPack { max-width: 110px; }
+  .spots.featured { gap: 32px 20px; margin-top: 24px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 767.98px) {
+  .spots.featured { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .featured > .spot { grid-column: span 2; }
+  .featured > .spot:last-child:nth-child(odd) { grid-column: 2 / span 2; }
 }
 
-/* Das alphabetische Verzeichnis folgt der Lesereihenfolge von links nach rechts. */
-.detailPage .directory {
+.directory > .spot { display: grid; grid-template-columns: minmax(0, 1fr); }
+.spots.directory {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(32px, 4vw, 64px);
-  align-items: start;
+  gap: 18px 24px;
 }
-.directory .spot {
-  display: grid;
-  grid-template-columns: clamp(96px, 9vw, 120px) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  gap: 0 20px;
-  border-top: 1px solid var(--et-line);
-  padding-block: 18px;
-  margin: 0;
+@media (min-width: 900px) {
+  .spots.directory { grid-auto-rows: 1fr; }
+  .directory > .spot:only-child { grid-column: 1 / -1; width: min(100%, 784px); }
 }
-.directory .spotPhoto {
-  grid-column: 1;
-  grid-row: 1 / 4;
-  align-self: start;
-  aspect-ratio: 1;
-  margin: 0;
-}
-.detailPage .initial {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--et-quiet) url('/pics/home/silver-hero/hero-paper-480.webp') center / cover;
-  background-blend-mode: multiply;
-  color: var(--et-fg);
-  font-size: clamp(72px, 9vw, 132px);
-  letter-spacing: -.05em;
-}
-.detailPage .initial::after {
-  content: '';
-  width: .155em;
-  height: .155em;
-  margin: .58em 0 0 .065em;
-  background: var(--et-red);
-}
-.directory .initial { font-size: 36px; }
-.directory .spotName {
-  grid-column: 2;
-  grid-row: 1;
-  font-size: clamp(22px, 1.9vw, 29px);
-  line-height: 1.06;
-  letter-spacing: -.04em;
-}
-.directory .deck { grid-column: 2; grid-row: 2; margin-top: 6px; letter-spacing: 0; }
-.directory .text { grid-column: 2; grid-row: 3; margin-top: 8px; font-size: 15px; line-height: 1.36; }
-
-@media (max-width: 959.98px) {
-  .detailPage .directory { grid-template-columns: 1fr; gap: 0; }
-}
-@media (max-width: 599.98px) {
-  .directory .spot { grid-template-columns: min(26%, 110px) minmax(0, 1fr); column-gap: 14px; }
-  .directory .spotName { font-size: 21px; }
-  .directory .deck { font-size: 12px; }
-  .directory .text { line-height: 1.4; }
-}
-
-.relatedPilotPage {
-  max-width: var(--issue-wide);
-  margin: 24px auto 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.relatedPilotPage a {
-  color: var(--et-link);
+@media (max-width: 899.98px) {
+  .spots.directory { grid-template-columns: 1fr; gap: 16px; }
 }

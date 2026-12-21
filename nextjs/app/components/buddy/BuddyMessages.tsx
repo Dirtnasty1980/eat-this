@@ -1,9 +1,9 @@
 'use client';
-import React, { useCallback, useState } from 'react';
+import React from 'react';
 import { Link } from '@/i18n/navigation';
 import type { BuddyDisplayMessage } from './useBuddyChat';
 import { splitAnswerSegments, extractFollowups } from '@/lib/buddy/stream';
-import { localizedCuisine } from '@/lib/cuisineLabels';
+import RestaurantSpotCard from '../RestaurantSpotCard';
 import { HeartIcon } from '@/app/components/map/icons';
 import type { Locale, SpotCandidate, ArticleResult, PackTeaser } from '@/lib/buddy/types';
 import { sanitySrcSet } from '@/lib/sanity-image-presets';
@@ -113,17 +113,6 @@ function Kicker({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * Ein Spot wie eine Karte in der Map-Liste: das Foto ist die Karte, Name und
- * Bezirk · Küche · Preis stehen als Etiketten unten links darauf, der
- * Offen-Zustand oben links. Keine Beschreibung, solange Remy den Spot im Text
- * vorstellt: Er formuliert seinen Absatz aus genau diesem Feld. In der
- * Sammelausgabe am Ende (`showDesc`) hat er über die Spots nichts geschrieben;
- * dort steht die Beschreibung unter dem Foto.
- *
- * Die Fläche selbst ist der Weg zur Map, ohne „Auf der Map ansehen"-Balken.
- */
-// Large landscape photos; wide chat windows show two cards side by side.
 export const SPOT_IMG_SIZES = '(max-width: 600px) calc(100vw - 32px), 440px';
 export const spotSrcSet = (image: string) => sanitySrcSet(image, [400, 800, 1200], 82);
 
@@ -143,91 +132,36 @@ function SpotCard({
   /** Beschreibung mitzeigen — nur wo kein Absatz von Remy darüber steht. */
   showDesc?: boolean;
 }) {
-  const facts = [
-    spot.bezirk,
-    spot.cuisineType ? localizedCuisine(spot.cuisineType, locale === 'en' ? 'en' : 'de') : null,
-    spot.priceRange,
-    spot.distanceLabel,
-  ].filter(Boolean) as string[];
-  const openLabel = locale === 'en' ? `Show ${spot.name} on the map` : `${spot.name} auf der Map`;
-  /* Das Foto blendet ein, sobald es da ist, statt in die stehende Karte zu
-     ploppen. Meist ist es das schon: der Chat lädt die Fotos vor, sobald die
-     Kandidaten eintreffen (siehe BuddyWidget). */
-  const [imgReady, setImgReady] = useState(false);
-  const imgRef = useCallback((el: HTMLImageElement | null) => {
-    if (el?.complete) setImgReady(true);
-  }, []);
+  const label = locale === 'en' ? `Show ${spot.name} on the map` : `${spot.name} auf der Map`;
   return (
     <article className={styles.spotCard}>
-      <Link
-        className={styles.spotCardLink}
-        href={`/map?r=${spot.slug}`}
-        prefetch
-        aria-label={openLabel}
-        onClick={onSelect}
-      >
-        <span className={styles.spotThumb}>
-          {spot.image && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              className={styles.spotImg}
-              src={spot.image}
-              srcSet={spotSrcSet(spot.image)}
-              sizes={SPOT_IMG_SIZES}
-              alt=""
-              width={640}
-              height={480}
-              decoding="async"
-              ref={imgRef}
-              data-ready={imgReady ? 'true' : 'false'}
-              onLoad={() => setImgReady(true)}
-              onError={() => setImgReady(true)}
-            />
-          )}
-          {/* Geöffnet: schwarzes Band wie ein gesetzter Filter; geschlossen:
-              Rot. Getragen vom Wort, nicht von Grün gegen Rot. */}
-          {spot.openLabel && (
-            <span
-              className={`et-label ${spot.openNow ? 'et-label-open et-label-tape' : 'et-label-closed'} ${styles.spotStatus}`}
-            >
-              {spot.openLabel}
-            </span>
-          )}
-          <span className={styles.spotLabels}>
-            <span className={styles.spotName}>
-              <span className="et-label-title et-label-tape">{spot.name}</span>
-            </span>
-            {facts.length > 0 && (
-              <span className={`et-label et-label-paper et-label-tape ${styles.spotMeta}`}>
-                {facts.join(' · ')}
-              </span>
-            )}
+      <RestaurantSpotCard
+        locale={locale}
+        spot={{
+          name: spot.name, slug: spot.slug, photo: spot.image ?? undefined,
+          district: spot.bezirk ?? undefined, cuisineType: spot.cuisineType ?? undefined,
+          mustEatCount: spot.mustEatCount,
+        }}
+        mapLink={{ href: `/map?r=${spot.slug}`, label, onSelect }}
+        photoProps={{ sizes: SPOT_IMG_SIZES, srcSet: spot.image ? spotSrcSet(spot.image) : undefined }}
+        priceLabel={spot.priceRange ?? undefined}
+        distance={spot.distanceLabel ?? undefined}
+        status={spot.openLabel && (
+          <span className={`et-label ${spot.openNow ? 'et-label-open et-label-tape' : 'et-label-closed'} ${styles.spotStatus}`}>
+            {spot.openLabel}
           </span>
-        </span>
-        {showDesc && spot.shortDescription && (
-          <span className={styles.spotDesc}>{spot.shortDescription}</span>
         )}
-      </Link>
-      {onSave && (
-        <button
-          type="button"
-          className={styles.spotSave}
-          data-saved={isSaved ? 'true' : 'false'}
-          aria-pressed={isSaved}
-          aria-label={
-            isSaved
-              ? locale === 'en'
-                ? 'Remove heart'
-                : 'Herz entfernen'
-              : locale === 'en'
-                ? 'Heart this spot'
-                : 'Spot herzen'
-          }
-          onClick={onSave}
-        >
-          <HeartIcon filled={!!isSaved} />
-        </button>
-      )}
+        heart={onSave && (
+          <button type="button" aria-pressed={isSaved}
+            aria-label={isSaved
+              ? locale === 'en' ? 'Remove heart' : 'Herz entfernen'
+              : locale === 'en' ? 'Heart this spot' : 'Spot herzen'}
+            onClick={onSave}>
+            <HeartIcon filled={!!isSaved} />
+          </button>
+        )}
+      />
+      {showDesc && spot.shortDescription && <span className={styles.spotDesc}>{spot.shortDescription}</span>}
     </article>
   );
 }

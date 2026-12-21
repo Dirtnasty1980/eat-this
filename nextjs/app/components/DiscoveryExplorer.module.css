@@ -1,5 +1,5 @@
 .explorer {
-  --map-muted: color-mix(in srgb, var(--et-fg) 29%, var(--et-ground));
+  --map-muted: color-mix(in srgb, var(--et-fg) 20%, var(--et-ground));
   display: grid;
   grid-template-columns: minmax(0, 37fr) minmax(0, 57fr);
   grid-template-areas: 'title map' 'list map';
@@ -15,6 +15,7 @@
 
 .title {
   grid-area: title;
+  white-space: nowrap;
   margin: 0 0 clamp(24px, 3.4svh, 40px) -.045em;
   font: 700 min(12vw, 18svh, 182px) / .95 var(--et-font-display);
   letter-spacing: -.048em;
@@ -30,8 +31,11 @@
 
 .directory { grid-area: list; }
 .districtList { margin: 0; padding: 0; list-style: none; }
-.districtList li { border-top: 1px solid color-mix(in srgb, var(--et-fg) 25%, transparent); }
+.districtList li:nth-child(odd) .districtLink { background: var(--et-subtle); }
 .districtLink {
+  --row-inset: min(16px, 1.6vw);
+  margin-inline: calc(-1 * var(--row-inset));
+  padding-inline: var(--row-inset);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -47,14 +51,15 @@
 }
 .count {
   flex: none;
-  font-size: clamp(14px, 1.15vw, 17px);
+  white-space: nowrap;
+  font-size: clamp(15px, 1.3vw, 19px);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.015em;
   line-height: 1.2;
 }
 .districtLink:is(:hover, :focus-visible, [data-highlighted='true']) { color: var(--et-link); }
-.districtLink:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.districtLink:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 
 .mapSection {
   grid-area: map;
@@ -75,7 +80,19 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   stroke: transparent;
-  stroke-width: 1.5;
+  stroke-width: 1.1;
+}
+.touchEdge { display: none; }
+@media (pointer: coarse) {
+  .touchEdge {
+    display: inline;
+    fill: none;
+    stroke: transparent;
+    stroke-width: 8px;
+    stroke-linejoin: round;
+    pointer-events: stroke;
+  }
+  .touchEdge[data-minor='true'] { stroke-width: 20px; }
 }
 .region[role='button'] { fill: var(--map-muted); cursor: help; }
 .region:is([data-highlighted='true'], [data-selected='true'], :focus-visible) {
@@ -89,8 +106,8 @@
 .region:focus { outline: none; }
 .region:focus-visible { stroke-width: 3; }
 .boundaries, .cityBoundary { fill: none; stroke: var(--et-ground); pointer-events: none; }
-.boundaries { stroke-width: 1.45; }
-.cityBoundary { stroke-width: 1; }
+.boundaries { stroke-width: 1.05; }
+.cityBoundary { stroke-width: .8; }
 .mapSection[data-map-opening='true'] .geography { pointer-events: none; }
 .mapStatus {
   min-height: 1.3em;
@@ -119,7 +136,7 @@
   .mapSection { position: static; }
   .geography { width: min(100%, 480px); }
   .mapStatus { margin: 2px 0 8px; }
-  .districtLink { min-height: 52px; font-size: clamp(23px, 6.7vw, 31px); }
+  .districtLink { --row-inset: var(--et-gutter); min-height: 52px; font-size: clamp(23px, 6.7vw, 31px); }
 }
 
 @media (min-width: 600px) and (max-width: 1023.98px) and (orientation: landscape) {

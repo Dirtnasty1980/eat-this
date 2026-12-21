@@ -242,10 +242,9 @@ main.page .head {
 }
 .spotsCards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 13px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 18px;
 }
-.spotCard,
 .mapBanner {
   position: relative;
   padding: 0;
@@ -259,68 +258,10 @@ main.page .head {
   min-width: 0;
   width: 100%;
 }
-.spotCard {
-  display: grid;
-  aspect-ratio: 0.9;
-  align-items: end;
-}
-.spotCard:not(:has(img)) {
-  background: #ffda33 url('/pics/vintage/paper-grain.webp') center / 240px;
-}
-.spotCard:not(:has(img))::before {
-  content: '';
-  position: absolute;
-  inset: 9% 0 38%;
-  background: url('/pics/map/spot-marker.webp') center / contain no-repeat;
-  transform: rotate(-8deg);
-  filter: drop-shadow(0 3px 3px #24130940);
-}
-.spotCard img {
-  object-fit: cover;
-}
-.spotCaption {
-  display: grid;
-  position: relative;
-  justify-items: start;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 8px;
-}
-.spotCaption > :global(.et-label) {
-  display: block;
-  font: 700 10px / 1.05 var(--et-font-body);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-  padding: 5px 8px;
-  max-width: 100%;
-}
-.spotCaption > b:global(.et-label) {
-  font-size: clamp(16px, 4.8vw, 21px);
-  letter-spacing: -0.04em;
-  text-transform: none;
-  text-wrap: balance;
-}
 .spotTile {
   min-width: 0;
+  max-width: 440px;
   position: relative;
-}
-.spotHeart {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 44px;
-  height: 44px;
-  padding: 9px;
-  background: transparent;
-  color: var(--et-heart);
-  border: none;
-  cursor: pointer;
-}
-.spotHeart svg {
-  display: block;
-  stroke: var(--et-white);
-  filter: drop-shadow(0 1px 3px #15120e55);
 }
 .spotNote label {
   display: flex;
@@ -471,23 +412,10 @@ main.page .head {
   }
 }
 @media (min-width: 760px) {
-  .spotsCards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-  }
   .spotMap {
     aspect-ratio: 3.2;
   }
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .spotCard img {
-    transition: transform 230ms ease;
-  }
-  .spotCard:hover img {
-    transform: scale(1.04);
-  }
-}
-
 .empty {
   display: grid;
   gap: 16px;

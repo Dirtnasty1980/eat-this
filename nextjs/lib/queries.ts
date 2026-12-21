@@ -162,15 +162,18 @@ export const allArticleSlugsQuery = `
   }
 `;
 
+export const mustEatCountProjection = '"mustEatCount": count(*[_type == "mustEat" && restaurantRef._ref == ^._id])';
+
 export const restaurantsByBezirkQuery = `
   *[_type == "restaurant" && ${liveRestaurant()} && bezirkRef->slug.current == $bezirkSlug] | order(name asc) {
     _id,
     name,
     "slug": slug.current,
     cuisineType,
+    ${mustEatCountProjection},
     shortDescription,
     shortDescriptionEn,
-    district,
+    "district": coalesce(district, bezirkRef->name),
     priceRange,
     "photo": ${publishableRestaurantImageUrl('image', 'card')}
   }
@@ -184,9 +187,10 @@ export const restaurantsByCategoryQuery = `
     name,
     "slug": slug.current,
     cuisineType,
+    ${mustEatCountProjection},
     shortDescription,
     shortDescriptionEn,
-    district,
+    "district": coalesce(district, bezirkRef->name),
     "bezirk": bezirkRef->{ name },
     priceRange,
     tip,
@@ -197,7 +201,10 @@ export const restaurantsByCategoryQuery = `
 
 const RESTAURANT_SIBLING_CARD_PROJECTION = `{
   _id,
-  "mustEatCount": count(*[_type == "mustEat" && restaurantRef._ref == ^._id]),
+  shortDescription,
+  shortDescriptionEn,
+  ${mustEatCountProjection},
+  "district": coalesce(district, bezirkRef->name),
   name,
   "slug": slug.current,
   cuisineType,
@@ -207,7 +214,7 @@ const RESTAURANT_SIBLING_CARD_PROJECTION = `{
 
 /**
  * Zwei begrenzte Fenster im Bezirk, zuerst ab dem aktuellen Namen und
- * dann vom Anfang. Die Seite entfernt bereits in Packs gezeigte Spots.
+ * dann vom Anfang. Die Seite entfernt bereits empfohlene Spots.
  */
 const siblingWindow = (cmp: '>' | '<') => `*[
       ${withMustEat}
@@ -255,8 +262,6 @@ export const articlesAboutRestaurant = `"articles": *[_type == "newsArticle" && 
       "slug": slug.current,
       "title": coalesce(title, titleDe),
       titleDe,
-      "summaryDe": coalesce(seo.metaDescription, previewExcerptDe, excerptDe),
-      "summary": coalesce(seo.metaDescriptionEn, previewExcerpt, excerpt),
       ${ARTICLE_LABELS},
       date,
       "imageUrl": ${groqImageUrl('image', 'card')},
@@ -281,10 +286,7 @@ export const restaurantPageQuery = `
         | order(defined(image.asset) desc, geo::distance(
             geo({"type": "Point", "coordinates": [lng, lat]}),
             geo({"type": "Point", "coordinates": [^.^.lng, ^.^.lat]})
-          ) asc, _id asc)[0...8] {
-          name, "slug": slug.current, "district": coalesce(bezirkRef->name, district),
-          "photo": ${publishableRestaurantImageUrl('image', 'card')}
-        }
+          ) asc, _id asc)[0...8] ${RESTAURANT_SIBLING_CARD_PROJECTION}
     },
     ${articlesAboutRestaurant},
     "siblingsAfter": ${siblingWindow('>')},

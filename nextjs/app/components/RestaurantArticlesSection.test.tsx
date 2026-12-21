@@ -25,64 +25,41 @@ const card = (over: Partial<RestaurantArticleCard> = {}): RestaurantArticleCard 
   ...over,
 });
 
-const render = (articles: RestaurantArticleCard[], locale: 'de' | 'en' = 'de') =>
-  renderToStaticMarkup(
-    <RestaurantArticlesSection
-      articles={articles}
-      locale={locale}
-    />
-  );
+const render = (article?: RestaurantArticleCard, locale: 'de' | 'en' = 'de') =>
+  renderToStaticMarkup(<RestaurantArticlesSection article={article} locale={locale} />);
 
 describe('RestaurantArticlesSection', () => {
-  // Ohne Artikel darf der Block nicht als leere Überschrift stehen bleiben —
-  // 301 der 466 Spots kommen in keinem Text vor.
-  it('renders nothing without articles', () => {
-    expect(render([])).toBe('');
+  const guide = { slug: 'beste-cafes-berlin', title: 'Cafés in Berlin', noIndex: false };
+
+  it('omits empty and unlisted recommendations', () => {
+    expect(render()).toBe('');
+    expect(renderToStaticMarkup(
+      <RestaurantArticlesSection guide={{ ...guide, noIndex: true }} locale="de" />
+    )).toBe('');
   });
 
-  it('links each article and keeps the query order', () => {
-    const html = render([
-      card(),
-      card({ _id: 'a2', slug: 'restaurants-mitte', titleDe: 'Essen gehen in Mitte' }),
-    ]);
-    expect(html.indexOf('/news/kolo-coffee-berlin')).toBeLessThan(
-      html.indexOf('/news/restaurants-mitte')
+  it('prefers a direct article and otherwise links the category guide', () => {
+    const direct = renderToStaticMarkup(
+      <RestaurantArticlesSection article={card()} guide={guide} locale="de" />
     );
+    expect(direct).toContain('/news/kolo-coffee-berlin');
+    expect(direct).not.toContain('/news/beste-cafes-berlin');
+    const fallback = renderToStaticMarkup(<RestaurantArticlesSection guide={guide} locale="de" />);
+    expect(fallback).toContain('/news/beste-cafes-berlin');
+    expect(fallback).toContain('>Cafés in Berlin</strong>');
   });
 
-  it('uses the German title and date on DE', () => {
-    const html = render([card()]);
-    expect(html).toContain('Wo ich jetzt meinen Kaffee trinke');
-    expect(html).toContain('27. August 2026');
-    expect(html).not.toContain('Where I Drink My Coffee Now');
-  });
-
-  it('uses the English title on EN', () => {
-    const html = render([card()], 'en');
-    expect(html).toContain('Where I Drink My Coffee Now');
-    expect(html).not.toContain('Wo ich jetzt meinen Kaffee trinke');
-  });
-
-  // Ein Heft wie auf /news, mit der Ausgabe aus der Query.
-  it('shows each article as an issue of the magazine', () => {
-    const html = render([card({ issue: 21 })]);
-    expect(html).toContain('data-magazine-cover');
+  it('shows a localized title, issue number and date next to the cover', () => {
+    const html = render(card({ issue: 21 }));
     expect(html).toContain('data-cover-issue="21"');
+    expect(html).toContain('>Wo ich jetzt meinen Kaffee trinke</strong>');
+    expect(html.indexOf('data-magazine-cover')).toBeLessThan(html.indexOf('>Wo'));
+    expect(html).toContain('<time dateTime="2026-08-27">');
+    expect(html).toContain('Issue 21');
+    expect(render(card(), 'en')).toContain('>Where I Drink My Coffee Now</strong>');
   });
 
-  it('shows a lead with summary and dates and numbers on secondary issues', () => {
-    const articles = [card({ issue: 42, summaryDe: 'Vorspann', summary: 'Lead' }), card({ _id: 'a2', issue: 13 })];
-    const html = render(articles);
-    expect(html).toContain('Vorspann');
-    expect(html).toContain('Ausgabe 13');
-    expect(html.match(/<time /g)).toHaveLength(2);
-    expect(render(articles, 'en')).toContain('Issue 13');
-    expect(render(articles, 'en')).toContain('Read article');
-  });
-
-  it('survives a missing image and a missing date', () => {
-    const html = render([card({ imageUrl: undefined, date: undefined })]);
-    expect(html).toContain('Wo ich jetzt meinen Kaffee trinke');
-    expect(html).not.toContain('27. August 2026');
+  it('survives a missing image and date', () => {
+    expect(render(card({ imageUrl: undefined, date: undefined }))).toContain('Wo ich jetzt meinen Kaffee trinke');
   });
 });
