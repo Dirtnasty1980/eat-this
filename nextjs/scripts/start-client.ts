@@ -11,39 +11,20 @@ function asset(file: string) {
   return new URL(path, base).href + source.search;
 }
 
-function load(files: string[]) {
-  for (const file of files) {
+function start() {
+  // Register the map bundles before main-app starts resolving their modules.
+  // Downloads stay parallel. The controller and Leaflet are independent.
+  const ordered = RUNTIME_FILES.filter(file => /\/map-(page|shared)\./.test(file));
+  if (ordered.length) ordered.push(...RUNTIME_FILES.filter(file => file.includes('/main-app-')));
+  for (const file of [...RUNTIME_FILES.filter(file => !ordered.includes(file)), ...ordered]) {
     const script = document.createElement('script');
     script.src = asset(file);
     script.fetchPriority = 'high';
-    script.async = true;
+    script.async = !ordered.includes(file);
     document.head.appendChild(script);
   }
 }
 
-// On a streaming phone overview, give the two text faces and the largest
-// React chunks a head start. The shorter map scripts can catch up while
-// those chunks download. Never wait for Adobe, Leaflet or a stalled stream.
-function start(reason: 'ready' | 'input' | 'timeout') {
-  if (reason !== 'ready' || document.readyState !== 'loading' ||
-      !document.documentElement.hasAttribute('data-map-at-top')) {
-    load(RUNTIME_FILES);
-    return;
-  }
-
-  const later = RUNTIME_FILES.filter(file => /\/map-(page|controller)\./.test(file));
-  load(RUNTIME_FILES.filter(file => !later.includes(file)));
-  const pending = new AbortController();
-  const finish = () => {
-    pending.abort();
-    clearTimeout(deadline);
-    load(later);
-  };
-  const deadline = window.setTimeout(finish, 700);
-  for (const event of ['DOMContentLoaded', 'pointerdown', 'keydown', 'focusin', 'wheel']) {
-    document.addEventListener(event, finish, { capture: true, signal: pending.signal });
-  }
-}
-
+// Larger screens can start immediately. Input bypasses the wait on phones.
 if (matchMedia('(max-width: 767px)').matches) afterOpeningPaint(start);
-else load(RUNTIME_FILES);
+else start();

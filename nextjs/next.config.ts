@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import type { webpack as Webpack } from 'next/dist/compiled/webpack/webpack';
 import { createHash, randomUUID } from 'crypto';
 import path from 'path';
+import { readFileSync } from 'node:fs';
 import { brotliCompressSync } from 'node:zlib';
 import { buildSync } from 'esbuild';
 import createNextIntlPlugin from 'next-intl/plugin';
@@ -21,14 +22,22 @@ const GUIDE_TO_CATEGORY = [
   ['beste-cafes-berlin', 'coffee'],
 ] as const;
 
-// Use a sibling representation for hashed chunks. The original URL and
-// original bytes stay available when a browser or static host skips Brotli.
-const chunkName = '[a-z0-9-]+[.-][a-f0-9]{16}\\.js';
-const chunkPath = `/_next/static/chunks/:chunk(${chunkName})`;
-const brotli = {
-  source: chunkPath,
-  has: [{ type: 'header' as const, key: 'accept-encoding', value: '(?:[^,]+,)* *br *(?:,.*)?' }],
-};
+// Keep the normal faces in sync with Adobe's URLs in the stylesheet.
+// The build only reads the CSS. Font files stay on Adobe's servers.
+const textFonts = readFileSync(path.join(__dirname, 'app/globals.css'), 'utf8')
+  .match(/https:\/\/use\.typekit\.net\/af\/[^'")\s]+&fvd=n[47]&[^'")\s]+/g) ?? [];
+
+// Use the same filename patterns when emitting and serving Brotli variants.
+const staticAssets = [
+  { dir: 'chunks', pattern: '[a-z0-9-]+[.-][a-f0-9]{16}\\.js', type: 'application/javascript' },
+  { dir: 'css', pattern: '[a-f0-9]{16}\\.css', type: 'text/css' },
+].map(({ dir, pattern, type }) => ({
+  match: new RegExp(`^static/${dir}/${pattern}$`),
+  source: `/_next/static/${dir}/:file(${pattern})`,
+  destination: `/_next/static/${dir}/:file.br`,
+  type,
+}));
+const acceptsBrotli = [{ type: 'header' as const, key: 'accept-encoding', value: '(?:[^,]+,)* *br *(?:,.*)?' }];
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -81,6 +90,7 @@ const nextConfig: NextConfig = {
         bundle: true, minify: true, target: 'es2020', write: false,
       });
       config.plugins.push(new webpack.DefinePlugin({
+        MAP_TEXT_FONTS: JSON.stringify(textFonts),
         OPENING_BOOTSTRAP: JSON.stringify(opening.outputFiles[0].text),
       }));
     }
@@ -177,12 +187,11 @@ const nextConfig: NextConfig = {
 
             // Compression also runs if the loader keeps Next's default manifest.
             compilation.hooks.processAssets.tap({
-              name: 'BrotliChunks',
+              name: 'BrotliAssets',
               stage: webpack.Compilation.PROCESS_ASSETS_STAGE_REPORT + 1,
             }, () => {
-              const script = new RegExp(`^static/chunks/${chunkName}$`);
               for (const { name, source } of compilation.getAssets()) {
-                if (!script.test(name)) continue;
+                if (!staticAssets.some(asset => asset.match.test(name))) continue;
                 const encoded = brotliCompressSync(source.source());
                 compilation.emitAsset(name + '.br', new webpack.sources.RawSource(encoded));
               }
@@ -262,13 +271,13 @@ const nextConfig: NextConfig = {
     ];
 
     return [
-      ...(process.env.NODE_ENV === 'production' ? [
-        { source: chunkPath, headers: [{ key: 'Vary', value: 'Accept-Encoding' }] },
-        { ...brotli, headers: [
+      ...(process.env.NODE_ENV === 'production' ? staticAssets.flatMap(({ source, type }) => [
+        { source, headers: [{ key: 'Vary', value: 'Accept-Encoding' }] },
+        { source, has: acceptsBrotli, headers: [
           { key: 'Content-Encoding', value: 'br' },
-          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Content-Type', value: `${type}; charset=utf-8` },
         ] },
-      ] : []),
+      ]) : []),
       {
         source: '/pics/:path*',
         headers: replaceableAssetHeaders,
@@ -315,9 +324,9 @@ const nextConfig: NextConfig = {
     // the popup credential returns same-origin, and Google's consent screen
     // names our domain. The helper also fetches /__/firebase/init.json.
     return {
-      beforeFiles: process.env.NODE_ENV === 'production' ? [
-        { ...brotli, destination: '/_next/static/chunks/:chunk.br' },
-      ] : [],
+      beforeFiles: process.env.NODE_ENV === 'production'
+        ? staticAssets.map(({ source, destination }) => ({ source, destination, has: acceptsBrotli }))
+        : [],
       afterFiles: [{
         source: '/__/:path*',
         destination: `https://${firebaseAuthProjectId}.firebaseapp.com/__/:path*`,
