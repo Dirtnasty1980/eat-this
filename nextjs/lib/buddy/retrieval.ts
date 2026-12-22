@@ -6,10 +6,12 @@ import { distanceKm, distanceLabel, type LatLng } from './geo';
 import type { OpeningHourSlot, SpecialOpeningHours } from '@/lib/types';
 import type { Locale, SpotCandidate, ArticleResult } from './types';
 import { groqImageUrl } from '@/lib/sanity-image-presets';
+import type { PublicDishes } from './publicDishes.server';
 import { semanticRank, applySemanticOrder } from './semanticSearch';
 
 export interface SpotFilters {
   cuisine?: string;
+  publicDishes?: PublicDishes;
   bezirk?: string;
   priceRange?: string;
   /** A specific spot named by the user (e.g. "Gazzo"). Matched against name. */
@@ -47,7 +49,7 @@ export function buildSpotsQuery(limit: number): string {
     && isOpen == true && isClosed != true
     && (!defined($slug) || slug.current == $slug)
     && (!defined($name) || name match $name)
-    && (!defined($cuisine) || count(tags[@ match $cuisine]) > 0 || cuisineType match $cuisine || name match $cuisine || shortDescription match $cuisine || shortDescriptionEn match $cuisine || description match $cuisine || descriptionEn match $cuisine || tip match $cuisine || tipEn match $cuisine)
+    && (!defined($cuisine) || _id in $dishRestaurantIds || count(tags[@ match $cuisine]) > 0 || cuisineType match $cuisine || name match $cuisine || shortDescription match $cuisine || shortDescriptionEn match $cuisine || description match $cuisine || descriptionEn match $cuisine || tip match $cuisine || tipEn match $cuisine)
     && (!defined($bezirk) || bezirkRef->name match $bezirk)
     && (!defined($priceMin) || (priceRange.min >= $priceMin && (!defined($priceMaxExcl) || priceRange.min < $priceMaxExcl)))
     && defined(slug.current)
@@ -58,6 +60,7 @@ export function buildSpotsQuery(limit: number): string {
     select(defined($name) && name match $name => 1, 0) desc,
     select(
       !defined($cuisine) => 0,
+      _id in $dishRestaurantIds => 5,
       count(tags[@ match $cuisine]) > 0 => 4,
       cuisineType match $cuisine => 3,
       name match $cuisine => 2,
@@ -248,6 +251,13 @@ export function buildSpotsParams(
   resolvedSlug: string | null = null
 ) {
   const band = priceBand(filters.priceRange);
+  const term = foldName(filters.cuisine ?? '');
+  const dishRestaurantIds: string[] = [];
+  if (term) {
+    for (const [id, dishes] of filters.publicDishes ?? []) {
+      if (dishes.some(({ dish }) => foldName(dish) === term)) dishRestaurantIds.push(id);
+    }
+  }
   const [vibe1, vibe2, vibe3] = vibeTokens(filters.vibeQuery ?? '');
   return {
     // When the name resolved against the folded index, query by exact slug and
@@ -255,6 +265,7 @@ export function buildSpotsParams(
     slug: resolvedSlug,
     name: resolvedSlug ? null : wildcard(filters.name),
     cuisine: wildcard(filters.cuisine),
+    dishRestaurantIds,
     bezirk: wildcard(filters.bezirk),
     priceMin: band ? band.min : null,
     priceMaxExcl: band ? band.maxExcl : null,

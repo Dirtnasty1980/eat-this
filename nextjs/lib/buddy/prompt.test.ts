@@ -71,5 +71,10 @@ describe('buildSystemPrompt', () => {
   it('switches answer language by locale', () => {
     expect(buildSystemPrompt('de')).toMatch(/Antworte auf Deutsch/i);
     expect(buildSystemPrompt('en')).toMatch(/Answer in English/i);
+    expect(buildSystemPrompt('en')).not.toContain('idiomatisches, fehlerfreies Deutsch');
+    for (const locale of ['de', 'en'] as const) {
+      expect(buildSystemPrompt(locale)).toContain('publicDishes');
+      expect(buildSystemPrompt(locale)).toContain('keine vollständige Zutaten- oder Allergenliste');
+    }
   });
 });

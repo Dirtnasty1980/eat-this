@@ -95,4 +95,58 @@ describe('Zuschnitt der Trefferliste', () => {
     // Keine URL im Kontext.
     expect(sent[0]).not.toMatch(/https?:\/\//);
   });
+  it('shares one public catalogue across a search and favourites, matching by restaurant ID only', async () => {
+    const dish = { dish: 'Margherita', description: 'Tomato and mozzarella' };
+    const getPublicDishes = vi.fn(
+      async () =>
+        new Map([
+          [spot._id, [dish]],
+          ['elsewhere', [{ ...dish, dish: 'Elsewhere' }]],
+        ])
+    );
+    const other = { ...spot, _id: 'other' };
+    const sent: string[] = [];
+    const llm: LlmClient = {
+      runTurn({ messages }) {
+        if (messages.length === 1)
+          return turnOf(
+            [],
+            [
+              { id: 's', name: 'search_spots', input: { vibe_query: 'pizza' } },
+              { id: 'f', name: 'list_saved_spots', input: {} },
+            ]
+          );
+        const content = messages.at(-1)?.content;
+        if (Array.isArray(content))
+          for (const b of content) {
+            if (b.type === 'tool_result') sent.push(String(b.content));
+          }
+        return turnOf(['OK']);
+      },
+    };
+    const events = [];
+    for await (const event of runBuddyTurn(
+      {
+        locale: 'en',
+        messages: [{ role: 'user', content: 'Pizza?' }],
+        owned: { fullCatalog: true, categorySlugs: new Set() },
+      },
+      {
+        llm,
+        getPublicDishes,
+        searchSpots: async () => [spot, other],
+        listSavedSpots: async () => [spot],
+        searchArticles: async () => [],
+      }
+    ))
+      events.push(event);
+    expect(getPublicDishes).toHaveBeenCalledExactlyOnceWith('en');
+    expect(sent).toHaveLength(2);
+    for (const result of sent) {
+      expect(JSON.parse(result)[0].publicDishes).toEqual([dish]);
+      expect(result).not.toContain('Elsewhere');
+    }
+    expect(JSON.parse(sent[0])[1]).not.toHaveProperty('publicDishes');
+    expect(JSON.stringify(events)).not.toContain('publicDishes');
+  });
 });

@@ -172,7 +172,7 @@ describe('POST /api/buddy', () => {
     expect(account.verifyIdToken).not.toHaveBeenCalled();
     expect(mocks.runBuddyTurn).toHaveBeenLastCalledWith(
       expect.objectContaining({ owned: undefined }),
-      expect.anything(),
+      expect.objectContaining({ getPublicDishes: expect.any(Function) }),
       expect.anything()
     );
 
