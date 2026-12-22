@@ -2,7 +2,6 @@ import type { NextConfig } from 'next';
 import type { webpack as Webpack } from 'next/dist/compiled/webpack/webpack';
 import { createHash, randomUUID } from 'crypto';
 import path from 'path';
-import { readFileSync } from 'node:fs';
 import { brotliCompressSync } from 'node:zlib';
 import { buildSync } from 'esbuild';
 import createNextIntlPlugin from 'next-intl/plugin';
@@ -21,11 +20,6 @@ const GUIDE_TO_CATEGORY = [
   ['beste-fast-food-berlin', 'fast-food'],
   ['beste-cafes-berlin', 'coffee'],
 ] as const;
-
-// Keep the normal faces in sync with Adobe's URLs in the stylesheet.
-// The build only reads the CSS. Font files stay on Adobe's servers.
-const textFonts = readFileSync(path.join(__dirname, 'app/globals.css'), 'utf8')
-  .match(/https:\/\/use\.typekit\.net\/af\/[^'")\s]+&fvd=n[47]&[^'")\s]+/g) ?? [];
 
 // Use the same filename patterns when emitting and serving Brotli variants.
 const staticAssets = [
@@ -90,7 +84,6 @@ const nextConfig: NextConfig = {
         bundle: true, minify: true, target: 'es2020', write: false,
       });
       config.plugins.push(new webpack.DefinePlugin({
-        MAP_TEXT_FONTS: JSON.stringify(textFonts),
         OPENING_BOOTSTRAP: JSON.stringify(opening.outputFiles[0].text),
       }));
     }
@@ -384,6 +377,7 @@ const nextConfig: NextConfig = {
 // Source maps upload only with SENTRY_AUTH_TOKEN; without it the build still
 // succeeds.
 export default withSentryConfig(withNextIntl(nextConfig), {
+  telemetry: false,
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
