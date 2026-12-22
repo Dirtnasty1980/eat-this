@@ -29,5 +29,8 @@ export function updatePinTabStop(surface: HTMLElement) {
   };
   const focused = pins.find(pin => pin === document.activeElement && visible(pin));
   const first = focused ?? pins.find(visible);
-  for (const pin of pins) pin.tabIndex = pin === first ? 0 : -1;
+  for (const pin of pins) {
+    const next = pin === first ? 0 : -1;
+    if (pin.tabIndex !== next) pin.tabIndex = next;
+  }
 }

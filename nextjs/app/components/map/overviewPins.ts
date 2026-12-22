@@ -102,6 +102,8 @@ export function installOverviewPins(map: L.Map, props: () => OverviewProps) {
         const focusedId = props().focusedRestaurantId;
         for (const [id, pin] of pins) {
           const selected = id === focusedId;
+          // Hover and focus update their own stacking. Reposition only pins whose selection changed.
+          if (pin.button.getAttribute('aria-pressed') === String(selected)) continue;
           pin.button.classList.toggle(styles.pinLogoActive, selected);
           const sizes = selected ? '67px' : SPOT_MARKER_SIZES;
           if (pin.iconArt.sizes !== sizes) pin.iconArt.sizes = sizes;

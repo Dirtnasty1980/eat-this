@@ -106,7 +106,7 @@ export async function getInitialAnonMapData(): Promise<InitialMapData> {
   const [{ restaurants, categories }, cards] = await Promise.all([getCachedSpots(), getPublicCards()]);
   return {
     restaurants,
-    categories,
+    categories: categories.map(({ slug, name, nameEn }) => ({ slug, name, nameEn })),
     totalCount: restaurants.length,
     ...cards,
   };

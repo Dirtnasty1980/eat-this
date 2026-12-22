@@ -101,7 +101,9 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
   const results = document.querySelector<HTMLElement>('[data-first-results]');
   const templates = document.querySelector<HTMLTemplateElement>('[data-opening-templates]')?.content;
   const detail = document.querySelector<HTMLElement>('[data-first-detail]');
-  if (!input || !form || !box || !results?.dataset.catalogue || !templates || !detail) return;
+  const catalogue = templates?.querySelector('[data-opening-catalogue]');
+  if (!input || !form || !box || !results || !catalogue || !templates || !detail) return;
+  const readRows = () => readCatalogue(catalogue.textContent!);
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const capture = { ...options, capture: true };
@@ -226,7 +228,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
   }
 
   function createEngine() {
-    data ??= readCatalogue(results!.dataset.catalogue!);
+    data ??= readRows();
     const rows = data.rows;
     const index = buildSearchIndex(rows, data.dishes);
     const complete = buildCompletions(rows, data.dishes);
@@ -295,7 +297,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
 
   function renderList() {
     const allowed = eligible();
-    data ??= readCatalogue(results!.dataset.catalogue!);
+    data ??= readRows();
     const filtered = (submitted ? hits : data.rows).filter(r => allowed.has(r.slug));
     const signature = JSON.stringify(filtered.map(row => row._id));
     if (filtered.length && signature === lastRows) return;
@@ -369,7 +371,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     }
     const card = event.target;
     if (!(card instanceof HTMLFormElement) || !original.includes(card)) return;
-    data ??= readCatalogue(results.dataset.catalogue!);
+    data ??= readRows();
     const row = data.rows.find(r => r._id === card.dataset.listRow);
     if (!row) return;
     event.preventDefault();
