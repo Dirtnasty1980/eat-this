@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Locale, ChatMessage, BuddyStreamEvent, SpotCandidate, ArticleResult } from './types';
+import type { PublicDishes } from './publicDishes.server';
 import { buddyTools } from './tools';
 import { buildSystemPrompt } from './prompt';
 import { pickPackForSpots, buildPackTeaser } from './packTeaser';
@@ -28,13 +29,12 @@ function forClient(spot: SpotCandidate): SpotCandidate {
   return lean;
 }
 
-function forModel(spot: SpotCandidate): Omit<SpotCandidate, '_id' | 'image' | 'mapsUrl'> {
+function forModel(spot: SpotCandidate, dishes: PublicDishes) {
   const { _id, image, mapsUrl, categorySlugs, ...rest } = spot;
-  void _id;
   void image;
   void mapsUrl;
   void categorySlugs;
-  return rest;
+  return { ...rest, publicDishes: dishes.get(_id) };
 }
 
 /**
@@ -70,6 +70,7 @@ export interface LlmClient {
 
 interface OrchestratorDeps {
   llm: LlmClient;
+  getPublicDishes?: (locale: Locale) => Promise<PublicDishes>;
   searchSpots: (filters: SpotFilters, locale: Locale) => Promise<SpotCandidate[]>;
   searchArticles: (input: ArticleQuery, locale: Locale) => Promise<ArticleResult[]>;
   /** Fehlt für Gäste. Bei Lesefehlern liefert das Werkzeug null. */
@@ -132,6 +133,10 @@ export async function* runBuddyTurn(
   // At most ONE pack teaser per request — repeated cards would be exactly the
   // pushy selling the prompt forbids Remy himself.
   let packSent = false;
+  // Share one public selection across searches, saved spots and follow-up tool rounds.
+  let selection: Promise<PublicDishes> | undefined;
+  const loadDishes = () =>
+    (selection ??= deps.getPublicDishes?.(input.locale) ?? Promise.resolve(new Map()));
   const latestUserText =
     [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const forceGeoSearch = !!input.geo && isNearbyIntent(latestUserText);
@@ -183,9 +188,12 @@ export async function* runBuddyTurn(
       }
       if (tu.name === 'search_spots') {
         spotSearches++;
+        const dishes = await loadDishes();
+        throwIfAborted(options.signal);
         const rawSpots = await deps.searchSpots(
           {
             cuisine: tu.input.cuisine as string | undefined,
+            publicDishes: dishes,
             bezirk: forceGeoSearch ? undefined : (tu.input.bezirk as string | undefined),
             priceRange: tu.input.price_range as string | undefined,
             name: tu.input.name as string | undefined,
@@ -215,7 +223,7 @@ export async function* runBuddyTurn(
         toolResults.push({
           type: 'tool_result',
           tool_use_id: tu.id,
-          content: JSON.stringify(rawSpots.map(forModel)),
+          content: JSON.stringify(rawSpots.map((spot) => forModel(spot, dishes))),
         });
       } else if (tu.name === 'list_saved_spots' && deps.listSavedSpots) {
         const saved = await deps.listSavedSpots(input.locale);
@@ -232,13 +240,15 @@ export async function* runBuddyTurn(
           });
           continue;
         }
+        const dishes = await loadDishes();
+        throwIfAborted(options.signal);
         yield { type: 'spots', value: saved.map(forClient) };
         // Kein Pack-Teaser auf die eigene Merkliste: dort verkauft man dem
         // Nutzer seine eigene Auswahl zurück.
         toolResults.push({
           type: 'tool_result',
           tool_use_id: tu.id,
-          content: JSON.stringify(saved.map(forModel)),
+          content: JSON.stringify(saved.map((spot) => forModel(spot, dishes))),
         });
       } else if (tu.name === 'search_articles') {
         const articles = await deps.searchArticles(

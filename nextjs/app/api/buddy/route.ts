@@ -9,6 +9,7 @@ import {
   globalLimitsFromEnv,
 } from '@/lib/buddy/rateLimits';
 import { createAnthropicLlmClient, runBuddyTurn, type OwnedPacks } from '@/lib/buddy/orchestrator';
+import { getPublicDishes } from '@/lib/buddy/publicDishes.server';
 import { isOutOfCredit } from '@/lib/buddy/outOfCredit';
 import { getAdminFirestore } from '@/lib/firebase/admin';
 import { verifyBearer } from '@/lib/firebase/bearerAuth';
@@ -209,7 +210,7 @@ export async function POST(request: Request) {
       try {
         for await (const event of runBuddyTurn(
           { messages: parsed.messages, locale: parsed.locale, geo: parsed.geo, owned },
-          { llm, searchSpots, searchArticles, listSavedSpots },
+          { llm, searchSpots, searchArticles, listSavedSpots, getPublicDishes },
           { signal: abortController.signal }
         )) {
           if (abortController.signal.aborted) return;
