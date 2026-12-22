@@ -381,6 +381,9 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
+  // Auch nachgeladene Kartenmodule liegen direkt unter static/chunks.
+  // Ohne diese Option erfasst Webpack nur die Unterordner app und pages.
+  widenClientFileUpload: true,
   silent: !process.env.CI,
   // `silent` verschluckt auch Fehler. Ohne eigenen Handler fiele ein
   // abgelehnter Token (Source Maps fehlen, Release wird nie angelegt) im
