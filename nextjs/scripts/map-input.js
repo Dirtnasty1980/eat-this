@@ -30,7 +30,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       return (!opened || open) && (!filter('category') || categories.includes(filter('category'))) &&
         (!filter('bezirk') || district === filter('bezirk')) && (!filter('price') || price === filter('price'));
     };
-    const spots = () => index ??= JSON.parse(plane.dataset.pinIndex || '[]');
+    const spots = () => index ??= JSON.parse(extra?.dataset.pinIndex || '[]');
     const rows = () => document.querySelectorAll('[data-list-slug]');
     const allowed = () => new Set(spots().filter(spot => matches(spot)).map(spot => spot[0]));
     let search;
@@ -52,7 +52,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       drawPins();
     }
     function drawPins() {
-      if (hydrated || !extra || !plane.dataset.pinIndex) return;
+      if (hydrated || !extra?.dataset.pinIndex) return;
       const pins = [];
       const rect = plane.getBoundingClientRect();
       // Keep native links, artwork and locale when the camera leaves the first 16 pins.

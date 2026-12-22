@@ -99,6 +99,68 @@ describe('useMapFilterUrl', () => {
     expect(window.history.length).toBe(before + 1);
   });
 
+  async function traverse(direction: 'back' | 'forward') {
+    await act(async () => {
+      const moved = new Promise<void>((resolve) =>
+        window.addEventListener('popstate', () => resolve(), { once: true })
+      );
+      window.history[direction]();
+      await moved;
+    });
+  }
+
+  it('creates a new filter entry after Back, including after a Forward traversal', async () => {
+    const sync = renderSync('/map');
+    sync.set({ category: 'pizza' });
+    await traverse('back');
+    sync.rerender();
+    await traverse('forward');
+    sync.rerender();
+    expect(sync.current().category).toBe('pizza');
+    await traverse('back');
+    sync.rerender();
+    const pushes = vi.spyOn(window.history, 'pushState');
+    sync.set({ openOnly: true });
+    expect(pushes).toHaveBeenCalledOnce();
+    pushes.mockRestore();
+    await traverse('back');
+    expect(sync.current().openOnly).toBe(false);
+  });
+
+  it('returns to the original entry on manual reset without losing the previous page', async () => {
+    window.history.replaceState({}, '', '/start');
+    window.history.pushState({}, '', '/map');
+    const sync = renderSync('/map');
+    sync.set({ category: 'pizza' });
+    const back = vi.spyOn(window.history, 'back');
+    const moved = new Promise<void>((resolve) =>
+      window.addEventListener('popstate', () => resolve(), { once: true })
+    );
+    sync.set({ category: 'All' });
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
+    await act(async () => { await moved; });
+    expect(window.location.search).toBe('');
+    await traverse('back');
+    expect(window.location.pathname).toBe('/start');
+  });
+
+  it('preserves new search terms when clearing the last chip', () => {
+    const sync = renderSync('/map?q=coffee');
+    sync.set({ openOnly: true });
+    sync.set({ search: 'pizza', openOnly: false });
+    expect(window.location.search).toBe('?q=pizza');
+  });
+
+  it('keeps edits on the same entry when the link already has a filter', () => {
+    const sync = renderSync('/map?cat=pizza');
+    const before = window.history.length;
+    sync.set({ search: 'oven' });
+    sync.set({ category: 'All' });
+    expect(window.history.length).toBe(before);
+    expect(window.location.search).toBe('?q=oven');
+  });
+
   it('never pushes for typing in the search box', () => {
     const before = window.history.length;
     const sync = renderSync('/map');

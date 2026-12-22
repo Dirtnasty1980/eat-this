@@ -40,6 +40,16 @@ describe('useGoogleSignIn', () => {
     vi.useRealTimers();
   });
 
+  it('keeps the requested heart for successful sign-in and clears it on failure', async () => {
+    const { result } = renderHook(() => useGoogleSignIn(undefined, 'spot'));
+    authState.signInWithGoogle.mockRejectedValueOnce(firebaseError('auth/popup-closed-by-user'));
+    await act(async () => { await result.current.start(); });
+    expect(sessionStorage.getItem('eatthis_pending_heart')).toBeNull();
+    authState.signInWithGoogle.mockResolvedValueOnce(undefined);
+    await act(async () => { await result.current.start(); });
+    expect(JSON.parse(sessionStorage.getItem('eatthis_pending_heart')!).id).toBe('spot');
+  });
+
   it('disables Google only while the popup request is pending', async () => {
     let finish!: () => void;
     authState.signInWithGoogle.mockReturnValue(

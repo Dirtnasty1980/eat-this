@@ -71,7 +71,7 @@ try {
         const tile = sharp(pixels).extract({ left: x * tilePixels, top: y * tilePixels, width: tilePixels, height: tilePixels });
         // The middle tile also paints the phone preview before Leaflet starts.
         const center = x === 2 && y === 2;
-        if (center) tile.resize(576);
+        if (center) tile.resize(grid.tileSize);
         await tile.webp({ quality: center ? 70 : 80, effort: 6 }).toFile(path);
       }
     }

@@ -24,6 +24,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface EmbedOpts {
   apiKey?: string;
+  signal?: AbortSignal;
   /** Retries on 429/5xx. 0 (default) = fail fast — right for request-time use
    *  where the caller falls back to keyword order rather than make Remy wait.
    *  Build-time embedding passes a few with a long backoff to ride out the
@@ -50,6 +51,7 @@ export async function embed(
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ input: texts, model: VOYAGE_MODEL, input_type: inputType }),
+      signal: opts.signal,
     });
     if (res.ok) {
       const json = (await res.json()) as VoyageResponse;

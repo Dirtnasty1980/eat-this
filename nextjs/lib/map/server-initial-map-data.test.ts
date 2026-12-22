@@ -52,6 +52,14 @@ describe('öffentliche Kartenflächen', () => {
     });
   });
 
+  it('sendet für die Kartenfilter nur den Slug und beide Namen', async () => {
+    const category = { slug: 'sweets', name: 'Süßes', nameEn: 'Sweets' };
+    getCachedSpots.mockResolvedValueOnce({
+      restaurants: [], categories: [{ ...category, description: 'DE', descriptionEn: 'EN' }],
+    });
+    expect((await getInitialAnonMapData()).categories).toStrictEqual([category]);
+  });
+
   it('lädt öffentliche Kartendetails bereits während der Spot-Abfrage', async () => {
     let finish!: () => void;
     getCachedSpots.mockReturnValueOnce(new Promise((resolve) => {

@@ -1,8 +1,8 @@
 /**
  * Waechter ueber Remys Vektor-Indizes: decken sie noch den Bestand ab?
  *
- * Die Indizes sind eingecheckte Momentaufnahmen, die nichts nachziehen — warum
- * das still schiefgeht, steht in `scripts/lib/embeddings-index.ts`. Dieses
+ * Die Prüfung misst die statischen Indizes vor dem Nachladen neuer Spots.
+ * Die Grenzen stehen in `scripts/lib/embeddings-index.ts`. Dieses
  * Skript ist die Haelfte der Pruefung, die Netz braucht; die Form der Dateien
  * prueft `scripts/lib/embeddings-index.test.ts` in jedem `npm test` mit.
  *
@@ -35,8 +35,8 @@ const client = createClient({
 const list = (slugs: string[], n = 20) =>
   slugs.slice(0, n).join(', ') + (slugs.length > n ? ` … (+${slugs.length - n})` : '');
 
-/** true = dieser Index ist in Ordnung. */
-async function checkOne(spec: IndexSpec): Promise<boolean> {
+/** null = Form gültig, Katalogabgleich nicht möglich. */
+async function checkOne(spec: IndexSpec): Promise<boolean | null> {
   let index: EmbeddingsIndex;
   try {
     index = JSON.parse(readFileSync(spec.path, 'utf8')) as EmbeddingsIndex;
@@ -59,11 +59,11 @@ async function checkOne(spec: IndexSpec): Promise<boolean> {
     console.log(
       `INFO ${spec.label} — Bestand nicht abrufbar, Abgleich uebersprungen: ${String(err).slice(0, 160)}`
     );
-    return shape.length === 0;
+    return shape.length === 0 ? null : false;
   }
   if (live.length === 0) {
     console.log(`INFO ${spec.label} — Bestand kam leer zurueck, Abgleich uebersprungen.`);
-    return shape.length === 0;
+    return shape.length === 0 ? null : false;
   }
 
   const drift = compareToCatalog(Object.keys(index.vectors), live, spec.maxMissingPct);
@@ -78,7 +78,7 @@ async function checkOne(spec: IndexSpec): Promise<boolean> {
 
   if (drift.overBudget) {
     console.log(
-      `FAIL ${spec.label} Drift — ${pct} % ohne Vektor (Budget ${spec.maxMissingPct} %). Diese Eintraege ranken ans Ende und tauchen in Remys Antworten praktisch nicht auf.\n` +
+      `FAIL ${spec.label} Drift — ${pct} % ohne statischen Vektor (Budget ${spec.maxMissingPct} %).\n` +
         `     Beheben mit: ${spec.rebuildCommand}  (braucht VOYAGE_API_KEY)`
     );
   }
@@ -87,8 +87,8 @@ async function checkOne(spec: IndexSpec): Promise<boolean> {
 
 async function main() {
   const results = await Promise.all(ALL_INDEXES.map(checkOne));
-  if (results.some((ok) => !ok)) process.exit(1);
-  console.log('OK — beide Indizes decken ihren Bestand.');
+  if (results.includes(false)) process.exit(1);
+  if (!results.includes(null)) console.log('OK — beide Indizes liegen innerhalb ihres Budgets.');
 }
 
 main().catch((err) => {

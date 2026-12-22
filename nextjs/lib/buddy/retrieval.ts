@@ -426,7 +426,7 @@ export async function searchSpots(
       semanticQuery,
     })
   ) {
-    const semantic = await semanticRank(semanticQuery);
+    const semantic = await semanticRank(semanticQuery, 'restaurants', mapped);
     ordered = applySemanticOrder(mapped, semantic);
   }
 

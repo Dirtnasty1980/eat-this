@@ -135,9 +135,10 @@ export default function EmailLinkSignIn() {
        sobald das Konto da ist — und die Frist (zehn Minuten) beginnt erst
        jetzt, nicht beim Öffnen des Links. */
     const cancelWish = starterId ? rememberPendingStarterCard(starterId) : undefined;
-    if (heartId) pendingHeart?.rememberPendingHeart(heartId);
+    const cancelHeart = heartId ? pendingHeart?.rememberPendingHeart(heartId) : undefined;
     const credential = await signInWithEmailLink(auth, email, linkRef.current).catch((error) => {
       cancelWish?.();
+      cancelHeart?.();
       throw error;
     });
     const { user } = credential;

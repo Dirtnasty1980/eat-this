@@ -96,16 +96,21 @@ test('brand description, recommendations, accessible image links and English nav
 
 test('changing reduced motion leaves the destination fully visible', async ({ page }) => {
   await page.goto('/kategorie/sweets');
-  const photo = page.locator('[data-spot-card] [data-spot-photo] img').first();
+  const card = page.locator('[data-spot-card]').filter({ has: page.locator('[data-spot-photo] img') }).first();
+  const photo = card.locator('[data-spot-photo] img').first();
   await photo.scrollIntoViewIfNeeded();
   await expect.poll(() => photo.evaluate(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)).toBe(true);
-  await page.locator('[data-spot-card] h3 a').first().click();
-  await expect(page).toHaveURL(/\/restaurant\/sofi$/);
+  const link = card.locator('h3 a');
+  const href = await link.getAttribute('href');
+  expect(href).toMatch(/^\/restaurant\/[^/]+$/);
+  const destination = new URL(href!, page.url()).href;
+  await link.click();
+  await expect(page).toHaveURL(destination);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('main')).not.toHaveAttribute('data-spot-arrival');
   await expect(page.locator('main')).toHaveCSS('opacity', '1');
   await expect(page.locator('[data-spot-transition]')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/restaurant\/sofi$/);
+  await expect(page).toHaveURL(destination);
 });
 
 test('category recommendations navigate without JavaScript', async ({ browser, baseURL }) => {

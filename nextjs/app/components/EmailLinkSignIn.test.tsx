@@ -222,6 +222,18 @@ describe('Link aus der Anmelde-Mail', () => {
     expect(nav.push).toHaveBeenCalledWith('/profile');
   });
 
+  it('verwirft das vorgemerkte Herz bei fehlgeschlagener Anmeldung', async () => {
+    const cancel = vi.fn();
+    heart.remember.mockReturnValueOnce(cancel);
+    arriveWith('heart=spot-9&mode=signIn&oobCode=abc&apiKey=k');
+    fb.signInWithEmailLink.mockRejectedValue({ code: 'auth/invalid-action-code' });
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Anmeldung bestätigen' }));
+    });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('zeigt die Sackgasse, wenn der Code beim Klick schon verbraucht ist', async () => {
     arriveWith('starter=me-1&mode=signIn&oobCode=abc&apiKey=k');
     fb.signInWithEmailLink.mockRejectedValue({ code: 'auth/invalid-action-code' });
