@@ -2,7 +2,7 @@ import type { StyleSpecification } from 'maplibre-gl';
 import type { Theme } from '@/lib/theme';
 
 // The raster CSS and the vector style must change revision together on a palette edit.
-export const BASEMAP_REVISION = '20261216b';
+export const BASEMAP_REVISION = '20261222a';
 
 export function overviewAsset(theme: Theme, file: string) {
   const revision = file === 'opening-compact.webp' ? BASEMAP_REVISION + '-small' : BASEMAP_REVISION;

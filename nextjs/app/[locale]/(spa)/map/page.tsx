@@ -110,13 +110,14 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   const requestedRestaurantSlug = Array.isArray(query.r) ? query.r[0] : query.r;
   // The streamed response can send its headers before the catalogue resolves.
   // Reserve the city tile now. Deep links first need their destination validated.
-  const preloadCenter = () => preload(overviewAsset(palette, '2200-1343.webp'), {
+  const centerTile = overviewAsset(palette, '2200-1343.webp');
+  const preloadCenter = () => preload(centerTile, {
     as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high',
   });
   if (!requestedRestaurantSlug) preloadCenter();
   const earlySearch = !requestedRestaurantSlug && !['me', 'q', 'cat', 'bezirk', 'price', 'open', 'saved']
     .some(key => key in query);
-  if (earlySearch) preload('/map-input.js?v=20261221b', { as: 'script', fetchPriority: 'high' });
+  if (earlySearch) preload('/map-input.js?v=20261222b', { as: 'script', fetchPriority: 'high' });
   preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
@@ -175,6 +176,9 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   return (
     <>
       {/* React hoists these into the HTML head, including on hosts that strip Link headers. */}
+      {compact && (
+        <link rel="preload" as="image" href={centerTile} media={COMPACT_OPENING_MEDIA} fetchPriority="high" />
+      )}
       {earlySearch && MAP_TEXT_FONTS.map(href => (
         <link key={href} rel="preload" as="font" type="font/woff2" href={href}
           crossOrigin="anonymous" media="(max-width: 767px)" fetchPriority="high" />
@@ -185,7 +189,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
       {!initialRestaurantSlug && !query.me && (
-        <script async fetchPriority="high" src="/map-input.js?v=20261221b" />
+        <script async fetchPriority="high" src="/map-input.js?v=20261222b" />
       )}
       <MapDocument
         isActive

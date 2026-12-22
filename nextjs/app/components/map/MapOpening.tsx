@@ -63,7 +63,7 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
   const compact = central && !selected;
   return <div className={styles.opening} data-opening-map="">
     <div ref={plane} suppressHydrationWarning className={styles.openingPlane} data-opening-plane=""
-      data-pin-index={opening.index} data-must-class={pins.pinLogoHasMust} data-raster-theme={theme} data-phone-covered={interactive && central || undefined} data-compact={compact || undefined} style={{
+      data-must-class={pins.pinLogoHasMust} data-raster-theme={theme} data-phone-covered={interactive && central || undefined} data-compact={compact || undefined} style={{
       // Keep projected CSS coordinates identical across server and browser math libraries.
       '--camera-x': (opening.center.x / 100).toFixed(6), '--camera-y': (opening.center.y / 100).toFixed(6),
     } as CSSProperties}>
@@ -74,7 +74,6 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
         <img className={styles.openingArt} src={overviewAsset(theme, 'opening.webp')} alt=""
           fetchPriority={compact ? 'auto' : 'high'} decoding="async" draggable={false} />
       </picture>
-      {interactive && <div data-first-pins="" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />}
       {interactive && opening.links.map(({ spot, x, y }, index) => (
         <Link key={spot._id} href={{ pathname: '/map', query: { r: spot.slug } }} prefetch={false}
           aria-label={spot.name} data-opening-pin="" aria-current={spot._id === selected?._id ? 'location' : undefined}
@@ -88,6 +87,9 @@ export default function MapOpening({ spots, selected, interactive, onSelect, ini
           <span className={pins.spotName} data-spot-name="" aria-hidden="true">{spot.name}</span>
         </Link>
       ))}
+      {/* Let the browser paint the artwork and native links before parsing the full pin index. */}
+      {interactive && <div data-first-pins="" data-pin-index={opening.index} suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: '' }} />}
     </div>
   </div>;
 }

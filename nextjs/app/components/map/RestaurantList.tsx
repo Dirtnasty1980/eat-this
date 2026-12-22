@@ -408,36 +408,37 @@ export default function RestaurantList({
           <MapListEmpty query="__query__" onClearSearch={onClearSearch} />
           <MapListEmpty query="__query__" filtersActive onResetFilters={onResetFilters} />
           <MapListEmpty filtersActive onResetFilters={onResetFilters} />
+          {/* Inert JSON avoids HTML entity expansion for the entire catalogue. */}
+          <script type="application/json" data-opening-catalogue="" dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              // Keep the search projection column-oriented like the map document.
+              // Repeated categories and districts then fit in the compression window.
+              columns: {
+                _id: restaurants.map(r => r._id),
+                slug: restaurants.map(r => r.slug),
+                name: restaurants.map(r => r.name),
+                district: restaurants.map(r => r.district),
+                bezirk: restaurants.map(r => r.bezirk),
+                categories: restaurants.map(r => r.categories),
+                address: restaurants.map(r => r.address),
+                cuisineType: restaurants.map(r => r.cuisineType),
+                searchText: restaurants.map(r => r.searchText),
+                photo: restaurants.map(r => r.photo),
+                priceRange: restaurants.map(r => r.priceRange),
+                peek: restaurants.map(r => resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)),
+              },
+              dishes: searchCards.filter(c => c.dish).map(c => ({ restaurant: { _id: c.restaurant._id }, dish: c.dish })),
+              style: {
+                preview: hero.rdHeroPreview, heroMeta: hero.meta,
+                slot: styles.rcardSlot, card: styles.rcard, image: styles.rcardImg, photos: styles.rcardPhotos,
+                photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: styles.rcardMeta,
+                peek: styles.mustPeek, covered: t('mustEats.covered'), revealed: t('mustEats.revealed'),
+              },
+            } satisfies OpeningCatalogue).replace(/</g, '\\u003c'),
+          }} />
         </>}
       </template>}
-      {/* The standalone controller owns the contents only until hydration.
-          The server list is already sorted by the visit's Berlin time. */}
       <div style={{ display: 'contents' }} data-first-results="" suppressHydrationWarning
-        data-catalogue={searchCards && typeof window === 'undefined' ? JSON.stringify({
-          // Keep the search projection column-oriented like the map document.
-          // Repeated categories and districts then fit in the compression window.
-          columns: {
-            _id: restaurants.map(r => r._id),
-            slug: restaurants.map(r => r.slug),
-            name: restaurants.map(r => r.name),
-            district: restaurants.map(r => r.district),
-            bezirk: restaurants.map(r => r.bezirk),
-            categories: restaurants.map(r => r.categories),
-            address: restaurants.map(r => r.address),
-            cuisineType: restaurants.map(r => r.cuisineType),
-            searchText: restaurants.map(r => r.searchText),
-            photo: restaurants.map(r => r.photo),
-            priceRange: restaurants.map(r => r.priceRange),
-            peek: restaurants.map(r => resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)),
-          },
-          dishes: searchCards.filter(c => c.dish).map(c => ({ restaurant: { _id: c.restaurant._id }, dish: c.dish })),
-          style: {
-            preview: hero.rdHeroPreview, heroMeta: hero.meta,
-            slot: styles.rcardSlot, card: styles.rcard, image: styles.rcardImg, photos: styles.rcardPhotos,
-            photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: styles.rcardMeta,
-            peek: styles.mustPeek, covered: t('mustEats.covered'), revealed: t('mustEats.revealed'),
-          },
-        } satisfies OpeningCatalogue) : undefined}
         dangerouslySetInnerHTML={{ __html: '' }} />
       {/* Messpunkt, keine Zeile: kommt er in Sichtweite, rendert die Liste die
           nächsten Karten. */}
