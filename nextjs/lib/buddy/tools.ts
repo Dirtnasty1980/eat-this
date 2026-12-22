@@ -20,14 +20,14 @@ export const BUDDY_TOOLS: Anthropic.Tool[] = [
   {
     name: 'search_spots',
     description:
-      'Suche Restaurants/Cafés/Spots aus dem Eat-This-Bestand. Nutze dies, sobald der Nutzer nach einem Ort zum Essen/Trinken fragt — ODER nach einem konkreten Lokal beim Namen (z.B. "Kennst du Gazzo?"). WICHTIG: Sobald der Nutzer ein konkretes Gericht oder eine Küche nennt (z.B. Pizza, Burger, Döner, Ramen, Sushi, Pasta, Kaffee, Brunch, Natural Wine), setze GENAU DIESES EINE Wort als `cuisine` — das trifft die kuratierten Tags am genauesten. Nennt der Nutzer ein konkretes Lokal beim Namen, setze diesen als `name` (NICHT als cuisine). bezirk/price_range nur, wenn explizit genannt. vibe_query immer zusätzlich mit Stimmung/Art füllen (z.B. "gemütlich, erstes Date").',
+      'Suche Restaurants/Cafés/Spots aus dem Eat-This-Bestand. Nutze dies, sobald der Nutzer nach einem Ort zum Essen/Trinken fragt — ODER nach einem konkreten Lokal beim Namen (z.B. "Kennst du Gazzo?"). Bei einem konkreten Lokal setze nur dessen Namen als `name` und lass `cuisine` weg, auch bei Fragen zu Gerichten dort. Sonst nimm den vollständigen Gerichtsnamen oder die Küche als `cuisine`. bezirk/price_range nur, wenn explizit genannt. vibe_query immer zusätzlich mit Stimmung/Art füllen (z.B. "gemütlich, erstes Date").',
     input_schema: {
       type: 'object',
       properties: {
         cuisine: {
           type: 'string',
           description:
-            'Das genannte Gericht ODER die Küche als EIN Stichwort, z.B. "pizza", "burger", "döner", "ramen", "kaffee", "brunch". Setzen, sobald der Nutzer ein Gericht/eine Küche nennt.',
+            'Vollständiger Gerichtsname (z.B. "Pizza Margherita") oder Küchenbegriff (z.B. "pizza"). Bei genanntem Lokal weglassen.',
         },
         bezirk: {
           type: 'string',

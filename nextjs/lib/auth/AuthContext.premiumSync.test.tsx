@@ -44,7 +44,7 @@ vi.mock('./googlePopupWarmup', () => ({ warmGooglePopup: vi.fn() }));
 import { AuthProvider, useAuth } from './AuthContext';
 import { SIGNED_IN_EVENT } from './afterSignIn';
 import { auth } from '@/lib/firebase/config';
-import { updateProfile } from 'firebase/auth';
+import { signOut, updateProfile } from 'firebase/auth';
 
 const signedIn = {
   uid: 'u-1',
@@ -348,11 +348,11 @@ it('keeps cookie cleanup alive when the visitor navigates away', async () => {
   unmount();
 });
 
-it('clears the session via POST when the keepalive DELETE gets a 405', async () => {
+it.each([404, 405])('clears the session via POST when the keepalive DELETE gets a %i', async (status) => {
   vi.clearAllMocks();
   mocks.getRedirectResult.mockResolvedValue(null);
   const fetchMock = vi.fn()
-    .mockResolvedValueOnce(new Response(null, { status: 405 }))
+    .mockResolvedValueOnce(new Response(null, { status }))
     .mockResolvedValueOnce(new Response(null, { status: 204 }));
   global.fetch = fetchMock as typeof fetch;
   const { result } = await mountAuth();
@@ -367,4 +367,18 @@ it('clears the session via POST when the keepalive DELETE gets a 405', async () 
     headers: { 'X-EatThis-Action': 'clear-premium-access' },
   });
   expect(mocks.captureException).not.toHaveBeenCalled();
+});
+
+it('keeps Firebase signed in if the cleanup fallback also fails', async () => {
+  vi.clearAllMocks();
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  global.fetch = fetchMock as typeof fetch;
+  const { result, unmount } = await mountAuth();
+
+  await expect(result.current.signOut()).rejects.toThrow('Failed to clear premium access (HTTP 503)');
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(signOut).not.toHaveBeenCalled();
+  unmount();
 });

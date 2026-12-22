@@ -59,10 +59,10 @@ function enqueueSessionMutation<T>(operation: () => Promise<T>): Promise<T> {
 const PREMIUM_ACCESS_URL = '/api/auth/premium-access';
 
 async function clearPremiumAccess(): Promise<void> {
-  // Keep cookie cleanup running if the page is leaving. If the request
-  // reaches the server as GET (JAVASCRIPT-AG), repeat it as a regular POST.
+  // Keep cleanup running during navigation. If the DELETE route appears
+  // missing or unsupported, retry once through the explicit POST action.
   let response = await fetch(PREMIUM_ACCESS_URL, { method: 'DELETE', keepalive: true });
-  if (response.status === 405) {
+  if (response.status === 404 || response.status === 405) {
     response = await fetch(PREMIUM_ACCESS_URL, {
       method: 'POST',
       redirect: 'error',
