@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
   // Publish, die Seiten lesen Sanity aber über das API-CDN (lib/sanity.ts).
   // Baut eine Seite neu, bevor das CDN den neuen Stand hat, hält sie den alten
   // bis zur 24-Stunden-Frist fest; eine feste Pause von fünf Sekunden reicht
-  // dafür nicht immer. Für Artikel und Restaurants wartet waitForFreshCdn, bis
+  // dafür nicht immer. Für Artikel, Restaurants, Bezirke und Kategorien wartet waitForFreshCdn, bis
   // das CDN dieselbe Abfrage wie die Seite frisch beantwortet, bei einer
   // Must-Eat-Karte die Seite ihres Spots; sonst eine feste Pause.
   // `SANITY_WEBHOOK_SETTLE_MS=0` schaltet das Warten ab (Tests).

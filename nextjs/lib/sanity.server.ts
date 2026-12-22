@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { readSanity } from './sanity-read';
 import { client } from './sanity';
-import { SANITY_REVALIDATE_SECONDS } from './constants';
+import { SANITY_INTRO_SECONDS, SANITY_REVALIDATE_SECONDS } from './constants';
 import {
   restaurantPageQuery,
   allRestaurantSlugsQuery,
@@ -201,7 +201,7 @@ export async function getBezirkBySlug(slug: string): Promise<BezirkDoc | null> {
     { slug },
     // `bezirk` (generic) catches restaurant publishes — the webhook can't
     // resolve the restaurant's bezirk slug, so it fires the generic tag.
-    { next: { revalidate: SANITY_REVALIDATE_SECONDS, tags: [`bezirk:${slug}`, 'bezirk'] } }
+    { next: { revalidate: SANITY_INTRO_SECONDS, tags: [`bezirk:${slug}`, 'bezirk'] } }
   );
 }
 
@@ -259,7 +259,7 @@ export async function getCategoryBySlug(slug: string): Promise<CategoryDef | nul
   return readSanity<CategoryDef | null>(
     categoryBySlugQuery,
     { slug },
-    { next: { revalidate: SANITY_REVALIDATE_SECONDS, tags: [`category:${slug}`] } }
+    { next: { revalidate: SANITY_INTRO_SECONDS, tags: [`category:${slug}`, 'category'] } }
   );
 }
 
@@ -334,8 +334,8 @@ export const getPackContents = cache(async function getPackContents(): Promise<P
  * Seite (gleicher Client, gleiche Abfrage, gleiche Parameter) und vergleicht
  * mit der Antwort ohne CDN, bis beide übereinstimmen.
  *
- * Nur für Artikel, Restaurants und Must-Eat-Karten, deren Detailabfrage bekannt
- * ist; alles andere wartet `fallbackMs`. Gibt nach `maxMs` auf, damit der
+ * Für Artikel, Restaurants, Karten, Bezirke und Kategorien mit Detailabfrage.
+ * Alles andere wartet `fallbackMs`. Gibt nach `maxMs` auf, damit der
  * Webhook nicht in Sanitys Zeitlimit läuft.
  *
  * Eine Must-Eat-Karte hat keine eigene Seite, sie erscheint auf der Seite ihres
@@ -364,6 +364,9 @@ export async function waitForFreshCdn(
   let params: Record<string, unknown> = {};
   if (doc.type === 'newsArticle' && doc.slug) {
     query = articleBySlugQuery;
+    params = { slug: doc.slug };
+  } else if (doc.slug && (doc.type === 'bezirk' || doc.type === 'category')) {
+    query = doc.type === 'bezirk' ? bezirkBySlugQuery : categoryBySlugQuery;
     params = { slug: doc.slug };
   } else if (restaurantSlug) {
     query = restaurantPageQuery;

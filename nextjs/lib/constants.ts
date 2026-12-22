@@ -98,6 +98,10 @@ export function getAppUrl(): string {
  */
 export const SANITY_REVALIDATE_SECONDS = 86400;
 
+// Shorter fallback just for district and category introductions. The larger
+// restaurant lists on those pages retain their normal cache lifetime.
+export const SANITY_INTRO_SECONDS = 3600;
+
 /**
  * Frist für die Flächen, die pro Request frisch aussehen müssen: Die Karte und
  * die Startseite sind `force-dynamic`, ihre Sanity-Fetches sind das Einzige,
