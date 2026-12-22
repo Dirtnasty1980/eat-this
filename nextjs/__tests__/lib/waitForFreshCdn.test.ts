@@ -15,7 +15,7 @@ vi.mock('@/lib/sanity', () => ({
 }))
 
 import { waitForFreshCdn } from '@/lib/sanity.server'
-import { mustEatRestaurantSlugQuery, restaurantPageQuery } from '@/lib/queries'
+import { bezirkBySlugQuery, categoryBySlugQuery, mustEatRestaurantSlugQuery, restaurantPageQuery } from '@/lib/queries'
 
 const OLD_PAGE = { slug: 'boii-boii', mustEats: [] }
 const NEW_PAGE = { slug: 'boii-boii', mustEats: [{ _id: 'must-eat-boii-boii-pla-tod', order: 36 }] }
@@ -26,6 +26,22 @@ beforeEach(() => {
 })
 
 describe('waitForFreshCdn', () => {
+  it.each([
+    ['bezirk', 'kreuzberg', bezirkBySlugQuery],
+    ['category', 'sweets', categoryBySlugQuery],
+  ])('checks both languages of the %s introduction before invalidating', async (type, slug, query) => {
+    const current = { description: 'Neu', descriptionEn: 'New' }
+    mocks.liveFetch.mockResolvedValue(current)
+    mocks.cdnFetch.mockResolvedValueOnce({ ...current, descriptionEn: 'Old' }).mockResolvedValue(current)
+    const pending = waitForFreshCdn({ type, slug })
+    await vi.advanceTimersByTimeAsync(2000)
+    await expect(pending).resolves.toBe('fresh')
+    expect(mocks.liveFetch).toHaveBeenCalledWith(query, { slug }, { cache: 'no-store' })
+    expect(mocks.cdnFetch).toHaveBeenCalledTimes(2)
+    expect(mocks.cdnFetch).toHaveBeenLastCalledWith(query, { slug }, { cache: 'no-store' })
+  })
+
+
   // Ohne das baut die Seite des Spots gegen ein CDN ohne die Karte neu und
   // bleibt so.
   it('wartet bei einer Must-Eat-Karte, bis das CDN die Seite ihres Spots frisch liefert', async () => {

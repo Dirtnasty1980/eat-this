@@ -16,8 +16,6 @@ import { buildMapJsonLd } from '@/lib/json-ld';
 import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
-declare const MAP_TEXT_FONTS: string[];
-
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -179,10 +177,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
       {compact && (
         <link rel="preload" as="image" href={centerTile} media={COMPACT_OPENING_MEDIA} fetchPriority="high" />
       )}
-      {earlySearch && MAP_TEXT_FONTS.map(href => (
-        <link key={href} rel="preload" as="font" type="font/woff2" href={href}
-          crossOrigin="anonymous" media="(max-width: 767px)" fetchPriority="high" />
-      ))}
+      {/* The layout preconnects to Adobe. Let CSS request the two text faces after the map tile. */}
       <script
         id={`schema-map-${loc}`}
         type="application/ld+json"

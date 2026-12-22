@@ -60,11 +60,8 @@ const PACK_OG_SLUGS = new Set([
   'sweets',
 ]);
 
-// 24 Stunden. Die Frist ist nicht der Weg, auf dem Inhalte live gehen — das ist
-// der Sanity-Webhook auf /api/revalidate. Hintergrund und Bedingung an dieser
-// Zahl: SANITY_REVALIDATE_SECONDS in lib/constants.ts. Next verlangt hier einen
-// statisch lesbaren Wert, deshalb die Zahl statt der Konstante.
-export const revalidate = 86400;
+// Match SANITY_INTRO_SECONDS in lib/constants.ts. Next requires a literal.
+export const revalidate = 3600;
 
 /**
  * Das Bild, das diese Seite nach außen vertritt: das Pack der Rubrik auf Papier.

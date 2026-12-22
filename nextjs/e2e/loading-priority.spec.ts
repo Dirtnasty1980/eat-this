@@ -243,10 +243,9 @@ test('the map starts the brand font before React and stays usable while fonts ar
   try {
     await page.goto('/map', { waitUntil: 'commit' });
     await expect.poll(() => [...weights].sort()).toEqual(['n4', 'n7']);
-    const hints = page.locator('head link[rel="preload"][as="font"][type="font/woff2"][crossorigin]');
-    await expect(hints).toHaveCount(2);
-    const urls = await hints.evaluateAll(links => links.map(link => (link as HTMLLinkElement).href));
-    expect(urls.sort()).toEqual(requests.sort());
+    await expect(page.locator('head link[rel="preconnect"][href="https://use.typekit.net"]')).toHaveCount(1);
+    await expect(page.locator('head link[rel="preload"][as="font"]')).toHaveCount(0);
+    expect(new Set(requests).size).toBe(2);
     await expect(page.locator('[data-map-burger]')).toHaveCSS('font-family', /neue-haas/);
     expect(await page.evaluate(() => Boolean(window.finishEarlyMenu))).toBe(true);
 
@@ -272,6 +271,9 @@ test('the compact map gives the sharp centre precedence over the fallback', asyn
   const response = await page.goto('/map', { waitUntil: 'domcontentloaded' });
   const centre = page.locator('link[rel="preload"][href*="/2200-1343.webp"]');
   await expect(centre).toHaveAttribute('fetchpriority', 'high');
+  const firstPhoto = page.locator('[data-list-row] picture img').first();
+  await expect(firstPhoto).toHaveAttribute('loading', 'eager');
+  await expect(firstPhoto).toHaveAttribute('fetchpriority', 'low');
   const hrefCentre = (await centre.getAttribute('href'))!;
   const html = await response!.text();
   const head = html.slice(0, html.indexOf('</head>'));
