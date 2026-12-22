@@ -177,7 +177,6 @@ export default async function MapPage({ params, searchParams }: PageProps) {
       {compact && (
         <link rel="preload" as="image" href={centerTile} media={COMPACT_OPENING_MEDIA} fetchPriority="high" />
       )}
-      {/* The layout preconnects to Adobe. Let CSS request the two text faces after the map tile. */}
       <script
         id={`schema-map-${loc}`}
         type="application/ld+json"
