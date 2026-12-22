@@ -228,6 +228,17 @@ test('the map starts the brand font before React and stays usable while fonts ar
   const fonts = Promise.withResolvers<void>();
   const weights = new Set<string>();
   const requests: string[] = [];
+  // Observe the head bootstrap even on a fast first paint. No paint timing
+  // support is needed for this assertion (the fallback releases immediately).
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(records => {
+      if (records.some(r => r.attributeName === 'data-opening' && r.target === document.documentElement)) {
+        performance.mark('map-opening-fallback');
+        observer.disconnect();
+      }
+    });
+    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-opening'] });
+  });
   // Hold all application scripts, including Leaflet and the map controller.
   await page.route('**/_next/static/chunks/**', async route => {
     await runtime.promise;
@@ -246,6 +257,8 @@ test('the map starts the brand font before React and stays usable while fonts ar
     await expect(page.locator('head link[rel="preconnect"][href="https://use.typekit.net"]')).toHaveCount(1);
     await expect(page.locator('head link[rel="preload"][as="font"]')).toHaveCount(0);
     expect(new Set(requests).size).toBe(2);
+    expect(await page.evaluate(() => performance.getEntriesByName('map-opening-fallback').length)).toBe(1);
+    await expect(page.locator('html')).not.toHaveAttribute('data-opening');
     await expect(page.locator('[data-map-burger]')).toHaveCSS('font-family', /neue-haas/);
     expect(await page.evaluate(() => Boolean(window.finishEarlyMenu))).toBe(true);
 
