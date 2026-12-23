@@ -176,6 +176,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 const PAIR_WIDTH = 1120;
+const PAIR_GAP = 24;
 
 /** Einzelbilder bleiben auch im Hochformat überschaubar. Kleine Vorlagen
  * dürfen auf großen Bildschirmen höchstens um ein Fünftel wachsen. */
@@ -185,21 +186,19 @@ function SpotPhoto({
   credit,
   creditHref,
   priority = false,
-  desktopWidth = 100,
+  pairLimit,
 }: {
   src: string;
   alt: string;
   credit: string | null | undefined;
   creditHref: string | null;
   priority?: boolean;
-  desktopWidth?: number;
+  pairLimit?: number;
 }) {
   const size = sanityImageSize(src);
-  const single = desktopWidth === 100;
-  const limit = single
-    ? Math.min(960, size ? Math.round(1120 * size.width / size.height) : 960)
-    : Math.ceil(PAIR_WIDTH * desktopWidth / 100);
-  const desktopLimit = size ? Math.min(limit, Math.round(size.width * 1.2)) : limit;
+  const desktopLimit = pairLimit ?? (size
+    ? Math.min(960, Math.round(1120 * size.width / size.height), Math.round(size.width * 1.2))
+    : 960);
   return (
     <figure
       className={priority ? styles.cover : styles.figure}
@@ -213,7 +212,7 @@ function SpotPhoto({
         data-spot-hero={priority ? '' : undefined}
         src={src}
         srcSet={sanitySrcSet(src, [400, 480, 640, 720, 768, 828, 864, 960, 1080, 1280, 1440, 1600, 1920, 2400])}
-        sizes={`(min-width: 768px) min(${desktopLimit}px, ${desktopWidth}vw), 100vw`}
+        sizes={`(min-width: 768px) min(${desktopLimit}px, ${pairLimit ? 50 : 100}vw), 100vw`}
         width={size?.width}
         height={size?.height}
         alt={alt}
@@ -344,14 +343,14 @@ export default async function RestaurantPage({ params }: PageProps) {
     : sharedCredit
       ? `${de ? 'Fotos' : 'Photos'}: ${photoCredit!.replace(/^(fotos?|photos?):\s*/i, '')}`
       : photoCredit;
-  const renderPhoto = (index: number, desktopWidth = 100) => {
+  const renderPhoto = (index: number, pairLimit?: number) => {
     const img = galleryImages[index];
     return (
       <SpotPhoto
         key={img._key}
         src={img.full}
         alt={galleryAlt(index)}
-        desktopWidth={desktopWidth}
+        pairLimit={pairLimit}
         credit={sharedCredit ? null : shownPhotoCredit(img.credit)}
         creditHref={safeHttpUrl(img.creditUrl)}
       />
@@ -443,17 +442,21 @@ export default async function RestaurantPage({ params }: PageProps) {
             {flow.blocks.map((block, i) => {
               if (block.kind === 'photo') return renderPhoto(block.index);
               if (block.kind !== 'pair') return renderSection(block, i);
-              const left = 100 * block.ratio / (1 + block.ratio);
+              const limit = Math.min((PAIR_WIDTH - PAIR_GAP) / 2, Math.round(block.minWidth * 1.2));
               return (
                 <div
                   key={`pair-${i}`}
                   className={styles.pair}
-                  style={{ '--columns': `${block.ratio}fr 1fr`, '--pair-width': `${PAIR_WIDTH}px` } as CSSProperties}
+                  style={{
+                    '--pair-aspect': block.aspect,
+                    '--pair-gap': `${PAIR_GAP}px`,
+                    '--pair-width': `${2 * limit + PAIR_GAP}px`,
+                  } as CSSProperties}
                   data-photo-group
                 >
-                  {renderPhoto(block.index, Math.ceil(left))}
+                  {renderPhoto(block.index, limit)}
                   <div>{block.between.map(renderSection)}</div>
-                  {renderPhoto(block.index + 1, Math.ceil(100 - left))}
+                  {renderPhoto(block.index + 1, limit)}
                 </div>
               );
             })}
