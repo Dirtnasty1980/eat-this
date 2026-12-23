@@ -37,7 +37,9 @@ import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
 import MustEatTeaserSection from '@/app/components/MustEatTeaserSection';
 import RestaurantDiscovery from '@/app/components/RestaurantDiscovery';
 import RestaurantRecommendations from '@/app/components/RestaurantRecommendations';
-import { categoryGuideSlugs } from '@/lib/seo/crossLinks';
+import { Link } from '@/i18n/navigation';
+import { restaurantInstagramUrl, restaurantMenuUrl } from '@/lib/restaurantLinks';
+import { categoryGuideSlugs, otherFileAstoLocation } from '@/lib/seo/crossLinks';
 import { localizedCategoryName } from '@/lib/categories';
 import SpotArrival from '@/app/components/SpotArrival';
 import RestaurantArticlesSection from '@/app/components/RestaurantArticlesSection';
@@ -134,7 +136,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // In der Suche zählt, was die Seite beantwortet; geteilt wird der Laden.
   // Der Such-Title gilt darum nur für `<title>`, die Share-Karten behalten
   // den redaktionellen.
-  const menuTitle = r.menuUrl
+  const menuTitle = restaurantMenuUrl(r)
     ? buildMenuRestaurantTitle({
         name: r.name,
         hasPrice: Boolean(formatPriceLabel(r, loc)),
@@ -298,8 +300,20 @@ export default async function RestaurantPage({ params }: PageProps) {
   const photoCredit = first ? first.credit : r.photoCredit;
 
   const priceLabel = formatPriceLabel(r, loc);
-  const websiteInfo = classifyWebsite(r.website);
-  const websiteUrl = websiteInfo?.url ?? null;
+  const menuUrl = restaurantMenuUrl(r);
+  const menuLink = menuUrl && (
+    <a
+      className="et-btn et-btn-sm et-btn-square"
+      href={menuUrl}
+      target="_blank"
+      rel="noopener nofollow noreferrer"
+    >
+      {de ? 'Speisekarte' : 'Menu'}
+    </a>
+  );
+  const websiteInfo = classifyWebsite(safeHttpUrl(r.website) ?? restaurantInstagramUrl(r.instagramHandle));
+  const websiteUrl = websiteInfo?.url !== menuUrl ? websiteInfo?.url : null;
+  const otherLocation = otherFileAstoLocation(slug, loc);
   const cuisineLabel = r.cuisineType ? localizedCuisine(r.cuisineType, loc) : null;
   // Beschreibender Alt-Text statt des bloßen Namens — „SOFI" sagt einem
   // Screenreader (und der Bilder-SERP) nichts über das Bild.
@@ -374,6 +388,7 @@ export default async function RestaurantPage({ params }: PageProps) {
             <blockquote className={styles.tip}>
               {de ? `„${tipText}“` : `“${tipText}”`}
             </blockquote>
+            {menuLink}
           </section>
         );
       case 'mustEats':
@@ -501,7 +516,7 @@ export default async function RestaurantPage({ params }: PageProps) {
                   {mapLabel}
                 </MapIntentLink>
               )}
-              {(r.reservationUrl || r.menuUrl || telHref || websiteUrl) && (
+              {(r.reservationUrl || (!tipText && menuLink) || telHref || websiteUrl) && (
                 <div className={styles.buttons}>
                   {r.reservationUrl && (
                     <a
@@ -513,16 +528,7 @@ export default async function RestaurantPage({ params }: PageProps) {
                       {de ? 'Reservieren' : 'Reserve'}
                     </a>
                   )}
-                  {r.menuUrl && (
-                    <a
-                      className="et-btn et-btn-sm et-btn-square"
-                      href={r.menuUrl}
-                      target="_blank"
-                      rel="noopener nofollow noreferrer"
-                    >
-                      {de ? 'Speisekarte' : 'Menu'}
-                    </a>
-                  )}
+                  {!tipText && menuLink}
                   {telHref && (
                     <a className="et-btn et-btn-sm et-btn-square" href={telHref}>
                       {de ? 'Anrufen' : 'Call'}
@@ -535,10 +541,18 @@ export default async function RestaurantPage({ params }: PageProps) {
                       target="_blank"
                       rel="noopener nofollow noreferrer"
                     >
-                      Website
+                      {websiteInfo?.kind === 'instagram' ? 'Instagram' : 'Website'}
                     </a>
                   )}
                 </div>
+              )}
+              {otherLocation && (
+                <Link
+                  href={otherLocation.href}
+                  className={`et-btn et-btn-sm et-btn-square ${styles.otherLocation}`}
+                >
+                  {otherLocation.label}
+                </Link>
               )}
             </section>
             {flow.rest.length > 0 && (
