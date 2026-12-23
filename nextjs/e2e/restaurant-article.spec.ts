@@ -211,7 +211,7 @@ test('restaurant article opens the issue on tap or from its desktop preview', as
 test('restaurant article pairs later photos on desktop with text between them on mobile', async ({ page, isMobile }) => {
   await page.goto('/restaurant/standard-serious-pizza');
   const group = page.locator('[data-photo-group]').first();
-  const [first, second] = await group.locator('figure').evaluateAll(nodes =>
+  const [first, second] = await group.locator('figure img').evaluateAll(nodes =>
     nodes.map(node => node.getBoundingClientRect().toJSON())
   );
   expect(first.top).toBeGreaterThan((await page.locator('[data-spot-hero]').boundingBox())!.y);
@@ -223,8 +223,10 @@ test('restaurant article pairs later photos on desktop with text between them on
     expect(box.y + box.height).toBeLessThanOrEqual(second.top);
   } else {
     expect(first.top).toBeCloseTo(second.top);
-    expect(first.width + second.width).toBeLessThanOrEqual(1120);
-    expect(first.right).toBeCloseTo(second.left);
+    expect(second.right - first.left).toBeLessThanOrEqual(1120);
+    expect(first.width).toBeCloseTo(second.width, 0);
+    expect(first.height).toBeCloseTo(second.height, 0);
+    expect(second.left - first.right).toBeCloseTo(24, 0);
     expect(box.y).toBeGreaterThanOrEqual(second.bottom);
   }
 });

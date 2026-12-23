@@ -1,4 +1,4 @@
-/* Der Artikel beginnt unter der festen Navigation. Fotos behalten ihr Format,
+/* Der Artikel beginnt unter der festen Navigation. Einzelfotos behalten ihr Format,
    die Besuchsdaten folgen auf die Fotostrecke. */
 .page {
   --et-muted: var(--et-copy);
@@ -79,7 +79,8 @@
 
   .pair {
     display: grid;
-    grid-template-columns: var(--columns);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--pair-gap);
     max-width: var(--pair-width);
     margin: var(--rhythm) auto 0;
   }
@@ -88,6 +89,11 @@
     grid-row: 1;
     min-width: 0;
     margin: 0;
+  }
+
+  .pair .photo {
+    aspect-ratio: var(--pair-aspect);
+    object-fit: cover;
   }
 
   .pair > div {
