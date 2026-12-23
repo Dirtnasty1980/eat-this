@@ -1,3 +1,5 @@
+import { restaurantInstagramUrl, restaurantMenuUrl } from '@/lib/restaurantLinks';
+import { safeHttpUrl } from '@/lib/safeHttpUrl';
 import { venueIdentity } from './venue';
 import { serializeJsonLd } from './serialize';
 import { buildWebPageNodes } from './webpage';
@@ -58,10 +60,9 @@ export function buildRestaurantJsonLd({
 
   const venue = venueIdentity(locale, slug, r.cuisineType);
   const mapHref = restaurantMapHref(r);
-  const sameAs = [
-    r.website,
-    r.instagramHandle && `https://www.instagram.com/${r.instagramHandle.replace(/^@/, '')}/`,
-  ].filter((x): x is string => Boolean(x));
+  const menuUrl = restaurantMenuUrl(r);
+  const sameAs = [...new Set([safeHttpUrl(r.website), restaurantInstagramUrl(r.instagramHandle)]
+    .filter((url): url is string => Boolean(url)))];
 
   return serializeJsonLd({
     '@context': 'https://schema.org',
@@ -85,7 +86,7 @@ export function buildRestaurantJsonLd({
         priceRange: formatPriceLabel(r, locale) || undefined,
         hasMap: mapHref ? localeUrl(locale, mapHref) : undefined,
         // Official menu URL — schema.org Restaurant.hasMenu accepts a URL.
-        ...(r.menuUrl && { hasMenu: r.menuUrl }),
+        ...(menuUrl && { hasMenu: menuUrl }),
         // schema.org allows a reservation URL here, not just a boolean —
         // richer signal for crawlers when we have one.
         ...(r.reservationUrl && { acceptsReservations: r.reservationUrl }),

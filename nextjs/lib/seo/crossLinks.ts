@@ -64,3 +64,15 @@ export function categoryMagazineSlugs(categorySlug: string): readonly string[] {
 export function bezirkGuideSlugs(bezirkSlug: string): readonly string[] {
   return lookup(BEZIRK_GUIDES, bezirkSlug);
 }
+
+// Zwei eigenständige Adressen mit unterschiedlicher Küche und demselben Namen.
+export function otherFileAstoLocation(slug: string, locale: 'de' | 'en') {
+  if (slug === 'file-asto') {
+    return { href: '/restaurant/file-asto-taverna', label: 'File Asto Taverna · Kreuzberg' };
+  }
+  if (slug === 'file-asto-taverna') {
+    const bar = locale === 'de' ? 'Weinbar' : 'Wine bar';
+    return { href: '/restaurant/file-asto', label: `File Asto · ${bar} · Prenzlauer Berg` };
+  }
+  return null;
+}

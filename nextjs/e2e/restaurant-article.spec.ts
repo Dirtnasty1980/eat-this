@@ -1,6 +1,28 @@
 import { expect, test } from './test';
 
 for (const locale of ['de', 'en']) {
+  test.describe(`restaurant links without JavaScript (${locale})`, () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('menu and File Asto addresses', async ({ page, isMobile }) => {
+      await page.setViewportSize({ width: isMobile ? 320 : 1440, height: 900 });
+      await page.emulateMedia({ reducedMotion: locale === 'de' ? 'no-preference' : 'reduce' });
+      const prefix = locale === 'de' ? '' : '/en';
+      await page.goto(`${prefix}/restaurant/coccodrillo`);
+      const menu = page.locator('section[aria-labelledby="spot-tip"]').getByRole('link', {
+        name: locale === 'de' ? 'Speisekarte' : 'Menu', exact: true,
+      });
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveAttribute('href', /^https:\/\/menu\.bigmammagroup\.com\/coccodrillo(\?|$)/);
+      for (const [from, to] of [['file-asto', 'file-asto-taverna'], ['file-asto-taverna', 'file-asto']]) {
+        await page.goto(`${prefix}/restaurant/${from}`);
+        const link = page.locator(`section[aria-labelledby="spot-facts"] a[href="${prefix}/restaurant/${to}"]`);
+        await expect(link).toBeVisible();
+        expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      }
+    });
+  });
+
   test(`restaurant article opens the same spot on our map (${locale})`, async ({ page, isMobile }) => {
     const prefix = locale === 'de' ? '' : '/en';
     if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
