@@ -255,9 +255,15 @@ const newsCoverProjection = `"cover": {
  * Sortiert nach Spezifität: Je weniger Spots ein Artikel nennt, desto mehr
  * handelt er von diesem.
  */
-export const articlesAboutRestaurant = `"articles": *[_type == "newsArticle" && defined(slug.current)
-    && (^._id in content[].restaurantRef._ref || ^._id in contentDe[].restaurantRef._ref)]
-    | order(count(coalesce(contentDe, content)[defined(restaurantRef)]) asc, date desc)[0...$articleLimit] {
+export const articlesAboutRestaurant = `"articles": *[${publishedNews} && seo.noIndex != true
+    && (
+      ($articleLocale != "de" && length(title) > 0 && ^._id in content[].restaurantRef._ref)
+      || ($articleLocale != "en" && length(titleDe) > 0 && ^._id in contentDe[].restaurantRef._ref)
+    )]
+    | order(
+        count(select($articleLocale == "en" => content, count(contentDe) > 0 => contentDe, content)[defined(restaurantRef)]) asc,
+        ${newsOrder}
+      )[0...$articleLimit] {
       _id,
       "slug": slug.current,
       "title": coalesce(title, titleDe),
@@ -412,12 +418,12 @@ export const latestNewsArticlesQuery = `{
 // Ohne content: Der Hub braucht nur die Überschrift. Die Sprache wird in GROQ
 // gewählt, damit die andere nicht in der RSC-Payload landet.
 export const guideTeaserBySlugQuery = `
-  *[_type == "newsArticle" && slug.current == $slug][0] {
+  *[_type == "newsArticle" && slug.current == $slug && (
+    ($locale == "de" && length(titleDe) > 0 && count(contentDe) > 0)
+    || ($locale == "en" && length(title) > 0 && count(content) > 0)
+  )][0] {
     "slug": slug.current,
-    "title": select(
-      $locale == "de" => coalesce(titleDe, title),
-      coalesce(title, titleDe)
-    ),
+    "title": select($locale == "de" => titleDe, title),
     "excerpt": select(
       $locale == "de" => coalesce(excerptDe, excerpt),
       coalesce(excerpt, excerptDe)

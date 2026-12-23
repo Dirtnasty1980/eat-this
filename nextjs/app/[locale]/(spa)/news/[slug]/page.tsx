@@ -103,6 +103,8 @@ export default async function NewsArticlePage({ params }: PageProps) {
     name: title,
   });
 
+  const articleUrl = localeUrl(locale, `/news/${slug}`);
+  const organizationId = `${SITE_URL}/#organization`;
   const jsonLd = serializeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -120,14 +122,16 @@ export default async function NewsArticlePage({ params }: PageProps) {
         image: a.imageUrl,
         datePublished: a.date,
         dateModified: a.revised || a.date,
-        author: { '@type': 'Organization', name: 'eat this.', url: SITE_URL },
+        author: { '@type': 'Organization', '@id': organizationId, name: 'eat this.', url: SITE_URL },
         publisher: {
           '@type': 'Organization',
+          '@id': organizationId,
           name: 'eat this.',
           url: SITE_URL,
           logo: { '@type': 'ImageObject', url: `${SITE_URL}${BRAND_LOGO.src}` },
         },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': localeUrl(locale, `/news/${slug}`) },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+        ...(spotsItemList && { mainEntity: { '@id': `${articleUrl}#spots` } }),
         inLanguage: de ? 'de' : 'en',
       },
       {
@@ -154,7 +158,7 @@ export default async function NewsArticlePage({ params }: PageProps) {
         ],
       },
       // Guides sind Listen. Artikel ohne spotCards bekommen keine ItemList.
-      ...(spotsItemList ? [spotsItemList] : []),
+      ...(spotsItemList ? [{ ...spotsItemList, '@id': `${articleUrl}#spots` }] : []),
     ],
   });
 

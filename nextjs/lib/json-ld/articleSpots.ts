@@ -1,4 +1,4 @@
-import { localeUrl } from '../locale-url';
+import { venueIdentity } from './venue';
 import { schemaImageUrl } from '../sanity-image-presets';
 import type { PortableTextBlock, SpotCardBlock } from '../types';
 
@@ -35,7 +35,9 @@ export function buildArticleSpotsItemList({
   locale,
   name,
 }: BuildArticleSpotsItemListArgs): Record<string, unknown> | null {
-  const spots = (blocks ?? []).filter(isSpotCard).filter((s) => s.restaurantSlug && s.restaurantName);
+  const spots = (blocks ?? []).filter(isSpotCard).filter(
+    (s): s is typeof s & { restaurantSlug: string } => Boolean(s.restaurantSlug && s.restaurantName)
+  );
   if (spots.length === 0) return null;
 
   return {
@@ -46,14 +48,12 @@ export function buildArticleSpotsItemList({
       '@type': 'ListItem',
       position: i + 1,
       item: {
-        '@type': 'Restaurant',
+        ...venueIdentity(locale, spot.restaurantSlug, spot.cuisineType),
         name: spot.restaurantName,
-        url: localeUrl(locale, `/restaurant/${spot.restaurantSlug}`),
         // `restaurantPhoto` ist upstream auf eine publizierbare Lizenz gefiltert
         // (publishableRestaurantImageUrl) — fehlt sie, lassen wir den Key weg,
         // statt Google eine URL zu geben, die wir nicht zeigen dürfen.
         ...(spot.restaurantPhoto && { image: schemaImageUrl(spot.restaurantPhoto) }),
-        ...(spot.cuisineType && { servesCuisine: spot.cuisineType }),
       },
     })),
   };

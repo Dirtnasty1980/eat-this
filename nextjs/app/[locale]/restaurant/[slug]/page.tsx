@@ -84,7 +84,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Dieselbe Query wie im Seitenrumpf, damit Next die beiden Aufrufe zu EINER
   // Anfrage dedupliziert. Weicht eine der beiden Stellen ab, kostet die Seite
   // sofort zwei Anfragen statt einer.
-  const page = await metadataSource(() => getRestaurantPageData(slug));
+  const page = await metadataSource(() => getRestaurantPageData(slug, locale));
   if (!page) return {};
   const r = page.restaurant;
   const loc = locale === 'de' ? 'de' : 'en';
@@ -233,7 +233,7 @@ function SpotPhoto({
 export default async function RestaurantPage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const page = await getRestaurantPageData(slug);
+  const page = await getRestaurantPageData(slug, locale);
   if (!page) {
     // An old slug 301s to its current page before giving up
     // (lib/seo/legacyRedirects.ts).
@@ -556,7 +556,7 @@ export default async function RestaurantPage({ params }: PageProps) {
             locale={loc}
           />
         )}
-        <RestaurantArticlesSection article={articles[0]} guide={guide} locale={loc} />
+        <RestaurantArticlesSection articles={articles} guide={guide} locale={loc} />
         {discovery}
       </main>
     </>

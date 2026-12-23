@@ -55,7 +55,7 @@ describe('GET /api/restaurant-detail/[slug]', () => {
     await call('kolo-coffee');
 
     const [, params, options] = fetchMock.mock.calls[0];
-    expect(params).toEqual({ slug: 'kolo-coffee', articleLimit: 3 });
+    expect(params).toEqual({ slug: 'kolo-coffee', articleLimit: 3, articleLocale: null });
     expect(options.next.tags).toEqual(['restaurant:kolo-coffee', 'news']);
   });
 });

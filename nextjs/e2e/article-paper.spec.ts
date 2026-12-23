@@ -136,8 +136,11 @@ test('Kantstraße keeps one photo per asset, separates actions and opens Berlin'
   await expect(issues.locator('[data-sheet]')).toHaveCount(0);
   const map = page.locator('.et-district-map');
   await expect(map.locator('[data-active]')).toHaveAttribute('data-map-area', 'charlottenburg');
-  await map.getByRole('link', { name: 'Map öffnen' }).click();
-  await expect(page).toHaveURL(/\/map$/);
+  await expect(map.locator('a[href="/bezirk/charlottenburg"]')).toBeVisible();
+  const open = map.getByRole('link', { name: 'Map öffnen' });
+  await expect(open).toHaveAttribute('href', '/map?bezirk=charlottenburg');
+  await open.click();
+  await expect(page).toHaveURL(url => url.pathname === '/map');
 });
 
 test('Donuts shows the pack as the link and keeps the Must Eat inside the upper right of the photo', async ({ page, isMobile }) => {
