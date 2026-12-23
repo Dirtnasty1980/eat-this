@@ -199,7 +199,7 @@ describe('buildMenuRestaurantTitle', () => {
 
   it('names the city and what the page answers', () => {
     expect(buildMenuRestaurantTitle({ name: 'GEMELLO', ...all, locale: 'de' })).toBe(
-      'GEMELLO Berlin: Karte, Preise & Öffnungszeiten'
+      'GEMELLO Berlin: Speisekarte, Preise & Öffnungszeiten'
     );
     expect(buildMenuRestaurantTitle({ name: 'GEMELLO', ...all, locale: 'en' })).toBe(
       'GEMELLO Berlin: Menu, Prices & Opening Hours'
@@ -209,10 +209,10 @@ describe('buildMenuRestaurantTitle', () => {
   it('promises only what the spot has', () => {
     expect(
       buildMenuRestaurantTitle({ name: 'Sofi', hasPrice: false, hasHours: true, locale: 'de' })
-    ).toBe('Sofi Berlin: Karte & Öffnungszeiten');
+    ).toBe('Sofi Berlin: Speisekarte & Öffnungszeiten');
     expect(
       buildMenuRestaurantTitle({ name: 'Sofi', hasPrice: true, hasHours: false, locale: 'de' })
-    ).toBe('Sofi Berlin: Karte & Preise');
+    ).toBe('Sofi Berlin: Speisekarte & Preise');
   });
 
   it('leaves a spot with nothing but the menu to the editorial title', () => {
@@ -223,7 +223,7 @@ describe('buildMenuRestaurantTitle', () => {
 
   it('does not double a Berlin that is in the name', () => {
     expect(buildMenuRestaurantTitle({ name: 'Luzii Berlin', ...all, locale: 'de' })).toBe(
-      'Luzii Berlin: Karte, Preise & Öffnungszeiten'
+      'Luzii Berlin: Speisekarte, Preise & Öffnungszeiten'
     );
   });
 

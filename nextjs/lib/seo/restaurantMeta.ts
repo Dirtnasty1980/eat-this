@@ -102,7 +102,7 @@ function withCity(title: string, district: string | null | undefined): string {
 
 /**
  * SERP-Title für Spots, deren Seite zur Speisekarte verlinkt: `{Name} Berlin:
- * Karte, Preise & Öffnungszeiten`. Er nennt nur, was die Seite zeigt; „Preise"
+ * Speisekarte, Preise & Öffnungszeiten`. Er nennt nur, was die Seite zeigt; „Preise"
  * und „Öffnungszeiten" fallen weg, wo die Angabe fehlt. Passt nichts in die 60
  * Zeichen oder bliebe nur „Karte" übrig, kommt `null` zurück und der Aufrufer
  * nimmt den redaktionellen Title.
@@ -124,7 +124,7 @@ export function buildMenuRestaurantTitle(opts: {
   const { hasPrice, hasHours, locale } = opts;
   const name = opts.name.trim().replace(/\s+/g, ' ');
   const de = locale === 'de';
-  const menu = de ? 'Karte' : 'Menu';
+  const menu = de ? 'Speisekarte' : 'Menu';
   const price = de ? 'Preise' : 'Prices';
   const hours = de ? 'Öffnungszeiten' : 'Opening Hours';
 
@@ -145,7 +145,15 @@ export function buildMenuRestaurantTitle(opts: {
     `${withCity}: ${list(short)}`,
     `${name}: ${list(short)}`,
   ];
-  return candidates.find((candidate) => candidate.length <= METADATA_TITLE_MAX) ?? null;
+  for (const candidate of candidates) {
+    if (candidate.length <= METADATA_TITLE_MAX) return candidate;
+    // Bei langen Namen zuerst das Menülabel kürzen, damit Ort und Fakten bleiben.
+    if (de) {
+      const compact = candidate.replace(': Speisekarte', ': Karte');
+      if (compact.length <= METADATA_TITLE_MAX) return compact;
+    }
+  }
+  return null;
 }
 
 /**

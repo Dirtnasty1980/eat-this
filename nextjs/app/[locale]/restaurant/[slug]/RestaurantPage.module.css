@@ -169,6 +169,14 @@
   overflow-wrap: anywhere;
 }
 
+.tip + a { margin-top: 20px; }
+
+.otherLocation {
+  margin-top: 14px;
+  max-width: 100%;
+  white-space: normal;
+}
+
 /* Steckbrief auf dem Papier der Startseite. */
 .brief {
   position: relative;
