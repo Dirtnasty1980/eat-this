@@ -111,10 +111,16 @@ test('restaurant article aligns visit hours, credits and sections across viewpor
   expect(destinations).toHaveLength(5);
   expect(new Set(destinations).size).toBe(5);
   expect(destinations).not.toContain('/restaurant/bar-basta');
-  const cover = magazines.locator('[data-magazine-cover]');
-  await expect(cover).toHaveCount(1);
-  await expect(cover.locator('..')).toHaveCSS('rotate', /^-?[1-9]\d*deg$/);
-  await expect(magazines.locator('a strong')).toBeVisible();
+  const stories = magazines.locator('a[href^="/news/"]');
+  await expect(stories).toHaveCount(2);
+  await expect(stories.first()).toHaveAttribute('href', '/news/bar-basta-berlin-mitte-hip-hop-fleischbaellchen');
+  for (const story of await stories.all()) {
+    const cover = story.locator('[data-magazine-cover]');
+    await expect(cover).toHaveCount(1);
+    await expect(cover.locator('..')).toHaveCSS('rotate', /^-?[1-9]\d*deg$/);
+    await expect(story.locator('strong')).toBeVisible();
+  }
+  expect(await stories.last().getAttribute('href')).not.toBe(await stories.first().getAttribute('href'));
   await expect(page.getByRole('link', { name: 'Berlin Map öffnen – Mitte' })).toHaveAttribute('href', '/map?bezirk=mitte');
   await expect(page.locator('#discovery-next')).toHaveCSS('text-align', 'center');
   const sectionSize = await page.locator('#spot-articles').evaluate(el => getComputedStyle(el).fontSize);

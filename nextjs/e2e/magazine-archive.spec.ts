@@ -114,7 +114,8 @@ for (const [name, path, count] of [
   ['category single', '/kategorie/pizza', 1],
   ['category pair', '/kategorie/drinks', 2],
   ['category trio', '/kategorie/sweets', 3],
-  ['district', '/bezirk/charlottenburg', 1],
+  ['district single', '/bezirk/prenzlauer-berg', 1],
+  ['district', '/bezirk/charlottenburg', 2],
   ['district pair', '/bezirk/mitte', 2],
 ] as const) {
   test(`${name} magazines show their titles and only open on deliberate activation`, async ({
@@ -126,6 +127,10 @@ for (const [name, path, count] of [
     const shelf = page.getByRole('region', { name: name === 'restaurant' ? 'Im Magazin' : 'Magazin', exact: true });
     const links = shelf.locator('a[href^="/news/"]');
     await expect(links).toHaveCount(count);
+    if (path === '/bezirk/charlottenburg') {
+      await expect(links.nth(0)).toHaveAttribute('href', '/news/restaurants-charlottenburg');
+      await expect(links.nth(1)).toHaveAttribute('href', '/news/restaurants-kantstrasse');
+    }
     for (const link of await links.all()) {
       const title = link.locator('strong');
       await expect(title).toBeVisible();
