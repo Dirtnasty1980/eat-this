@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   bezirkGuideSlugs,
   categoryGuideSlugs,
+  categoryMagazineSlugs,
 } from './crossLinks';
 
 describe('categoryGuideSlugs', () => {
@@ -61,6 +62,22 @@ describe('bezirkGuideSlugs', () => {
 });
 
 describe('guide and hub navigation', () => {
+  it('links both lunch portraits without recommending them for unrelated restaurants', () => {
+    const stories = categoryMagazineSlugs('lunch');
+    expect(stories).toEqual(['schuesseldienst-schoeneberg', 'kitten-deli-berlin-hummus-sabich']);
+    for (const story of stories) expect(articleHubLink(story)?.href).toBe('/kategorie/lunch');
+    expect(categoryGuideSlugs('lunch')).toEqual([]);
+    expect(categoryMagazineSlugs('coffee')).toEqual(categoryGuideSlugs('coffee'));
+  });
+
+  it.each([
+    ['neukoelln', 'reuterkiez-essen-neukoelln'],
+    ['charlottenburg', 'restaurants-kantstrasse'],
+  ])('links the neighbourhood guide and %s in both directions', (district, guide) => {
+    expect(bezirkGuideSlugs(district)).toEqual([`restaurants-${district}`, guide]);
+    expect(articleHubLink(guide)?.href).toBe(`/bezirk/${district}`);
+  });
+
   it('links the pizza and dinner guides in both directions', () => {
     for (const [hub, guides] of Object.entries({
       pizza: ['beste-pizzerien-berlin'],

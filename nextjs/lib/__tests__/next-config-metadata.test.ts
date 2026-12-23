@@ -44,6 +44,12 @@ describe('htmlLimitedBots', () => {
     }
   });
 
+  it.each([
+    'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Perplexity-User', 'Claude-SearchBot', 'Claude-User',
+  ])('liefert %s die Metadaten im head', (agent) => {
+    expect(re!.test(`Mozilla/5.0 (compatible; ${agent}/1.0)`)).toBe(true);
+  });
+
   it('trifft einen gewoehnlichen Browser nicht — echte Besucher bekommen weiter Streaming', () => {
     expect(
       re!.test(

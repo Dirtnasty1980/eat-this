@@ -52,10 +52,10 @@ const nextConfig: NextConfig = {
    * Metadaten in den `<head>`: App Hosting schickt bei jeder Anfrage den
    * blanken User-Agent `Google`, den Nexts Bot-Liste nicht trifft. Sonst landen
    * title und canonical im Body, und Google ignoriert ein canonical dort.
-   * `Google` deckt Nexts Google-Einträge mit ab, der Rest ist Nexts Liste.
+   * Auch die Such- und Abrufbots von KI-Diensten erhalten den vollständigen head.
    */
   htmlLimitedBots:
-    /Google|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti/i,
+    /Google|OAI-SearchBot|ChatGPT-User|PerplexityBot|Perplexity-User|Claude-SearchBot|Claude-User|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti/i,
   // `.next-verify` for the isolated pre-push build, so it can run beside `next
   // dev`.
   distDir: process.env.NEXT_DIST_DIR || '.next',

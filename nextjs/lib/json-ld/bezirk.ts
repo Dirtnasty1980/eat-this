@@ -1,3 +1,4 @@
+import { venueIdentity } from './venue';
 import { serializeJsonLd } from './serialize';
 import { buildWebPageNodes } from './webpage';
 import { localeUrl } from '@/lib/locale-url';
@@ -71,15 +72,13 @@ export function buildBezirkJsonLd({
             '@type': 'ListItem',
             position: i + 1,
             item: {
-              '@type': 'Restaurant',
+              ...venueIdentity(locale, r.slug, r.cuisineType),
               name: r.name,
-              url: localeUrl(locale, `/restaurant/${r.slug}`),
               // `photo` is already gated on a publishable licence (see
               // publishableRestaurantImageUrl) — undefined means we may not
               // show it, so the spread drops the key rather than emitting a
               // URL we have no right to hand Google.
               ...(r.photo && { image: schemaImageUrl(r.photo) }),
-              ...(r.cuisineType && { servesCuisine: r.cuisineType }),
               ...(priceLabel && { priceRange: priceLabel }),
             },
           };

@@ -106,10 +106,11 @@ const RESTAURANT_SIBLING_LIMIT = 3;
 const CATEGORY_LIMIT = 2;
 
 // Der Bezirk füllt Überschneidungen mit den Kategorie-Empfehlungen auf.
-const restaurantPageParams = (slug: string) => ({
+const restaurantPageParams = (slug: string, articleLocale: string = 'de') => ({
   slug,
   siblingLimit: RESTAURANT_SIBLING_LIMIT + CATEGORY_LIMIT,
-  articleLimit: 1,
+  articleLimit: 2,
+  articleLocale,
 });
 
 interface CategoryPicks {
@@ -141,10 +142,10 @@ interface RestaurantPageData {
  * nicht, und der Webhook feuert bei Bezirks-Publishes ohnehin
  * `restaurant-siblings` (api/revalidate/route.ts).
  */
-export async function getRestaurantPageData(slug: string): Promise<RestaurantPageData | null> {
+export async function getRestaurantPageData(slug: string, locale: string = 'de'): Promise<RestaurantPageData | null> {
   const row = await readSanity<RestaurantPageRow | null>(
     restaurantPageQuery,
-    restaurantPageParams(slug),
+    restaurantPageParams(slug, locale),
     {
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,

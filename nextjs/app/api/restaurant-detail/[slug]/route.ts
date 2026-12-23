@@ -22,7 +22,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { slug } = await params;
   const detail = await client.fetch(
     restaurantMapDetailQuery,
-    { slug, articleLimit: RESTAURANT_ARTICLE_LIMIT },
+    // Das Map-Sheet teilt sich einen Eintrag für beide Sprachen.
+    { slug, articleLimit: RESTAURANT_ARTICLE_LIMIT, articleLocale: null },
     // `news`: das Sheet trägt den „Im Magazin"-Block — ein neuer Artikel
     // ändert ihn, ohne dass das Restaurant selbst angefasst wird.
     { next: { revalidate: SANITY_REVALIDATE_SECONDS, tags: [`restaurant:${slug}`, 'news'] } }

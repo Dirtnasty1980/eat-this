@@ -1,7 +1,37 @@
 import { expect, placeholderSanityPhotos, test } from './test';
 import AxeBuilder from '@axe-core/playwright';
 
+for (const prefix of ['', '/en']) {
+  test(`${prefix} links both districts and lunch stories in both directions`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: prefix ? 'reduce' : 'no-preference' });
+    for (const [hub, article] of [
+      ['/bezirk/charlottenburg', 'restaurants-kantstrasse'],
+      ['/bezirk/neukoelln', 'reuterkiez-essen-neukoelln'],
+      ['/kategorie/lunch', 'schuesseldienst-schoeneberg'],
+      ['/kategorie/lunch', 'kitten-deli-berlin-hummus-sabich'],
+    ]) {
+      const path = `${prefix}/news/${article}`;
+      await page.goto(prefix + hub);
+      await expect(page.locator(`main a[href="${path}"]`).first()).toBeVisible();
+      await page.goto(path);
+      await expect(page.locator(`article a[href="${prefix}${hub}"]`).first()).toBeVisible();
+    }
+  });
+
+  test(`${prefix}/map keeps a clean canonical for restaurant deep links`, async ({ page }) => {
+    await page.goto(`${prefix}/map?r=trattoria-breda`);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href', `https://www.eatthisdot.com${prefix}/map`
+    );
+  });
+}
+
 for (const route of [
+  '/kategorie/lunch',
+  '/en/kategorie/lunch',
+  '/bezirk/neukoelln',
+  '/en/bezirk/neukoelln',
+  '/en/bezirk/charlottenburg',
   '/bezirk',
   '/kategorie',
   '/bezirk/schoeneberg',
@@ -100,11 +130,16 @@ test('district recommendations use equal photos and keep long labels inside the 
   }
   const magazine = page.locator('#magazin');
   await expect(magazine).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(magazine.locator('strong')).toBeVisible();
-  await expect(magazine.locator('time')).toBeVisible();
+  const stories = magazine.locator('a');
+  await expect(stories.first()).toBeVisible();
+  expect(await stories.count()).toBeLessThanOrEqual(2);
+  for (const story of await stories.all()) {
+    await expect(story.locator('strong')).toBeVisible();
+    await expect(story.locator('time')).toBeVisible();
+  }
 });
 
-for (const path of ['/bezirk/charlottenburg', '/restaurant/893-ryotei', '/news/restaurants-kantstrasse']) {
+for (const path of ['/bezirk/charlottenburg', '/restaurant/893-ryotei', '/news/gazzo-pizza-neukoelln']) {
   test(`Berlin map keeps the title and action left of the artwork on ${path}`, async ({ page, isMobile }) => {
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);

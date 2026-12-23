@@ -128,7 +128,7 @@ describe('getRestaurantPageData', () => {
     expect(query).toContain('"articles"');
     expect(query).toContain('"siblingsAfter"');
     expect(query).toContain('"siblingsWrap"');
-    expect(params).toEqual({ slug: 'ramen-place', siblingLimit: 5, articleLimit: 1 });
+    expect(params).toEqual({ slug: 'ramen-place', siblingLimit: 5, articleLimit: 2, articleLocale: 'de' });
     expect(options).toMatchObject({
       next: {
         revalidate: SANITY_REVALIDATE_SECONDS,
@@ -144,7 +144,7 @@ describe('getRestaurantPageData', () => {
   // Die Artikel kommen aus derselben Anfrage: ein zweiter Roundtrip pro Seite
   // wäre über alle vorgerenderten Seiten genau das, was die Zusammenlegung
   // vermeidet.
-  it('reads the articles from the same request and sorts them by specificity', async () => {
+  it('reads the articles from the same request in the requested language', async () => {
     mockFetch.mockResolvedValue({
       ...row,
       articles: [
@@ -153,18 +153,15 @@ describe('getRestaurantPageData', () => {
       ],
     } as never);
 
-    const result = await getRestaurantPageData('ramen-place');
+    const result = await getRestaurantPageData('ramen-place', 'en');
 
     expect(mockFetch).toHaveBeenCalledOnce();
     expect(result?.articles.map((a) => a.slug)).toEqual([
       'kolo-coffee-berlin',
       'beste-cafes-berlin',
     ]);
-    const [query] = mockFetch.mock.calls[0];
-    // Je weniger Spots ein Artikel nennt, desto mehr handelt er von diesem.
-    expect(query).toContain(
-      'order(count(coalesce(contentDe, content)[defined(restaurantRef)]) asc'
-    );
+    const [, params] = mockFetch.mock.calls[0];
+    expect(params).toMatchObject({ articleLocale: 'en', articleLimit: 2 });
   });
 
   it('falls back to an empty article list', async () => {

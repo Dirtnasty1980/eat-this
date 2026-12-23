@@ -26,7 +26,7 @@ const card = (over: Partial<RestaurantArticleCard> = {}): RestaurantArticleCard 
 });
 
 const render = (article?: RestaurantArticleCard, locale: 'de' | 'en' = 'de') =>
-  renderToStaticMarkup(<RestaurantArticlesSection article={article} locale={locale} />);
+  renderToStaticMarkup(<RestaurantArticlesSection articles={article ? [article] : []} locale={locale} />);
 
 describe('RestaurantArticlesSection', () => {
   const guide = { slug: 'beste-cafes-berlin', title: 'Cafés in Berlin', noIndex: false };
@@ -34,19 +34,31 @@ describe('RestaurantArticlesSection', () => {
   it('omits empty and unlisted recommendations', () => {
     expect(render()).toBe('');
     expect(renderToStaticMarkup(
-      <RestaurantArticlesSection guide={{ ...guide, noIndex: true }} locale="de" />
+      <RestaurantArticlesSection articles={[]} guide={{ ...guide, noIndex: true }} locale="de" />
     )).toBe('');
   });
 
   it('prefers a direct article and otherwise links the category guide', () => {
     const direct = renderToStaticMarkup(
-      <RestaurantArticlesSection article={card()} guide={guide} locale="de" />
+      <RestaurantArticlesSection articles={[card()]} guide={guide} locale="de" />
     );
     expect(direct).toContain('/news/kolo-coffee-berlin');
     expect(direct).not.toContain('/news/beste-cafes-berlin');
-    const fallback = renderToStaticMarkup(<RestaurantArticlesSection guide={guide} locale="de" />);
+    const fallback = renderToStaticMarkup(<RestaurantArticlesSection articles={[]} guide={guide} locale="de" />);
     expect(fallback).toContain('/news/beste-cafes-berlin');
     expect(fallback).toContain('>Cafés in Berlin</strong>');
+  });
+
+  it('links both stories in editorial order and in the page language', () => {
+    const second = card({ slug: 'beste-cafes-berlin', title: 'Cafés in Berlin', titleDe: 'Berliner Cafés' });
+    const html = renderToStaticMarkup(
+      <RestaurantArticlesSection articles={[card(), second]} locale="en" />
+    );
+    expect(html.match(/href="[^"]+"/g)).toEqual([
+      'href="/news/kolo-coffee-berlin"', 'href="/news/beste-cafes-berlin"',
+    ]);
+    expect(html).toContain('>Cafés in Berlin</strong>');
+    expect(html).not.toContain('Berliner Cafés');
   });
 
   it('shows a localized title, issue number and date next to the cover', () => {

@@ -5,23 +5,24 @@ import { MagazineStory } from './MagazineShelf';
 import section from './RestaurantSection.module.css';
 import styles from './RestaurantArticlesSection.module.css';
 
-export default function RestaurantArticlesSection({ article, guide, locale }: {
-  article?: RestaurantArticleCard;
+export default function RestaurantArticlesSection({ articles, guide, locale }: {
+  articles: RestaurantArticleCard[];
   guide?: GuideTeaser | null;
   locale: 'de' | 'en';
 }) {
-  const issue = article ?? (guide?.noIndex ? null : guide);
-  if (!issue) return null;
-  const title = article ? articleCardText(article, locale).title : issue.title;
+  const issues = articles.length
+    ? articles.map(article => ({ ...article, title: articleCardText(article, locale).title }))
+    : guide && !guide.noIndex ? [guide] : [];
+  if (!issues.length) return null;
   return (
     <section id="magazin" className={styles.magazine} aria-labelledby="spot-articles">
       <h2 id="spot-articles" className={section.heading}>
         {locale === 'de' ? 'Im Magazin' : 'In the magazine'}
       </h2>
       <div className={styles.issue}>
-        <MagazineStory locale={locale} issue={{
-          slug: issue.slug, title, imageUrl: issue.imageUrl, issue: issue.issue, date: issue.date, cover: issue.cover,
-        }} />
+        {issues.map(({ slug, title, imageUrl, issue, date, cover }) => (
+          <MagazineStory key={slug} locale={locale} issue={{ slug, title, imageUrl, issue, date, cover }} />
+        ))}
       </div>
     </section>
   );

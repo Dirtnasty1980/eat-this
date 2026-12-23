@@ -65,7 +65,7 @@ export async function GET(request: Request) {
   // Dieselbe Query wie die Restaurant-Seite, obwohl hier nur sechs Felder
   // gebraucht werden: der Cache-Eintrag ist damit derselbe, und die OG-Route
   // kostet keine eigene Sanity-Anfrage.
-  const page = await getRestaurantPageData(slug);
+  const page = await getRestaurantPageData(slug, locale);
   if (!page) {
     return new Response('not found', { status: 404 });
   }
