@@ -17,21 +17,21 @@ describe('spot photo rhythm', () => {
     const text = 'Die Karte deckt den Tag ab. Preislich mittel. Noch ein Satz.';
     expect(build([text], 2, true).blocks).toEqual([
       { kind: 'text', text },
-      { kind: 'pair', index: 0, ratio: 1, between: [{ kind: 'tip' }] },
+      { kind: 'pair', index: 0, aspect: 0.75, minWidth: 900, between: [{ kind: 'tip' }] },
     ]);
   });
   it('separates shots with intact sentences when paragraphs run short', () => {
     const { blocks, rest } = build(['Ein Satz. Noch ein Satz.'], 2);
     expect(blocks).toEqual([
       { kind: 'text', text: 'Ein Satz.' },
-      { kind: 'pair', index: 0, ratio: 1, between: [{ kind: 'text', text: 'Noch ein Satz.' }] },
+      { kind: 'pair', index: 0, aspect: 0.75, minWidth: 900, between: [{ kind: 'text', text: 'Noch ein Satz.' }] },
     ]);
     expect(rest).toEqual([]);
   });
   it('keeps surplus photos together outside the reading flow when there is no more copy', () => {
     expect(build(['Kurz.'], 5).rest).toEqual([1, 2, 3, 4]);
   });
-  it('uses the aspect ratios for uncropped pairs and separates incompatible or unknown formats', () => {
+  it('uses the wider format and smaller source width for a pair and separates incompatible or unknown formats', () => {
     const { blocks } = buildSpotFlow({
       paragraphs: ['A', 'B', 'C', 'D', 'E'], hasTip: false, hasMustEats: false,
       imageSizes: [
@@ -39,7 +39,7 @@ describe('spot photo rhythm', () => {
         { width: 1600, height: 900 }, { width: 900, height: 1600 }, null,
       ],
     });
-    expect(blocks[1]).toMatchObject({ kind: 'pair', index: 0, ratio: 0.75 });
+    expect(blocks[1]).toMatchObject({ kind: 'pair', index: 0, aspect: 1, minWidth: 900 });
     expect(blocks.filter(b => b.kind === 'photo').map(b => b.index)).toEqual([2, 3, 4]);
   });
   it('keeps single and multi-sentence paragraphs in the same body style', () => {

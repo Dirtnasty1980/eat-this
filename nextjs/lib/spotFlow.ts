@@ -6,7 +6,7 @@ export type SpotSection =
 type Size = { width: number; height: number } | null;
 type SpotBlock = SpotSection
   | { kind: 'photo'; index: number }
-  | { kind: 'pair'; index: number; ratio: number; between: SpotSection[] };
+  | { kind: 'pair'; index: number; aspect: number; minWidth: number; between: SpotSection[] };
 
 /** Abkürzungen, nach deren Punkt kein Satz endet („Nr. 12", „St. Oberholz"). */
 const ABBREVIATIONS = new Set([
@@ -70,11 +70,14 @@ function distributeParagraphs(paragraphs: string[], minimum: number) {
   return texts;
 }
 
-function pairRatio(a: Size, b: Size) {
+function pairSize(a: Size, b: Size) {
   if (!a || !b || Math.min(a.width, a.height, b.width, b.height) <= 0) return null;
-  const ratio = (a.width / a.height) / (b.width / b.height);
-  // Bei gleicher Höhe soll jedes Bild mindestens ein Drittel der Reihe einnehmen.
-  return ratio >= 0.5 && ratio <= 2 ? ratio : null;
+  const first = a.width / a.height;
+  const second = b.width / b.height;
+  // Das breitere Format bleibt vollständig, das schmalere verliert höchstens die halbe Höhe.
+  const aspect = Math.max(first, second);
+  if (aspect > 2 * Math.min(first, second)) return null;
+  return { aspect, minWidth: Math.min(a.width, b.width) };
 }
 
 /** Das Titelbild steht separat. Auf dem Handy folgt jedes weitere Foto
@@ -102,10 +105,10 @@ export function buildSpotFlow({
     const end = boundary(index + 1);
     blocks.push(...sections.slice(cursor, end));
     cursor = end;
-    const ratio = index + 1 < slots ? pairRatio(imageSizes[index], imageSizes[index + 1]) : null;
-    if (ratio) {
+    const pair = index + 1 < slots ? pairSize(imageSizes[index], imageSizes[index + 1]) : null;
+    if (pair) {
       cursor = boundary(index + 2);
-      blocks.push({ kind: 'pair', index, ratio, between: sections.slice(end, cursor) });
+      blocks.push({ kind: 'pair', index, ...pair, between: sections.slice(end, cursor) });
       index += 2;
     } else {
       blocks.push({ kind: 'photo', index });
