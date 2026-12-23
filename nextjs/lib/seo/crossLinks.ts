@@ -32,9 +32,9 @@ const CATEGORY_GUIDES: Record<string, readonly string[]> = {
 const BEZIRK_GUIDES: Record<string, readonly string[]> = {
   mitte: ['restaurants-mitte', 'essen-torstrasse'],
   kreuzberg: ['restaurants-kreuzberg'],
-  neukoelln: ['restaurants-neukoelln'],
+  neukoelln: ['restaurants-neukoelln', 'reuterkiez-essen-neukoelln'],
   'prenzlauer-berg': ['restaurants-prenzlauer-berg'],
-  charlottenburg: ['restaurants-charlottenburg'],
+  charlottenburg: ['restaurants-charlottenburg', 'restaurants-kantstrasse'],
   schoeneberg: ['essen-trinken-schoeneberg'],
 };
 
@@ -50,6 +50,14 @@ function lookup(table: Record<string, readonly string[]>, slug: string): readonl
 /** Die Guide-Slugs zu einer Kategorie — leer, wenn es keinen gibt. */
 export function categoryGuideSlugs(categorySlug: string): readonly string[] {
   return lookup(CATEGORY_GUIDES, categorySlug);
+}
+
+// Einzelporträts passen zur Rubrik, aber nicht als Ersatz für einen Guide
+// auf der Detailseite eines anderen Restaurants.
+export function categoryMagazineSlugs(categorySlug: string): readonly string[] {
+  return categorySlug === 'lunch'
+    ? ['schuesseldienst-schoeneberg', 'kitten-deli-berlin-hummus-sabich']
+    : categoryGuideSlugs(categorySlug);
 }
 
 /** Die Guide-Slugs zu einem Bezirk — leer, wenn es keinen gibt. */

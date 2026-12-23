@@ -52,6 +52,19 @@ describe('buildRestaurantJsonLd', () => {
       })
     );
 
+  it('shares one venue across both languages with localized page references', () => {
+    const restaurant = { ...baseRestaurant, cuisineType: 'Bakery / Café' };
+    const de = build(restaurant)['@graph'].find((n: Record<string, string>) => n['@type'] === 'Bakery');
+    const en = JSON.parse(buildRestaurantJsonLd({
+      restaurant, locale: 'en', slug: restaurant.slug, description: undefined, districtsLabel: 'Districts',
+    }))['@graph'].find((n: Record<string, string>) => n['@type'] === 'Bakery');
+    expect(de['@id']).toBe('https://www.eatthisdot.com/restaurant/boii-boii#restaurant');
+    expect(en['@id']).toBe(de['@id']);
+    expect(en.url).toBe('https://www.eatthisdot.com/en/restaurant/boii-boii');
+    expect(en.mainEntityOfPage).toEqual({ '@id': `${en.url}#webpage` });
+    expect(en).not.toHaveProperty('servesCuisine');
+  });
+
   it('links only active venues to the localized Eat This map', () => {
     const map = (flags: Partial<Restaurant>, locale = 'de') => {
       const graph = JSON.parse(buildRestaurantJsonLd({
@@ -208,6 +221,15 @@ describe('buildBezirkJsonLd', () => {
     return list.itemListElement.map((entry) => entry.item);
   };
 
+  it('identifies cafés with their detail page ID', () => {
+    const [item] = listItems([card({ cuisineType: ' Café ' })]);
+    expect(item).toMatchObject({
+      '@type': 'CafeOrCoffeeShop',
+      '@id': 'https://www.eatthisdot.com/restaurant/boii-boii#restaurant',
+    });
+    expect(item).not.toHaveProperty('servesCuisine');
+  });
+
   it('gives each listed restaurant its photo so Google can attach a thumbnail', () => {
     const [item] = listItems([card({ photo: 'https://cdn.sanity.io/boii.jpg?w=800&q=80' })]);
     // Re-targeted to the schema width — the card projection's 800 px is below
@@ -294,6 +316,16 @@ describe('buildMapJsonLd', () => {
     )['@graph'];
   const node = (graph: { '@type': string }[], type: string) =>
     graph.find((n) => n['@type'] === type) as never;
+
+  it('uses the same spot ID and separate cuisine on the English map', () => {
+    const list = node(build([spot({ cuisineType: 'German / Fast Food' })], 'en'), 'ItemList');
+    expect(list).toMatchObject({ itemListElement: [{ item: {
+      '@type': 'FastFoodRestaurant',
+      '@id': 'https://www.eatthisdot.com/restaurant/bar-basta#restaurant',
+      url: 'https://www.eatthisdot.com/en/restaurant/bar-basta',
+      servesCuisine: 'German',
+    } }] });
+  });
 
   it('self-identifies as the /map page and hangs off the site-wide WebSite node', () => {
     const page = node(build(), 'WebPage') as unknown as Record<string, unknown>;
@@ -411,6 +443,16 @@ describe('buildArticleSpotsItemList', () => {
     });
     const items = (list as { itemListElement: { item: { name: string } }[] }).itemListElement;
     expect(items.map((i) => i.item.name)).toEqual(['Zwiebelfisch', 'Almi']);
+  });
+
+  it('links wine bars with their common venue ID', () => {
+    const list = buildArticleSpotsItemList({
+      blocks: [spot({ cuisineType: 'Wine Bar' })], locale: 'en', name: 'Guide',
+    });
+    expect(list).toMatchObject({ itemListElement: [{ item: {
+      '@type': 'BarOrPub',
+      '@id': 'https://www.eatthisdot.com/restaurant/bandol-sur-mer#restaurant',
+    } }] });
   });
 
   it('links restaurants under the rendered locale', () => {

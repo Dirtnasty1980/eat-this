@@ -1,3 +1,4 @@
+import { venueIdentity } from './venue';
 import { serializeJsonLd } from './serialize';
 import { buildWebPageNodes } from './webpage';
 import { localeUrl } from '@/lib/locale-url';
@@ -60,14 +61,12 @@ export function buildMapJsonLd({
                 '@type': 'ListItem',
                 position: i + 1,
                 item: {
-                  '@type': 'Restaurant',
+                  ...venueIdentity(locale, r.slug, r.cuisineType),
                   name: r.name,
-                  url: localeUrl(locale, `/restaurant/${r.slug}`),
                   // `photo` ist upstream auf eine publizierbare Lizenz gefiltert
                   // (publishableRestaurantImageUrl) — fehlt sie, lassen wir den
                   // Key weg, statt eine URL zu nennen, die wir nicht zeigen dürfen.
                   ...(r.photo && { image: schemaImageUrl(r.photo) }),
-                  ...(r.cuisineType && { servesCuisine: r.cuisineType }),
                   ...((r.bezirk?.name ?? r.district) && {
                     address: {
                       '@type': 'PostalAddress',

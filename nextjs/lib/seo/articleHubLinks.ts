@@ -27,7 +27,13 @@ const BEZIRK = (slug: string, district: string): ArticleHubLink => ({
   district,
 });
 
+const LUNCH = CATEGORY('lunch', 'Alle Lunch-Spots in Berlin', 'All lunch spots in Berlin');
+
 const HUB_BY_ARTICLE: Record<string, ArticleHubLink> = {
+  'schuesseldienst-schoeneberg': LUNCH,
+  'kitten-deli-berlin-hummus-sabich': LUNCH,
+  'reuterkiez-essen-neukoelln': BEZIRK('neukoelln', 'Neukölln'),
+  'restaurants-kantstrasse': BEZIRK('charlottenburg', 'Charlottenburg'),
   'beste-pizzerien-berlin': CATEGORY(
     'pizza',
     'Alle Pizza-Spots in Berlin',

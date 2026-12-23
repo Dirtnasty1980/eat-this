@@ -1,3 +1,4 @@
+import { venueIdentity } from './venue';
 import { serializeJsonLd } from './serialize';
 import { buildWebPageNodes } from './webpage';
 import { restaurantMapHref } from '@/lib/map/restaurantMapHref';
@@ -15,33 +16,6 @@ interface BuildRestaurantJsonLdArgs {
   description: string | undefined;
   // Localized label for the "Bezirke" / "Districts" breadcrumb hub.
   districtsLabel: string;
-}
-
-// cuisineType mischt zwei Sorten Werte: echte Küchen ("Japanese", "Italian")
-// und Betriebstypen ("Bakery", "Wine Bar"). Für die Betriebstypen ist
-// `@type: Restaurant` + `servesCuisine: "Bakery"` doppelt schief — eine
-// Bäckerei ist kein Restaurant, und „Bakery" ist keine Küche. schema.org hat
-// für alle den passenden FoodEstablishment-Subtyp; die Küchen-Werte bleiben
-// Restaurant mit servesCuisine.
-const VENUE_SCHEMA_TYPES: Record<string, string> = {
-  Bakery: 'Bakery',
-  Bar: 'BarOrPub',
-  'Wine Bar': 'BarOrPub',
-  Café: 'CafeOrCoffeeShop',
-  Coffee: 'CafeOrCoffeeShop',
-  'Ice Cream': 'IceCreamShop',
-  'German / Fast Food': 'FastFoodRestaurant',
-};
-
-function schemaTypeFor(cuisineType: string | undefined): string {
-  return (cuisineType && VENUE_SCHEMA_TYPES[cuisineType]) || 'Restaurant';
-}
-
-function servesCuisineFor(cuisineType: string | undefined): string | undefined {
-  if (!cuisineType) return undefined;
-  // Der Imbiss ist der einzige Mischwert: Typ FastFoodRestaurant, Küche German.
-  if (cuisineType === 'German / Fast Food') return 'German';
-  return VENUE_SCHEMA_TYPES[cuisineType] ? undefined : cuisineType;
 }
 
 function buildPostalAddress(address: string): Record<string, string> {
@@ -82,11 +56,8 @@ export function buildRestaurantJsonLd({
     r.isClosed ? [{ days: 'daily', hours: '00:00-00:00' }] : (r.openingHours ?? [])
   );
 
-  // The Restaurant entity's canonical URL/@id must be OUR detail page, not the
-  // venue's own website — that belongs in `sameAs`. This gives the entity a
-  // stable, locale-tagged identity that DE/EN pages can both reference.
+  const venue = venueIdentity(locale, slug, r.cuisineType);
   const mapHref = restaurantMapHref(r);
-  const selfUrl = localeUrl(locale, `/restaurant/${slug}`);
   const sameAs = [
     r.website,
     r.instagramHandle && `https://www.instagram.com/${r.instagramHandle.replace(/^@/, '')}/`,
@@ -100,26 +71,18 @@ export function buildRestaurantJsonLd({
       // primaryImageOfPage for the thumbnail. `r.photo` is the detailHero
       // projection (1200 px), so it is wide enough as it stands.
       ...buildWebPageNodes({
-        pageUrl: selfUrl,
+        pageUrl: venue.url,
         locale: locale === 'en' ? 'en' : 'de',
         image: r.photo,
         caption: r.name,
       }),
       {
-        '@type': schemaTypeFor(r.cuisineType),
-        // Das Fragment bleibt für alle Subtypen `#restaurant`: die @id ist die
-        // stabile Entitäts-Adresse, an der DE/EN-Seiten hängen — sie folgt
-        // nicht dem Typ.
-        '@id': `${selfUrl}#restaurant`,
+        ...venue,
+        mainEntityOfPage: { '@id': `${venue.url}#webpage` },
         name: r.name,
         description,
-        inLanguage: locale === 'de' ? 'de-DE' : 'en-US',
         image: r.photo,
         priceRange: formatPriceLabel(r, locale) || undefined,
-        // Explicit cuisine data, not discovery categories such as Breakfast —
-        // and only for actual cuisines; venue types carry it in @type instead.
-        servesCuisine: servesCuisineFor(r.cuisineType),
-        url: selfUrl,
         hasMap: mapHref ? localeUrl(locale, mapHref) : undefined,
         // Official menu URL — schema.org Restaurant.hasMenu accepts a URL.
         ...(r.menuUrl && { hasMenu: r.menuUrl }),
@@ -168,7 +131,7 @@ export function buildRestaurantJsonLd({
                   '@type': 'ListItem',
                   position: 4,
                   name: r.name,
-                  item: localeUrl(locale, `/restaurant/${slug}`),
+                  item: venue.url,
                 },
               ]
             : [
@@ -176,7 +139,7 @@ export function buildRestaurantJsonLd({
                   '@type': 'ListItem',
                   position: 2,
                   name: r.name,
-                  item: localeUrl(locale, `/restaurant/${slug}`),
+                  item: venue.url,
                 },
               ]),
         ],

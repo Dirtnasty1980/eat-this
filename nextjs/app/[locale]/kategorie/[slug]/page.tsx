@@ -1,3 +1,4 @@
+import { venueIdentity } from '@/lib/json-ld/venue';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
@@ -11,7 +12,7 @@ import {
 import { localizedCategoryName, localizedCategoryBlurb } from '@/lib/categories';
 import { buildCategoryTitle, buildCategoryDescription } from '@/lib/seo/categoryMeta';
 import { hubSections } from '@/lib/curated-ranking';
-import { categoryGuideSlugs } from '@/lib/seo/crossLinks';
+import { categoryMagazineSlugs } from '@/lib/seo/crossLinks';
 import { formatPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
 import { buildWebPageNodes, serializeJsonLd } from '@/lib/json-ld';
 import { schemaImageUrl } from '@/lib/sanity-image-presets';
@@ -138,7 +139,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
   const de = locale === 'de';
   const loc = de ? 'de' : 'en';
 
-  const guideSlugs = categoryGuideSlugs(slug);
+  const guideSlugs = categoryMagazineSlugs(slug);
   // Der Pack-Ausgang lässt leere Kategorien weg und nutzt denselben
   // Data-Cache-Eintrag wie die Übersicht.
   const [c, restaurants, guides, alleKategorien] = await Promise.all([
@@ -163,8 +164,6 @@ export default async function KategorieDetailPage({ params }: PageProps) {
       label: localizedCategoryName(x, loc),
       count: x.restaurantCount,
     }));
-
-  const restaurantUrl = (rSlug: string) => `/restaurant/${rSlug}`;
 
   const jsonLd = serializeJsonLd({
     '@context': 'https://schema.org',
@@ -211,12 +210,10 @@ export default async function KategorieDetailPage({ params }: PageProps) {
             '@type': 'ListItem',
             position: i + 1,
             item: {
-              '@type': 'Restaurant',
+              ...venueIdentity(locale, r.slug, r.cuisineType),
               name: r.name,
-              url: localeUrl(locale, restaurantUrl(r.slug)),
               // Licence-gated like the bezirk list — see lib/json-ld/bezirk.ts.
               ...(r.photo && { image: schemaImageUrl(r.photo) }),
-              ...(r.cuisineType && { servesCuisine: r.cuisineType }),
               ...(priceLabel && { priceRange: priceLabel }),
             },
           };
