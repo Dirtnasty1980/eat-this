@@ -3,8 +3,13 @@ import sharp from 'sharp';
 
 // Die Fotos laden über den Vorschauen in der zur Bildschirmdichte passenden Auflösung.
 const dir = 'public/pics/home/silver-hero';
+// Kopfzeile, Startseite und Magazin teilen sich eine eingebettete Wortmarke.
+const mark = await sharp('public/pics/eat-this-crumpled-wordmark.webp')
+  .resize(1120).webp({ quality: 80, alphaQuality: 50, effort: 6 }).toBuffer();
+await writeFile('app/components/Wordmark.generated.module.css',
+  `/* npx tsx scripts/build-hero-art.mts */\n.wordmark {\n  --et-wordmark-ratio: 2600 / 645;\n  --et-wordmark: url("data:image/webp;base64,${mark.toString('base64')}");\n  --et-wordmark-background: var(--et-wordmark) center / contain no-repeat;\n}\n`);
+
 const assets = [
-  ['mark', 'public/pics/eat-this-crumpled-wordmark.webp', 1120, 80],
   ['desktop', `${dir}/slogan-desktop.webp`, 1086, 80],
   ['mobile', `${dir}/slogan-mobile.webp`, 544, 80],
   ['paper', `${dir}/hero-paper.webp`, 400, 70],

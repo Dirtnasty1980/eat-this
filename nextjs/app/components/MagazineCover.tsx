@@ -1,4 +1,3 @@
-import { BRAND_WORDMARK } from '@/lib/constants';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   FRONT_LOGO,
@@ -22,13 +21,9 @@ import {
 } from '@/lib/magazineCover';
 import { sanityImagePosition, sanitySrcSet, coverImageScale, sanityCroppedSources } from '@/lib/sanity-image-presets';
 import sanityImageLoader from '@/lib/sanityImageLoader';
-import { optimizedImageSrc, optimizedImageSrcSet } from '@/lib/optimizedImage';
 import styles from './MagazineCover.module.css';
 import PreviewImage from './PreviewImage';
 
-const LOGO = BRAND_WORDMARK.src;
-/** Stufen des Logos aus Nexts Optimierer (alle in next.config.ts). */
-const LOGO_WIDTHS = [256, 384, 640, 1080, 1920] as const;
 const TONES: Record<CoverTone, string> = {
   yellow: styles.yellow,
   red: styles.red,
@@ -123,9 +118,13 @@ export default function MagazineCover({
   const [lead, rest] = splitHeadline(title);
   const cut = hasCutout(cover) ? cover : null;
 
-  // Bis das Foto geladen ist, steht seine Hauptfarbe an seiner Stelle, nicht
-  // das leere Weiss des Hefts.
-  const photoGround = cover?.palette?.dominant?.background ?? undefined;
+  // Die kleine Vorschau steht schon im HTML. Freisteller brauchen transparente Ränder.
+  const photoGround: CSSProperties = {
+    backgroundColor: cover?.palette?.dominant?.background ?? undefined,
+    backgroundImage: cover?.lqip?.startsWith('data:image/jpeg;base64,') ? `url("${cover.lqip}")` : undefined,
+    backgroundSize: 'cover',
+    backgroundPosition: sanityImagePosition(image) ?? 'center',
+  };
 
   // Das Aufmacher-Foto, `factor`-mal so breit wie das Heft.
   const photo = (className: string, factor = 1, style?: CSSProperties) => {
@@ -142,7 +141,12 @@ export default function MagazineCover({
       // proxy would re-optimise them.
       <PhotoImage
         className={className}
-        style={{ backgroundColor: photoGround, objectPosition: cropped ? undefined : sanityImagePosition(image), ...style }}
+        style={{
+          ...photoGround,
+          backgroundPosition: style?.objectPosition ?? photoGround.backgroundPosition,
+          objectPosition: cropped ? undefined : photoGround.backgroundPosition,
+          ...style,
+        }}
         src={cropped?.src ?? sanityImageLoader({ src: image, width: widths[1] ?? widths[0] })}
         srcSet={cropped?.srcSet ?? sanitySrcSet(image, widths.map((w) => Math.round(w * sourceScale)))}
         sizes={sourceScale === 1 ? sizes : scaleSizes(sizes, sourceScale)}
@@ -176,20 +180,8 @@ export default function MagazineCover({
     );
   };
 
-  // `width` in Prozent der Titelseite: daraus die Bildbreite, die das Logo
-  // braucht. Das Original ist 2600 px breit, gezeigt wird es selten über 600.
   const logo = (width: number, style: CSSProperties = {}, className = styles.logo) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      className={className}
-      style={{ ...style, width: q(width) }}
-      src={optimizedImageSrc(LOGO, 1080)}
-      srcSet={optimizedImageSrcSet(LOGO, LOGO_WIDTHS)}
-      sizes={scaleSizes(sizes, width / 100)}
-      alt=""
-      loading={loading}
-      decoding="async"
-    />
+    <span className={className} style={{ ...style, width: q(width) }} aria-hidden="true" />
   );
   // The wordmark in the cover's own colour.
   const flatLogo = (fill: string, style: CSSProperties) => (
@@ -287,16 +279,7 @@ export default function MagazineCover({
             >
               {title}
             </span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className={styles.bandLogo}
-              src={optimizedImageSrc(LOGO, 1080)}
-              srcSet={optimizedImageSrcSet(LOGO, LOGO_WIDTHS)}
-              sizes={scaleSizes(sizes, 0.24)}
-              alt=""
-              loading={loading}
-              decoding="async"
-            />
+            {logo(24, {}, styles.bandLogo)}
           </span>
         </>
       );
@@ -318,7 +301,7 @@ export default function MagazineCover({
           {onPhoto && image && (
             <PhotoImage
               className={styles.layer}
-              style={place(g.rect)}
+              style={{ ...photoGround, ...place(g.rect) }}
               src={sanityImageLoader({ src: registeredPhoto!, width: ws[1] ?? ws[0] })}
               srcSet={sanitySrcSet(registeredPhoto, ws)}
               sizes={layerSizes}

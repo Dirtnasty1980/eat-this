@@ -250,6 +250,7 @@ const newsCoverProjection = `"cover": {
     "cutout": cover.cutout.asset->url,
     "cutoutWidth": cover.cutout.asset->metadata.dimensions.width,
     "cutoutHeight": cover.cutout.asset->metadata.dimensions.height,
+    "lqip": image.asset->metadata.lqip,
     "palette": image.asset->metadata.palette{
       "dominant": dominant{background, foreground},
       "dark": darkMuted.background,

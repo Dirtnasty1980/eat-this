@@ -418,3 +418,32 @@ test('scrolling to featured photos releases them before hydration', async ({ pag
   }
   await page.waitForFunction(() => !window.finishEarlyMenu);
 });
+
+for (const path of ['/', '/map?r=material', '/news']) {
+  test(`paper edges never make the entire cover wait for a network image: ${path}`, async ({ page }) => {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const cover = page.locator('[data-magazine-cover]:visible > [data-cover-look]').first();
+    await cover.scrollIntoViewIfNeeded();
+    // A pending CSS mask makes even the already rendered text transparent.
+    // Playwright's visibility check alone cannot detect this.
+    const mask = await cover.evaluate(element => getComputedStyle(element).maskImage);
+    expect(mask).toContain('data:image/webp');
+    expect(mask.match(/url\("(?!data:)[^"]+"/g)).toBeNull();
+  });
+}
+
+test('the first issue is on top of the phone stack before hydration', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route('**/_next/static/**/*.js', route => route.abort());
+  await page.goto('/');
+  const stack = page.locator('[data-hub-magazine] ol').first();
+  await stack.scrollIntoViewIfNeeded();
+  await expect(stack.locator('li').nth(1)).not.toHaveCSS('transform', 'none');
+  // Include the non-interactive issues in hit testing to check paint order.
+  await page.addStyleTag({ content: '[data-hub-magazine] ol li { pointer-events: auto !important }' });
+  expect(await stack.evaluate(list => {
+    const first = list.firstElementChild!;
+    const box = first.getBoundingClientRect();
+    return first.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  })).toBe(true);
+});
