@@ -113,7 +113,6 @@
 .grid li { flex: 0 0 min(38vw, 180px); }
 .grid li:only-child { flex-basis: 100%; }
 .grid li:only-child .art { width: min(54vw, 220px); margin-inline: auto; }
-.feature .grid li:only-child .art { width: clamp(120px, 12vw, 160px); }
 .grid .art { transform: rotate(-4deg); }
 .grid li:nth-child(even) .art { transform: rotate(4deg); }
 
@@ -142,7 +141,19 @@
 }
 
 @media (min-width: 768px) {
+  .stage:has([data-mixed-pair]) { padding-block: clamp(40px, 4vw, 60px); }
+  .dishes[data-mixed-pair] {
+    max-width: 880px;
+    column-gap: 8%;
+    margin-top: 48px;
+  }
+  .dishes[data-mixed-pair] li { flex-basis: 46%; }
+  .dishes[data-mixed-pair] .art { width: min(70%, 268px); }
+  .dishes[data-mixed-pair] .dish { font-size: min(12cqi, var(--dish-fit)); }
+  .dishes[data-mixed-pair] .copy p { text-wrap: balance; }
   .dishes .hint { margin-top: 36px; }
+  .dishes[data-mixed-pair] .hint { font-size: clamp(32px, 4vw, 46px); }
+  .dishes[data-mixed-pair] .hint span { display: block; }
 }
 @media (max-width: 767.98px) {
   .stage { padding-block: 36px 32px; }
@@ -152,20 +163,25 @@
     max-width: 560px;
   }
   .dishes li { flex-basis: min(38vw, 180px); }
-  .dishes li:has(.copy) {
-    flex-basis: 100%;
+  .dishes[data-mixed-pair] { row-gap: 44px; }
+  .dishes li:has(.copy, .hint) { flex-basis: 100%; }
+  .dishes[data-mixed-pair] .backLink {
+    text-align: left;
+    container-type: inline-size;
+  }
+  .dishes[data-mixed-pair] .hint {
+    margin-top: 0;
+    font-size: min(8.3cqi, 42px);
+  }
+  .dishes li:has(.copy),
+  .dishes[data-mixed-pair] .backLink {
     display: grid;
     grid-template-columns: 41% minmax(0, 1fr);
     gap: 7%;
     align-items: center;
   }
-  .dishes li:has(.copy):not(:last-child) {
-    padding-bottom: 32px;
-    border-bottom: 1px solid var(--et-line);
-  }
   .dishes .art { width: 96%; }
-  .dishes .backLink .art { width: min(38vw, 180px); }
-  .dishes li:has(.hint) { flex-basis: 100%; }
+  .dishes:not([data-mixed-pair]) .backLink .art { width: min(38vw, 180px); }
   .hint { font-size: clamp(23px, 6.6vw, 30px); }
   .dishes .dish { margin: 0; font-size: min(16cqi, var(--dish-fit)); }
   .dishes .copy p { margin-top: 10px; font-size: clamp(16px, 4.2vw, 19px); line-height: 1.32; }
@@ -174,7 +190,6 @@
     gap: 36px;
   }
   .feature .grid li { flex-basis: min(38vw, 180px); }
-  .feature .grid li:only-child .art { width: min(38vw, 180px); }
   .dish { font-size: min(14.55vw, 88px, var(--dish-fit)); }
   .feature > .art { width: min(69vw, 340px); }
   .feature:has(.backs) > .art { width: min(59vw, 300px); }

@@ -15,7 +15,7 @@ export default function RestaurantArticlesSection({ articles, guide, locale }: {
     : guide && !guide.noIndex ? [guide] : [];
   if (!issues.length) return null;
   return (
-    <section id="magazin" className={styles.magazine} aria-labelledby="spot-articles">
+    <section id="magazin" className={`${section.band} ${styles.magazine}`} aria-labelledby="spot-articles">
       <h2 id="spot-articles" className={section.heading}>
         {locale === 'de' ? 'Im Magazin' : 'In the magazine'}
       </h2>

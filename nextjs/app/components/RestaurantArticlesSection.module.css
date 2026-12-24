@@ -1,11 +1,11 @@
 .magazine {
-  scroll-margin-top: calc(var(--site-nav-h) + 24px);
+  scroll-margin-top: var(--site-nav-h);
+  background-color: var(--et-quiet);
 }
 
 .issue {
   max-width: var(--restaurant-content-width);
-  margin: clamp(24px, 3vw, 38px) auto 0;
-  background: var(--et-subtle);
+  margin: clamp(20px, 2.4vw, 32px) auto 0;
 }
 @media (max-width: 767.98px) {
   .issue { margin-inline: calc(-1 * var(--gut)); }

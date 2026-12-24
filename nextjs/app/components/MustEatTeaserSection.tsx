@@ -37,7 +37,8 @@ export default function MustEatTeaserSection({ mustEats, initialData, mapHref, n
     .map(card => [card._id, card]));
   const open = mustEats.map(card => byId.get(card._id)).filter(card => card !== undefined);
   const covered = mustEats.filter(card => !byId.has(card._id));
-  const multiple = open.length > 1;
+  const mixedPair = open.length === 1 && covered.length === 1;
+  const listLayout = open.length > 1 || mixedPair;
   const count = mustEats.length;
   if (!count) return null;
   const de = locale === 'de';
@@ -78,9 +79,11 @@ export default function MustEatTeaserSection({ mustEats, initialData, mapHref, n
           {/* Die Bildroute prüft die Freigabe mit den Cookies dieses Browsers. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={mustEatCardSrc(card.image, 440)} srcSet={mustEatCardSrcSet(card.image)}
-            sizes={multiple
-              ? '(max-width: 600px) 38vw, (max-width: 767px) 220px, (max-width: 1080px) 25vw, 268px'
-              : '(max-width: 767px) 69vw, (max-width: 960px) 40vw, 342px'}
+            sizes={mixedPair
+              ? '(max-width: 767px) min(37vw, 220px), min(30vw, 268px)'
+              : listLayout
+                ? '(max-width: 600px) 38vw, (max-width: 767px) 220px, (max-width: 1080px) 25vw, 268px'
+                : '(max-width: 767px) 69vw, (max-width: 960px) 40vw, 342px'}
             width={760} height={1044} alt="" loading="lazy" decoding="async" />
         </MustEatZoomCard>
       </InViewArtwork>
@@ -90,14 +93,14 @@ export default function MustEatTeaserSection({ mustEats, initialData, mapHref, n
   const renderCopy = (card: OpenCard) => {
     const dish = card.dish?.trim() || 'Must Eat';
     const parts = dish.split(/\s+/);
-    const split = multiple && parts.length > 1 ? Math.ceil(parts.length / 2) : parts.length - 1;
+    const split = listLayout && parts.length > 1 ? Math.ceil(parts.length / 2) : parts.length - 1;
     const longestWord = Math.max(...parts.map(word => word.length), 1);
     const description = (de ? card.description : card.descriptionEn || card.description)?.trim();
-    const Heading = multiple ? 'h3' : 'h2';
+    const Heading = listLayout ? 'h3' : 'h2';
     return (
       <div className={styles.copy}>
-        {!multiple && card.dish && <strong className="et-label et-label-must-eat">Must Eat.</strong>}
-        <Heading id={multiple ? undefined : 'spot-must-eats'} className={styles.dish}
+        {!listLayout && card.dish && <strong className="et-label et-label-must-eat">Must Eat.</strong>}
+        <Heading id={listLayout ? undefined : 'spot-must-eats'} className={styles.dish}
           style={{ '--dish-fit': `${180 / longestWord}cqi` } as CSSProperties}>
           {split > 0 && <>{parts.slice(0, split).join(' ')}<br /></>}
           <span>{parts.slice(split).join(' ')}</span>
@@ -134,7 +137,7 @@ export default function MustEatTeaserSection({ mustEats, initialData, mapHref, n
   const sharedHint = covered.length > 1 && (
     <MapIntentLink href={mapHref} rel="nofollow" className={styles.sharedHint}>{hint}</MapIntentLink>
   );
-  const backGrid = !multiple && backs.length > 0 && (
+  const backGrid = !listLayout && backs.length > 0 && (
     <div className={styles.backs}>
       <ul className={styles.grid}>{backs}</ul>
       {sharedHint}
@@ -144,7 +147,7 @@ export default function MustEatTeaserSection({ mustEats, initialData, mapHref, n
   const [first] = open;
   return (
     <section id="must-eat" className={styles.stage} aria-labelledby="spot-must-eats">
-      {open.length !== 1 && (
+      {(!first || listLayout) && (
         <h2 id="spot-must-eats" className={`et-label et-label-must-eat ${styles.heading}`}>Must Eats.</h2>
       )}
       {!first ? (
@@ -154,9 +157,9 @@ export default function MustEatTeaserSection({ mustEats, initialData, mapHref, n
         </>
       ) : (
         <MustEatCardZoomProvider>
-          {multiple ? (
+          {listLayout ? (
             <>
-              <ul className={styles.dishes}>
+              <ul className={styles.dishes} data-mixed-pair={mixedPair || undefined}>
                 {open.map(card => (
                   <li key={card._id}>
                     {renderArt(card)}
