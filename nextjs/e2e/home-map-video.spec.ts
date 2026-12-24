@@ -11,16 +11,20 @@ for (const locale of ['de', 'en'] as const) {
       const toggle = section.getByRole('button');
       const phone = section.getByRole('link', { name: locale === 'de' ? 'Food Map öffnen' : 'Open the food map', exact: true });
       await video.scrollIntoViewIfNeeded();
-      await expect(video).toHaveAttribute('poster', `/pics/home-map/map-demo-kitten-deli-bar-basta-${locale}.webp`);
+      const poster = phone.locator('img');
+      await expect(poster).toHaveAttribute('src', `/pics/home-map/map-demo-kitten-deli-bar-basta-${locale}.webp`);
       if (reduced) {
+        await expect(poster).toBeVisible();
         await expect(video).not.toHaveAttribute('src');
         await toggle.click();
       }
       await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+      await expect(poster).toBeHidden();
       await expect(video).toHaveJSProperty('muted', true);
       await expect(video).toHaveJSProperty('loop', true);
       await toggle.click();
       await expect(video).toHaveJSProperty('paused', true);
+      await expect(poster).toBeHidden();
       await toggle.click();
       await expect(video).toHaveJSProperty('paused', false);
       await page.locator('[data-hub-magazine]').scrollIntoViewIfNeeded();

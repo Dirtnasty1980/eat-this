@@ -54,8 +54,8 @@ for (const locale of ['de', 'en']) {
       await expect(video).not.toHaveAttribute('src');
       await video.scrollIntoViewIfNeeded();
       if (!reduced) await expect.poll(states).not.toContain('running');
-      await expect(video).toHaveAttribute(
-        'poster',
+      await expect(main.locator('video + img')).toHaveAttribute(
+        'src',
         `/pics/home-map/map-demo-kitten-deli-bar-basta-${locale}.webp`
       );
       if (reduced) {

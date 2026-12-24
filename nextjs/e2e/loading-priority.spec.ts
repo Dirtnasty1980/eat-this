@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { expect, test } from './test';
 
 test.describe('restaurant photos on a phone', () => {
@@ -46,6 +47,36 @@ test.describe('hero artwork on a small tablet', () => {
     const box = await slogan.boundingBox();
     expect(box!.width / box!.height).toBeCloseTo(1235 / 140, 1);
   });
+});
+
+test('map video keeps the map visible while the first frame is loading', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const movie = Promise.withResolvers<void>();
+  await page.route('**/pics/home-map/*.mp4', async route => {
+    await movie.promise;
+    await route.continue();
+  });
+  await page.goto('/');
+  const video = page.locator('[data-hub-map-intro] video');
+  try {
+    await video.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(video).toHaveAttribute('src', /\.mp4$/);
+    // Nur die Bildschirmmitte prüfen. Rahmen und Statusleiste sind auch bei leerem Video sichtbar.
+    const box = (await video.boundingBox())!;
+    const clip = {
+      x: box.x + box.width * .2, y: box.y + box.height * .2,
+      width: box.width * .6, height: box.height * .6,
+    };
+    await expect.poll(async () => {
+      const shot = await page.screenshot({ clip, scale: 'css' });
+      const { channels } = await sharp(shot).stats();
+      return channels[0].stdev;
+    }, { timeout: 3000 }).toBeGreaterThan(10);
+  } finally {
+    movie.resolve();
+  }
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+  await expect(page.locator('[data-hub-map-intro] video + img')).toBeHidden();
 });
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {

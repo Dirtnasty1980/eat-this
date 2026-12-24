@@ -18,29 +18,6 @@ vi.mock('@/i18n/navigation', () => ({
     </a>
   ),
 }));
-vi.mock('@/lib/PortableTextRenderer', () => ({
-  extractHeadings: () => [],
-  PortableTextRenderer: ({
-    renderSpotCard,
-  }: {
-    renderSpotCard?: (block: {
-      _type: 'spotCard';
-      restaurantName: string;
-      restaurantSlug: string;
-      district: string;
-      restaurantPhoto: string;
-      cuisineType: string;
-    }) => ReactNode;
-  }) =>
-    renderSpotCard?.({
-      _type: 'spotCard',
-      restaurantName: 'Sofi',
-      restaurantSlug: 'sofi',
-      district: 'Mitte',
-      restaurantPhoto: '/sofi.webp',
-      cuisineType: 'Bakery',
-    }) ?? null,
-}));
 vi.mock('@/app/components/SiteFooter', () => ({ default: () => <footer role="contentinfo" /> }));
 vi.mock('@/app/components/NewsArticleShare', () => ({ default: () => null }));
 vi.mock('@/app/components/Breadcrumbs', () => ({ default: () => <nav aria-label="Breadcrumb" /> }));
@@ -58,7 +35,15 @@ describe('NewsArticleShell semantics', () => {
           titleDe: 'Pizza in Berlin',
           date: '2026-07-14',
           content: [],
-          contentDe: [],
+          contentDe: [{
+            _type: 'spotCard',
+            _key: 'sofi',
+            restaurantName: 'Sofi',
+            restaurantSlug: 'sofi',
+            district: 'Mitte',
+            restaurantPhoto: '/sofi.webp',
+            cuisineType: 'Bakery',
+          }],
         }}
         locale="de"
         isActive
