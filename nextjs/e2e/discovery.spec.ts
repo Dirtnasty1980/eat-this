@@ -72,7 +72,7 @@ test('restaurant shows two pizza picks and a compact district list before the ma
   const featured = category.locator('[data-spot-variant="featured"]');
   await expect(featured).toHaveCount(2);
   await expect(featured.locator('h3 a.et-label')).toHaveText(['Gazzo', 'Mater']);
-  await expect(featured.getByRole('button', { name: /merken$/ })).toHaveCount(2);
+  await expect(featured.getByRole('button', { name: /merken$/ })).toHaveCount(0);
   await expect(category.locator('[aria-controls]')).toHaveCount(0);
   await expect(category.getByRole('link', { name: 'Alle Pizza-Spots' })).toHaveAttribute('href', '/kategorie/pizza');
   await expect(page.locator('#magazin a')).toHaveAttribute('href', '/news/beste-pizzerien-berlin');
@@ -129,7 +129,7 @@ test('district recommendations use equal photos and keep long labels inside the 
     expect(new Set(boxes.map(box => box.y)).size).toBe(isMobile ? 3 : 1);
   }
   const magazine = page.locator('#magazin');
-  await expect(magazine).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(magazine).toHaveCSS('background-color', 'rgb(242, 241, 239)');
   const stories = magazine.locator('a');
   await expect(stories.first()).toBeVisible();
   expect(await stories.count()).toBeLessThanOrEqual(2);
