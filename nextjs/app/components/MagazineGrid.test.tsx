@@ -16,11 +16,12 @@ const articles = [
     slug: 'beste-pizza',
     image: '/a.webp',
     date: '2026-09-25',
+    month: 'September 2026',
     issue: 27,
     cover: null,
   },
-  { title: 'Neukölln Guide', slug: 'nk-guide', image: '/b.webp', issue: 26, cover: null },
-] as any;
+  { title: 'Neukölln Guide', slug: 'nk-guide', image: '/b.webp', month: '', issue: 26, cover: null },
+];
 
 describe('MagazineGrid', () => {
   it('links articles to the news route', () => {

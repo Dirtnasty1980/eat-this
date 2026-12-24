@@ -1,5 +1,6 @@
 import { whileVisible } from './whileVisible';
 import gsap from 'gsap';
+import { resizeSanityImage, sanitySrcSet } from '@/lib/sanity-image-presets';
 import { makeSheet, sheetPose } from '@/lib/magazineSheet';
 import articleStyles from './NewsArticleShell.module.css';
 import styles from './MagazineCover.module.css';
@@ -9,7 +10,7 @@ const PEEK = .193;
 
 // Read the same server-rendered page the link opens. Keep just the printed
 // content, with its original typography. No scripts, links, IDs or widgets.
-function printed(node: Node): Node | null {
+function printed(node: Node, coverWidth: number): Node | null {
   if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
   if (!(node instanceof HTMLElement)) return null;
   const tag = node.localName;
@@ -24,13 +25,23 @@ function printed(node: Node): Node | null {
     const url = new URL(node.getAttribute('src') || '', location.href);
     if (url.origin !== location.origin && url.origin !== 'https://cdn.sanity.io') return null;
     copy.alt = '';
-    copy.src = url.href;
+    // The print is scaled down to the physical cover. The article's fallback
+    // can be 3840px wide, even when only a sliver of the page is visible.
+    const sources = sanitySrcSet(url.href, [200, 320, 400, 480, 640, 800, 960, 1200]);
+    copy.fetchPriority = 'low';
+    if (sources) {
+      copy.sizes = `${coverWidth}px`;
+      copy.srcset = sources;
+      copy.src = resizeSanityImage(url.href, 640);
+    } else {
+      copy.src = url.href;
+    }
     if (node.hasAttribute('data-nimg')) {
       Object.assign(copy.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
     }
   }
   for (const child of node.childNodes) {
-    const part = printed(child);
+    const part = printed(child, coverWidth);
     if (part) copy.append(part);
   }
   return copy;
@@ -40,7 +51,7 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
   const link = page.closest('a');
   const cover = page.closest<HTMLElement>('[data-magazine-cover]');
   if (!link || !cover || link.origin !== location.origin) return;
-  const response = await fetch(link.href, { signal, mode: 'same-origin' });
+  const response = await fetch(link.href, { signal, mode: 'same-origin', priority: 'low' });
   if (!response.ok) return;
   const template = document.createElement('template');
   template.innerHTML = await response.text();
@@ -51,7 +62,8 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
   print.className = articleStyles.page;
   print.dataset.print = slug;
   print.style.transformOrigin = 'top left';
-  print.append(printed(header)!);
+  let width = cover.offsetWidth;
+  print.append(printed(header, width)!);
   const body = article.querySelector('[data-article-content]');
   if (body?.parentElement) {
     const column = document.createElement('div');
@@ -61,7 +73,7 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
     if (body.hasAttribute('data-lede')) text.dataset.lede = '';
     for (const child of Array.from(body.children).slice(0, 7)) {
       if (!/^(P|H2|H3|BLOCKQUOTE|UL|OL)$/.test(child.tagName)) break;
-      const line = printed(child);
+      const line = printed(child, width);
       if (line) text.append(line);
     }
     column.append(text);
@@ -76,7 +88,6 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
   sheet.setAttribute('aria-hidden', 'true');
   sheet.inert = true;
   let strips: HTMLElement[] = [];
-  let width = 0;
   function paint() {
     page.dataset.turn = String(state.turn);
     sheet.style.setProperty('--bend', String(state.turn / PEEK));
@@ -93,7 +104,13 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
   };
   const show = () => {
     const viewport = document.documentElement.clientWidth;
-    width = cover.offsetWidth;
+    const currentWidth = cover.offsetWidth;
+    if (width !== currentWidth) {
+      width = currentWidth;
+      print.querySelectorAll<HTMLImageElement>('img[srcset]').forEach(image => {
+        image.sizes = `${width}px`;
+      });
+    }
     print.style.width = `${viewport}px`;
     print.style.transform = `scale(${width / viewport})`;
     if (!strips.length) {

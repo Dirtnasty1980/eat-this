@@ -36,6 +36,10 @@ const WATCH_HERO = () => {
   }).observe(document, { childList: true, subtree: true });
 };
 
+// React hängt seinen Fiber an den Knoten, sobald es ihn übernommen hat.
+const hasHydratedNode = (nodes: Element[]) =>
+  nodes.some(el => Object.keys(el).some(key => key.startsWith('__reactFiber')));
+
 test('the server-rendered home page survives hydration on a slow phone', async ({
   page,
   context,
@@ -55,16 +59,7 @@ test('the server-rendered home page survives hydration on a slow phone', async (
 
   await page.goto('/', { waitUntil: 'commit' });
   const hero = page.locator('#appPages [data-hub-hero]');
-  // React hängt seinen Fiber an den Knoten, sobald es ihn übernommen hat.
-  await expect
-    .poll(
-      () =>
-        hero.evaluateAll((found) =>
-          found.some((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber')))
-        ),
-      { timeout: 30_000 }
-    )
-    .toBe(true);
+  await expect.poll(() => hero.evaluateAll(hasHydratedNode), { timeout: 30_000 }).toBe(true);
   // Die Anmeldung meldet sich erst kurz nach dem Übernehmen.
   await page.waitForTimeout(1_000);
 
@@ -75,4 +70,22 @@ test('the server-rendered home page survives hydration on a slow phone', async (
     return { sameNode: first === current, most, gone };
   });
   expect(log).toEqual({ sameNode: true, most: 1, gone: false });
+});
+
+test('magazine dates survive hydration without formatting them again on the phone', async ({ page }) => {
+  await page.addInitScript(() => {
+    const format = Date.prototype.toLocaleDateString;
+    Date.prototype.toLocaleDateString = function (...args: Parameters<typeof format>) {
+      const options = args[1];
+      if (options?.month === 'long' && options.year === 'numeric') {
+        performance.mark('client-issue-month');
+      }
+      return format.apply(this, args);
+    };
+  });
+  await page.goto('/');
+  const stack = page.locator('[data-hub-magazine] ol').first();
+  await expect.poll(() => stack.evaluateAll(hasHydratedNode)).toBe(true);
+  await expect(stack.locator('time').first()).toHaveText(/\S+ \d{4}/);
+  expect(await page.evaluate(() => performance.getEntriesByName('client-issue-month').length)).toBe(0);
 });

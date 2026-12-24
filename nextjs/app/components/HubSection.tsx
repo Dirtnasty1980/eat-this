@@ -10,6 +10,7 @@ import HubMotion from './HubMotion';
 import HubMapIntro from './HubMapIntro';
 import HubMustEatsTeaser from './HubMustEatsTeaser';
 import HomeDistricts from './HomeDistricts';
+import { formatMonth } from './MagazineCover';
 import MagazineGrid from './MagazineGrid';
 import StarterPackSignup from './StarterPackSignup';
 import { HOME_CARD_ART } from './homeCardArt';
@@ -26,6 +27,12 @@ interface Props {
 }
 
 export default function HubSection({ initialData, initialMapData, locale }: Props) {
+  // Einmal pro Heft auf dem Server, auch wenn der Monat auf Cover und in beiden Ansichten steht.
+  const issues = initialData.magazine.map(article => ({
+    ...article,
+    month: formatMonth(article.date, locale),
+  }));
+
   // Only draw from the published, face-up artwork shown on the homepage.
   const cards = initialMapData.mustEats
     .filter(m => initialMapData.revealedMustEatIds.includes(m._id) && m.image && m.dish && HOME_CARD_ART[m._id])
@@ -57,7 +64,7 @@ export default function HubSection({ initialData, initialMapData, locale }: Prop
       <HubMapIntro locale={locale} />
       <HomeMapDataProvider initialMapData={initialMapData}>
         <HubMustEatsTeaser />
-        <MagazineGrid articles={initialData.magazine} locale={locale} />
+        <MagazineGrid articles={issues} locale={locale} />
         <HubFragRemy cards={cards} />
         <HomeDistricts locale={locale} />
       </HomeMapDataProvider>

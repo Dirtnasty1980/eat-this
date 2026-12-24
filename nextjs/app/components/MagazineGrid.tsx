@@ -1,10 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { useNearViewport } from '@/lib/dom/useNearViewport';
 import { Link } from '@/i18n/navigation';
 import type { HubArticle } from '@/lib/home/getHomeData';
-import MagazineCover, { formatMonth } from './MagazineCover';
+import MagazineCover from './MagazineCover';
 import MagazineLink from './MagazineLink';
 import styles from './MagazineGrid.module.css';
 
@@ -13,9 +12,7 @@ const MOBILE = '(max-width: 599.98px) and (orientation: portrait)';
 /* Am Telefon liegen die Hefte als Stapel wie auf einem Couchtisch: das oberste
    gerade, die übrigen schauen verdreht darunter hervor. Man zieht das oberste
    zur Seite, es kippt mit dem Finger, fliegt beim Loslassen weg und schiebt
-   sich unten wieder unter den Stapel. Bewusst Draggable statt Scroll-Snap:
-   Einen Stapel kann Scroll-Snap nicht; senkrecht scrollt die Seite weiter nativ
-   (allowNativeTouchScrolling). */
+   sich unten wieder unter den Stapel. */
 const POSES = [
   { x: 0, y: 0, rotation: 0, scale: 1 },
   { x: -10, y: 12, rotation: -4.5, scale: 0.955 },
@@ -29,8 +26,10 @@ function pose(depth: number, count: number) {
   return { ...POSES[Math.min(depth, POSES.length - 1)], zIndex: count - depth };
 }
 
-function ArticleMeta({ article, locale }: { article: HubArticle; locale: 'de' | 'en' }) {
-  const month = formatMonth(article.date, locale);
+type DatedIssue = HubArticle & { month: string };
+
+function ArticleMeta({ article }: { article: DatedIssue }) {
+  const { month } = article;
   return <p className={styles.metadata}>
     <span>Issue {String(article.issue).padStart(2, '0')}</span>
     {month && <><span aria-hidden="true"> · </span><time dateTime={article.date!}>{month}</time></>}
@@ -39,14 +38,14 @@ function ArticleMeta({ article, locale }: { article: HubArticle; locale: 'de' | 
 
 /** The link keeps its full hit area while the cover pivots at the spine. */
 function Issue({ article, locale, compact = false }: {
-  article: HubArticle;
+  article: DatedIssue;
   locale: 'de' | 'en';
   compact?: boolean;
 }) {
   return (
     <MagazineLink href={`/news/${article.slug}`} className={styles.cover}>
       <MagazineCover
-        title={article.title} image={article.image} issue={article.issue} date={article.date}
+        title={article.title} image={article.image} issue={article.issue} month={article.month}
         locale={locale} cover={article.cover}
         sizes={compact
           ? '(orientation: landscape) and (max-height: 500px) 23vw, (max-width: 1023px) 42vw, 23vw'
@@ -57,7 +56,7 @@ function Issue({ article, locale, compact = false }: {
   );
 }
 
-export default function MagazineGrid({ articles, locale }: { articles: HubArticle[]; locale: 'de' | 'en' }) {
+export default function MagazineGrid({ articles, locale }: { articles: DatedIssue[]; locale: 'de' | 'en' }) {
   const [selected, setSelected] = useState(0);
   const coversRef = useRef<HTMLOListElement>(null);
   const shown = useRef(0);
@@ -67,7 +66,6 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
   const list = articles.slice(0, 4);
   const more = articles.slice(3, 8);
   const count = list.length;
-  const near = useNearViewport(coversRef, count > 1);
 
   // Der Stapel selbst: Posen setzen, Ziehen anbinden. Nur am Telefon; am
   // Desktop räumt matchMedia alle Transforms wieder ab. Die verdeckten Hefte
@@ -83,94 +81,90 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
       const top = () => items[shown.current];
       items.forEach((item, i) => gsap.set(item, pose(depthOf(i, shown.current, count), count)));
 
+      // Der erste Wisch darf nicht auf ein nachgeladenes Skript warten.
+      // touch-action überlässt Scrollen und Zoomen dem Browser.
+      let press: { id: number; x: number; y: number; time: number } | null = null;
       let dragged = false;
-      // Gerechnet wird nur mit dem Weg seit dem Antippen: Draggable zählt die
-      // Position des Hilfselements über alle Züge weiter.
-      let startX = 0;
       let lastX = 0;
-      let lastT = 0;
       let velocity = 0;
-      let draggable: { kill: () => void } | null = null;
-      let alive = true;
-      const proxy = document.createElement('div');
 
-      if (near) void import('gsap/Draggable').then(({ Draggable }) => {
-        if (!alive) return;
-        gsap.registerPlugin(Draggable);
-        [draggable] = Draggable.create(proxy, {
-          type: 'x',
-          trigger: ol,
-          allowNativeTouchScrolling: true,
-          minimumMovement: 10,
-          dragClickables: true,
-          onPress(this: { x: number }) {
-            dragged = false;
-            gsap.killTweensOf(top());
-            startX = this.x;
-            lastX = 0;
-            lastT = performance.now();
-            velocity = 0;
-          },
-          onDrag(this: { x: number }) {
-            dragged = true;
-            const dx = this.x - startX;
-            const now = performance.now();
-            // Geglättet: iOS liefert die Züge unregelmässig, ein einzelner
-            // kurzer Schritt am Ende hätte das Tempo sonst auf null gesetzt.
-            velocity = velocity * 0.4 + ((dx - lastX) / Math.max(1, now - lastT)) * 0.6;
-            lastX = dx;
-            lastT = now;
-            // Das Heft kippt mit dem Finger; das nächste hebt sich schon an.
-            const progress = Math.min(1, Math.abs(dx) / (ol.clientWidth * 0.5));
-            gsap.set(top(), { x: dx, rotation: dx * 0.05, y: -Math.abs(dx) * 0.04 });
-            const next = items[(shown.current + 1) % count];
-            const from = POSES[1];
-            gsap.set(next, {
-              x: from.x * (1 - progress), y: from.y * (1 - progress),
-              rotation: from.rotation * (1 - progress), scale: from.scale + (1 - from.scale) * progress,
-            });
-          },
-          onRelease(this: { x: number }) {
-            if (!dragged) return;
-            const dx = this.x - startX;
-            // Weg ist es erst nach einem bewussten Zug: ein gutes Drittel der
-            // Breite, oder ein echter Wurf über mindestens 60 px. Ein schneller
-            // Fingeransatz beim Antippen reicht nicht.
-            const far = Math.abs(dx) > ol.clientWidth * 0.36
-              || (Math.abs(dx) > 60 && Math.abs(velocity) > 0.9);
-            if (far) {
-              flick.current = { dir: Math.sign(dx || velocity) || -1, speed: Math.abs(velocity) };
-              setSelected(s => (s + 1) % count);
-              return;
-            }
-            // Nicht weit genug: alles legt sich zurück.
-            items.forEach((item, i) => gsap.to(item, {
-              ...pose(depthOf(i, shown.current, count), count),
-              duration: reduced ? 0.15 : 0.5, ease: reduced ? 'power1.out' : 'elastic.out(1, 0.6)',
-            }));
-          },
-        }) as unknown as { kill: () => void }[];
-      });
+      const down = (event: PointerEvent) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        press = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
+        dragged = false;
+        lastX = velocity = 0;
+        // Auch außerhalb des Hefts weiterziehen. Ein Tipp bleibt beim ursprünglichen Link.
+        if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
+      };
 
-      // Nach einem Zug ist der folgende Klick kein Antippen — sonst öffnete
-      // jedes weggewischte Heft seinen Artikel.
-      const swallow = (event: MouseEvent) => {
+      const move = (event: PointerEvent) => {
+        if (!press || event.pointerId !== press.id) return;
+        const dx = event.clientX - press.x;
+        if (!dragged) {
+          const dy = event.clientY - press.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+          if (Math.abs(dy) >= Math.abs(dx)) {
+            press = null;
+            return;
+          }
+          dragged = true;
+          gsap.killTweensOf(top());
+        }
+        // Glätten, damit ein einzelner kurzer Schritt am Ende den Wurf nicht abbremst.
+        velocity = velocity * 0.4 + ((dx - lastX) / Math.max(1, event.timeStamp - press.time)) * 0.6;
+        lastX = dx;
+        press.time = event.timeStamp;
+        const progress = Math.min(1, Math.abs(dx) / (ol.clientWidth * 0.5));
+        gsap.set(top(), { x: dx, rotation: dx * 0.05, y: -Math.abs(dx) * 0.04 });
+        const next = items[(shown.current + 1) % count];
+        const from = POSES[1];
+        gsap.set(next, {
+          x: from.x * (1 - progress), y: from.y * (1 - progress),
+          rotation: from.rotation * (1 - progress), scale: from.scale + (1 - from.scale) * progress,
+        });
+      };
+
+      const end = (event: PointerEvent) => {
+        if (!press || event.pointerId !== press.id) return;
+        const dx = event.clientX - press.x;
+        press = null;
         if (!dragged) return;
+        const far = Math.abs(dx) > ol.clientWidth * 0.36
+          || (Math.abs(dx) > 60 && Math.abs(velocity) > 0.9);
+        if (event.type === 'pointerup' && far) {
+          flick.current = { dir: Math.sign(dx), speed: Math.abs(velocity) };
+          setSelected(s => (s + 1) % count);
+          return;
+        }
+        // Abgebrochene und kurze Züge legen das Heft zurück.
+        items.forEach((item, i) => gsap.to(item, {
+          ...pose(depthOf(i, shown.current, count), count),
+          duration: reduced ? 0.15 : 0.5, ease: reduced ? 'power1.out' : 'elastic.out(1, 0.6)',
+        }));
+      };
+
+      const listeners = new AbortController();
+      const { signal } = listeners;
+      ol.addEventListener('pointerdown', down, { signal });
+      ol.addEventListener('pointermove', move, { signal });
+      ol.addEventListener('pointerup', end, { signal });
+      ol.addEventListener('pointercancel', end, { signal });
+      ol.addEventListener('lostpointercapture', end, { signal });
+      ol.addEventListener('dragstart', event => event.preventDefault(), { signal });
+      ol.addEventListener('click', event => {
+        if (!dragged || event.detail === 0) return;
         event.preventDefault();
         event.stopPropagation();
         dragged = false;
-      };
-      ol.addEventListener('click', swallow, true);
+      }, { capture: true, signal });
 
       return () => {
-        alive = false;
-        draggable?.kill();
-        ol.removeEventListener('click', swallow, true);
+        listeners.abort();
         items.forEach(item => gsap.set(item, { clearProps: 'all' }));
       };
     });
     return () => mm.revert();
-  }, [count, near]);
+  }, [count]);
 
   // Ein neues oberstes Heft: die darüber fliegen nacheinander zur Seite weg
   // und schieben sich hinten wieder unter den Stapel — ein Wisch blättert
@@ -247,7 +241,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
         {list.map((a, index) => (
           <li key={a.slug} data-selected={index === selected} onFocus={() => setSelected(index)}>
             <Issue article={a} locale={locale} />
-            <div className={styles.desktopMeta}><ArticleMeta article={a} locale={locale} /></div>
+            <div className={styles.desktopMeta}><ArticleMeta article={a} /></div>
             <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
           </li>
         ))}
@@ -255,7 +249,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
       <div className={styles.selectedTitle} aria-live="polite">
         {list.map((article, index) => (
           <div key={article.slug} data-active={index === selected} aria-hidden={index !== selected}>
-          <ArticleMeta article={article} locale={locale} />
+          <ArticleMeta article={article} />
           <h3>
             <Link href={`/news/${article.slug}`} tabIndex={index === selected ? undefined : -1}>{article.title}</Link>
           </h3>
@@ -267,7 +261,7 @@ export default function MagazineGrid({ articles, locale }: { articles: HubArticl
           {more.map((a, index) => (
             <li key={a.slug} data-extra-index={index}>
               <Issue article={a} locale={locale} compact />
-              <ArticleMeta article={a} locale={locale} />
+              <ArticleMeta article={a} />
               <h3 className={styles.smallTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
             </li>
           ))}
