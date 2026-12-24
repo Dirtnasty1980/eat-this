@@ -1,9 +1,7 @@
 'use client';
 
-import { BRAND_WORDMARK } from '@/lib/constants';
 import { useEffect, useRef, useState } from 'react';
 import { appScroller } from '@/lib/dom/appScroller';
-import Image from '@/app/components/SiteImage';
 import { useTranslation } from '@/lib/i18n';
 import { Link, usePathname } from '@/i18n/navigation';
 import MapIntentLink from './MapIntentLink';
@@ -157,14 +155,7 @@ export default function SiteNav() {
             onPointerDown={() => setPrefetchHome(true)}
             onFocus={() => setPrefetchHome(true)}
           >
-            <Image
-              {...BRAND_WORDMARK}
-              alt="Eat This"
-              sizes="(min-width: 768px) 108px, 81px"
-              loading="lazy"
-              decoding="async"
-              className={styles.logoImg}
-            />
+            <span className={styles.logoImg} aria-hidden="true" />
           </Link>
         </div>
         {/* Right: menu text (News lives in the drawer) */}

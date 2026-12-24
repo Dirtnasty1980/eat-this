@@ -20,11 +20,9 @@
   .intro p { font-size: 17px; margin-bottom: 0; }
   .intro .kicker { margin-bottom: 12px; }
   .section .intro .desktopLink { display: none; }
-  /* Der Stapel: alle Hefte in derselben Zelle, die Posen setzt GSAP
-     (MagazineGrid.tsx). Unten Luft für die Hefte, die darunter hervorschauen. */
+  /* Die Hefte liegen schon vor der ersten Geste in ihrer Stapelposition. */
   .covers { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 32px; padding: 0 16px 36px; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
-  .covers li { grid-area: 1 / 1; transform-origin: 50% 80%; will-change: transform; }
-  .covers li[data-selected='true'] { z-index: 1; }
+  .covers li { grid-area: 1 / 1; z-index: var(--stack-order); transform: var(--stack-pose); transform-origin: 50% 80%; will-change: transform; }
   .covers li:not([data-selected='true']) { pointer-events: none; }
   .covers img { -webkit-user-drag: none; }
   .section.section .mobileLink { display: inline-flex; margin-top: 32px; }

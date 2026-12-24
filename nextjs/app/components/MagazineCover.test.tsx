@@ -81,6 +81,18 @@ describe('MagazineCover', () => {
     expect(html).not.toContain('srcSet=');
   });
 
+  it('embeds a preview behind photos and keeps transparent cutouts clear', () => {
+    const lqip = 'data:image/jpeg;base64,abc';
+    expect(render({ cover: { lqip, look: 'silver' } })).toContain(lqip);
+    expect(render({ cover: { ...dish, lqip, look: 'paper' } })).not.toContain(lqip);
+  });
+
+  it('keeps the preview aligned with the off-center photo', () => {
+    const html = render({ cover: { ...dish, look: 'beauty', lqip: 'data:image/jpeg;base64,abc' } });
+    expect(html).toContain('background-position:49% 50.5%');
+    expect(html).toContain('object-position:49% 50.5%');
+  });
+
   it('downloads the visible portrait crop instead of hidden landscape pixels', () => {
     const html = render({ priority: true, cover: { look: 'silver' }, widths: [300, 600] });
     expect(html).toContain('w=300&amp;h=400&amp;fit=crop&amp;crop=center');

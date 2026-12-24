@@ -37,7 +37,22 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     expect(article).toMatch(/^\/news\/.+/);
     await waitForScripts();
     scripts.length = 0;
+    await page.addInitScript(() => {
+      if (!location.pathname.startsWith('/news/')) return;
+      const firstFrame = () => {
+        const header = document.querySelector('article [data-insight-header]');
+        if (!header?.querySelector('h1')) {
+          requestAnimationFrame(firstFrame);
+          return;
+        }
+        const content = [...header.querySelectorAll('h1, time, img')];
+        const visible = content.every(el => getComputedStyle(el).visibility === 'visible');
+        header.setAttribute('data-first-frame-visible', String(visible));
+      };
+      requestAnimationFrame(firstFrame);
+    });
     await page.goto(article!);
+    await expect(page.locator('article [data-insight-header]')).toHaveAttribute('data-first-frame-visible', 'true');
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-article-intro');
     await waitForScripts();

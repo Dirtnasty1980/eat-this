@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 
-/** Länger als der längste Takt des Kopf-Auftritts (CSS: 620 + 900 ms). */
-const INTRO_MS = 1700;
+/** Nach dem Auftritt des Artikelkopfs (480 ms). */
+const INTRO_MS = 550;
 const INTRO_MARK = 'data-article-intro';
 
 /** Hängt die Bewegung an den Artikel mit diesem Slug (lib/articleMotion.ts).

@@ -55,6 +55,8 @@ export interface CoverData {
   cutoutWidth?: number | null;
   cutoutHeight?: number | null;
   box?: CoverBox | null;
+  /** Kleine eingebettete Vorschau des Aufmacherfotos aus Sanity. */
+  lqip?: string | null;
   palette?: CoverPalette | null;
 }
 
