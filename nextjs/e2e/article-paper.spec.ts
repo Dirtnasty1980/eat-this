@@ -90,10 +90,11 @@ test('Kantstraße keeps one photo per asset, separates actions and opens Berlin'
   expect(photos.length).toBeGreaterThan(2);
   expect(new Set(photos).size).toBe(photos.length);
   const ottenthal = reading.locator('[data-article-spot^="ottenthal"]');
-  await expect(ottenthal.locator('img')).toHaveCount(0);
+  await expect(ottenthal.locator('[data-spot-card] img')).toHaveCount(1);
   await expect(ottenthal.locator('a .et-label:not(.et-label-paper)')).toContainText('Ottenthal');
-  await expect(ottenthal.locator('a')).toHaveAttribute('href', /^\/restaurant\/ottenthal/);
-  await expect(reading.locator('figcaption').filter({ hasText: 'Ottenthal' })).toHaveCount(1);
+  await expect(ottenthal.locator('[data-spot-card]')).toHaveAttribute('href', /^\/restaurant\/ottenthal/);
+  await expect(ottenthal.locator('figcaption a')).toContainText('Ottenthal');
+  await expect(reading.locator('figcaption').filter({ hasText: 'Ottenthal' })).toHaveCount(2);
 
   const comedor = reading.locator('[data-article-spot^="comedor"]');
   const card = comedor.locator('a[href^="/map?me="]');
@@ -164,6 +165,16 @@ test('Donuts shows the pack as the link and keeps the Must Eat inside the upper 
   expect((await pack.boundingBox())!.width).toBeGreaterThan(isMobile ? 175 : 230);
   await pack.click();
   await expect(page).toHaveURL(/\/kategorie\/sweets$/);
+});
+
+test('Reuterkiez keeps the cover and the Kitten Deli label distinct', async ({ page }) => {
+  await page.goto('/news/reuterkiez-essen-neukoelln');
+  const cover = page.locator('article > header img').first();
+  const photo = page.locator('[data-article-spot="kitten-deli"] [data-spot-card] img');
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toBeVisible();
+  expect(new URL((await photo.getAttribute('src'))!).pathname)
+    .not.toBe(new URL((await cover.getAttribute('src'))!).pathname);
 });
 
 test('article portrait places Kitten Deli between paragraphs and keeps its closing photo', async ({ page }) => {

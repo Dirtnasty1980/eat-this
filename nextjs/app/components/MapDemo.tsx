@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { optimizedImageSrc } from '@/lib/optimizedImage';
-import { useNearViewport } from '@/lib/dom/useNearViewport';
+import PreviewImage from './PreviewImage';
 import MapIntentLink from './MapIntentLink';
 import styles from './MapDemo.module.css';
 import phoneStyles from './PhoneDisplay.module.css';
@@ -11,7 +11,7 @@ import PhoneDisplay from './PhoneDisplay';
 export default function MapDemo({ locale }: { locale: 'de' | 'en' }) {
   const de = locale === 'de';
   const video = useRef<HTMLVideoElement>(null);
-  const near = useNearViewport(video);
+  const [presented, setPresented] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const [inView, setInView] = useState(false);
@@ -42,12 +42,25 @@ export default function MapDemo({ locale }: { locale: 'de' | 'en' }) {
       player.pause();
       return;
     }
-    // Keep the poster visible and the movie off the initial page load.
     if (!player.hasAttribute('src')) player.src = `${base}.mp4`;
     player.play().catch(error => {
       if (error.name !== 'AbortError') setEnabled(false);
     });
   }, [base, enabled, failed, inView]);
+
+  // WebKit entfernt das native Poster schon beim Start des Downloads.
+  // Die Karte bleibt bis zum ersten dargestellten Bild über dem Video, auch beim Autostart.
+  useEffect(() => {
+    const player = video.current;
+    if (!player || !playing || presented) return;
+    const reveal = () => setPresented(true);
+    if (typeof player.requestVideoFrameCallback === 'function') {
+      const frame = player.requestVideoFrameCallback(reveal);
+      return () => player.cancelVideoFrameCallback(frame);
+    }
+    player.addEventListener('timeupdate', reveal, { once: true });
+    return () => player.removeEventListener('timeupdate', reveal);
+  }, [playing, presented]);
 
   const togglePlayback = () => {
     const player = video.current;
@@ -78,22 +91,28 @@ export default function MapDemo({ locale }: { locale: 'de' | 'en' }) {
           : 'The preview shows Kitten Deli and Bar Basta on the Berlin food map, plus the Must Eat cards for Sabich, Croissant and ODB Sandwich.'}
       >
         <PhoneDisplay>
-          <video
-            key={locale}
-            ref={video}
-            className={styles.screen}
-            width={640}
-            height={1300}
-            aria-hidden="true"
-            poster={near ? `${base}.webp` : optimizedImageSrc(`${base}.webp`, 128)}
-            preload="none"
-            muted
-            playsInline
-            loop
-            onPlaying={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onError={() => setFailed(true)}
-          />
+          <div className={styles.screen}>
+            <video
+              key={locale}
+              ref={video}
+              width={640}
+              height={1300}
+              aria-hidden="true"
+              preload="none"
+              muted
+              playsInline
+              loop
+              onPlaying={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onError={() => setFailed(true)}
+            />
+            <PreviewImage
+              src={`${base}.webp`}
+              previewSrc={optimizedImageSrc(`${base}.webp`, 128)}
+              alt=""
+              hidden={presented && !failed}
+            />
+          </div>
         </PhoneDisplay>
       </MapIntentLink>
       <div className={styles.controls}>

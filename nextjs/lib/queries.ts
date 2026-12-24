@@ -99,7 +99,15 @@ const articleContentProjection = `{
       "district": coalesce(restaurantRef->district, restaurantRef->bezirkRef->name),
       "cuisineType": restaurantRef->cuisineType,
       "priceRange": restaurantRef->priceRange,
-      "restaurantPhoto": ${publishableRestaurantImageUrl('restaurantRef->image', 'card', 'restaurantRef->slug.current', 'restaurantRef->instagramHandle')}
+      "restaurantPhoto": ${publishableRestaurantImageUrl('restaurantRef->image', 'card', 'restaurantRef->slug.current', 'restaurantRef->instagramHandle')},
+      "restaurantGallery": restaurantRef->gallery[
+        defined(asset._ref) && (${publishableRestaurantImageCondition('@', '^.restaurantRef->slug.current', '^.restaurantRef->instagramHandle')})
+      ]{
+        "imageUrl": ${groqImageUrl('@', 'card')},
+        alt,
+        "credit": ${restaurantPhotoCredit('@', '^.restaurantRef->slug.current', '^.restaurantRef->instagramHandle')},
+        "creditUrl": ${restaurantPhotoCreditUrl('@', '^.restaurantRef->slug.current', '^.restaurantRef->instagramHandle')}
+      }
     },
     _type == "articleCard" => {
       _type,

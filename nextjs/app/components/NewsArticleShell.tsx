@@ -8,6 +8,7 @@ import type {
   MustEatCardBlock,
   SpotCardBlock,
   ArticleImageBlock,
+  ArticleSpotPhoto,
   ArticleCardBlock,
   PortableTextBlock,
 } from '@/lib/types';
@@ -200,7 +201,7 @@ function imageKey(src: unknown): string {
 }
 
 // Der Spot übernimmt das Porträtfoto mit Alternativtext und Bildnachweis.
-function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero?: string) {
+function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], article: NewsArticle) {
   const seen = new Set<string>();
   function firstUse(src: unknown) {
     const asset = imageKey(src);
@@ -208,7 +209,7 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
     seen.add(asset);
     return true;
   }
-  const heroKey = imageKey(hero);
+  const heroKey = imageKey(article.imageUrl);
   if (heroKey) seen.add(heroKey);
   const heroDetail = !heroKey ? undefined : content.find(block => block._type === 'image'
     && imageKey(block.imageUrl) === heroKey);
@@ -230,6 +231,7 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
   for (const cover of covers) firstUse(cover.imageUrl);
   const blocks: PortableTextBlock[] = [];
   const cards = new Map<SpotCardBlock, MustEatCardBlock[]>();
+  const photos = new Map<SpotCardBlock, ArticleSpotPhoto>();
   for (const block of articleReadingOrder(editorial)) {
     const previous = blocks.at(-1);
     if (block._type === 'mustEatCard' && previous?._type === 'spotCard'
@@ -240,20 +242,33 @@ function articleLayout(content: PortableTextBlock[], covers: NewsArticle[], hero
       group.push(block as MustEatCardBlock);
       cards.set(spot, group);
     } else if (block._type === 'spotCard') {
-      const spot = block === portrait || firstUse(block.restaurantPhoto) ? block : { ...block, restaurantPhoto: undefined };
+      const spot = block as SpotCardBlock;
+      // Aufmacher, redaktionelle Fotos und Hefte haben Vorrang vor den Spot-Labels.
+      if (block === portrait && portraitDetail) {
+        photos.set(spot, { ...portraitDetail, imageUrl: spot.restaurantPhoto });
+      } else if (firstUse(spot.restaurantPhoto)) {
+        photos.set(spot, { imageUrl: spot.restaurantPhoto });
+      } else if (spot.restaurantPhoto) {
+        const alternative = spot.restaurantGallery?.find(candidate => firstUse(candidate.imageUrl));
+        if (alternative) photos.set(spot, alternative);
+        else if (block === portrait && imageKey(spot.restaurantPhoto) === heroKey) {
+          // Ein Einzelporträt ohne weiteres Motiv schließt mit seinem Titelbild.
+          photos.set(spot, { imageUrl: spot.restaurantPhoto, alt: article.alt });
+        }
+      }
       // Direkt vorausgehende Must Eats gehören ebenfalls zum Spot.
       let start = blocks.length;
       while (start > 0 && blocks[start - 1]._type === 'mustEatCard'
         && spot.restaurantName && spot.restaurantSlug && blocks[start - 1].restaurantSlug === spot.restaurantSlug) {
         start--;
       }
-      if (start < blocks.length) cards.set(spot as SpotCardBlock, blocks.splice(start) as MustEatCardBlock[]);
-      blocks.push(spot);
+      if (start < blocks.length) cards.set(spot, blocks.splice(start) as MustEatCardBlock[]);
+      blocks.push(block);
     } else {
       blocks.push(block);
     }
   }
-  return { blocks, cards, portrait, portraitDetail, heroDetail: heroDetail as ArticleImageBlock | undefined };
+  return { blocks, cards, photos, heroDetail: heroDetail as ArticleImageBlock | undefined };
 }
 
 // Article detail, the inside of the issue: a tap on a cover opens the magazine
@@ -320,7 +335,7 @@ export default function NewsArticleShell({
     if (recommendations.size >= 3) break;
     if (!inlineIssues.has(issue.slug)) recommendations.set(issue.slug, issue);
   }
-  const { blocks, cards, portrait, portraitDetail, heroDetail } = articleLayout(body, covers, article.imageUrl);
+  const { blocks, cards, photos, heroDetail } = articleLayout(body, covers, article);
   const heroCredit = shownPhotoCredit(article.credit || heroDetail?.credit);
   const heroCreditUrl = article.credit ? article.creditUrl : heroDetail?.creditUrl;
   const districts = new Set(content.filter(block => block._type === 'spotCard').map(block => block.district).filter(Boolean));
@@ -356,8 +371,7 @@ export default function NewsArticleShell({
   const renderSpotCard = (block: SpotCardBlock) => {
     if (!block.restaurantName || !block.restaurantSlug) return null;
     const group = cards.get(block);
-    const isPortrait = block === portrait;
-    const detail = isPortrait ? portraitDetail : undefined;
+    const detail = photos.get(block);
     return (
       <div className={styles.spotNote} data-article-spot={block.restaurantSlug}>
         <figure>
@@ -369,7 +383,7 @@ export default function NewsArticleShell({
               district: block.district,
               cuisineType: block.cuisineType,
               priceRange: block.priceRange,
-              photo: block.restaurantPhoto,
+              photo: detail?.imageUrl,
             }}
             locale={coverLocale}
             cardLink={group && (
@@ -378,7 +392,7 @@ export default function NewsArticleShell({
                 <em className="et-label-must-eat">{group.length > 1 ? 'Must Eats.' : 'Must Eat.'}</em>
               </div>
             )}
-            photoAlt={detail?.alt ?? (isPortrait && imageKey(block.restaurantPhoto) === imageKey(article.imageUrl) ? article.alt : undefined)}
+            photoAlt={detail?.alt}
           />
           {detail && renderCaption({ credit: detail.credit, creditUrl: detail.creditUrl })}
         </figure>

@@ -107,6 +107,8 @@ export interface MustEatCardBlock {
   restaurantPhoto?: string;
 }
 
+export type ArticleSpotPhoto = Pick<ArticleImageBlock, 'imageUrl' | 'alt' | 'credit' | 'creditUrl'>;
+
 // Inline "Spot" block embedded in article Portable Text — references a
 // restaurant directly (no mustEat needed). Resolved in articleBySlugQuery;
 // renders an image card and feeds the "Spots im Artikel" grid / spotrail.
@@ -118,6 +120,7 @@ export interface SpotCardBlock {
   restaurantSlug?: string;
   district?: string;
   cuisineType?: string;
+  restaurantGallery?: ArticleSpotPhoto[];
   restaurantPhoto?: string;
 }
 
