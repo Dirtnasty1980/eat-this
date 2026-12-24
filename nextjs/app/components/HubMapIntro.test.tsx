@@ -61,3 +61,26 @@ it('waits for a click with reduced motion and keeps the map usable on error', ()
   expect(queryByRole('button')).toBeNull();
   expect(getByRole('link', { name: 'Food Map öffnen' }).getAttribute('href')).toBe('/map');
 });
+
+it('keeps the map over the player until a frame is presented, including after a cancelled start', () => {
+  const { video, show, container } = setup();
+  const poster = container.querySelector('video + img')!;
+  const reveal: Array<() => void> = [];
+  video.requestVideoFrameCallback = vi.fn(callback => {
+    reveal.push(() => callback(0, {} as VideoFrameCallbackMetadata));
+    return reveal.length;
+  });
+  video.cancelVideoFrameCallback = vi.fn();
+  show(1);
+  fireEvent.playing(video);
+  expect(poster.hasAttribute('hidden')).toBe(false);
+  fireEvent.pause(video);
+  expect(video.cancelVideoFrameCallback).toHaveBeenCalledWith(1);
+  fireEvent.playing(video);
+  act(() => reveal[1]());
+  expect(poster.hasAttribute('hidden')).toBe(true);
+  fireEvent.pause(video);
+  expect(poster.hasAttribute('hidden')).toBe(true);
+  fireEvent.error(video);
+  expect(poster.hasAttribute('hidden')).toBe(false);
+});
