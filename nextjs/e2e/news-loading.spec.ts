@@ -75,3 +75,33 @@ for (const javaScriptEnabled of [true, false]) {
     }
   });
 }
+
+test('the issue preview requests a cover-sized photo instead of the full article fallback', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Die Heftvorschau im Archiv erscheint nur bei Hover.');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const image = 'https://cdn.sanity.io/images/test/production/preview-5184x6912.jpg';
+  const widths: number[] = [];
+  page.on('request', request => {
+    if (request.url().startsWith(image)) widths.push(Number(new URL(request.url()).searchParams.get('w')));
+  });
+  await page.route(url => url.pathname.startsWith('/news/'), route => {
+    const slug = new URL(route.request().url()).pathname.split('/').pop();
+    return route.fulfill({ contentType: 'text/html', body:
+      `<main data-article-slug="${slug}"><article><header><img src="${image}?w=3840" /></header></article></main>` });
+  });
+  await page.goto('/news');
+  const current = page.locator('[data-current-issue]');
+  await current.hover();
+  const preview = current.locator('[data-issue-preview] img');
+  await expect(preview).toHaveAttribute('fetchpriority', 'low');
+  await expect.poll(() => widths.length).toBeGreaterThan(0);
+  const coverWidth = () => current.locator('[data-magazine-cover]').evaluate((el: HTMLElement) => el.offsetWidth);
+  const initial = await coverWidth();
+  await expect(preview).toHaveAttribute('sizes', `${initial}px`);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await current.hover();
+  const resized = await coverWidth();
+  expect(resized).toBeLessThan(initial);
+  await expect(preview).toHaveAttribute('sizes', `${resized}px`);
+  expect(widths.every(width => width > 0 && width <= 1200)).toBe(true);
+});

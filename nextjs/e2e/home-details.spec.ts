@@ -6,10 +6,21 @@ for (const reduced of [false, true]) {
     await page.goto('/');
     const magazine = page.locator('[data-hub-magazine]');
     const cover = magazine.locator("ol > li[data-selected='true'] > a");
+    const mobile = await page.evaluate(() => matchMedia('(max-width: 599.98px) and (orientation: portrait)').matches);
+    const scripts = Promise.withResolvers<void>();
+    if (mobile) {
+      // Nur Nachladungen beim Scrollen blockieren. Der erste Seitenaufbau
+      // setzt die Stapelpositionen bereits außerhalb des sichtbaren Bereichs.
+      await expect(magazine.locator('ol > li').first()).not.toHaveCSS('transform', 'none');
+      await page.route('**/_next/static/chunks/**', async route => {
+        if (route.request().resourceType() === 'script') await scripts.promise;
+        await route.continue();
+      });
+    }
     await cover.scrollIntoViewIfNeeded();
     await expect(magazine.locator('[data-issue-preview]')).toHaveCount(await magazine.locator('[data-magazine-cover]').count());
     let printedTitle = '';
-    if (page.viewportSize()!.width < 768) {
+    if (mobile) {
       // Am Telefon ein Stapel: das oberste Heft zur Seite wischen.
       const next = magazine.getByRole('button', { name: /Nächste Ausgabe/ });
       await expect(next).toHaveCount(0);
@@ -19,6 +30,7 @@ for (const reduced of [false, true]) {
       await page.mouse.down();
       await page.mouse.move(box.x + box.width * 0.05, box.y + box.height / 2, { steps: 8 });
       await page.mouse.up();
+      scripts.resolve();
       await expect(cover).not.toHaveAttribute('href', first!);
       await expect(page).toHaveURL(/\/$/);
     } else if (reduced) {
@@ -67,4 +79,39 @@ test('districts lead to their existing pages',async({page})=>{
   await page.getByRole('region',{name:'Berlin entdecken'}).getByRole('link',{name:'Mitte',exact:true}).click();
   await expect(page).toHaveURL(/\/bezirk\/mitte$/);
   await expect(page.locator('h1')).toBeVisible();
+});
+
+test('magazine keeps its issue on a short drag, cancellation and vertical scroll', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'Touch gestures via CDP');
+  await page.goto('/');
+  const cover = page.locator("[data-hub-magazine] ol > li[data-selected='true'] > a");
+  await expect(page.locator('[data-hub-magazine] ol > li').first()).not.toHaveCSS('transform', 'none');
+  await cover.scrollIntoViewIfNeeded();
+  const first = await cover.getAttribute('href');
+  const session = await page.context().newCDPSession(page);
+  const gesture = async (dx: number, dy: number, cancel = false) => {
+    const box = (await cover.boundingBox())!;
+    const x = box.x + box.width * 0.75;
+    const y = box.y + box.height / 2;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 8; i++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y: y + dy * i / 8 }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
+  };
+  await gesture(-40, 0);
+  await expect(cover).toHaveAttribute('href', first!);
+  await gesture(-180, 0, true);
+  await expect(cover).toHaveAttribute('href', first!);
+  await gesture(-180, 8);
+  await expect(cover).not.toHaveAttribute('href', first!);
+  const second = await cover.getAttribute('href');
+  const before = await page.evaluate(() => scrollY);
+  await gesture(-5, -120);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await expect(cover).toHaveAttribute('href', second!);
+  await expect(page).toHaveURL(/\/$/);
+  await session.detach();
 });
