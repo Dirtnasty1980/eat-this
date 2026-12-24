@@ -3,7 +3,6 @@ import type { RestaurantRecommendation } from '@/lib/types';
 import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import { pickLocale } from '@/lib/i18n/pickLocale';
 import RestaurantSpotCard from './RestaurantSpotCard';
-import SpotFavorite from './SpotFavorite';
 import section from './RestaurantSection.module.css';
 import styles from './RestaurantRecommendations.module.css';
 
@@ -34,7 +33,6 @@ export default function RestaurantRecommendations({ variant, heading, spots, hre
                 district: featured ? spot.district : undefined,
               }}
               description={featured ? pickLocale(spot.shortDescription, spot.shortDescriptionEn, locale) : undefined}
-              heart={featured && <SpotFavorite spot={spot} locale={locale} />}
             />
           </li>
         ))}

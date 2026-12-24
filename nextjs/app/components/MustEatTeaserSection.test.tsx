@@ -66,6 +66,15 @@ describe('MustEatTeaserSection', () => {
     expect(html.match(/<a\b/g)).toHaveLength(1);
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain('card-back-360');
+    expect(html).toContain('aria-label="Karte 2 von 2 auf der Map aufdecken"');
+    expect(html).toContain('>Auf der Map <span>aufdecken</span>');
+    expect(html).not.toContain('et-btn');
+    expect(html).not.toMatch(/Spicy Thai Sausage|Kartoffelpüree|me-2\?v=owned/);
+    const en = render(mustEats('me-1', 'me-2'), 'en');
+    expect(en).toContain('aria-label="Reveal card 2 of 2 on the map"');
+    expect(en).toContain('>Reveal on the <span>map</span>');
+    expect(en).not.toContain('et-btn');
+    expect(en).toContain('href="/en/map?me=me-2"');
   });
 
   it('pairs each open card with its own localized copy and hides covered details', () => {
