@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { Link } from '@/i18n/navigation';
 import type { HubArticle } from '@/lib/home/getHomeData';
@@ -24,6 +24,15 @@ const depthOf = (index: number, top: number, count: number) => (index - top + co
 
 function pose(depth: number, count: number) {
   return { ...POSES[Math.min(depth, POSES.length - 1)], zIndex: count - depth };
+}
+
+// SSR und Wischgeste benutzen dieselben Positionen und dieselbe Stapelreihenfolge.
+function stackStyle(index: number, count: number): CSSProperties {
+  const { x, y, rotation, scale, zIndex } = pose(index, count);
+  return {
+    '--stack-order': zIndex,
+    '--stack-pose': index === 0 ? 'none' : `translate(${x}px, ${y}px) rotate(${rotation}deg) scale(${scale})`,
+  } as CSSProperties;
 }
 
 type DatedIssue = HubArticle & { month: string };
@@ -160,7 +169,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
 
       return () => {
         listeners.abort();
-        items.forEach(item => gsap.set(item, { clearProps: 'all' }));
+        gsap.set(items, { clearProps: 'transform,zIndex,opacity,visibility' });
       };
     });
     return () => mm.revert();
@@ -239,7 +248,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
       </div>
       <ol ref={coversRef} className={styles.covers} aria-label={en ? 'Magazine' : 'Magazin'}>
         {list.map((a, index) => (
-          <li key={a.slug} data-selected={index === selected} onFocus={() => setSelected(index)}>
+          <li key={a.slug} style={stackStyle(index, count)} data-selected={index === selected} onFocus={() => setSelected(index)}>
             <Issue article={a} locale={locale} />
             <div className={styles.desktopMeta}><ArticleMeta article={a} /></div>
             <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>

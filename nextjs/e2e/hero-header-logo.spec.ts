@@ -5,7 +5,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('/');
     const mark = page.locator('[data-hero-mark]');
-    const navMark = page.locator('[data-nav-logo] img');
+    const navMark = page.locator('[data-nav-logo] > span');
     await expect(mark).toBeVisible();
     await expect(navMark).toBeHidden();
     if (isMobile) {
@@ -34,6 +34,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       await page.evaluate(() => window.scrollBy(0, -32));
     }
     await expect(navMark).toBeVisible();
+    await expect(navMark).toHaveCSS('background-image', /^url\("data:image\/webp/);
     await expect(mark).toHaveCSS('visibility', 'visible');
     await page.evaluate(() => {
       document.querySelector('.app-pages')?.scrollTo(0, 0);

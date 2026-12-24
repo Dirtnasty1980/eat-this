@@ -215,53 +215,16 @@ div.page {
 
 /* ------------------------------------------------------------ motion ---- */
 
-/* Der Kopf tritt nur beim Laden auf (`data-article-intro`, gesetzt vom
-   Bootstrap in app/[locale]/layout.tsx, wieder entfernt von
-   lib/articleMotion.ts): die Schlagzeile rückt ohne
-   Skalierung oder Nachfedern nach oben, die Credits rücken nach, das
-   Foto steigt als Ganzes auf. Kein Opacity-Fade — unsichtbar ist nur, was
-   noch nicht dran ist. */
+/* Text und Foto sind ab dem ersten Bild gemeinsam sichtbar. */
 @media (prefers-reduced-motion: no-preference) {
-  :global(html[data-article-intro]) .heroTitle {
-    animation: introTitleRise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) 260ms backwards;
-  }
-
-  :global(html[data-article-intro]) .byline {
-    animation: introRise 560ms cubic-bezier(0.2, 0.8, 0.2, 1) 880ms backwards;
-  }
-
-  :global(html[data-article-intro]) .heroMedia {
-    animation: introLift 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 620ms backwards;
-  }
-}
-
-@keyframes introTitleRise {
-  from {
-    transform: translateY(16px);
-  }
-  to {
-    transform: translateY(0);
+  :global(html[data-article-intro]) .header {
+    animation: introRise 480ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
 @keyframes introRise {
-  0% {
-    transform: translateY(24px);
-    visibility: hidden;
-  }
-  1% {
-    visibility: visible;
-  }
-}
-
-@keyframes introLift {
-  0% {
-    transform: translateY(90px) scale(0.94);
-    visibility: hidden;
-  }
-  1% {
-    visibility: visible;
-  }
+  from { transform: translateY(16px); }
+  to { transform: translateY(0); }
 }
 
 /* ------------------------------------------------------------- prose ---- */

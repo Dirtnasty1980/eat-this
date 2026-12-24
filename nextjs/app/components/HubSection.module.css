@@ -75,7 +75,10 @@
 }
 .heroBrandGroup { display: contents; }
 .heroBrand { grid-column: 1; grid-row: 2; width: 100%; min-height: 0; }
-.heroMark { display: block; width: 100%; aspect-ratio: 2600 / 645; max-height: 24svh; background: var(--hero-mark) center / contain no-repeat; }
+.heroMark {
+  composes: wordmark from './Wordmark.generated.module.css';
+  display: block; width: 100%; aspect-ratio: var(--et-wordmark-ratio); max-height: 24svh; background: var(--et-wordmark-background);
+}
 .heroHeadline { grid-column: 1; grid-row: 3; margin: var(--hero-brand-gap) auto 0; width: 97%; }
 .heroAccessible { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .heroSloganDesktop { display: block; width: 100%; aspect-ratio: 1235 / 140; background: var(--hero-desktop) center / contain no-repeat; }
@@ -148,7 +151,7 @@
   .heroInner { padding: 32px var(--home-gutter); }
   .heroCopy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 24px; justify-items: center; }
   .heroBrand { grid-column: 1; grid-row: 1; width: 360px; max-width: 100%; height: auto; }
-  .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: 2600 / 645; }
+  .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); }
   .heroHeadline { grid-column: 1; grid-row: 2; width: 320px; max-width: 100%; height: auto; margin: 0; }
   .heroSloganDesktop { display: block; }
   .heroSloganMobile { display: none; }
@@ -188,7 +191,7 @@
  .heroCopy { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 28px; row-gap: 0; justify-items: stretch; }
  .heroBrandGroup { display: flex; flex-direction: column; gap: var(--hero-brand-gap); grid-column: 1; grid-row: 2; width: var(--hero-brand-width); }
  .heroBrand { grid-column: 1; grid-row: 2; display: block; height: auto; width: 100%; max-width: none; justify-self: start; }
- .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: 2600 / 645; background-position: left center; }
+ .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); background-position: left center; }
  .heroHeadline { grid-column: 1; grid-row: 3; display: block; height: auto; width: 100%; max-width: none; margin: 0; text-align: center; }
  .heroSloganDesktop { display: block; }
  .heroSloganMobile { display: none; }

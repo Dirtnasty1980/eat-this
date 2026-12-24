@@ -3,6 +3,8 @@
    Desktop gleich gesetzt ist; wo was liegt und welcher Look, rechnet
    lib/magazineCover.ts. Stapel, Neigung und Wurf legt die Seite außen herum. */
 .cover {
+  composes: wordmark from './Wordmark.generated.module.css';
+  composes: edges from './MagazineEdges.generated.module.css';
   --ground: #fff;
   --type: var(--et-ink);
   --silver: linear-gradient(
@@ -188,13 +190,17 @@
 }
 
 /* ── Logo ────────────────────────────────────────────────────────────── */
+.logo,
+.logoAt,
+.logoInBlock,
+.bandLogo {
+  display: block;
+  aspect-ratio: var(--et-wordmark-ratio);
+  background: var(--et-wordmark-background);
+}
 .logo {
   left: 50%;
-  height: auto;
   translate: -50% 0;
-}
-.logoAt {
-  height: auto;
 }
 /* The wordmark is ink; invert it on dark cover areas. */
 .cover.ink .logo,
@@ -206,27 +212,10 @@
 }
 /* The wordmark in the cover palette. */
 .flatLogo {
-  aspect-ratio: 2600 / 645;
-}
-/* Only skip decorative layers. WebKit must be able to scroll to the cover photo. */
-:global([data-hub-magazine]) :is(.flatLogo, .wear) { content-visibility: auto; }
-.flatLogo::before, .wear::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.flatLogo::before {
+  aspect-ratio: var(--et-wordmark-ratio);
   background: var(--fill);
-  -webkit-mask: url('/pics/eat-this-crumpled-wordmark.webp?v=20261028') center / contain no-repeat;
-  mask: url('/pics/eat-this-crumpled-wordmark.webp?v=20261028') center / contain no-repeat;
-}
-/* Unter 1024 px ist kein Heft breiter als ~430 px: dafür reicht die
-   1080er-Fassung aus Nexts Optimierer (20 statt 65 kB). */
-@media (max-width: 1023.98px) {
-  .flatLogo::before {
-    -webkit-mask-image: url('/_next/image?url=%2Fpics%2Feat-this-crumpled-wordmark.webp%3Fv%3D20261028&w=1080&q=80');
-    mask-image: url('/_next/image?url=%2Fpics%2Feat-this-crumpled-wordmark.webp%3Fv%3D20261028&w=1080&q=80');
-  }
+  -webkit-mask: var(--et-wordmark) center / contain no-repeat;
+  mask: var(--et-wordmark) center / contain no-repeat;
 }
 .logoShadow {
   inset: 0;
@@ -409,10 +398,6 @@
   background: var(--et-ink);
   color: #fff;
 }
-.bandLogo {
-  width: 24cqw;
-  height: auto;
-}
 .systemText {
   left: 14cqw;
   right: 14cqw;
@@ -455,6 +440,12 @@
    Kanten und Ecken, feine Kratzer im Glanz, ein Eselsohr unten rechts. Zwei
    Fassungen, damit nebeneinander liegende Hefte nicht gleich verkratzt sind;
    nur im Vintage-Look. */
+:global([data-hub-magazine]) .wear { content-visibility: auto; }
+.wear::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
 .wear {
   inset: 0;
   pointer-events: none;
@@ -465,24 +456,10 @@
 :global(html[data-vintage]) .wearB::before {
   background-image: url('/pics/vintage/cover-wear-b.webp?v=1');
 }
-/* Vor dem Laden (data-paper-later, globals.css): auf der Startseite die Hefte
-   im Magazin-Teil, auf Kategorie- und Restaurantseiten alle Hefte.
-   Dort fehlt bis dahin auch der Schriftzug: Er ist ein
-   grosses Bild, das sonst mit dem Aufmacher-Foto um die Leitung konkurriert. */
 :global(html[data-vintage][data-paper-later] [data-hub-magazine]) .wear::before,
 :global(html[data-vintage][data-paper-later][data-active-page='kategorie']) .wear::before,
 :global(html[data-vintage][data-spot-paper-later] [data-page='restaurant']) .wear::before {
   background-image: none;
-}
-:global(html[data-paper-later] [data-hub-magazine]) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo),
-:global(html[data-paper-later][data-active-page='kategorie']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo),
-:global(html[data-spot-paper-later] [data-page='restaurant']) :is(.logo, .logoAt, .logoInBlock, .bandLogo, .flatLogo) {
-  display: none;
-}
-:global(html[data-vintage][data-paper-later] [data-hub-magazine]) .cover,
-:global(html[data-vintage][data-paper-later][data-active-page='kategorie']) .cover,
-:global(html[data-vintage][data-spot-paper-later] [data-page='restaurant']) .cover {
-  mask: none;
 }
 /* Glanz des Umschlags und der Rücken links, wo er gefalzt ist. */
 .sheen {
@@ -502,10 +479,10 @@
 /* The paper edge scales with the cover, including narrow map thumbnails. */
 :global(html[data-vintage]) .cover {
   mask:
-    url('/pics/vintage/edge-top.webp?v=1') 0 0 / 85.333% 0.75% repeat-x,
-    url('/pics/vintage/edge-bottom.webp?v=1') 0 100% / 85.333% 0.75% repeat-x,
-    url('/pics/vintage/edge-left.webp?v=1') 0 0 / 1% 64% repeat-y,
-    url('/pics/vintage/edge-right.webp?v=1') 100% 0 / 1% 64% repeat-y,
+    var(--cover-edge-top) 0 0 / 85.333% 0.75% repeat-x,
+    var(--cover-edge-bottom) 0 100% / 85.333% 0.75% repeat-x,
+    var(--cover-edge-left) 0 0 / 1% 64% repeat-y,
+    var(--cover-edge-right) 100% 0 / 1% 64% repeat-y,
     linear-gradient(#000 0 0) center / 98.667% 99% no-repeat;
   box-shadow: none;
 }

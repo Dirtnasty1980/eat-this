@@ -30,7 +30,7 @@ export function generateStaticParams() {
 //   board (EmailLinkSignIn) comes first and what opens by itself waits until it
 //   closes (lib/auth/emailLinkPending.ts),
 // - marks a freshly loaded article (data-article-intro, only on a real, visible
-//   load; lib/articleMotion.ts drops the mark),
+//   load; ArticleMotion.tsx drops the mark),
 // - restores the shared theme (lib/theme.ts),
 // - starts the home page at the top on every load (scrollRestoration; Safari
 //   restores the old position before hydration otherwise, also with an anchor
