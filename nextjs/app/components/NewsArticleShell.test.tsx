@@ -250,6 +250,46 @@ describe('NewsArticleShell', () => {
     for (const link of links) expect(link.getAttribute('rel') ?? '').not.toContain('nofollow');
   });
 
+  it('uses the first unused gallery image for a repeated hero, with its own alt text and credit', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      { ...spot('Kitten Deli', 'kitten-deli'), restaurantPhoto: '/deli.jpg?w=600', restaurantGallery: [
+        { imageUrl: '/deli.jpg?rect=1,2,3,4' },
+        { imageUrl: '/sabich.jpg?w=800' },
+        { imageUrl: '/hummus.jpg?w=800', alt: 'Hummus', credit: 'Foto: Anna', creditUrl: 'https://example.org/photo' },
+        { imageUrl: '/pita.jpg' },
+      ] },
+      { _type: 'image', imageUrl: '/sabich.jpg?w=1400' },
+      { ...spot('Bari', 'bari'), restaurantPhoto: '/bar.jpg', restaurantGallery: [{ imageUrl: '/other.jpg' }] },
+    ], { imageUrl: '/deli.jpg?w=1600' });
+    const card = body.querySelector('[data-article-spot="kitten-deli"]')!;
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('/hummus.jpg?w=800');
+    expect(card.querySelector('img')?.alt).toBe('Hummus');
+    expect(card.querySelector('figcaption a')?.getAttribute('href')).toBe('https://example.org/photo');
+    expect(body.querySelector('[data-article-spot="bari"] img')?.getAttribute('src')).toBe('/bar.jpg');
+  });
+
+  it('uses a gallery asset only once and keeps the initial if there is no other photo', () => {
+    const body = document.createElement('div');
+    const photos = { restaurantPhoto: '/table.jpg', restaurantGallery: [{ imageUrl: '/hummus.jpg' }] };
+    body.innerHTML = render([
+      { _type: 'image', imageUrl: '/table.jpg?w=1400' },
+      { ...spot('Deli', 'deli'), ...photos },
+      { ...spot('Bari', 'bari'), ...photos },
+    ]);
+    expect(body.querySelector('[data-article-spot="deli"] img')?.getAttribute('src')).toBe('/hummus.jpg');
+    expect(body.querySelector('[data-article-spot="bari"] img')).toBeNull();
+    expect(body.querySelector('[data-article-spot="bari"] [aria-hidden]')?.textContent).toBe('B');
+  });
+
+  it('keeps the closing image of a single portrait when there is no alternative', () => {
+    const body = document.createElement('div');
+    body.innerHTML = render([
+      { ...spot('Gazzo', 'gazzo'), restaurantPhoto: '/pizza.jpg?w=800' },
+    ], { imageUrl: '/pizza.jpg?w=1600', alt: 'Pizza bei Gazzo' });
+    expect(body.querySelector('[data-article-spot] img')?.getAttribute('alt')).toBe('Pizza bei Gazzo');
+  });
+
   it('keeps editorial images and credits in either order and links the spot only once', () => {
     const photo = { _type: 'image', imageUrl: '/ottenthal.jpg?w=1400', credit: 'Foto: Ottenthal' };
     const link = { ...spot('Ottenthal', 'ottenthal'), restaurantPhoto: '/ottenthal.jpg?w=600&fit=crop' };
