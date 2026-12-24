@@ -25,6 +25,11 @@
 
 .page > article { padding-bottom: var(--restaurant-section-gap); }
 
+.page > :global(.et-district-map) {
+  border-top: 0;
+  background-color: var(--et-quiet);
+}
+
 .head {
   max-width: var(--restaurant-content-width);
   margin-inline: auto;

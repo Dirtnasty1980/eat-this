@@ -1,5 +1,5 @@
 .categories {
-  padding-bottom: clamp(48px, 5vw, 72px);
+  padding-bottom: var(--restaurant-section-gap);
   scroll-margin-top: calc(var(--site-nav-h) + 16px);
 }
 
@@ -7,7 +7,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  margin: clamp(24px, 3vw, 38px) auto 28px;
+  margin: clamp(20px, 2.4vw, 32px) auto 28px;
   padding: 0;
   list-style: none;
 }

@@ -127,6 +127,8 @@ test('restaurant article aligns visit hours, credits and sections across viewpor
   const categories = page.locator('#kategorien');
   const magazines = page.locator('section[aria-labelledby="spot-articles"]');
   await expect(categories.locator('h3 a')).toHaveCount(2);
+  await expect(categories.locator('[data-spot-card] button')).toHaveCount(0);
+  await expect(page.locator('.et-district-map')).toHaveCSS('border-top-width', '0px');
   await expect(categories.locator('a[href^="/kategorie/"]')).toHaveCount(1);
   const destinations = await page.locator('[data-spot-card] h3 a')
     .evaluateAll(links => links.map(link => link.getAttribute('href')));
@@ -202,6 +204,46 @@ for (const locale of ['de', 'en']) {
     await expect(page.locator('[data-detail-root="must-eat"]')).toBeVisible();
   });
 }
+
+test('a mixed Must Eat pair shows separate cards with a direct reveal action', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+  await page.emulateMedia({ reducedMotion: isMobile ? 'reduce' : 'no-preference' });
+  await page.goto('/restaurant/kitten-deli');
+  const section = page.locator('#must-eat');
+  const front = section.locator('button[data-card-state="open"]');
+  const back = section.getByRole('link', { name: 'Karte 2 von 2 auf der Map aufdecken' });
+  await expect(back).toHaveText('Auf der Map aufdecken');
+  await expect(section.locator('.et-btn')).toHaveCount(0);
+  await expect(front).toBeVisible();
+  await expect(back).toHaveAttribute('href', /^\/map\?me=.+/);
+  const target = await back.getAttribute('href');
+  await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(back).toBeInViewport();
+  const [a, b] = await section.locator('[data-card-state] img').evaluateAll(images => images.map(image => {
+    const { left, right, top, bottom, height } = image.getBoundingClientRect();
+    return { left, right, top, bottom, height, width: image.clientWidth };
+  }));
+  expect(a.width).toBeGreaterThan(0);
+  expect(a.width).toBe(b.width);
+  if (isMobile) {
+    expect(a.bottom).toBeLessThan(b.top);
+    // Bei gedrehten Bildern hängt die Außenkante vom Seitenverhältnis ab.
+    expect((a.left + a.right) / 2).toBeCloseTo((b.left + b.right) / 2, 0);
+  } else {
+    expect(a.right).toBeLessThan(b.left);
+    expect(Math.abs(a.top - b.top)).toBeLessThan(a.height / 4);
+  }
+  if (isMobile) await front.tap();
+  else await front.press('Enter');
+  const zoom = page.getByRole('dialog', { name: /Kitten Deli/ });
+  await expect(zoom).toBeVisible();
+  await zoom.getByRole('button', { name: 'Großansicht schließen' }).click();
+  await expect(zoom).toBeHidden();
+  await expect(front).toBeVisible();
+  if (isMobile) await back.tap();
+  else await back.locator('img').click();
+  await expect(page).toHaveURL(url => url.pathname + url.search === target);
+});
 
 test('restaurant article opens the issue on tap or from its desktop preview', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
