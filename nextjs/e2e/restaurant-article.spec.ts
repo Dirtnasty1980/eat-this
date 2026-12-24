@@ -219,14 +219,19 @@ test('a mixed Must Eat pair shows separate cards with a direct reveal action', a
   const target = await back.getAttribute('href');
   await section.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(back).toBeInViewport();
-  const a = (await front.boundingBox())!;
-  const b = (await back.locator('img').boundingBox())!;
+  const [a, b] = await section.locator('[data-card-state] img').evaluateAll(images => images.map(image => {
+    const { left, right, top, bottom, height } = image.getBoundingClientRect();
+    return { left, right, top, bottom, height, width: image.clientWidth };
+  }));
+  expect(a.width).toBeGreaterThan(0);
+  expect(a.width).toBe(b.width);
   if (isMobile) {
-    expect(a.y + a.height).toBeLessThan(b.y);
-    expect(Math.abs(a.x - b.x)).toBeLessThan(2);
+    expect(a.bottom).toBeLessThan(b.top);
+    // Bei gedrehten Bildern hängt die Außenkante vom Seitenverhältnis ab.
+    expect((a.left + a.right) / 2).toBeCloseTo((b.left + b.right) / 2, 0);
   } else {
-    expect(a.x + a.width).toBeLessThan(b.x);
-    expect(Math.abs(a.y - b.y)).toBeLessThan(a.height / 4);
+    expect(a.right).toBeLessThan(b.left);
+    expect(Math.abs(a.top - b.top)).toBeLessThan(a.height / 4);
   }
   if (isMobile) await front.tap();
   else await front.press('Enter');
