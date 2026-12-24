@@ -55,6 +55,8 @@ interface Props {
   issue?: number | null;
   /** ISO date — the cover only prints its month. */
   date?: string | null;
+  /** Bereits lokalisierter Monat, wenn mehrere Ansichten ihn teilen. */
+  month?: string;
   locale: 'de' | 'en';
   /** Look, cut-out and palette from Sanity (`cover` am Artikel). */
   cover?: CoverData | null;
@@ -95,6 +97,7 @@ export default function MagazineCover({
   issue,
   date,
   locale,
+  month = formatMonth(date, locale),
   cover,
   sizes,
   widths = [480, 800, 1200],
@@ -103,7 +106,6 @@ export default function MagazineCover({
 }: Props) {
   const PhotoImage = priority || eager ? 'img' : PreviewImage;
   const look = coverLook(issue, cover);
-  const month = formatMonth(date, locale);
   const issueLine = [issue ? `Issue ${issue}` : '', month].filter(Boolean).join(' · ');
   const issueStack = (
     <>
