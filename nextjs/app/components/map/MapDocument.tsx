@@ -13,12 +13,16 @@ import './MapIntro.module.css';
 import './MapControls.module.css';
 import './MapLayout.module.css';
 import './MapSheet.module.css';
+import './MapSheetDetail.module.css';
+import './MustEatDetail.module.css';
+import './RestaurantDetail.module.css';
+import { InitialMapDetail } from './InitialMapDetail';
 import type MapSection from '../MapSection';
 import { preloadMapSurface } from './preloadMapSurface';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
 // The native search and pins are ready while the controller loads.
-const MapController = lazy(async () => {
+async function loadController() {
   if (typeof window !== 'undefined') {
     await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
     // The runtime is ready. Warm Leaflet in parallel with the remaining
@@ -33,9 +37,33 @@ const MapController = lazy(async () => {
     await input?.settleSearch?.();
   }
   return controller;
-});
+}
 
-// Only a validated spot URL needs street code on first paint. Rendering this
+const MapController = lazy(loadController);
+
+// Keep the server-rendered detail in place until its handlers are ready.
+// A nested lazy boundary can replace an already visible card with the title.
+function detailController(withCard: boolean) {
+  return lazy(async () => {
+    const [{ default: Controller }, sheet, card] = await Promise.all([
+      loadController(),
+      import('./MapSheetDetail').catch(() => null),
+      withCard ? import('./MustEatDetail').catch(() => null) : null,
+    ]);
+    const detail = sheet ? { Sheet: sheet.default, Card: card?.default } : null;
+    return {
+      default: function DetailController(props: ComponentProps<typeof MapSection>) {
+        return <InitialMapDetail.Provider value={detail}>
+          <Controller {...props} />
+        </InitialMapDetail.Provider>;
+      },
+    };
+  });
+}
+const CardController = detailController(true);
+const SpotController = detailController(false);
+
+// Only a validated detail URL needs street code on first paint. Rendering this
 // resource boundary lets Next emit the hashed script hints into the document.
 const StreetResources = dynamic(async () => {
   await import('./MapCanvasLayer').catch(() => {});
@@ -43,8 +71,9 @@ const StreetResources = dynamic(async () => {
 });
 
 export default function MapDocument(props: ComponentProps<typeof MapSection>) {
+  const Controller = props.initialMustEatId ? CardController : props.initialRestaurantSlug ? SpotController : MapController;
   return <>
-    <MapController {...props} />
-    {props.initialRestaurantSlug && <Suspense fallback={null}><StreetResources /></Suspense>}
+    <Controller {...props} />
+    {(props.initialRestaurantSlug || props.initialMustEatId) && <Suspense fallback={null}><StreetResources /></Suspense>}
   </>;
 }

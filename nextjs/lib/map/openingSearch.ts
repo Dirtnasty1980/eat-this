@@ -81,7 +81,6 @@ function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (
   if (row.peek.kind !== 'none') {
     const peek = element('span', css.peek);
     const img = element('img');
-    img.loading = 'lazy';
     img.fetchPriority = 'low';
     img.alt = row.peek.kind === 'open' ? css.revealed : css.covered;
     img.src = row.peek.kind === 'open' ? sanityImageLoader({ src: row.peek.image, width: 180 }) : '/pics/card-back-sm.webp?v=20261028';

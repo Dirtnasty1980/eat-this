@@ -278,7 +278,7 @@ const Item = memo(
               }
               alt={peek.kind === 'covered' ? t('mustEats.covered') : t('mustEats.revealed')}
               fetchPriority="low"
-              loading="lazy"
+              loading="eager"
               decoding="async"
               draggable={false}
             />

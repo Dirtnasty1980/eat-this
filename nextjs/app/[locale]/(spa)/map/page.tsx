@@ -19,6 +19,8 @@ import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+const MAP_INPUT = '/map-input.js?v=20261225a';
+
 interface PageProps {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -115,7 +117,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   if (!requestedRestaurantSlug) preloadCenter();
   const earlySearch = !requestedRestaurantSlug && !['me', 'q', 'cat', 'bezirk', 'price', 'open', 'saved']
     .some(key => key in query);
-  if (earlySearch) preload('/map-input.js?v=20261222b', { as: 'script', fetchPriority: 'high' });
+  if (earlySearch) preload(MAP_INPUT, { as: 'script', fetchPriority: 'high' });
   preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
@@ -128,8 +130,14 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         ?.slug ?? null)
     : null;
 
+  const requestedCard = Array.isArray(query.me) ? query.me[0] : query.me;
+  const initialMustEatId = !initialRestaurantSlug && requestedCard
+    ? initialMapData.mustEats.find(card => card._id === requestedCard)?._id ?? null
+    : null;
+  const hasDetail = Boolean(initialRestaurantSlug || initialMustEatId);
+
   const center = medianPoint(initialMapData.restaurants);
-  const compact = !initialRestaurantSlug && center && centralOpening(openingPosition(center));
+  const compact = !hasDetail && center && centralOpening(openingPosition(center));
   if (compact) {
     // The compact preview paints this tile over the artwork before Leaflet loads.
     if (requestedRestaurantSlug) preloadCenter();
@@ -183,7 +191,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         dangerouslySetInnerHTML={{ __html: jsonLd }}
       />
       {!initialRestaurantSlug && !query.me && (
-        <script async fetchPriority="high" src="/map-input.js?v=20261222b" />
+        <script async fetchPriority="high" src={MAP_INPUT} />
       )}
       <MapDocument
         isActive
@@ -192,6 +200,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
         initialMapData={packMapDocument(initialMapData, { deferredSearch: !earlySearch && !query.q })}
         renderedAt={renderedAt}
         initialRestaurantSlug={initialRestaurantSlug}
+        initialMustEatId={initialMustEatId}
       />
     </>
   );

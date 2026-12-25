@@ -117,6 +117,7 @@
   .featured > .spot:last-child:nth-child(odd) { grid-column: 2 / span 2; }
 }
 
+.directory[data-issue-kind='category'] { grid-auto-rows: 1fr; }
 .directory > .spot { display: grid; grid-template-columns: minmax(0, 1fr); }
 .spots.directory {
   grid-template-columns: repeat(2, minmax(0, 1fr));

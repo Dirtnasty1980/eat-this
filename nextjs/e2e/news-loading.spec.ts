@@ -32,7 +32,8 @@ for (const route of ['/news', '/en/news']) {
   });
 }
 
-test('magazine animation CSS stays out of the initial page', async ({ page }) => {
+test('the first tap has the magazine layout before any scripts load', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', route => route.abort());
   for (const route of ['/news', '/en/kategorie/pizza', '/restaurant/engelbecken']) {
     const response = await page.goto(route);
     expect(response?.headers().link).toContain('<https://use.typekit.net>; rel=preconnect; crossorigin');
@@ -40,7 +41,8 @@ test('magazine animation CSS stays out of the initial page', async ({ page }) =>
       .filter(sheet => sheet.href?.startsWith(location.origin + '/_next/static/css/'))
       .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText)).join('\n'));
     expect(css).toContain('MagazineCover_cover');
-    expect(css.includes('MagazineOpen_overlay'), route).toBe(false);
+    expect(css, route).toContain('MagazineOpen_overlay');
+    expect(css, route).toContain('MagazineSheet_strip');
   }
 });
 

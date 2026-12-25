@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useLoginModal } from '@/lib/auth';
+import { mustEatDetailSrc } from '@/lib/must-eat/cardImage';
 import type { MapMustEat } from '@/lib/types';
 import type { UserLocation } from '@/lib/map';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
@@ -235,6 +236,7 @@ export default function MustEatDetail({
       <LazyMustEatImageLightbox
         active={Boolean(state.zoomRect || state.zoomActive)}
         imageUrl={effectiveUnlocked ? (mustEat.image ?? null) : CARD_BACK}
+        placeholderUrl={effectiveUnlocked ? mustEatDetailSrc(mustEat.image) : null}
         alt={effectiveUnlocked ? (mustEat.dish ?? '') : tMustEats('covered')}
         originRect={state.zoomRect}
         onClose={state.handleZoomClose}

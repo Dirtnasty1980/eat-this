@@ -87,7 +87,7 @@ describe('NewsSection — issue numbers', () => {
 });
 
 describe('NewsSection — back issues', () => {
-  it('sizes each recent cover to its own slot and keeps previews small', () => {
+  it('lets the browser choose the final size of each recent cover before hydration', () => {
     const html = render([1, 2, 3].map(n => story(n, {
       imageUrl: `https://cdn.sanity.io/images/p/d/story-${n}-1200x1600.jpg`,
     })));
@@ -97,7 +97,8 @@ describe('NewsSection — back issues', () => {
     expect(photos[0]).toContain('min(320px, calc((100vw - 40px) * 0.8))');
     expect(photos[1]).toContain('min(270px, calc((100vw - 40px) * 0.7))');
     for (const photo of photos) {
-      expect(photo).toContain('w=160');
+      expect(photo).toContain('srcSet=');
+      expect(photo).not.toContain('data-preview-image');
       expect(photo).toContain('loading="lazy"');
     }
   });
