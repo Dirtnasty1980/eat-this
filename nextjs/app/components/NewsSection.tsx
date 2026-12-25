@@ -75,7 +75,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                 </MagazineLink>
                 {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
                   <MagazineCover title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
-                    locale={locale} cover={article.cover} eager
+                    locale={locale} cover={article.cover} loading="eager"
                     sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
                 </MagazineLink>)}
               </div>
@@ -99,7 +99,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                   <MagazineCover
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover}
-                    sizes={recentSizes(index)} widths={[320, 480, 540, 640, 800, 1200]}
+                    loading="lazy" sizes={recentSizes(index)} widths={[320, 480, 540, 640, 800, 1200]}
                   />
                 </span>
                 <IssueMeta article={article} issue={issueOf(index + 1)} locale={locale} />
@@ -122,7 +122,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                   <MagazineCover
                     title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 3)} date={article.date}
                     locale={locale} cover={article.cover} sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 144px, (max-width: 1099.98px) 116px, 152px"
-                    widths={[160, 320, 480]}
+                    loading="lazy" widths={[128, 160, 240, 320, 480]}
                   />
                 </span>
                 <div className={styles.archiveCopy}>

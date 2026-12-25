@@ -186,10 +186,10 @@ describe('openMagazine', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(document.querySelector(`.${classes.overlay}`)).toBeNull());
     expect(link.style.visibility).toBe('');
-    // Each of the six strips turns; its faces swap by backface visibility.
+    // Each of the six strips turns and switches its two faces at the edge.
     // The spread and zoom also move the page, the four table edges and the
     // fold shadow.
-    expect(animate).toHaveBeenCalledTimes(2 + 6 + 8 + 10);
+    expect(animate).toHaveBeenCalledTimes(2 + 6 * 3 + 8 + 10);
     expect(document.querySelector(`.${classes.table}`)).toBeNull();
     expect(coverAtZoom).toEqual({ strips: 0, inside: 1 });
     // The article stands where it stands, without a transform left behind.

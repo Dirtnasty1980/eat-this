@@ -6,8 +6,8 @@ const dir = 'public/pics/home/silver-hero';
 // Kopfzeile, Startseite und Magazin teilen sich eine eingebettete Wortmarke.
 const mark = await sharp('public/pics/eat-this-crumpled-wordmark.webp')
   .resize(1120).webp({ quality: 80, alphaQuality: 50, effort: 6 }).toBuffer();
-await writeFile('app/components/Wordmark.generated.module.css',
-  `/* npx tsx scripts/build-hero-art.mts */\n.wordmark {\n  --et-wordmark-ratio: 2600 / 645;\n  --et-wordmark: url("data:image/webp;base64,${mark.toString('base64')}");\n  --et-wordmark-background: var(--et-wordmark) center / contain no-repeat;\n}\n`);
+await writeFile('app/components/Wordmark.generated.css',
+  `/* npx tsx scripts/build-hero-art.mts */\n[data-nav-logo], [data-hero-mark], [data-cover-look] {\n  --et-wordmark-ratio: 2600 / 645;\n  --et-wordmark: url("data:image/webp;base64,${mark.toString('base64')}");\n  --et-wordmark-background: var(--et-wordmark) center / contain no-repeat;\n}\n`);
 
 const assets = [
   ['desktop', `${dir}/slogan-desktop.webp`, 1086, 80],

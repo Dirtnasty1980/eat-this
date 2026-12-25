@@ -1,4 +1,5 @@
-import { Component, Suspense, type ComponentProps } from 'react';
+import { InitialMapDetail } from './InitialMapDetail';
+import { Component, Suspense, type ComponentProps, type ContextType } from 'react';
 import dynamic from 'next/dynamic';
 import RestaurantHero from './RestaurantHero';
 import type MapSheetDetail from './MapSheetDetail';
@@ -10,6 +11,8 @@ type Props = ComponentProps<typeof MapSheetDetail> & { locale: string; retryVers
 const createDetail = () => dynamic(() => import('./MapSheetDetail'));
 
 export default class RetryableMapSheetDetail extends Component<Props> {
+  static contextType = InitialMapDetail;
+  declare context: ContextType<typeof InitialMapDetail>;
   state = { failed: false, Detail: createDetail() };
 
   static getDerivedStateFromError() {
@@ -40,7 +43,7 @@ export default class RetryableMapSheetDetail extends Component<Props> {
         </button>
       </div>;
     }
-    const { Detail } = this.state;
+    const Detail = this.context?.Sheet ?? this.state.Detail;
     const preview = props.kind === 'restaurant'
       ? <div data-detail-root="preview" aria-busy="true">
           <RestaurantHero restaurant={props.restaurant} locale={locale} closeTarget={props.closeTarget}

@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import classes from '@/app/components/MagazineOpen.module.css';
-import { div, makeSheet, sheetPose } from './magazineSheet';
+import { coverAngle, div, makeSheet, sheetPose } from './magazineSheet';
 /**
  * Ein Heft aufschlagen (02.10.2026, Ansage: „wenn man auf einen Artikel
  * klickt, öffnet sich das Magazin, und man landet im Artikel"). Läuft auf
@@ -57,18 +57,22 @@ const COVER_PERSPECTIVE = 4.25; // In Breiten des geschlossenen Hefts.
 
 let busy = false;
 
-/** Der GSAP-Verlauf wird vorab in Keyframes umgerechnet. So bewegt der
- *  Browser die 3D-Flächen, während der Artikel fertig rendert. Welche Seite
- *  eines Streifens man sieht, entscheidet `backface-visibility` in derselben
- *  Ebene wie die Drehung. Ein Tausch per Skript hinkt in Safari der Drehung
- *  nach, und das Titelbild blitzt auf der Innenseite auf. */
+// WebKit can paint both faces of nested 3D strips. Switch them at the edge
+// on the same animation timeline as the turn, including a partially open start.
 function turnCover(strips: HTMLElement[], gutter: HTMLElement, width: number, start = 0): void {
   const ease = gsap.parseEase('power2.inOut');
   const progress = Array.from({ length: TURN_STEPS + 1 }, (_, step) => ease(step / TURN_STEPS));
-  const frames = progress.map(p => sheetPose(start + (1 - start) * p, width, strips.length));
+  const turns = progress.map(p => start + (1 - start) * p);
+  const frames = turns.map(turn => sheetPose(turn, width, strips.length));
   const timing = { duration: OPEN.duration, fill: 'both' } as const;
   for (const [index, strip] of strips.entries()) {
     strip.animate(frames.map(frame => ({ transform: frame[index] })), timing);
+    const across = index / (strips.length - 1);
+    const edge = turns.findIndex(turn => coverAngle(turn, across) >= 90);
+    const offset = Math.max(0, edge - .5) / TURN_STEPS;
+    const [front, back] = strip.children;
+    front.animate([{ opacity: 1 }, { opacity: 1, offset }, { opacity: 0, offset }, { opacity: 0 }], timing);
+    back.animate([{ opacity: 0 }, { opacity: 0, offset }, { opacity: 1, offset }, { opacity: 1 }], timing);
   }
 
   gutter.animate(progress.map((p) => ({

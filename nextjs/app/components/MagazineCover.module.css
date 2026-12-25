@@ -3,7 +3,6 @@
    Desktop gleich gesetzt ist; wo was liegt und welcher Look, rechnet
    lib/magazineCover.ts. Stapel, Neigung und Wurf legt die Seite außen herum. */
 .cover {
-  composes: wordmark from './Wordmark.generated.module.css';
   composes: edges from './MagazineEdges.generated.module.css';
   --ground: #fff;
   --type: var(--et-ink);

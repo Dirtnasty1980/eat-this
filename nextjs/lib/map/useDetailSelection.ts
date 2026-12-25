@@ -17,6 +17,7 @@ interface Options {
   isActive: boolean;
   /** The ?r= spot the server already rendered open, if any. */
   initialRestaurant: MapRestaurant | null;
+  initialMustEat: MapMustEat | null;
   sheetView: SheetView;
   restaurants: MapRestaurant[];
   mustEats: MapMustEat[];
@@ -37,6 +38,7 @@ interface Options {
 export function useDetailSelection({
   isActive,
   initialRestaurant,
+  initialMustEat,
   sheetView,
   restaurants,
   mustEats,
@@ -45,14 +47,9 @@ export function useDetailSelection({
   dismissDetailRef,
   openRef,
 }: Options) {
-  /* Derive the deep-linked selection in the lazy state initializer so the
-     server HTML and the first hydration render are both detail-first. Safari
-     therefore receives the compact document geometry before its status-bar
-     backdrop is established. */
-  const [selectedRestaurant, setSelectedRestaurant] = useState<MapRestaurant | null>(
-    () => initialRestaurant
-  );
-  const [selectedMustEat, setSelectedMustEat] = useState<MapMustEat | null>(null);
+  // Both deep links open in the server HTML with the same sheet geometry as on hydration.
+  const [selectedRestaurant, setSelectedRestaurant] = useState<MapRestaurant | null>(initialRestaurant);
+  const [selectedMustEat, setSelectedMustEat] = useState<MapMustEat | null>(initialMustEat);
 
   const sheetViewRef = useRef(sheetView);
   sheetViewRef.current = sheetView;
@@ -76,7 +73,7 @@ export function useDetailSelection({
      zurückholt. In diesem einen Fall wird der Eintrag deshalb ersetzt statt
      gepoppt. */
   const detailClosedBySearchRef = useRef(false);
-  const previousViewRef = useRef<DetailView>(initialRestaurant ? 'restaurant' : 'list');
+  const previousViewRef = useRef<DetailView>(initialRestaurant ? 'restaurant' : initialMustEat ? 'mustEat' : 'list');
   useEffect(() => {
     if (!isActive || typeof window === 'undefined') return;
     const previous = previousViewRef.current;

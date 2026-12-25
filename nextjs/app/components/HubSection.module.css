@@ -76,7 +76,6 @@
 .heroBrandGroup { display: contents; }
 .heroBrand { grid-column: 1; grid-row: 2; width: 100%; min-height: 0; }
 .heroMark {
-  composes: wordmark from './Wordmark.generated.module.css';
   display: block; width: 100%; aspect-ratio: var(--et-wordmark-ratio); max-height: 24svh; background: var(--et-wordmark-background);
 }
 .heroHeadline { grid-column: 1; grid-row: 3; margin: var(--hero-brand-gap) auto 0; width: 97%; }

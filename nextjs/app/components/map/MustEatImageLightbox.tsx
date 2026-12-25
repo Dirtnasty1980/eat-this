@@ -357,21 +357,19 @@ const Inner = memo(function Inner({
   /* Der Platzhalter haelt nur fuer das Bild, mit dem der Zoom aufging. Der
      Deckel ist grosszuegig: laeuft er ab, stuende sonst ein leeres <img> da,
      wo eben noch der Daumennagel lag. */
-  const [placeholderFor] = useState(placeholderUrl ? imageUrl : null);
-  const [sharpUrl, setSharpUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState(() => placeholderUrl ? { imageUrl, placeholderUrl } : null);
   useEffect(() => {
-    if (!placeholderFor) return;
+    if (!preview) return;
     let cancelled = false;
-    void whenImageReady(placeholderFor, 20_000).then(() => {
-      if (!cancelled) setSharpUrl(placeholderFor);
+    void whenImageReady(preview.imageUrl, 20_000).then(() => {
+      if (!cancelled) setPreview(null);
     });
     return () => {
       cancelled = true;
     };
-  }, [placeholderFor]);
-  const showPlaceholder =
-    placeholderUrl && shown.imageUrl === placeholderFor && sharpUrl !== placeholderFor;
-  const displayImageUrl = showPlaceholder ? placeholderUrl : shown.imageUrl;
+  }, [preview]);
+  const showPlaceholder = preview && shown.imageUrl === preview.imageUrl;
+  const displayImageUrl = showPlaceholder ? preview.placeholderUrl : shown.imageUrl;
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (pageKey === shown.key) return;

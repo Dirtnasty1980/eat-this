@@ -92,3 +92,20 @@ test('only the visible slogan blocks the first frame and stays sharp on rotation
     await expect(visible).toHaveCSS('background-image', /data:image\/webp/);
   }
 });
+
+test('the first frame shares a single embedded wordmark across navigation, hero and covers', async ({ page }) => {
+  await page.route('**/_next/static/**/*.js', route => route.abort());
+  await page.goto('/');
+  const marks = await page.evaluate(() => {
+    const selectors = ['[data-nav-logo] > span', '[data-hero-mark]', '[data-hub-magazine] [data-cover-look]'];
+    const values = selectors.map(selector =>
+      getComputedStyle(document.querySelector(selector)!).getPropertyValue('--et-wordmark').trim()
+    );
+    const copies = [...document.styleSheets]
+      .filter(sheet => sheet.href && new URL(sheet.href).origin === location.origin)
+      .flatMap(sheet => [...sheet.cssRules])
+      .filter(rule => rule instanceof CSSStyleRule && rule.style.getPropertyValue('--et-wordmark')).length;
+    return { copies, shared: values.every(value => value === values[0] && value.includes('data:image/webp')) };
+  });
+  expect(marks).toEqual({ copies: 1, shared: true });
+});

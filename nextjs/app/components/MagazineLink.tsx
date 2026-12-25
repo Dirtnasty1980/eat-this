@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState, type ComponentProps, type MouseEvent } from 'react';
 import { Link } from '@/i18n/navigation';
 import styles from './MagazineLink.module.css';
+// The first tap measures the fixed overlay synchronously. Only the animation code can wait.
+import './MagazineOpen.module.css';
+import './MagazineSheet.module.css';
 
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onClick' | 'prefetch'> & {
   /** `/news/<slug>` — the article the magazine opens on. */

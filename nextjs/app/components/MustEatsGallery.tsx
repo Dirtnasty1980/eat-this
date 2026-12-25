@@ -51,13 +51,17 @@ function samplePaper(img: HTMLImageElement) {
   return `rgb(${r} ${g} ${b})`;
 }
 
-function Preview({ card, de, onClose }: {
+function Preview({ card, de, onClose, requested = false }: {
   card: ArtworkCard;
   de: boolean;
   onClose?: () => void;
+  requested?: boolean;
 }) {
   const detail = useRef<HTMLDivElement>(null);
   const inline = Boolean(onClose);
+  // The initial desktop image can load before hydration. Only a new selection
+  // needs the cached grid image while its larger candidate downloads.
+  const [fullSize, setFullSize] = useState(!inline && !requested);
   const dish = normalizeName(card.dish ?? 'Must Eat');
   const src = card.image;
   const tip = orderText(card, de);
@@ -84,13 +88,14 @@ function Preview({ card, de, onClose }: {
         <img
           src={mustEatCardSrc(src, 720)}
           srcSet={mustEatCardSrcSet(src)}
-          sizes="(max-width: 959px) 240px, min(32vw, 46vh)"
+          sizes={fullSize ? '(max-width: 959px) 240px, min(32vw, 46vh)' : SIZES}
           width={760}
           height={1044}
           alt={dish}
-          loading="lazy"
+          loading={inline || requested ? 'eager' : 'lazy'}
           fetchPriority="high"
           onLoad={event => {
+            setFullSize(true);
             const color = samplePaper(event.currentTarget);
             if (color) detail.current?.style.setProperty('--paper', color);
           }}
@@ -181,7 +186,8 @@ export default function MustEatsGallery({ initialMapData, header }: Props) {
                           alt={dish}
                           width={760}
                           height={1044}
-                          loading={index < 2 ? 'eager' : 'lazy'}
+                          loading="eager"
+                          fetchPriority={index < 2 ? 'high' : 'auto'}
                           decoding="async"
                         />
                       </button>
@@ -205,7 +211,7 @@ export default function MustEatsGallery({ initialMapData, header }: Props) {
           </section>
         )}
       </div>
-      {!inline && selected && <Preview key={selected._id} card={selected} de={de} />}
+      {!inline && selected && <Preview key={selected._id} card={selected} de={de} requested={choice === selected._id} />}
     </div>
   );
 }

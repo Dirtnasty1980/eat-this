@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { mustEatDetailSrc } from '@/lib/must-eat/cardImage';
 import type { MapMustEat } from '@/lib/types';
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
@@ -30,6 +31,23 @@ const CARD_BACK = '/pics/card-back.webp?v=20261028';
    dann bis zum nächsten Besuch. */
 const SWIPE_HINT_KEY = 'et:me-swipe-hint';
 const SWIPE_HINT_DONE = 'done';
+
+// Capture before React stops propagation at the pending hydration boundary.
+// The intent belongs to that button, never to a replacement card or viewer.
+const EARLY_ZOOM = `(() => {
+  const button = document.currentScript.parentElement;
+  let tapped = false;
+  function remember(event) {
+    if (!button.isConnected) window.removeEventListener('click', remember, true);
+    if (button.contains(event.target)) tapped = true;
+  }
+  window.addEventListener('click', remember, true);
+  button.takeEarlyZoom = () => {
+    window.removeEventListener('click', remember, true);
+    delete button.takeEarlyZoom;
+    return tapped;
+  };
+})();`;
 
 // Der Hinweis gilt für die erste verdeckte Karte in diesem Browser.
 function useFirstCoveredCard(id: string | null) {
@@ -145,6 +163,10 @@ export default function MustEatDetailMobile({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const topCardRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const button = topCardRef.current?.querySelector<HTMLButtonElement & { takeEarlyZoom?: () => boolean }>('button');
+    if (button?.takeEarlyZoom?.()) button.click();
+  }, []);
   /* Zwei Karten zugleich (lib/cardDeal): Die abfahrende ist ein kurzlebiges
      Element mit dem alten Bild, die einfahrende ist schon die echte Top-Karte.
      So steht das neue Must Eat sofort da. */
@@ -233,7 +255,7 @@ export default function MustEatDetailMobile({
   const neighbourFace = (dir: 'prev' | 'next') => {
     const neighbour = dir === 'prev' ? prevMustEat : nextMustEat;
     const unlocked = dir === 'prev' ? prevUnlocked : nextUnlocked;
-    return (unlocked && neighbour?.image) || CARD_BACK;
+    return unlocked && neighbour?.image ? mustEatDetailSrc(neighbour.image) : CARD_BACK;
   };
 
   /* Vorgeladen ist noch nicht dekodiert; vorab dekodiert kommt die einfahrende
@@ -344,11 +366,11 @@ export default function MustEatDetailMobile({
     >
       {/* Nachbarbilder vorladen, damit die nächste Karte beim Wischen sofort
           dasteht. React hoisted die link-Tags in den <head>. */}
-      {prevUnlocked && prevMustEat?.image && (
-        <link rel="preload" as="image" href={prevMustEat.image} />
+      {prevFace && prevFace !== CARD_BACK && (
+        <link rel="preload" as="image" href={prevFace} fetchPriority="low" />
       )}
-      {nextUnlocked && nextMustEat?.image && (
-        <link rel="preload" as="image" href={nextMustEat.image} />
+      {nextFace && nextFace !== CARD_BACK && (
+        <link rel="preload" as="image" href={nextFace} fetchPriority="low" />
       )}
       {/* Am Panel-Root, nicht im Scrollport: Dort würde das X mit dem Inhalt
           wegscrollen. */}
@@ -446,9 +468,11 @@ export default function MustEatDetailMobile({
                       neue dekodiert ist. */}
                   <img
                     key={mustEat.image || CARD_BACK}
-                    src={mustEat.image || CARD_BACK}
+                    src={mustEatDetailSrc(mustEat.image) || CARD_BACK}
+                    fetchPriority="high"
                     alt={mustEat.image ? (mustEat.dish ?? '') : t('mustEats.covered')}
                   />
+                  <script dangerouslySetInnerHTML={{ __html: EARLY_ZOOM }} />
                 </button>
               ) : (
                 <button
@@ -481,7 +505,7 @@ export default function MustEatDetailMobile({
                       : vibrateIntensity.toFixed(3),
                   }}
                 >
-                  <img src={CARD_BACK} alt={t('mustEats.covered')} />
+                  <img src={CARD_BACK} fetchPriority="high" alt={t('mustEats.covered')} />
                 </button>
               )}
             </div>

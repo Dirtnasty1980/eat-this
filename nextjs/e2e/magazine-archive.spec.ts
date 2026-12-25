@@ -134,14 +134,20 @@ for (const [name, path, count] of [
     for (const link of await links.all()) {
       const title = link.locator('strong');
       await expect(title).toBeVisible();
-      const coverBox = (await link.locator('[data-magazine-cover]').boundingBox())!;
-      const titleBox = (await title.boundingBox())!;
-      expect(titleBox.x).toBeGreaterThan(coverBox.x + coverBox.width);
       const date = link.locator('time[datetime]');
       await expect(date).toBeVisible();
       const issue = await link.locator('[data-magazine-cover]').getAttribute('data-cover-issue');
       await expect(link).toHaveAccessibleName(`Issue ${issue} · ${await date.innerText()} ${await title.textContent()}`);
-      const metaBox = (await date.locator('..').boundingBox())!;
+      // Measure one frame, even when the webfont reflows the text above the shelf.
+      const [coverBox, titleBox, metaBox] = await link.evaluate(el => [
+        el.querySelector('[data-magazine-cover]')!,
+        el.querySelector('strong')!,
+        el.querySelector('time')!.parentElement!,
+      ].map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
+      }));
+      expect(titleBox.x).toBeGreaterThan(coverBox.x + coverBox.width);
       expect(metaBox.y + metaBox.height).toBeLessThan(titleBox.y);
       expect(metaBox.x).toBeGreaterThan(coverBox.x + coverBox.width);
       expect((metaBox.y + titleBox.y + titleBox.height) / 2).toBeCloseTo(coverBox.y + coverBox.height / 2, 0);
@@ -223,4 +229,58 @@ test('Mitte keeps inline and closing issues still on touch and opens only the ta
   }
   await related.first().tap();
   await expect(page).toHaveURL('/news/essen-torstrasse');
+});
+
+test('Crapulix keeps the front facing out until the magazine turns', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/map?r=crapulix');
+  const cover = page.getByRole('region', { name: 'Im Magazin', exact: true }).locator('[data-magazine-cover]').first();
+  await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const photos = cover.locator(':scope > [data-cover-look] img');
+  await expect(photos).toHaveCount(2);
+  for (const img of await photos.all()) {
+    await expect(img).toHaveAttribute('loading', 'eager');
+    await expect(img).toHaveAttribute('srcset', /\d+w/);
+  }
+  if (!isMobile) await cover.hover();
+  await expect(cover.locator('[data-sheet]')).toBeVisible();
+  expect(await photos.evaluateAll(images => images.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  if (isMobile) await cover.tap();
+  else await cover.click();
+  const back = page.locator('[class*="MagazineOpen_book"] [class*="MagazineSheet_back_"]').first();
+  await expect(back).toHaveCSS('opacity', '0', { timeout: 3000 });
+  // A repeated offset alone interpolates back to the initial face at the end.
+  await page.waitForFunction(() => {
+    const back = document.querySelector('[class*="MagazineOpen_book"] [class*="MagazineSheet_back_"]');
+    const frames = (back?.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes();
+    return frames?.at(-1)?.opacity === '1' && frames.at(-1)?.computedOffset === 1;
+  });
+  await expect(page).toHaveURL(/\/news\/crapulix-croissant-steglitz$/);
+  await expect(page.locator('[class*="MagazineOpen_overlay"]')).toHaveCount(0);
+  await expect(page.locator('article h1')).toBeVisible();
+});
+
+test('the first tap can lift a full-sized cover before further stylesheets arrive', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/map?r=crapulix');
+  const cover = page.getByRole('region', { name: 'Im Magazin', exact: true }).locator('[data-magazine-cover]').first();
+  await expect(cover).toBeAttached();
+  let release!: () => void;
+  const styles = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/_next/static/css/**', async route => {
+    await styles;
+    await route.continue();
+  });
+  try {
+    await cover.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    if (isMobile) await cover.tap();
+    else await cover.click();
+    const book = page.locator('[class*="MagazineOpen_book"]');
+    await expect(book).toBeAttached({ timeout: 5000 });
+    expect(await book.evaluate(el => el.clientHeight)).toBeGreaterThan(200);
+    await expect(book.locator('[class*="MagazineSheet_strip"]').first()).toHaveCSS('position', 'absolute');
+  } finally {
+    release();
+  }
+  await expect(page.locator('article h1')).toBeVisible();
 });
