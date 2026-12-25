@@ -162,10 +162,10 @@ export async function getRestaurantPageData(slug: string, locale: string = 'de')
 
   const { mustEats, articles, categoryPicks, siblingsAfter, siblingsWrap, ...restaurant } = row;
   const used = new Set([slug]);
-  function takeUnused<T extends { slug: string; photo?: string }>(candidates: T[], limit: number): T[] {
-    const selected: T[] = [];
+  function takeUnused(candidates: RestaurantRecommendation[], limit: number) {
+    const selected: RestaurantRecommendation[] = [];
     for (const spot of candidates) {
-      if (!spot.photo?.trim() || used.has(spot.slug)) continue;
+      if (used.has(spot.slug)) continue;
       used.add(spot.slug);
       selected.push(spot);
       if (selected.length === limit) break;
@@ -178,9 +178,12 @@ export async function getRestaurantPageData(slug: string, locale: string = 'de')
     category.spots.some(spot => spot.slug !== slug && spot.photo?.trim())
   );
   const chosen = available?.find(category => !['dinner', 'lunch'].includes(category.slug))
-    ?? available?.[0] ?? categoryPicks?.[0];
+    ?? available?.[0];
   return {
-    recommendation: chosen && { slug: chosen.slug, spots: takeUnused(chosen.spots, CATEGORY_LIMIT) },
+    recommendation: chosen && {
+      slug: chosen.slug,
+      spots: takeUnused(chosen.spots.filter(spot => spot.photo?.trim()), CATEGORY_LIMIT),
+    },
     restaurant: restaurant as Restaurant,
     mustEats: mustEats ?? [],
     articles: articles ?? [],

@@ -33,6 +33,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit -p tsconfig.verify.json",
     "lint:content": "tsx scripts/content-lint.ts",
+    "audit:restaurant-links": "node scripts/audit-restaurant-links.mjs",
     "audit:css-modules": "tsx scripts/audit-css-modules.ts",
     "check:embeddings": "tsx scripts/check-embeddings.ts",
     "test": "vitest run",

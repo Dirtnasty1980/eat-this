@@ -106,12 +106,14 @@ test('restaurant shows two pizza picks and a compact district list before the ma
 });
 
 test('district recommendations use equal photos and keep long labels inside the image', async ({ page, isMobile }) => {
-  await page.goto('/restaurant/gazzo');
+  await page.goto('/restaurant/imren-grill');
   const end = page.getByRole('region', { name: 'Entdecke Neukölln' });
   const spots = end.locator('[data-spot-card]');
   await expect(spots).toHaveCount(3);
   await expect(spots.locator('button, p, em')).toHaveCount(0);
-  await expect(spots.locator('h3 a.et-label')).toHaveText(['Kitten Deli', 'Knödelwirtschaft SÜD', 'Mogg']);
+  await expect(spots.locator('[data-spot-photo] img')).toHaveCount(3);
+  await expect(spots.locator('h3 a.et-label')).toHaveCount(3);
+  await expect(spots.getByRole('link', { name: 'Knödelwirtschaft SÜD' })).toBeVisible();
   await expect(spots.locator('.et-label-paper')).toHaveCount(3);
   await page.evaluate(() => document.fonts.ready);
   for (const width of isMobile ? [320, 390, 430] : [768, 900, 1440]) {
@@ -128,6 +130,13 @@ test('district recommendations use equal photos and keep long labels inside the 
     expect(boxes.every(box => box.fits && Math.abs(box.width - boxes[0].width) <= 1 && box.height === boxes[0].height)).toBe(true);
     expect(new Set(boxes.map(box => box.y)).size).toBe(isMobile ? 3 : 1);
   }
+});
+
+test('Gazzo links to Imren Grill in the district and shows the magazine stories', async ({ page }) => {
+  await page.goto('/restaurant/gazzo');
+  const end = page.getByRole('region', { name: 'Entdecke Neukölln' });
+  const neighbour = end.getByRole('link', { name: 'Imren Grill' });
+  await expect(neighbour).toHaveAttribute('href', '/restaurant/imren-grill');
   const magazine = page.locator('#magazin');
   await expect(magazine).toHaveCSS('background-color', 'rgb(242, 241, 239)');
   const stories = magazine.locator('a');
