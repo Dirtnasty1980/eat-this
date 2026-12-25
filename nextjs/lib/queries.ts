@@ -9,10 +9,9 @@ import { liveRestaurant } from './sanity-filters';
 export const specialHoursProjection =
   'defined(specialOpeningHours[0]) => { specialOpeningHours[] { from, through, hours } }';
 
-// Für „Mehr in …“ zählt der ganze Bezirk bzw. die ganze Kategorie vor dem
-// Begrenzen der Treffer. Mehrere Karten desselben Spots ergeben einen Treffer.
-const withMustEat = `_type == "restaurant" && ${liveRestaurant()} && defined(slug.current)
-      && _id in *[_type == "mustEat"].restaurantRef._ref`;
+const activeSpot = `_type == "restaurant" && ${liveRestaurant()} && defined(slug.current)`;
+// Nur die hervorgehobenen Kategorie-Empfehlungen setzen eine Karte voraus.
+const withMustEat = `${activeSpot} && _id in *[_type == "mustEat"].restaurantRef._ref`;
 
 /* Shared so the restaurant page and the OG-image route cannot drift apart. */
 const RESTAURANT_DETAIL_FIELDS = `
@@ -27,9 +26,7 @@ const RESTAURANT_DETAIL_FIELDS = `
     district,
     "bezirk": bezirkRef->{ _id, name, "slug": slug.current },
     address,
-    "categories": categories[defined(@->_id) && _ref in *[
-      ${withMustEat} && _id != ^.^._id
-    ].categories[]._ref]->{ "slug": slug.current, name, nameEn },
+    "categories": categories[defined(@->slug.current)]->{ "slug": slug.current, name, nameEn },
     priceRange,
     lat,
     lng,
@@ -225,10 +222,9 @@ const RESTAURANT_SIBLING_CARD_PROJECTION = `{
  * dann vom Anfang. Die Seite entfernt bereits empfohlene Spots.
  */
 const siblingWindow = (cmp: '>' | '<') => `*[
-      ${withMustEat}
+      ${activeSpot}
       && defined(^.bezirkRef._ref) && bezirkRef._ref == ^.bezirkRef._ref
       && slug.current != ^.slug.current
-      && defined(image.asset->url) && (${publishableRestaurantImageCondition()})
       && (name ${cmp} ^.name || (name == ^.name && slug.current ${cmp} ^.slug.current))
     ] | order(name asc, slug.current asc)[0...$siblingLimit] ${RESTAURANT_SIBLING_CARD_PROJECTION}`;
 

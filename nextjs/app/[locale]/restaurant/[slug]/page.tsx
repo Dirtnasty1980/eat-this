@@ -323,7 +323,13 @@ export default async function RestaurantPage({ params }: PageProps) {
   const mapLabel = de ? 'Zur Map' : 'On the map';
   const telHref = r.phone ? `tel:${r.phone.replace(/\s+/g, '')}` : null;
   const address = addressLines(r.address).join(', ');
-  // Die Meta-Zeile unter dem Namen im Steckbrief: Bezirk · Küche · Preis.
+  // Die hervorgehobene Kategorie hat ihren Link direkt bei den Empfehlungen.
+  const categoryLinks = new Map<string, string>();
+  for (const item of r.categories ?? []) {
+    if (item?.slug && item.slug !== category?.slug) {
+      categoryLinks.set(item.slug, localizedCategoryName(item, loc) || item.slug);
+    }
+  }
   const metaParts = [
     districtName &&
       (bezirkSlug ? (
@@ -333,7 +339,10 @@ export default async function RestaurantPage({ params }: PageProps) {
       ) : (
         <span key="district">{districtName}</span>
       )),
-    cuisineLabel && <span key="cuisine">{cuisineLabel}</span>,
+    cuisineLabel && ![...categoryLinks.values()].includes(cuisineLabel) && <span key="cuisine">{cuisineLabel}</span>,
+    ...Array.from(categoryLinks, ([slug, label]) => (
+      <Link key={`category-${slug}`} href={`/kategorie/${slug}`} prefetch={false}>{label}</Link>
+    )),
     priceLabel && <span key="price">{priceLabel}</span>,
   ].filter(Boolean);
 

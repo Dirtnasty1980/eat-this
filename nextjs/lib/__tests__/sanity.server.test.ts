@@ -170,7 +170,7 @@ describe('getRestaurantPageData', () => {
     expect(result?.articles).toEqual([]);
   });
 
-  it('requires other Must Eat spots for recommendations and both district windows before limiting', async () => {
+  it('limits only the featured recommendations to Must Eat spots', async () => {
     mockFetch.mockResolvedValue(row as never);
 
     await getRestaurantPageData('ramen-place');
@@ -180,9 +180,11 @@ describe('getRestaurantPageData', () => {
     expect(query).toContain(`${filter} && slug.current != $slug`);
     for (const key of ['siblingsAfter', 'siblingsWrap']) {
       const beforeLimit = query.split(`"${key}":`)[1].split('[0...$siblingLimit]')[0];
-      expect(beforeLimit).toContain(filter);
-      expect(beforeLimit).toContain('defined(image.asset->url)');
-      expect(beforeLimit).toContain('defined(image.credit) && defined(image.creditUrl)');
+      expect(beforeLimit).not.toContain(filter);
+      expect(beforeLimit).toContain('isOpen != false && isClosed != true');
+      expect(beforeLimit).toContain('bezirkRef._ref == ^.bezirkRef._ref');
+      expect(beforeLimit).toContain('defined(slug.current)');
+      expect(beforeLimit).not.toContain('image.asset');
       expect(beforeLimit).toContain('slug.current != ^.slug.current');
     }
   });
@@ -219,14 +221,14 @@ describe('getRestaurantPageData', () => {
     expect(page?.siblings.map(spot => spot.slug)).toEqual(['b2', 'b3', 'b4']);
   });
 
-  it('skips missing photos in both district windows and fills the three places with other spots', async () => {
+  it('includes active neighbours without a card or photo in both district windows', async () => {
     mockFetch.mockResolvedValue({
       ...row,
-      siblingsAfter: [{ slug: 'unavailable', photo: null }, ...row.siblingsAfter],
-      siblingsWrap: [{ slug: 'missing' }, { slug: 'empty', photo: '' }, ...row.siblingsWrap],
+      siblingsAfter: [{ slug: 'plain', mustEatCount: 0, photo: null }, ...row.siblingsAfter],
+      siblingsWrap: [{ slug: 'other', mustEatCount: 0 }, ...row.siblingsWrap],
     } as never);
     const page = await getRestaurantPageData(row.slug);
-    expect(page?.siblings.map(spot => spot.slug)).toEqual(['b1', 'b2', 'b3']);
+    expect(page?.siblings.map(spot => spot.slug)).toEqual(['plain', 'b1', 'other']);
   });
 
   it('shows fewer district spots when all other options have already appeared', async () => {

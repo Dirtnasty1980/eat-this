@@ -43,6 +43,19 @@ describe('Restaurant menu and contact links', () => {
     }
   );
 
+  it.each([['de', 'Frühstück'], ['en', 'Breakfast']])(
+    'links every category once in the facts without a featured recommendation (%s)', async (locale, label) => {
+      const breakfast = { slug: 'breakfast', name: 'Frühstück', nameEn: 'Breakfast' };
+      const { html } = await render({
+        categories: [breakfast, { slug: 'lunch', name: 'Lunch' }, breakfast],
+      }, locale);
+      const facts = html.split('id="spot-facts"')[1].split('</section>')[0];
+      expect(facts.match(/href="\/kategorie\/breakfast"/g)).toHaveLength(1);
+      expect(facts).toContain(`>${label}</a>`);
+      expect(facts).toContain('href="/kategorie/lunch"');
+    }
+  );
+
   it('keeps the menu in the facts if a tip is missing', async () => {
     const { html } = await render({ tip: undefined });
     expect(html).not.toContain('id="spot-tip"');
