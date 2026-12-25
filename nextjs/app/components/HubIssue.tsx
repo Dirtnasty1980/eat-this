@@ -42,7 +42,7 @@ export function IssueSpots({
 }) {
   const category = kind === 'category';
   return (
-    <div data-issue-spots={layout} className={`${styles.spots} ${layout === 'directory' ? styles.directory : styles.featured}`}>
+    <div data-issue-spots={layout} data-issue-kind={kind} className={`${styles.spots} ${layout === 'directory' ? styles.directory : styles.featured}`}>
       {restaurants.map((r, index) => {
         const desc = pickLocale(r.shortDescription, r.shortDescriptionEn, locale);
         const tip = showTipsInline ? (locale === 'de' ? r.tip : r.tipEn)?.trim() : undefined;

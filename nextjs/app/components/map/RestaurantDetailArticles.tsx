@@ -34,7 +34,8 @@ export default function RestaurantDetailArticles({ articles, locale }: Props) {
                     locale={locale}
                     cover={article.cover}
                     sizes="112px"
-                    widths={[240, 360, 480]}
+                    widths={[128, 240, 360, 480]}
+                    loading={index === 0 ? 'eager' : 'lazy'}
                   />
                 </span>
                 <span className={styles.copy}>

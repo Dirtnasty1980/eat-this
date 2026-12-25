@@ -37,6 +37,11 @@ export function mustEatCardSrc<T extends string | undefined>(url: T, width: Must
   return `${url}${joiner}w=${width}&auto=format&q=80` as T;
 }
 
+// Preload, paging and the first frame of the zoom share the detail image.
+export function mustEatDetailSrc<T extends string | undefined>(url: T): T {
+  return mustEatCardSrc(url, 720);
+}
+
 export function mustEatCardSrcSet(url: string | undefined): string | undefined {
   if (!isMustEatRouteImage(url)) return undefined;
   return CARD_WIDTHS.map((w) => `${mustEatCardSrc(url, w)} ${w}w`).join(', ');

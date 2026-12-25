@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { preload } from 'react-dom';
 import { useRestaurantDetail, type RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import {
@@ -40,7 +41,7 @@ import RestaurantDetailArticles from './RestaurantDetailArticles';
 import PackPoster from '../PackPoster';
 import { trackEvent } from '@/lib/analytics';
 import VisitHours from '../VisitHours';
-import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
+import { mustEatCardSrc, mustEatDetailSrc } from '@/lib/must-eat/cardImage';
 import { UNLOCK_RADIUS_METERS } from './useMustEatDetailState';
 
 function MustEatMiniCard({
@@ -60,12 +61,21 @@ function MustEatMiniCard({
   const { t } = useTranslation();
   const dish = mustEat.dish ?? 'Must Eat';
   const ready = !unlocked && inReach;
+  function prepareDetail() {
+    void import('./MustEatDetail').catch(() => {});
+    if (unlocked && mustEat.image) {
+      preload(mustEatDetailSrc(mustEat.image), { as: 'image' });
+    }
+  }
 
   return (
     <li>
       <button
         type="button"
         className={`${styles.medish}${ready ? ` ${styles.medishReady}` : ''}`}
+        onPointerEnter={prepareDetail}
+        onPointerDown={prepareDetail}
+        onFocus={prepareDetail}
         onClick={onClick}
         aria-label={unlocked ? dish : ready ? t('map.revealHere') : t('map.hiddenMustEatAria')}
         data-reveal-ready={ready ? '' : undefined}

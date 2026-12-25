@@ -12,16 +12,15 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
 }
 
 .front {
   transform: rotateY(0deg);
 }
 
-/* An der Kante übernimmt die Innenseite. */
+/* Erst während der Drehung übernimmt die Innenseite. */
 .back {
+  opacity: 0;
   transform: rotateY(180deg);
 }
 

@@ -59,8 +59,8 @@ interface Props {
   widths?: number[];
   /** The page's LCP image: load at once and ahead of the rest. */
   priority?: boolean;
-  /** Visible companion covers load immediately but yield to the lead photo. */
-  eager?: boolean;
+  /** Native srcset from the first render. Otherwise upgrade a small preview near the viewport. */
+  loading?: 'eager' | 'lazy';
 }
 
 const q = (n: number) => `${Math.round(n * 1000) / 1000}cqw`;
@@ -97,9 +97,9 @@ export default function MagazineCover({
   sizes,
   widths = [480, 800, 1200],
   priority = false,
-  eager = false,
+  loading: nativeLoading,
 }: Props) {
-  const PhotoImage = priority || eager ? 'img' : PreviewImage;
+  const PhotoImage = priority || nativeLoading ? 'img' : PreviewImage;
   const look = coverLook(issue, cover);
   const issueLine = [issue ? `Issue ${issue}` : '', month].filter(Boolean).join(' · ');
   const issueStack = (
@@ -113,8 +113,8 @@ export default function MagazineCover({
       {month}
     </>
   );
-  const loading = priority || eager ? 'eager' : 'lazy';
-  const fetchPriority = priority ? 'high' : eager ? 'auto' : 'low';
+  const loading = priority ? 'eager' : nativeLoading ?? 'lazy';
+  const fetchPriority = priority ? 'high' : loading === 'eager' ? 'auto' : 'low';
   const [lead, rest] = splitHeadline(title);
   const cut = hasCutout(cover) ? cover : null;
 

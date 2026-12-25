@@ -76,7 +76,6 @@
 }
 
 .logoImg {
-  composes: wordmark from './Wordmark.generated.module.css';
   aspect-ratio: var(--et-wordmark-ratio);
   background: var(--et-wordmark-background);
   display: block;

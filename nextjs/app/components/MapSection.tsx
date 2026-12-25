@@ -58,6 +58,7 @@ interface Props {
   renderedAt?: number;
   earlySearch?: boolean;
   initialRestaurantSlug?: string | null;
+  initialMustEatId?: string | null;
   initialTheme?: Theme;
 }
 
@@ -67,6 +68,7 @@ export default function MapSection({
   renderedAt,
   earlySearch,
   initialRestaurantSlug = null,
+  initialMustEatId = null,
   initialTheme = 'light',
 }: Props) {
   const initialMapData = useMemo(() => initial && 'spots' in initial ? unpackMapDocument(initial) : initial, [initial]);
@@ -91,6 +93,10 @@ export default function MapSection({
       null
     );
   }, [initialMapData, initialRestaurantSlug]);
+  const initialMustEat = useMemo(() => initialMustEatId
+    ? initialMapData?.mustEats.find(card => card._id === initialMustEatId) ?? null
+    : null, [initialMapData, initialMustEatId]);
+  const initialDetail = Boolean(initialRestaurant || initialMustEat);
   const geolocation = useUserLocation();
   const { location, loading: locating, error: locationError } = geolocation;
 
@@ -120,7 +126,7 @@ export default function MapSection({
     setSheetView,
     sheetElRef,
     setSheetRef,
-  } = useMapSheet(dismissDetail, initialRestaurant ? 'detail' : 'list');
+  } = useMapSheet(dismissDetail, initialDetail ? 'detail' : 'list');
 
   // Read by the popstate listener, which must not close over a stale sheetView.
   const sheetViewRef = useRef(sheetView);
@@ -210,6 +216,7 @@ export default function MapSection({
   } = useDetailSelection({
     isActive,
     initialRestaurant,
+    initialMustEat,
     sheetView,
     restaurants,
     mustEats,
@@ -278,7 +285,7 @@ export default function MapSection({
   const panelHiddenBeforeDetailRef = useRef(false);
   const { focusId: listFocusId, remember: rememberListReturn, returnToRow, getOrigin: getDetailOrigin } = useMapListReturn({
     sheetView,
-    initialDetail: Boolean(initialRestaurant),
+    initialDetail,
     sheetElRef,
     contentRef,
     filterKey: JSON.stringify([category, bezirk, price, openOnly, savedOnly, search]),

@@ -5,6 +5,8 @@ import BurgerDrawer from './BurgerDrawer';
 import SiteNav from './SiteNav';
 import PressFeedback from './PressFeedback';
 import RemyDock from './buddy/RemyDock';
+// Die Wortmarke gehört in die gemeinsame Hülle, damit Layout und Seite sie nur einmal laden.
+import './Wordmark.generated.css';
 
 interface ChromeOptions {
   /** Der Seitenfuß. Das Profil hat keinen. */

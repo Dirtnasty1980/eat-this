@@ -79,6 +79,13 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
     column.append(text);
     print.append(column);
   }
+  // The map's first issue can enter the panel before its photo and cutout arrive.
+  // Keep the original in place until the bending strips have the same artwork.
+  if (onScroll) {
+    const images = cover.querySelectorAll<HTMLImageElement>('[data-cover-look] img');
+    await Promise.all(Array.from(images, image => image.decode()));
+    if (signal.aborted) return;
+  }
   page.replaceChildren(print);
 
   const state = { turn: 0 };
@@ -138,9 +145,9 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
         return;
       }
       if (width !== cover.offsetWidth && strips.length) clear();
-      state.turn = PEEK * .46 * (1 + Math.cos(distance * Math.PI));
-      if (strips.length) paint();
-      else show();
+      const turn = PEEK * .46 * (1 + Math.cos(distance * Math.PI));
+      if (!strips.length) show();
+      gsap.to(state, { turn, duration: .22, ease: 'power2.out', overwrite: true, onUpdate: paint });
     }, clear);
     signal.addEventListener('abort', stop, { once: true });
     return;

@@ -1,5 +1,6 @@
 'use client';
-import { useState, type Ref } from 'react';
+import { InitialMapDetail } from './InitialMapDetail';
+import { useContext, useState, type Ref } from 'react';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import type { UserLocation, UserTier } from '@/lib/map';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
@@ -60,7 +61,8 @@ type RestaurantProps = CommonProps & {
 type Props = MustEatProps | RestaurantProps;
 
 export default function MapSheetDetail(props: Props) {
-  const [MustEatDetail] = useState(createMustEatDetail);
+  const initial = useContext(InitialMapDetail);
+  const [MustEatDetail] = useState(() => initial?.Card ?? createMustEatDetail());
   return (
     <div
       ref={props.contentRef}
