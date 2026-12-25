@@ -4,6 +4,18 @@ for (const locale of ['de', 'en']) {
   test.describe(`restaurant links without JavaScript (${locale})`, () => {
     test.use({ javaScriptEnabled: false });
 
+    test('keeps the Must Eat picks and links the other category in the profile', async ({ page }) => {
+      const prefix = locale === 'de' ? '' : '/en';
+      await page.goto(`${prefix}/restaurant/bari`);
+      const facts = page.locator('section[aria-labelledby="spot-facts"]');
+      const dinner = facts.locator(`a[href="${prefix}/kategorie/dinner"]`);
+      await expect(dinner).toBeVisible();
+      await expect(page.locator(`main a[href="${prefix}/kategorie/drinks"]`)).toHaveCount(1);
+      await expect(page.locator('#kategorien [data-spot-backs]')).toHaveCount(2);
+      await dinner.click();
+      await expect(page).toHaveURL(`${prefix}/kategorie/dinner`);
+    });
+
     test('menu and File Asto addresses', async ({ page, isMobile }) => {
       await page.setViewportSize({ width: isMobile ? 320 : 1440, height: 900 });
       await page.emulateMedia({ reducedMotion: locale === 'de' ? 'no-preference' : 'reduce' });
@@ -91,7 +103,7 @@ test('restaurant article centers the full profile and keeps the first photo on i
   const categoryLink = categories.getByRole('link', { name: 'Alle Dinner-Spots' });
   await expect(categoryLink).toHaveAttribute('href', '/kategorie/dinner');
   await expect(categories.locator('[data-spot-variant="featured"]')).toHaveCount(2);
-  await expect(page.locator('#discovery-next')).toHaveCount(0);
+  await expect(page.locator('[data-spot-variant="nearby"] h3 a')).toHaveCount(3);
   const ruled = page.locator('section[aria-labelledby="spot-facts"], article dl > div, .et-district-map a');
   expect(await ruled.evaluateAll(nodes => nodes.every(node => {
     const style = getComputedStyle(node);

@@ -135,6 +135,8 @@ jobs:
 
       - run: npm run build:isolated
         if: steps.scope.outputs.code == 'true'
+      - run: npm run audit:restaurant-links
+        if: steps.scope.outputs.code == 'true'
 
       # Browser, Barrierefreiheit und Lighthouse laufen nur im PR nach
       # `staging`, dort kommt neuer Code herein. Der Release-PR `staging → main`
