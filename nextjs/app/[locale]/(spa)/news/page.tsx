@@ -20,8 +20,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ? 'Restaurant-News und Food-Guides aus Berlin'
     : 'Berlin Restaurant News and Food Guides';
   const description = activeLocale === 'de'
-    ? 'Aktuelle Restaurant-News, Empfehlungen und Storys aus Berlins Food-Szene.'
-    : "Latest restaurant news, recommendations and stories from Berlin's food scene.";
+    ? 'Wo gibt es Sauerteigpizza, Brunch oder einen guten Drink in Berlin? Im Magazin findest du unsere Bestellungen, Restaurantporträts und Tipps für die Kieze.'
+    : "Where to eat and drink in Berlin, from sourdough pizza to weekend brunch. Read our restaurant stories, neighbourhood guides and tips on what to order.";
   const alternates = buildHreflangAlternates('/news', activeLocale);
   return {
     title, description, robots: INDEXABLE_ROBOTS, alternates,

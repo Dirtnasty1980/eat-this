@@ -1,5 +1,5 @@
 import type { RestaurantCard } from '../types';
-import { truncateMetadataDescription } from './metadata-text';
+import { METADATA_TITLE_MAX, truncateMetadataDescription } from './metadata-text';
 
 type Loc = 'de' | 'en';
 
@@ -56,7 +56,12 @@ const CATEGORY_TITLES: Record<string, { de: string; en: string }> = {
   },
 };
 
-export function buildCategoryTitle(slug: string, label: string, locale: Loc): string {
+export function buildCategoryTitle(slug: string, label: string, locale: Loc, count = 0): string {
+  if (count >= 3 && Object.hasOwn(CATEGORY_TITLES, slug)) {
+    const topic = CATEGORY_TITLES[slug][locale];
+    const title = locale === 'de' ? `${topic} – ${count} Adressen` : `${topic} – ${count} places`;
+    if (title.length <= METADATA_TITLE_MAX) return title;
+  }
   const curated = CATEGORY_TITLES[slug];
   if (curated) return curated[locale];
   return `${label} in Berlin`;

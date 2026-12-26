@@ -331,6 +331,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: '/en/en/pack/:slug(coffee|drinks)',
+        destination: '/en/pack/:slug',
+        permanent: true,
+      },
+      {
         source: '/restaurant/engelsbecken',
         destination: '/restaurant/engelbecken',
         permanent: true,
