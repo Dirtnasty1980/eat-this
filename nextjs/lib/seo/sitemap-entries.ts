@@ -3,7 +3,7 @@ import { localeUrl } from '@/lib/locale-url';
 import { routing } from '@/i18n/routing';
 import { hasEnContent } from '@/lib/i18n/pickLocale';
 import { isStaging } from '@/lib/env';
-import { GONE_SLUGS } from '@/lib/seo/legacyRedirects';
+import { GONE_SLUGS, staticRestaurantRedirect } from '@/lib/seo/legacyRedirects';
 import { SANITY_REVALIDATE_SECONDS, TEMPLATE_REVISED } from '@/lib/constants';
 import { liveRestaurant, notPermanentlyClosed } from '@/lib/sanity-filters';
 
@@ -27,6 +27,15 @@ export interface SitemapEntry {
 // `''` (root) is the home page, self-canonical, and leads the sitemap. `/map`
 // follows it: the two are the only pages that claim the whole city.
 const STATIC_PATHS = ['', '/map', '/must-eats', '/news', '/bezirk', '/kategorie', '/about'] as const;
+
+// Inhaltliche Änderungen je Seitentyp. Ein neuer Build allein ändert kein Datum.
+export const REVISED = {
+  restaurant: '2026-12-25', // weitere Kategorien im Steckbrief
+  district: '2026-12-25', // Verzeichnis aller aktiven Spots
+  article: '2026-12-24', // Heftvorschauen und Artikelkopf
+  category: '2026-12-26', // Suchtexte und Hinweise zu Pausen
+  staticPages: '2026-12-26', // Suchtexte der unten aufgeführten Seiten
+} as const;
 
 function withAlternates(
   path: string,
@@ -131,7 +140,10 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
           : 0.5;
     const changeFrequency: ChangeFrequency =
       p === '' || p === '/map' ? 'daily' : p === '/news' ? 'weekly' : 'monthly';
-    return withAlternates(p, TEMPLATE_REVISED, priority, changeFrequency);
+    const revised = ['', '/news', '/must-eats', '/about', '/kategorie'].includes(p)
+      ? REVISED.staticPages
+      : TEMPLATE_REVISED;
+    return withAlternates(p, revised, priority, changeFrequency);
   });
 
   // Restaurants/Bezirke/Kategorien have no per-document date worth trusting:
@@ -145,11 +157,11 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
   // hand, like the article field of the same name, only when the description
   // really changed.
   const restaurantEntries = restaurants
-    .filter(({ slug }) => !GONE_SLUGS.has(slug))
+    .filter(({ slug }) => !GONE_SLUGS.has(slug) && !staticRestaurantRedirect(slug))
     .flatMap(({ slug, descriptionEn, createdAt, revised }) => {
       const lastModified = [createdAt, revised].reduce<string>(
         (latest, d) => (d ? laterOf(d, latest) : latest),
-        TEMPLATE_REVISED
+        REVISED.restaurant
       );
       return hasEnContent({ descriptionEn })
         ? withAlternates(`/restaurant/${slug}`, lastModified, 0.8, 'monthly')
@@ -169,7 +181,7 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
     // fallback URL is not an additional indexable page.
     return withAlternates(
       `/news/${slug}`,
-      laterOf(revised ?? date ?? TEMPLATE_REVISED, TEMPLATE_REVISED),
+      laterOf(revised ?? date ?? REVISED.article, REVISED.article),
       0.7,
       'monthly',
       locales
@@ -178,12 +190,12 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
 
   const bezirkEntries = bezirke.flatMap(({ slug, descriptionEn }) =>
     hasEnContent({ descriptionEn })
-      ? withAlternates(`/bezirk/${slug}`, TEMPLATE_REVISED, 0.7, 'monthly')
-      : deOnly(`/bezirk/${slug}`, TEMPLATE_REVISED, 0.7, 'monthly')
+      ? withAlternates(`/bezirk/${slug}`, REVISED.district, 0.7, 'monthly')
+      : deOnly(`/bezirk/${slug}`, REVISED.district, 0.7, 'monthly')
   );
 
   const kategorieEntries = categorySlugs.flatMap(({ slug }) =>
-    withAlternates(`/kategorie/${slug}`, TEMPLATE_REVISED, 0.7, 'weekly')
+    withAlternates(`/kategorie/${slug}`, REVISED.category, 0.7, 'weekly')
   );
 
   return [

@@ -33,12 +33,12 @@ type SlugMeta = {
 const PAGE_META: Record<string, SlugMeta> = {
   about: {
     de: {
-      title: 'Über mich',
+      title: 'Wer hinter dem Berliner Restaurantguide steht',
       description:
         'Was Eat This ist, wer dahinter steckt und warum wir Berlins Restaurants kuratieren – plus Remy, der jeden Spot auf der Map kennt.',
     },
     en: {
-      title: 'About me',
+      title: 'About the Berlin food guide and its creator',
       description:
         "What Eat This is, who's behind it, why we curate Berlin's restaurants – plus Remy, who knows every spot on the map.",
     },

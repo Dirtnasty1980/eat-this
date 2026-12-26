@@ -56,6 +56,13 @@ describe('buildCategoryTitle', () => {
     }
   });
 
+  it('includes the active directory size only when the full title fits', () => {
+    expect(buildCategoryTitle('pizza', 'Pizza', 'de', 12)).toBe('Die beste Pizza in Berlin – 12 Adressen');
+    expect(buildCategoryTitle('lunch', 'Lunch', 'en', 15)).toContain('15 places');
+    expect(buildCategoryTitle('pizza', 'Pizza', 'en', 2)).not.toContain('2 places');
+    expect(buildCategoryTitle('sweets', 'Sweets', 'en', 1234)).not.toContain('…');
+  });
+
   it('falls back to "{label} in Berlin" for unknown slugs', () => {
     expect(buildCategoryTitle('ramen', 'Ramen', 'de')).toBe('Ramen in Berlin');
   });

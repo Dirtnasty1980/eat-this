@@ -57,7 +57,9 @@ export function buildCuratedRestaurantTitle(
 ): string {
   const cleanTitle = title.trim().replace(/\s+/g, ' ');
   const separator = cleanTitle.match(/\s(?:—|–|-)\s|:\s/);
-  if (!separator?.index) return buildPlainTitle(withCity(cleanTitle, district));
+  if (!separator?.index) {
+    return buildPlainTitle(withCity(cleanTitle.length <= METADATA_TITLE_MAX ? cleanTitle : name, district));
+  }
 
   const lead = cleanTitle.slice(0, separator.index);
   const normalizedLead = lead.toLocaleLowerCase('de');
@@ -65,7 +67,30 @@ export function buildCuratedRestaurantTitle(
   const qualified = normalizedName.startsWith(`${normalizedLead} `)
     ? `${name.trim()}${cleanTitle.slice(separator.index)}`
     : cleanTitle;
-  return buildPlainTitle(withCity(qualified, district));
+  if (qualified.length <= METADATA_TITLE_MAX) return buildPlainTitle(withCity(qualified, district));
+
+  // Filialnamen tragen oft schon den Bezirk. Eine zweite Ortsangabe darf
+  // weder den Namen noch die Spezialität am Wortende abschneiden.
+  if (district && normalizedName.endsWith(' ' + district.toLocaleLowerCase('de'))) {
+    for (const suffix of [` in ${district}`, `, ${district}`]) {
+      if (!qualified.endsWith(suffix)) continue;
+      const compact = qualified.slice(0, -suffix.length);
+      if (compact.length <= METADATA_TITLE_MAX) return buildPlainTitle(withCity(compact, district));
+    }
+  }
+  // Ein bereits vollständiger Ortszusatz kann die Filiale ebenso identifizieren.
+  const branch = normalizedName.slice(normalizedLead.length).trim();
+  if (
+    branch &&
+    normalizedName.startsWith(normalizedLead + ' ') &&
+    cleanTitle.toLocaleLowerCase('de').includes(branch) &&
+    cleanTitle.length <= METADATA_TITLE_MAX
+  ) {
+    return buildPlainTitle(withCity(cleanTitle, district));
+  }
+  const compact = qualified.replace(/ in Berlin-[^,–—]+$/u, '');
+  if (compact.length <= METADATA_TITLE_MAX) return buildPlainTitle(withCity(compact, district));
+  return buildPlainTitle(withCity(name.trim(), district));
 }
 
 /**

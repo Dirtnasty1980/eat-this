@@ -26,11 +26,11 @@ interface PageProps {
 
 const TITLE = {
   de: 'Restaurants, Cafés & Bars in Berlin | eat this.',
-  en: 'Restaurants, Cafés & Bars in Berlin | eat this.',
+  en: 'Berlin Food Guide: Restaurants, Cafés & Bars | eat this.',
 } as const;
 const DESCRIPTION = {
-  de: 'Pizza bei Gazzo, Kaffee bei Kolo. Entdecke Restaurants, Cafés und Bars auf unserer Berlin Food Map. Unsere Lieblingsgerichte gibt’s als Must-Eat-Karten zum Sammeln.',
-  en: 'Pizza at Gazzo, coffee at Kolo. Discover restaurants, cafés and bars on our Berlin Food Map. Our favorite dishes are featured on collectible Must Eat cards.',
+  de: 'Pizza bei Gazzo, Kaffee bei Kolo. Finde Restaurants, Cafés und Bars auf der Berlin Food Map und sammle unsere Lieblingsgerichte als Must-Eat-Karten.',
+  en: 'Pizza at Gazzo, coffee at Kolo. Find restaurants, cafés and bars on our Berlin Food Map and collect our favourite dishes as Must Eat cards.',
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

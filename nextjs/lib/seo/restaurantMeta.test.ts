@@ -174,13 +174,33 @@ describe('title budget without the brand suffix', () => {
     expect(t).not.toContain('…');
   });
 
-  it('still truncates beyond 60 characters', () => {
+  it.each(['Neapolitanisch', 'Neapolitan'])('keeps the branch and a complete %s title', (label) => {
+    const name = 'Standard Serious Pizza Charlottenburg';
+    const title = buildCuratedRestaurantTitle(
+      `Standard Serious Pizza – ${label} in Charlottenburg`, name, 'Charlottenburg'
+    );
+    expect(title).toBe(`${name} – ${label}${label === 'Neapolitan' ? ', Berlin' : ''}`);
+  });
+
+  it('keeps the landmark when the city and district would not fit', () => {
     const t = buildCuratedRestaurantTitle(
       'Gorilla Bäckerei — Bakery auf dem EUREF-Campus in Berlin-Schöneberg',
       'Gorilla Bäckerei'
     );
-    expect(t).toMatch(/…$/);
+    expect(t).toBe('Gorilla Bäckerei — Bakery auf dem EUREF-Campus, Berlin');
     expect(t.length).toBeLessThanOrEqual(60);
+  });
+
+  it('retains a district qualifier already present at the end of the curated title', () => {
+    const title = 'Gorilla Bäckerei — Bakery on the EUREF-Campus, Schöneberg';
+    expect(buildCuratedRestaurantTitle(title, 'Gorilla Bäckerei Schöneberg', 'Schöneberg'))
+      .toBe('Gorilla Bäckerei Schöneberg — Bakery on the EUREF-Campus');
+  });
+
+  it('accepts a branch named in the subtitle when repeating it would overflow', () => {
+    const title = 'Hokey Pokey – Eispatisserie an der Oderberger Straße';
+    expect(buildCuratedRestaurantTitle(title, 'Hokey Pokey Oderberger', 'Prenzlauer Berg'))
+      .toBe(title + ', Berlin');
   });
 
   it('leaves no brand suffix on the built title either', () => {

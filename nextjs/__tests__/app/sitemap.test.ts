@@ -136,7 +136,7 @@ describe('sitemap entries', () => {
       .mockResolvedValueOnce([
         { slug: 'live-spot', createdAt: '2026-05-10T09:00:00Z' },
         // Created after the template revision — its page cannot predate itself.
-        { slug: 'neu', createdAt: '2026-10-05T14:00:00Z' },
+        { slug: 'neu', createdAt: '2026-12-27T14:00:00Z' },
       ])
       .mockResolvedValueOnce([
         // Older than the template revision — the template change is what
@@ -170,33 +170,34 @@ describe('sitemap entries', () => {
       .mockResolvedValueOnce([{ slug: 'pizza' }]);
 
     vi.resetModules();
-    const { TEMPLATE_REVISED } = await import('@/lib/constants');
-    const { sitemapEntries } = await import('@/lib/seo/sitemap-entries');
+    const { sitemapEntries, REVISED } = await import('@/lib/seo/sitemap-entries');
     const result = await sitemapEntries();
 
-    // A URL without lastmod is a URL Google has no reason to re-fetch.
     expect(result.filter((entry) => !entry.lastModified)).toEqual([]);
 
     const lastmod = (suffix: string) =>
       result.find((entry) => entry.url.endsWith(suffix))?.lastModified;
-    expect(lastmod('/restaurant/live-spot')).toBe(TEMPLATE_REVISED);
-    expect(lastmod('/restaurant/neu')).toBe('2026-10-05T14:00:00Z');
-    expect(lastmod('/bezirk/mitte')).toBe(TEMPLATE_REVISED);
-    expect(lastmod('/kategorie/pizza')).toBe(TEMPLATE_REVISED);
-    expect(lastmod('/news/alt')).toBe(TEMPLATE_REVISED);
+    expect(lastmod('/restaurant/live-spot')).toBe(REVISED.restaurant);
+    expect(lastmod('/restaurant/neu')).toBe('2026-12-27T14:00:00Z');
+    expect(lastmod('/bezirk/mitte')).toBe(REVISED.district);
+    expect(lastmod('/kategorie/pizza')).toBe(REVISED.category);
+    expect(lastmod('/news/alt')).toBe(REVISED.article);
     expect(lastmod('/news/frisch')).toBe('2099-01-01');
     expect(lastmod('/news/ueberarbeitet')).toBe('2099-02-02');
   });
 
   it('keeps the template date a plain past date', async () => {
-    vi.resetModules();
     const { TEMPLATE_REVISED } = await import('@/lib/constants');
+    vi.resetModules();
     // A bare YYYY-MM-DD, never a full timestamp, and never ahead of today —
     // a lastmod in the future is the fastest way to make Google stop
     // believing the field. That it must not be computed from `new Date()`
     // is a rule no assertion can express; it lives in the constant's comment.
-    expect(TEMPLATE_REVISED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(TEMPLATE_REVISED <= new Date().toISOString().slice(0, 10)).toBe(true);
+    const { REVISED } = await import('@/lib/seo/sitemap-entries');
+    for (const date of [TEMPLATE_REVISED, ...Object.values(REVISED)]) {
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(date <= new Date().toISOString().slice(0, 10)).toBe(true);
+    }
   });
 });
 
@@ -234,7 +235,7 @@ describe('sitemap.xml serialization', () => {
 
   it('serializes an entry with its alternates, indented', async () => {
     const xml = await body();
-    const { TEMPLATE_REVISED } = await import('@/lib/constants');
+    const { REVISED } = await import('@/lib/seo/sitemap-entries');
     expect(xml).toContain(
       [
         '  <url>',
@@ -242,7 +243,7 @@ describe('sitemap.xml serialization', () => {
         '    <xhtml:link rel="alternate" hreflang="de" href="https://www.eatthisdot.com/restaurant/live-spot" />',
         '    <xhtml:link rel="alternate" hreflang="en" href="https://www.eatthisdot.com/en/restaurant/live-spot" />',
         '    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.eatthisdot.com/restaurant/live-spot" />',
-        `    <lastmod>${TEMPLATE_REVISED}</lastmod>`,
+        `    <lastmod>${REVISED.restaurant}</lastmod>`,
         '    <changefreq>monthly</changefreq>',
         '    <priority>0.8</priority>',
         '  </url>',

@@ -9,7 +9,7 @@ import {
   getAllCategoriesWithStats,
   getGuideTeaser,
 } from '@/lib/sanity.server';
-import { localizedCategoryName, localizedCategoryBlurb } from '@/lib/categories';
+import { localizedCategoryName, localizedCategoryBlurb, pausedSpotLinks } from '@/lib/categories';
 import { buildCategoryTitle, buildCategoryDescription } from '@/lib/seo/categoryMeta';
 import { hubSections } from '@/lib/curated-ranking';
 import { categoryMagazineSlugs } from '@/lib/seo/crossLinks';
@@ -21,6 +21,7 @@ import { localeUrl } from '@/lib/locale-url';
 import { buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
 import { metadataSource } from '@/lib/seo/metadataSource';
 import { buildBrandedTitle } from '@/lib/seo/metadata-text';
+import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import styles from '@/app/components/HubIssue.module.css';
 import { CategoryRecommendations } from '@/app/components/CategoryGallery';
@@ -102,7 +103,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const label = localizedCategoryName(c, loc);
   // Brandloser Suchbegriff; buildBrandedTitle ergänzt den kompakten Brand.
   // Suchsprache statt Katalog-Label: „Die beste Pizza in Berlin".
-  const title = buildCategoryTitle(slug, label, loc);
+  const title = buildCategoryTitle(slug, label, loc, restaurants.length);
   const description = buildCategoryDescription({
     blurb: localizedCategoryBlurb(c, loc),
     restaurants,
@@ -149,6 +150,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
     getAllCategoriesWithStats(),
   ]);
   if (!c) notFound();
+  const paused = pausedSpotLinks(c, loc);
   const label = localizedCategoryName(c, loc);
   const blurb = localizedCategoryBlurb(c, loc);
   const { curated, opening, directory } = hubSections(restaurants, c.topSpots);
@@ -175,7 +177,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
         pageUrl: localeUrl(locale, `/kategorie/${slug}`),
         locale: loc,
         image: categorySearchImage(slug),
-        caption: buildCategoryTitle(slug, label, loc),
+        caption: buildCategoryTitle(slug, label, loc, restaurants.length),
       }),
       {
         '@type': 'BreadcrumbList',
@@ -202,7 +204,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
       },
       {
         '@type': 'ItemList',
-        name: buildCategoryTitle(slug, label, loc),
+        name: buildCategoryTitle(slug, label, loc, restaurants.length),
         numberOfItems: orderedRestaurants.length,
         itemListElement: orderedRestaurants.map((r, i) => {
           const priceLabel = formatPriceLabel(r, loc);
@@ -256,6 +258,21 @@ export default async function KategorieDetailPage({ params }: PageProps) {
               {de ? 'Weitere Spots' : 'More spots'}
             </h2>
             <IssueSpots restaurants={directory} locale={loc} kind="category" layout="directory" />
+          </section>
+        )}
+
+        {paused.length > 0 && (
+          <section id="paused-spots" aria-labelledby="paused-title" className={styles.paused}>
+            <h2 id="paused-title">{de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}</h2>
+            <ul>
+              {paused.map(spot => (
+                <li key={spot.href}>
+                  <Link href={spot.href} prefetch={false}>
+                    {spot.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

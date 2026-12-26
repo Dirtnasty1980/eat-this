@@ -39,10 +39,8 @@ export const BRAND_WORDMARK = {
 } as const;
 
 /**
- * The day the page templates last changed in a way a crawler can see — new
- * JSON-LD, different image markup, a changed robots or title tag. Feeds
- * `lastmod` in lib/seo/sitemap-entries.ts for every URL that has no trustworthy
- * per-document date of its own.
+ * Shared baseline for pages without a more specific template revision in
+ * lib/seo/sitemap-entries.ts.
  *
  * Bump it by hand, and only for a change that alters what Googlebot receives.
  * **Never derive it from `new Date()`.** A `lastmod` that moves on its own is
