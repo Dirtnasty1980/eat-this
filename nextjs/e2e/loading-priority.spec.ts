@@ -198,6 +198,50 @@ test('the phone loads only the matching cropped lead on a category page', async 
   expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
 });
 
+test('home prepares local phone streets after load and opens an interactive map', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const provider: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).hostname === 'tiles.openfreemap.org') provider.push(request.url());
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => {
+    const resources = performance.getEntriesByType('resource');
+    return resources.filter(r => r.name.includes('/basemap/streets/')).length >= 4 &&
+      resources.some(r => r.name.includes('maplibre-gl-worker'));
+  });
+  const firstTile = await page.evaluate(() => {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+    const tile = performance.getEntriesByType('resource').find(r => r.name.includes('/basemap/streets/'))!;
+    return tile.startTime - navigation.loadEventStart;
+  });
+  expect(firstTile).toBeGreaterThanOrEqual(0);
+  expect(provider).toEqual([]);
+  await expect(page.locator('.maplibregl-canvas')).toHaveCount(0);
+  await page.locator('#navMapBtn').tap();
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+  await expect(page.locator('[data-opening-map], [data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
+  await expect(page.locator('.maplibregl-marker [data-spot-pin]').first()).toBeAttached();
+});
+
+test('a background phone tab starts streets when visible without a gesture', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  });
+  await page.goto('/map');
+  await expect(page.locator('[data-overview-map]')).toBeVisible();
+  await expect(page.locator('.maplibregl-canvas')).toHaveCount(0);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+  await expect(page.locator('[data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
+});
+
 test('map scripts and styles keep the same bytes and types with Brotli', async ({ page }) => {
   await page.goto('/map', { waitUntil: 'domcontentloaded' });
   const script = page.locator('head script[src*="/map-shared."]');
@@ -301,10 +345,67 @@ test('the map starts the brand font before React and stays usable while fonts ar
   }
 });
 
-test('the compact map gives the sharp centre precedence over the fallback', async ({ page }) => {
+test('the first frame requests the same sharp tiles as the interactive map', async ({ page, isMobile }) => {
+  const width = isMobile ? 390 : 1440;
+  await page.setViewportSize({ width, height: isMobile ? 844 : 940 });
+  // The phone discards Leaflet as soon as the street canvas is ready.
+  // Hold just the style while comparing the two opening surfaces.
+  const streets = Promise.withResolvers<void>();
+  if (isMobile) await page.route('**/basemap/style*.json*', async route => {
+    await streets.promise;
+    await route.continue();
+  });
+  const held = Promise.withResolvers<void>();
+  await page.route('**/_next/static/chunks/**', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  const requests: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/basemap/overview/')) requests.push(path.split('/').pop()!);
+  });
+  const stations = (surface: string) => page.locator(surface + ' [data-line]').evaluateAll(nodes =>
+    nodes.filter(node => {
+      const { x, y } = node.getBoundingClientRect();
+      return x > 8 && x < innerWidth - 8 && y > 40 && y < innerHeight / 2;
+    }).map(node => node.textContent).sort());
+  let signs: Awaited<ReturnType<typeof stations>> = [];
+  try {
+    await page.goto('/map', { waitUntil: 'commit' });
+    await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
+    if (isMobile) {
+      signs = await stations('[data-opening-plane]');
+      expect(signs.length).toBeGreaterThan(0);
+    }
+    const visible = isMobile ? [`phone-vector.svg.gz`] : [4398, 4399, 4400, 4401, 4402].flatMap(x => [2685, 2686, 2687, 2688, 2689].map(y => `${x}-${y}.webp`));
+    await expect.poll(() => [...requests].sort(), { timeout: 3000 }).toEqual(visible);
+  } finally {
+    held.resolve();
+  }
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+  expect(new Set(requests).size).toBe(requests.length);
+  if (isMobile) {
+    expect(await stations('[data-overview-map]')).toEqual(signs);
+    const phone = page.locator('.leaflet-image-layer[src*="phone-"]');
+    await expect(phone).toBeVisible();
+    await expect(phone).toHaveAttribute('src', /phone-vector\.svg\.gz/);
+    await expect.poll(() => phone.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBe(512);
+    expect(requests).toHaveLength(1);
+    streets.resolve();
+    return;
+  }
+  const tiles = page.locator('.leaflet-tile-loaded');
+  await expect(tiles.first()).toHaveCSS('image-rendering', 'auto');
+  expect(await tiles.evaluateAll(nodes => nodes.every(node =>
+    node instanceof HTMLImageElement && node.naturalWidth === 768
+  ))).toBe(true);
+});
+
+test('the map preloads the full-resolution centre ahead of list photos', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const response = await page.goto('/map', { waitUntil: 'domcontentloaded' });
-  const centre = page.locator('link[rel="preload"][href*="/2200-1343.webp"]');
+  const centre = page.locator('link[rel="preload"][href*="/4400-2687.webp"]');
   await expect(centre).toHaveAttribute('fetchpriority', 'high');
   const firstPhoto = page.locator('[data-list-row] picture img').first();
   await expect(firstPhoto).toHaveAttribute('loading', 'eager');
@@ -315,28 +416,26 @@ test('the compact map gives the sharp centre precedence over the fallback', asyn
   expect(head).toContain(hrefCentre);
   const index = html.indexOf('data-pin-index=');
   expect(index).toBeGreaterThan(html.indexOf('data-opening-pin='));
-  expect(html.indexOf('data-opening-pin=')).toBeGreaterThan(html.indexOf('<picture>'));
-  const hints = response?.headers().link?.split(',') ?? [];
-  const hint = hints.find(value => value.includes(hrefCentre));
-  expect(hint).toContain('rel=preload');
-  expect(hint).toContain('media="(max-width: 430px)"');
+  expect(html.indexOf('data-opening-pin=')).toBeGreaterThan(html.indexOf('data-opening-tiles='));
+  const phone = page.locator(`head link[rel="preload"][href*="/phone-vector.svg.gz"]`);
+  await expect(phone).toHaveAttribute('fetchpriority', 'high');
+  expect(await phone.evaluate(el => matchMedia((el as HTMLLinkElement).media).matches)).toBe(true);
+  expect(await centre.evaluate(el => matchMedia((el as HTMLLinkElement).media).matches)).toBe(false);
+  const artwork = await page.request.get((await phone.getAttribute('href'))!);
+  expect(artwork.ok()).toBe(true);
+  expect(artwork.headers()['content-type']).toContain('image/svg+xml');
+  expect(artwork.headers()['content-encoding']).toBe('gzip');
+  expect(await artwork.text()).toContain('<path');
   const tile = await page.request.get(hrefCentre);
   expect(tile.ok()).toBe(true);
   expect((await tile.body()).length).toBeLessThan(30 * 1024);
+  for (const file of ['4401-2687', '4400-2686', '4401-2686']) {
+    const edge = page.locator(`link[rel="preload"][href*="/${file}.webp"]`);
+    await expect(edge).toHaveAttribute('fetchpriority', 'low');
+  }
   expect(tile.headers()['cache-control']).toContain('immutable');
   const unversioned = await page.request.get(hrefCentre.split('?')[0]);
   expect(unversioned.headers()['cache-control']).toContain('max-age=3600');
-  const preview = page.locator('link[rel="preload"][href*="/opening-compact.webp"]');
-  await expect(preview).toHaveAttribute('fetchpriority', 'low');
-  const href = (await preview.getAttribute('href'))!;
-  for (const theme of ['light', 'dark']) {
-    const url = href.replace(/\/(light|dark)\//, `/${theme}/`);
-    expect(url).toContain(`/overview/${theme}/`);
-    const fallback = await page.request.get(url);
-    expect(fallback.ok()).toBe(true);
-    expect((await fallback.body()).length).toBeLessThan(20 * 1024);
-    expect(fallback.headers()['cache-control']).toContain('immutable');
-  }
 });
 
 test('public pages keep Firebase Auth out of their initial scripts', async ({ page }) => {

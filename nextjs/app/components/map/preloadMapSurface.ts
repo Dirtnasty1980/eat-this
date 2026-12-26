@@ -1,5 +1,8 @@
 'use client';
 
+import { PHONE_MEDIA } from '@/lib/map/cityOverview';
+import { canWarmMap } from '@/lib/map/canWarmMap';
+
 // Share the overview import with the speculative download.
 export function loadMapOverview() {
   return import(/* webpackChunkName: "map-overview" */ './MapOverview');
@@ -45,21 +48,27 @@ export function preloadMapSurface(): Promise<void> {
   return mapSurfacePromise;
 }
 
+export function warmHomeMap(prefetchRoute: () => void) {
+  preloadMapPage();
+  if (!window.matchMedia?.(PHONE_MEDIA).matches) return;
+  prefetchRoute();
+  void import('./loadStreetLayer').then(({ warmPhoneFiles }) => {
+    if (!document.hidden && navigator.onLine && canWarmMap()) warmPhoneFiles();
+  }).catch(() => {});
+}
+
 /** Leave the connection to the home artwork. Explicit navigation always
  * loads both modules, even when automatic speculation is disabled. */
-export function warmMapAfterLoad() {
-  const connection = (navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string };
-  }).connection;
-  if (connection?.saveData || /^(slow-2g|2g|3g)$/.test(connection?.effectiveType ?? '')) return;
+export function warmMapAfterLoad(warmSurface: () => void, delay = 1200) {
+  if (!canWarmMap()) return;
   let idle: number | undefined;
   let timer: number | undefined;
   const warm = () => {
-    if (!document.hidden) preloadMapPage();
+    if (!document.hidden && navigator.onLine && canWarmMap()) warmSurface();
   };
   const schedule = () => {
     if (window.requestIdleCallback) idle = window.requestIdleCallback(warm);
-    else timer = window.setTimeout(warm, 1200);
+    else timer = window.setTimeout(warm, delay);
   };
   if (document.readyState === 'complete') schedule();
   else window.addEventListener('load', schedule, { once: true });

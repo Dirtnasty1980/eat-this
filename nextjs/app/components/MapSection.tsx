@@ -18,7 +18,6 @@ import { useMapLocationFollow } from '@/lib/map/useMapLocationFollow';
 import { useMapListAnchor, useMapListReturn } from '@/lib/map/useMapListReturn';
 import { useMapAccount } from '@/lib/map/useMapAccount';
 import MapSectionBody from './map/MapSectionBody';
-import type { Theme } from '@/lib/theme';
 import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 import { unpackMapDocument, type MapDocumentData } from '@/lib/map/mapDocument';
 import { prefetchRestaurantDetail } from '@/lib/map/useRestaurantDetail';
@@ -59,7 +58,6 @@ interface Props {
   earlySearch?: boolean;
   initialRestaurantSlug?: string | null;
   initialMustEatId?: string | null;
-  initialTheme?: Theme;
 }
 
 export default function MapSection({
@@ -69,7 +67,6 @@ export default function MapSection({
   earlySearch,
   initialRestaurantSlug = null,
   initialMustEatId = null,
-  initialTheme = 'light',
 }: Props) {
   const initialMapData = useMemo(() => initial && 'spots' in initial ? unpackMapDocument(initial) : initial, [initial]);
   const orderedAt = useMemo(
@@ -735,7 +732,6 @@ export default function MapSection({
 
   return (
     <MapSectionBody
-      initialTheme={initialTheme}
       isActive={isActive}
       mapRef={mapRef}
       detailMap={detailMap}

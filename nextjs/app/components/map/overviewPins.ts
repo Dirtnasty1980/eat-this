@@ -3,18 +3,17 @@ import { updatePinTabStop, movePinFocus } from './pinFocus';
 import { SPOT_MARKER, SPOT_MARKER_SIZES, SPOT_MARKER_SOURCES } from '@/lib/map/spotMarker';
 import type { MapRestaurant } from '@/lib/types';
 import type { OverviewProps } from './LazyMapCanvasLayer';
+import type { OverviewLayers } from './overviewLayers';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
 import styles from './MapMarkers.module.css';
 
-/** Leaflet moves each wrapper. The control inside owns the single keyboard tab stop. */
-export function installOverviewPins(map: L.Map, props: () => OverviewProps) {
-  const group = L.layerGroup().addTo(map);
-  const pins = new Map<string, { marker: L.Marker; button: HTMLButtonElement; iconArt: HTMLImageElement; name: HTMLSpanElement; spot: MapRestaurant }>();
+export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: () => OverviewProps) {
+  const pins = new Map<string, { button: HTMLButtonElement; iconArt: HTMLImageElement; name: HTMLSpanElement; spot: MapRestaurant }>();
   let frame = 0;
-  let hovered: HTMLButtonElement | null = null;
-  function stack(marker: L.Marker, button: HTMLButtonElement) {
-    const active = button === hovered || button === document.activeElement;
-    marker.setZIndexOffset(active ? 3000 : button.getAttribute('aria-pressed') === 'true' ? 2000 : 0);
+  function position(button: HTMLButtonElement, spot: MapRestaurant) {
+    const y = layers.place(button, spot.lng, spot.lat);
+    // Southern pins overlap northern neighbours, independently of zoom.
+    button.style.setProperty('--pin-order', String(Math.round(y * 1000)));
   }
   function add(spot: MapRestaurant) {
     const button = document.createElement('button');
@@ -45,37 +44,47 @@ export function installOverviewPins(map: L.Map, props: () => OverviewProps) {
       props().onRestaurantClick(pins.get(spot._id)!.spot);
     };
     button.onkeydown = event => movePinFocus(button, event);
-    const icon = L.divIcon({ html: button, className: '', iconSize: [0, 0], iconAnchor: [0, 0] });
-    const marker = L.marker([spot.lat, spot.lng], { icon, keyboard: false, interactive: false }).addTo(group);
-    // The accessible native button receives pointer input inside the non-interactive wrapper.
-    button.style.pointerEvents = 'auto';
+    position(button, spot);
     button.onpointerenter = event => {
-      if (event.pointerType !== 'touch') {
-        hovered = button;
-        stack(marker, button);
-      }
-      void loadMapSheetDetail();
+      if (event.pointerType !== 'touch') void loadMapSheetDetail();
     };
-    button.onpointerleave = () => {
-      if (hovered === button) hovered = null;
-      stack(marker, button);
-    };
-    button.onfocus = () => {
-      stack(marker, button);
-      void loadMapSheetDetail();
-    };
-    button.onblur = () => stack(marker, button);
-    pins.set(spot._id, { marker, button, iconArt, name, spot });
+    button.onfocus = () => { void loadMapSheetDetail(); };
+    pins.set(spot._id, { button, iconArt, name, spot });
   }
   function update() {
     cancelAnimationFrame(frame);
-    const bounds = map.getBounds().pad(0.6);
+    // Buffer a swipe in screen pixels. On tall screens the map continues
+    // under the sheet, so a second full screen of pins is unnecessary.
+    const size = map.getSize();
+    const margin = Math.min(size.x, size.y) * 0.6;
+    const bounds = L.latLngBounds(
+      map.containerPointToLatLng([-margin, -margin]),
+      map.containerPointToLatLng([size.x + margin, size.y + margin]),
+    );
     const spots = props().displayedRestaurants.filter(r => bounds.contains([r.lat, r.lng]));
+    const focusedId = props().focusedRestaurantId;
+    const target = focusedId && spots.find(spot => spot._id === focusedId);
+    if (target && !pins.has(target._id)) add(target);
+    // Replace the visible server links in this layout pass. Only the buffer
+    // outside the viewport can be spread across multiple animation frames.
+    if (!pins.size || (pins.size === 1 && target)) {
+      const view = map.getBounds().pad(0.08);
+      for (const spot of spots) {
+        if (!pins.has(spot._id) && view.contains([spot.lat, spot.lng])) add(spot);
+      }
+    }
     const retained = new Set(spots.map(r => r._id));
     for (const [id, pin] of pins) {
-      if (retained.has(id)) continue;
-      if (hovered === pin.button) hovered = null;
-      group.removeLayer(pin.marker);
+      if (retained.has(id)) {
+        const selected = id === focusedId;
+        if (pin.button.getAttribute('aria-pressed') !== String(selected)) {
+          pin.button.classList.toggle(styles.pinLogoActive, selected);
+          pin.iconArt.sizes = selected ? '67px' : SPOT_MARKER_SIZES;
+          pin.button.setAttribute('aria-pressed', String(selected));
+        }
+        continue;
+      }
+      pin.button.remove();
       pins.delete(id);
     }
     let i = 0;
@@ -90,7 +99,7 @@ export function installOverviewPins(map: L.Map, props: () => OverviewProps) {
         if (!pin) { add(spot); added++; }
         else if (pin.spot !== spot) {
           pin.spot = spot;
-          pin.marker.setLatLng([spot.lat, spot.lng]);
+          position(pin.button, spot);
           pin.button.setAttribute('aria-label', spot.name);
           pin.name.textContent = spot.name;
           pin.button.classList.toggle(styles.pinLogoHasMust, spot.mustEatCount > 0);
@@ -98,25 +107,12 @@ export function installOverviewPins(map: L.Map, props: () => OverviewProps) {
         if (performance.now() >= deadline) break;
       }
       if (i < spots.length) frame = requestAnimationFrame(batch);
-      else {
-        const focusedId = props().focusedRestaurantId;
-        for (const [id, pin] of pins) {
-          const selected = id === focusedId;
-          // Hover and focus update their own stacking. Reposition only pins whose selection changed.
-          if (pin.button.getAttribute('aria-pressed') === String(selected)) continue;
-          pin.button.classList.toggle(styles.pinLogoActive, selected);
-          const sizes = selected ? '67px' : SPOT_MARKER_SIZES;
-          if (pin.iconArt.sizes !== sizes) pin.iconArt.sizes = sizes;
-          pin.button.setAttribute('aria-pressed', String(selected));
-          stack(pin.marker, pin.button);
-        }
-        updatePinTabStop(map.getContainer());
-      }
+      else updatePinTabStop(map.getContainer());
     }
     batch();
   }
   return { update, remove() {
     cancelAnimationFrame(frame);
-    group.remove();
+    pins.clear();
   } };
 }

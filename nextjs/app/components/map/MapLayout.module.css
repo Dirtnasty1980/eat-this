@@ -76,6 +76,9 @@
     /* Mirrored in JS by MAP_STRIP_PX (lib/map/sheetSlide.ts). */
     --map-strip: calc(env(safe-area-inset-top, 0px) + 72px);
     --map-top-gap: 1px;
+    /* In-app address bars can show the document above the viewport. Keep
+       real tiles above scrolling rows without moving the fixed controls. */
+    --map-overscan: 120px;
     --frame-edge: calc(100dvh - var(--phone-list-sheet-visible));
     height: auto;
     overflow: visible;
@@ -135,6 +138,9 @@
      - During a grip gesture (`data-following`) the frame steps behind the sheet
        and cuts nothing. */
   .mapFrame {
+    /* The camera needs the final sheet edge in the first layout, including
+       when the global reduced-motion rule sets a transition duration. */
+    transition-property: none;
     /* The locate dock's top margin must not leak out through the frame's top. */
     display: flow-root;
     height: 100lvh;
@@ -170,15 +176,12 @@
        leave the projection stable. */
     height: var(--map-canvas-height, 100lvh);
     z-index: -1;
-    /* Deckend: iOS 26 Safari färbt seine Leisten nach diesem Wrapper (er
-       berührt beide Kanten), transparent hieße Systemgrau. Sichtbar ist die
-       Farbe nie. */
+    /* Opaque at the bottom edge for Safari's lower toolbar. */
     background-color: var(--map-collage-paper, #fff);
   }
-  /* The canvas, not the wrapper (which must not touch the edge), closes the
-     wrapper's 1px gap. */
   .liveMapLayer {
-    top: calc(-1 * var(--map-top-gap, 0px));
+    top: calc(0px - var(--map-top-gap) - var(--map-overscan));
+    background: var(--map-basemap-ground);
   }
   @supports (animation-timeline: scroll()) {
     .mapWrap [data-map-credit-dock] {
@@ -223,6 +226,7 @@
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
   .shell { position: relative; height: 100dvh; min-height: 0; --map-bar-overhang: 0px; }
   .body[data-map-view]:is([data-map-view='list'], [data-detail-kind='restaurant']) { height: 100%; min-height: 0; overflow: hidden; }
+  .shell { --map-overscan: 0px; }
   .body[data-map-view]:is([data-map-view='list'], [data-detail-kind='restaurant']) .mapFrame { display: block; position: absolute; inset: 0 min(42vw, 360px) 0 0; height: 100%; min-height: 0; z-index: 0; clip-path: none; }
   .body[data-map-view]:is([data-map-view='list'], [data-detail-kind='restaurant']) .mapWrap { position: absolute; inset: 0; height: 100%; min-height: 0; z-index: 0; clip-path: none; }
 }

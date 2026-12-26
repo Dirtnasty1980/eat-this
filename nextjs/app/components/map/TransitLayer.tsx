@@ -135,6 +135,9 @@ const badgeLayer: SymbolLayerProps = {
     /* Kein `allow-overlap`: genau die Kollisionserkennung ist der Grund für
        eine Canvas-Ebene. Bei Platzmangel gewinnt der Umsteigebahnhof
        (`s` = 0 in den Daten), weil der als Orientierungspunkt mehr trägt. */
+    // Match the opening image: station badges sit above the city labels.
+    // At street scale reserve space for both the badge and its name.
+    'icon-ignore-placement': ['step', ['zoom'], true, 13, false],
     'icon-padding': 3,
     'symbol-sort-key': ['get', 's'],
     'text-field': ['step', ['zoom'], '', LABEL_ZOOM, ['get', 'n']],

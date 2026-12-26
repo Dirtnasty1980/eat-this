@@ -1,5 +1,6 @@
 import SiteFooter from './SiteFooter';
 import MagazineCover, { formatMonth } from './MagazineCover';
+import NewsFanImage from './NewsFanImage';
 import MagazineLink from './MagazineLink';
 import type { NewsArticle } from '@/lib/types';
 import styles from './NewsSection.module.css';
@@ -11,8 +12,8 @@ interface NewsSectionProps {
 }
 
 // Der Fächer steht innerhalb der Seitenränder und ist höchstens 940 px breit.
-// Die Stufen zwischen 320 und 800 px bedienen insbesondere Telefone mit 2–3× Pixeldichte.
-const FAN_WIDTHS = [240, 288, 320, 384, 480, 540, 640, 800, 1200];
+// MagazineCover uses the second width for the default source, scaled to each layer.
+const FAN_WIDTHS = [320, 480, 540, 640, 800, 1200];
 function fanSizes(phoneShare: 0.42 | 0.46) {
   return [
     '(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) min(51svh, calc((100vw - 56px) * 0.306))',
@@ -70,13 +71,13 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
                   <MagazineCover
                     title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
                     locale={locale} cover={current.cover} priority
-                    sizes={fanSizes(0.46)} widths={FAN_WIDTHS}
+                    sizes={fanSizes(0.46)} widths={FAN_WIDTHS} imageComponent={NewsFanImage}
                   />
                 </MagazineLink>
                 {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
                   <MagazineCover title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover} loading="eager"
-                    sizes={fanSizes(0.42)} widths={FAN_WIDTHS} />
+                    sizes={fanSizes(0.42)} widths={FAN_WIDTHS} imageComponent={NewsFanImage} />
                 </MagazineLink>)}
               </div>
               <div className={styles.leadCopy}>

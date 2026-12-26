@@ -1,5 +1,5 @@
 'use client';
-import { lazy, Suspense, type ComponentProps } from 'react';
+import { lazy, Suspense, useEffect, type ComponentProps } from 'react';
 import dynamic from 'next/dynamic';
 // These styles apply to the server-rendered opening, including when JavaScript
 // is disabled. The controller and its gesture handlers load independently.
@@ -13,11 +13,12 @@ import './MapIntro.module.css';
 import './MapControls.module.css';
 import './MapLayout.module.css';
 import './MapSheet.module.css';
-import './MapSheetDetail.module.css';
-import './MustEatDetail.module.css';
-import './RestaurantDetail.module.css';
 import { InitialMapDetail } from './InitialMapDetail';
 import type MapSection from '../MapSection';
+import { currentTheme } from '@/lib/theme';
+import { loadBasemapStyle } from './basemapStyle';
+import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
+import { releaseStreetWorkers, warmStreetSource, warmStreetRenderer, warmPhoneTiles } from './loadStreetLayer';
 import { preloadMapSurface } from './preloadMapSurface';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
@@ -28,6 +29,12 @@ async function loadController() {
     // The runtime is ready. Warm Leaflet in parallel with the remaining
     // controls, without making search or menu hydration wait for it.
     void preloadMapSurface();
+    if (shouldPreparePhoneStreets()) {
+      void warmStreetSource();
+      void loadBasemapStyle(currentTheme()).catch(() => {});
+      warmStreetRenderer(true);
+      if (document.querySelector<HTMLElement>('[data-phone-artwork]')?.offsetWidth) warmPhoneTiles();
+    }
   }
   const controller = await import(/* webpackChunkName: "map-controller" */ '../MapSection');
   if (typeof document !== 'undefined') {
@@ -63,17 +70,30 @@ function detailController(withCard: boolean) {
 const CardController = detailController(true);
 const SpotController = detailController(false);
 
-// Only a validated detail URL needs street code on first paint. Rendering this
-// resource boundary lets Next emit the hashed script hints into the document.
+// Each dynamic boundary exposes one bundle to Next's preload scanner.
+// Deep links need their detail styles in the server HTML, even without JS.
 const StreetResources = dynamic(async () => {
   await import('./MapCanvasLayer').catch(() => {});
   return () => null;
 });
+const SheetResources = dynamic(async () => {
+  await import('./MapSheetDetail').catch(() => {});
+  return () => null;
+});
+const CardResources = dynamic(async () => {
+  await import('./MustEatDetail').catch(() => {});
+  return () => null;
+});
 
 export default function MapDocument(props: ComponentProps<typeof MapSection>) {
+  useEffect(() => releaseStreetWorkers, []);
   const Controller = props.initialMustEatId ? CardController : props.initialRestaurantSlug ? SpotController : MapController;
   return <>
     <Controller {...props} />
-    {(props.initialRestaurantSlug || props.initialMustEatId) && <Suspense fallback={null}><StreetResources /></Suspense>}
+    {(props.initialRestaurantSlug || props.initialMustEatId) && <Suspense fallback={null}>
+      <StreetResources />
+      <SheetResources />
+      {props.initialMustEatId && <CardResources />}
+    </Suspense>}
   </>;
 }

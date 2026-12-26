@@ -1,14 +1,11 @@
 'use client';
-import { useCallback } from 'react';
+import { openingPosition } from '@/lib/map/cityOverview';
 import { movePinFocus } from './pinFocus';
-import { Marker, type MarkerInstance } from 'react-map-gl/maplibre';
 
 interface MarkerButtonProps {
   lat: number;
   lng: number;
-  /** Pins hang above their coordinate, dots sit on it. */
-  anchor: 'bottom' | 'center';
-  /** Classes for the MapLibre wrapper — the stacking band lives here. */
+  /** The stacking order belongs to the outer element. */
   rootClassName: string;
   /** Classes for the control itself. */
   className: string;
@@ -18,27 +15,12 @@ interface MarkerButtonProps {
   tabStop?: boolean;
   onActivate: () => void;
   onIntent: () => void;
-  style?: React.CSSProperties;
   children: React.ReactNode;
 }
 
-/**
- * One MapLibre marker whose content is a single accessible control, the shell
- * every marker in this folder is built from. MapLibre fights React on two
- * points:
- *
- * - MapLibre stamps `role="button"` + `aria-label="Map marker"` on its own
- *    wrapper (in `Marker.addTo`, after React has mounted the inner control),
- *    so each pin would announce as two nested buttons with the outer one
- *    namelessly generic. The wrapper is demoted to presentation and the inner
- *    control carries the real name, focus ring and Enter/Space handling.
- * - A tap on a marker must not also register as a tap on the map, which
- *    would close the sheet the tap just opened.
- */
 export default function MarkerButton({
   lat,
   lng,
-  anchor,
   rootClassName,
   className,
   spotId,
@@ -47,26 +29,17 @@ export default function MarkerButton({
   tabStop = true,
   onActivate,
   onIntent,
-  style,
   children,
 }: MarkerButtonProps) {
-  const demoteWrapper = useCallback((marker: MarkerInstance | null) => {
-    const el = marker?.getElement();
-    if (!el) return;
-    el.setAttribute('role', 'presentation');
-    el.removeAttribute('aria-label');
-    el.removeAttribute('tabindex');
-  }, []);
-
   return (
-    <Marker
-      ref={demoteWrapper}
-      longitude={lng}
-      latitude={lat}
-      anchor={anchor}
+    <div
+      role="presentation"
+      data-lng={lng}
+      data-lat={lat}
       className={rootClassName}
-      onClick={(e) => {
-        e.originalEvent.stopPropagation();
+      style={{ '--pin-order': Math.round(openingPosition({ lng, lat }).y * 1000) } as React.CSSProperties}
+      onClick={(event) => {
+        event.stopPropagation();
         onActivate();
       }}
     >
@@ -80,7 +53,6 @@ export default function MarkerButton({
         aria-label={label}
         aria-pressed={pressed}
         className={className}
-        style={style}
         onKeyDown={(event) => {
           movePinFocus(event.currentTarget, event);
           if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -91,6 +63,6 @@ export default function MarkerButton({
       >
         {children}
       </div>
-    </Marker>
+    </div>
   );
 }

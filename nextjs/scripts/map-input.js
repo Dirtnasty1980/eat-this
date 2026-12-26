@@ -18,6 +18,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     const template = plane.querySelector('[data-opening-pin]');
     let opened;
     let index;
+    const vector = plane.querySelector('[data-phone-artwork]');
     let moved = false;
     let hydrated = false;
     let zoomFrame;
@@ -55,13 +56,12 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       if (hydrated || !extra?.dataset.pinIndex) return;
       const pins = [];
       const rect = plane.getBoundingClientRect();
-      // Keep native links, artwork and locale when the camera leaves the first 16 pins.
+      // Keep native links, artwork and locale when the camera leaves the opening view.
       for (const spot of spots()) {
         const [slug, name, x, y, categories] = spot;
         const left = rect.left + rect.width * x / 100;
         const top = rect.top + rect.height * y / 100;
         if (left < -240 || left > innerWidth + 240 || top < -240 || top > innerHeight + 240 || !matches(spot) || (search && !search.accepts(slug))) continue;
-        if (pins.some(pin => Math.hypot(pin.x - x, pin.y - y) * rect.width < 4600)) continue;
         pins.push({slug, name, x, y, categories});
       }
       plane.dataset.filtered = '';
@@ -72,6 +72,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         link.href = url.href;
         link.style.left = x + '%';
         link.style.top = y + '%';
+        link.style.setProperty('--pin-order', String(Math.round(y * 1000)));
         link.classList.toggle(plane.dataset.mustClass, categories.includes('must-eats'));
         link.setAttribute('aria-label', name);
         link.querySelector('[data-spot-name]').textContent = name;
@@ -85,29 +86,97 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       const [a, b = a] = fingers.values();
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) };
     };
+    // Only the first two-finger zoom uses this surface. Keep native links
+    // for taps, keyboard navigation and any gesture before the sprite loads.
+    const canvas = surface.querySelector('[data-zoom-pins]');
+    const atlas = new Image();
+    if (canvas && vector?.offsetWidth) atlas.src = '/pics/map/zoom-pins.webp?v=20261226b';
+    let draw;
+    function preparePins() {
+      if (!canvas || !atlas.naturalWidth || !vector?.offsetWidth) return;
+      const rect = surface.getBoundingClientRect();
+      const pins = Array.from(plane.querySelectorAll(plane.hasAttribute('data-filtered')
+        ? '[data-first-pins] a' : ':scope > a'), pin => ({
+        x: parseFloat(pin.style.left) / 100,
+        y: parseFloat(pin.style.top) / 100,
+        column: pin.classList.contains(plane.dataset.mustClass) ? 120 : 0,
+      })).sort((a, b) => a.y - b.y);
+      if (!pins.length) return;
+      const density = Math.min(3, devicePixelRatio);
+      canvas.width = Math.round(rect.width * density);
+      canvas.height = Math.round(rect.height * density);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(density, density);
+      const row = document.documentElement.dataset.theme === 'dark' ? 120 : 0;
+      draw = (x, y, size) => {
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        for (const pin of pins) {
+          const left = x + pin.x * size - 20;
+          const top = y + pin.y * size - 34;
+          if (left < -40 || top < -40 || left > rect.width || top > rect.height) continue;
+          ctx.drawImage(atlas, pin.column, row, 120, 120, left, top, 40, 40);
+        }
+        if (canvas.hidden) {
+          canvas.hidden = false;
+          plane.dataset.drawingPins = '';
+        }
+      };
+    }
+    function restoreLinks() {
+      if (!draw) return;
+      draw = undefined;
+      delete plane.dataset.drawingPins;
+      canvas.hidden = true;
+      canvas.width = canvas.height = 0;
+    }
+    let camera;
+    let frame;
+    let coverage;
     function move(from, to, factor) {
-      const frame = surface.getBoundingClientRect();
-      const rect = plane.getBoundingClientRect();
+      if (!camera) {
+        frame = surface.getBoundingClientRect();
+        camera = plane.getBoundingClientRect();
+        const bounds = vector?.getBoundingClientRect();
+        // Keep the entire exposed area covered, including browser chrome.
+        const edge = document.querySelector('[data-map-sheet]')?.getBoundingClientRect().top;
+        coverage = bounds?.width ? {
+          left: (bounds.left - camera.left) / camera.width,
+          top: (bounds.top - camera.top) / camera.width,
+          right: (bounds.right - camera.left) / camera.width,
+          bottom: (bounds.bottom - camera.top) / camera.width,
+          visible: edge > 0 ? edge - frame.top : frame.height,
+        } : null;
+      }
+      const rect = camera;
       const size = Math.max(frame.width, frame.height, Math.min(16384, rect.width * factor));
       const ratio = size / rect.width;
       const limit = (pos, edge) => Math.min(0, Math.max(edge - size, pos));
       const x = limit(to.x - frame.left - (from.x - rect.left) * ratio, frame.width);
       const y = limit(to.y - frame.top - (from.y - rect.top) * ratio, frame.height);
+      camera = { left: frame.left + x, top: frame.top + y, width: size, height: size };
       Object.assign(plane.style, {
         left: x + 'px', top: y + 'px', width: size + 'px', height: size + 'px',
       });
-      if (!moved) {
+      // A pinch into the vector centre needs no surrounding raster grid.
+      // Let the existing geographic links follow the plane without cloning.
+      if (!plane.hasAttribute('data-moved') && (!coverage ||
+          x + size * coverage.left > 0 || y + size * coverage.top > 0 ||
+          x + size * coverage.right < frame.width || y + size * coverage.bottom < coverage.visible)) {
         plane.dataset.moved = '';
-        if (fingers.size) drawPins();
-        moved = true;
       }
+      draw?.(x, y, size);
+      moved = true;
     }
     const point = e => ({ x: e.clientX, y: e.clientY });
     surface.addEventListener('pointerdown', e => {
       if (e.button !== 0 || fingers.size >= 2) return;
-      if (!fingers.size) dragged = false;
+      if (!fingers.size) { dragged = false; camera = undefined; }
       fingers.set(e.pointerId, point(e));
-      if (fingers.size === 2) dragged = true;
+      if (fingers.size === 2) {
+        dragged = true;
+        preparePins();
+      }
     }, options);
     window.addEventListener('pointermove', e => {
       const last = fingers.get(e.pointerId);
@@ -121,7 +190,8 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     }, options);
     const end = e => {
       if (!fingers.delete(e.pointerId)) return;
-      if (!fingers.size && dragged) drawPins();
+      if (!fingers.size) restoreLinks();
+      if (!fingers.size && dragged && plane.hasAttribute('data-moved')) drawPins();
       if (!fingers.size) {
         ready?.();
         ready = undefined;
@@ -129,7 +199,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     };
     window.addEventListener('pointerup', end, options);
     window.addEventListener('pointercancel', end, options);
-    window.addEventListener('blur', () => { fingers.clear(); ready?.(); }, options);
+    window.addEventListener('blur', () => { fingers.clear(); restoreLinks(); ready?.(); }, options);
     surface.addEventListener('dragstart', e => e.preventDefault(), options);
     surface.addEventListener('click', e => {
       if (!dragged || !e.detail) return;
@@ -138,11 +208,13 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     }, { ...options, capture: true });
     surface.addEventListener('wheel', e => {
       e.preventDefault();
+      camera = undefined;
       refreshZoom();
       move(point(e), point(e), 2 ** Math.max(-1, Math.min(1, -e.deltaY / 300)));
     }, { ...options, passive: false });
     surface.addEventListener('dblclick', e => {
       if (e.target.closest('a')) return;
+      camera = undefined;
       refreshZoom();
       move(point(e), point(e), e.shiftKey ? .5 : 2);
     }, options);
@@ -151,6 +223,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       else fn();
     };
     plane.takeCamera = () => {
+      restoreLinks();
       cancelAnimationFrame(zoomFrame);
       incomingRows?.disconnect();
       search?.close();

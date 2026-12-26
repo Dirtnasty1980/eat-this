@@ -24,6 +24,7 @@ const GUIDE_TO_CATEGORY = [
 // Use the same filename patterns when emitting and serving Brotli variants.
 const staticAssets = [
   { dir: 'chunks', pattern: '[a-z0-9-]+[.-][a-f0-9]{16}\\.js', type: 'application/javascript' },
+  { dir: 'media', pattern: 'maplibre-gl-worker\\.[a-f0-9]{8}\\.mjs', type: 'application/javascript' },
   { dir: 'css', pattern: '[a-f0-9]{16}\\.css', type: 'text/css' },
 ].map(({ dir, pattern, type }) => ({
   match: new RegExp(`^static/${dir}/${pattern}$`),
@@ -129,7 +130,7 @@ const nextConfig: NextConfig = {
                 const files = new Set<string>(manifest.rootMainFiles);
                 // On direct map visits, queue the controls just behind React.
                 // Webpack registers these chunks without evaluating MapSection.
-                // Leaflet is a separate import and gets no startup priority.
+                // Phone map imports get separate hints after the first image.
                 if (route === '(spa)/map') {
                   for (const file of compilation.namedChunkGroups.get('map-controller')?.getFiles() ?? []) {
                     if (file.endsWith('.js')) files.add(file);
@@ -163,9 +164,20 @@ const nextConfig: NextConfig = {
                     ...pack(deps.filter(file => !shared.has(file)), 'page'),
                   ];
                 }
+                const phoneFiles = new Set<string>();
+                if (route === '(spa)/map') {
+                  for (const group of ['map-overview', 'map-streets']) {
+                    for (const file of compilation.namedChunkGroups.get(group)?.getFiles() ?? []) {
+                      if (!files.has(file) && /\.(js|css)$/.test(file)) phoneFiles.add(file);
+                    }
+                  }
+                  for (const { name } of compilation.getAssets()) {
+                    if (/^static\/media\/maplibre-gl-worker\.[^/]+\.mjs$/.test(name)) phoneFiles.add(name);
+                  }
+                }
                 const loader = buildSync({
                   entryPoints: [path.join(__dirname, 'scripts/start-client.ts')],
-                  define: { RUNTIME_FILES: JSON.stringify(runtime) },
+                  define: { RUNTIME_FILES: JSON.stringify(runtime), PHONE_FILES: JSON.stringify([...phoneFiles]) },
                   bundle: true, minify: true, target: 'es2020', write: false,
                 }).outputFiles[0].text;
                 const hash = createHash('sha256').update(loader).digest('hex').slice(0, 16);
@@ -291,9 +303,25 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/basemap/streets/:tile.pbf.gz',
+        headers: [
+          { key: 'Content-Encoding', value: 'gzip' },
+          { key: 'Content-Type', value: 'application/vnd.mapbox-vector-tile' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+      {
+        source: '/basemap/overview/:theme(light|dark)/phone-vector.svg.gz',
+        headers: [
+          { key: 'Content-Encoding', value: 'gzip' },
+          { key: 'Content-Type', value: 'image/svg+xml' },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+      {
         // Overview tiles and CSS change revision together on palette updates.
         source: '/basemap/overview/:theme(light|dark)/:file.webp',
-        has: [{ type: 'query', key: 'v', value: '[0-9]{8}[a-z]?(?:-small)?' }],
+        has: [{ type: 'query', key: 'v', value: '[0-9]{8}[a-z]?' }],
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {

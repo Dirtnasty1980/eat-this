@@ -1,46 +1,61 @@
-import * as L from 'leaflet';
+import type * as L from 'leaflet';
+import type { OverviewLayers } from './overviewLayers';
 import styles from './MapOverview.module.css';
 
-type Stations = { features: { geometry: { coordinates: [number, number] }; properties: { m: 'u' | 's' | 'us'; s: number; n: string } }[] };
+import transit from '@/public/basemap/transit-berlin.json';
+import { openingPosition, OVERVIEW_GRID } from '@/lib/map/cityOverview';
+
+// Use the same geographic cells on the first frame and on every pan.
+const stations = transit.features.slice().sort((a, b) => a.properties.s - b.properties.s)
+  .map(({ geometry, properties }) => {
+    const [lng, lat] = geometry.coordinates;
+    return { lng, lat, ...openingPosition({ lng, lat }),
+      signs: properties.m === 'us' ? 'SU' : properties.m.toUpperCase() };
+  });
+
+export function overviewStations(planeSize: number) {
+  const used = new Set<string>();
+  return stations.filter(({ x, y }) => {
+    const cell = Math.floor(x * planeSize / 2500) + ',' + Math.floor(y * planeSize / 1700);
+    if (used.has(cell)) return false;
+    used.add(cell);
+    return true;
+  });
+}
 
 /** The overview uses the same station data and interchange priority as the detail layer. */
-export function addOverviewStations(map: L.Map) {
-  const controller = new AbortController();
-  const layer = L.layerGroup().addTo(map);
-  let stations: Stations | undefined;
+export function addOverviewStations(map: L.Map, layers: OverviewLayers) {
+  const mounted = new Map<(typeof stations)[number], HTMLElement>();
   function draw() {
-    layer.clearLayers();
-    if (!stations || map.getZoom() < 12.5) return;
+    if (map.getZoom() < 12.5) {
+      for (const signs of mounted.values()) signs.remove();
+      mounted.clear();
+      return;
+    }
+    const stale = new Set(mounted.keys());
     const visible = map.getBounds().pad(.1);
-    const used = new Set<string>();
-    for (const { geometry, properties } of stations.features) {
-      const [lng, lat] = geometry.coordinates;
+    for (const station of overviewStations(OVERVIEW_GRID.tileSize * OVERVIEW_GRID.columns * map.getZoomScale(map.getZoom(), OVERVIEW_GRID.zoom))) {
+      const { lng, lat } = station;
       if (!visible.contains([lat, lng])) continue;
-      const pos = map.latLngToLayerPoint([lat, lng]);
-      const cell = Math.floor(pos.x / 25) + ',' + Math.floor(pos.y / 17);
-      if (used.has(cell)) continue;
-      used.add(cell);
+      if (stale.delete(station)) continue;
       const signs = document.createElement('span');
       signs.className = styles.station;
       signs.setAttribute('aria-hidden', 'true');
-      for (const letter of properties.m === 'us' ? 'SU' : properties.m.toUpperCase()) {
+      for (const letter of station.signs) {
         const badge = document.createElement('b');
         badge.dataset.line = letter;
         badge.textContent = letter;
         signs.append(badge);
       }
-      const icon = L.divIcon({ html: signs, className: '', iconSize: [properties.m === 'us' ? 22 : 10, 10] });
-      L.marker([lat,lng], { icon, interactive: false, keyboard: false, pane: 'overlayPane' }).addTo(layer);
+      layers.place(signs, lng, lat);
+      mounted.set(station, signs);
+    }
+    for (const station of stale) {
+      mounted.get(station)!.remove();
+      mounted.delete(station);
     }
   }
-  void fetch('/basemap/transit-berlin.json', { signal: controller.signal }).then(async response => {
-    if (!response.ok) return;
-    const data: Stations = await response.json();
-    if (controller.signal.aborted) return;
-    stations = data;
-    stations.features.sort((a,b) => a.properties.s - b.properties.s);
-    draw();
-  }).catch(() => {});
+  draw();
   map.on('moveend', draw);
-  return () => { controller.abort(); map.off('moveend', draw); layer.remove(); };
+  return () => { map.off('moveend', draw); };
 }

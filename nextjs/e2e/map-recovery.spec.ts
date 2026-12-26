@@ -77,7 +77,9 @@ test('retries the vector source while keeping the open spot', async ({ page }) =
   await expect(page.getByRole('status').filter({ has: retry })).toContainText('Straßendetails nicht verfügbar.');
   await expect(page.locator('[data-detail-root] h2')).toHaveText('OKA Onigiri');
   await page.unroute('https://tiles.openfreemap.org/planet**');
-  const streets = page.waitForResponse(response => response.url().includes('/planet/') && response.ok());
+  const streets = page.waitForResponse(response => response.ok() &&
+    (/\/basemap\/streets\/\d+-\d+\.pbf\.gz$/.test(new URL(response.url()).pathname) ||
+      response.url().includes('/planet/')));
   await retry.click();
   await streets;
   await expect(retry).toHaveCount(0);

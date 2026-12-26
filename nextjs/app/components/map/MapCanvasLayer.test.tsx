@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { useEffect } from 'react';
+import type { MapRef } from 'react-map-gl/maplibre';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { MapRestaurant } from '@/lib/types';
@@ -7,14 +8,18 @@ import type { MapRestaurant } from '@/lib/types';
 const preloadDetail = vi.hoisted(() => vi.fn());
 vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: preloadDetail }));
 
-const startup = vi.hoisted(() => ({ autoPaint: true, firstPaint: () => {}, mounted: [] as string[] }));
+const startup = vi.hoisted(() => ({ autoPaint: true, ready: () => {}, firstPaint: () => {}, mounted: [] as string[] }));
 
 // Stand-in for the maplibre surface: each Marker becomes a plain element so
 // the assertions below are about what MapCanvasLayer renders and in which
 // order, not about maplibre itself.
 vi.mock('react-map-gl/maplibre', () => ({
   Marker: ({ children, className }: { children: React.ReactNode; className?: string }) => {
-    startup.mounted.push((children as React.ReactElement<{ 'aria-label': string }>).props['aria-label']);
+    useEffect(() => {
+      for (const pin of document.querySelectorAll('[data-spot-pin]')) {
+        startup.mounted.push(pin.getAttribute('aria-label')!);
+      }
+    });
     return <div data-marker className={className}>{children}</div>;
   },
 }));
@@ -24,11 +29,14 @@ vi.mock('./MapCanvas', () => {
   function MapCanvasStub({
     children,
     onFirstPaint,
+    onReady,
   }: {
     children: React.ReactNode;
     onFirstPaint: () => void;
+    onReady: () => void;
   }) {
     startup.firstPaint = onFirstPaint;
+    startup.ready = onReady;
     useEffect(() => { if (startup.autoPaint) onFirstPaint(); }, [onFirstPaint]);
     return <div data-canvas>{children}</div>;
   }
@@ -64,10 +72,12 @@ function spread(...ids: string[]): MapRestaurant[] {
 function layer(
   spots: MapRestaurant[],
   selected: MapRestaurant | null = null,
-  focusedRestaurantId: string | null = selected?._id ?? null
+  focusedRestaurantId: string | null = selected?._id ?? null,
+  behindOverview = false
 ) {
   return (
     <MapCanvasLayer
+      behindOverview={behindOverview}
       mapRef={{ current: null }}
       getInitialCamera={() => null}
       onMapClick={vi.fn()}
@@ -81,6 +91,14 @@ function layer(
   );
 }
 
+it('mounts the last batch of a wide overview before handing over to streets', () => {
+  const spots = Array.from({ length: 83 }, (_, i) => spot(String(i)));
+  const { container } = render(layer(spots, null, null, true));
+  expect(container.querySelectorAll('[data-spot-pin]').length).toBeLessThan(spots.length);
+  act(() => startup.ready());
+  expect(container.querySelectorAll('[data-spot-pin]')).toHaveLength(spots.length);
+});
+
 /* A map ref whose bounds cover Berlin-Mitte only, so the culling window can be
    exercised. `moveend` is registered but never fired — the initial read is
    what the assertions below depend on. */
@@ -92,18 +110,21 @@ function mapRefWithBounds(west: number, south: number, east: number, north: numb
       getEast: () => east,
       getNorth: () => north,
     }),
+    project: ([x, y]: number[]) => ({ x, y }),
+    getPitch: () => 0,
+    getBearing: () => 0,
     getZoom: () => 12,
     getContainer: () => document.createElement('div'),
-    on: () => {},
+    on: vi.fn<(type: string, handler: () => void) => void>(),
     off: () => {},
   };
-  return { current: { getMap: () => map } } as never;
+  return { current: { getMap: () => map } };
 }
 
-function layerWithRef(spots: MapRestaurant[], ref: never) {
+function layerWithRef(spots: MapRestaurant[], ref: { current: unknown }) {
   return (
     <MapCanvasLayer
-      mapRef={ref}
+      mapRef={ref as { current: MapRef | null }}
       getInitialCamera={() => null}
       onMapClick={vi.fn()}
       onMoveEnd={vi.fn()}
@@ -128,10 +149,10 @@ describe('MapCanvasLayer viewport culling', () => {
     startup.mounted = [];
     const ref = { current: null } as { current: unknown };
     try {
-      render(layerWithRef([nearby(), faraway()], ref as never));
+      render(layerWithRef([nearby(), faraway()], ref));
       expect(preloadDetail).not.toHaveBeenCalled();
       act(() => {
-        ref.current = (mapRefWithBounds(13.3, 52.45, 13.5, 52.58) as { current: unknown }).current;
+        ref.current = mapRefWithBounds(13.3, 52.45, 13.5, 52.58).current;
         startup.firstPaint();
       });
       expect(preloadDetail).not.toHaveBeenCalled();
@@ -180,8 +201,6 @@ describe('MapCanvasLayer draws every spot on its own', () => {
     expect(count()).toBeGreaterThan(0);
     expect(count()).toBeLessThanOrEqual(20);
     await waitFor(() => expect(count()).toBe(spots.length));
-    expect(container.querySelectorAll('[data-spot-pin][style*="--pin-enter-delay"]').length)
-      .toBeLessThanOrEqual(14);
     expect(container.querySelectorAll('[data-spot-pin][tabindex="0"]')).toHaveLength(1);
   });
 
@@ -267,4 +286,29 @@ it('keeps one tab stop and walks the pins with arrow keys', async () => {
   fireEvent.keyDown(last, { key: 'ArrowLeft' });
   expect(document.activeElement).toBe(first);
   Reflect.deleteProperty(document, 'elementFromPoint');
+});
+
+it('moves one plane during flat pans and zooms and reprojects on rotation or tilt', () => {
+  const ref = mapRefWithBounds(13, 52, 14, 53);
+  const map = ref.current.getMap();
+  const project = vi.spyOn(map, 'project');
+  render(layerWithRef(spread('a', 'b'), ref));
+  const move = map.on.mock.calls.find(([type]) => type === 'move')![1];
+  expect(project).toHaveBeenCalled();
+  project.mockClear();
+  move();
+  move();
+  expect(project).not.toHaveBeenCalled();
+  Object.assign(map, { getZoom: () => 13 });
+  move();
+  expect(project).not.toHaveBeenCalled();
+  expect(document.querySelector<HTMLElement>('[data-pin-pane]')?.style.getPropertyValue('--pin-distance')).toBe('2');
+  for (const change of [{ getBearing: () => 45 }, { getPitch: () => 30 }, {}, { getPitch: () => 0 }]) {
+    Object.assign(map, change);
+    move();
+    expect(project).toHaveBeenCalled();
+    project.mockClear();
+  }
+  move();
+  expect(project).not.toHaveBeenCalled();
 });
