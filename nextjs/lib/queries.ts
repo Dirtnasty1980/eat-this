@@ -5,7 +5,7 @@ import {
   restaurantPhotoCredit,
   restaurantPhotoCreditUrl,
 } from './sanity-image-presets';
-import { liveRestaurant } from './sanity-filters';
+import { liveRestaurant, notPermanentlyClosed } from './sanity-filters';
 export const specialHoursProjection =
   'defined(specialOpeningHours[0]) => { specialOpeningHours[] { from, through, hours } }';
 
@@ -384,7 +384,10 @@ export const categoryBySlugQuery = `
     "slug": slug.current,
     description,
     descriptionEn,
-    "topSpots": topSpots[defined(@->slug.current)]->slug.current
+    "topSpots": topSpots[defined(@->slug.current)]->slug.current,
+    "pausedSpots": *[_type == "restaurant" && ${notPermanentlyClosed()} && isClosed == true
+      && defined(slug.current) && seo.noIndex != true && $slug in categories[]->slug.current
+    ] | order(name asc) { name, "slug": slug.current, descriptionEn }
   }
 `;
 

@@ -32,7 +32,7 @@ export const revalidate = 86400;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   const de = locale === 'de';
-  const title = de ? 'Restaurants nach Kategorie' : 'Restaurants by category';
+  const title = de ? 'Berliner Restaurants nach Kategorie' : 'Berlin restaurants by category';
   const description = de
     ? 'Berliner Restaurants nach Anlass — Frühstück, Lunch, Dinner, Café, Süßes und Pizza.'
     : 'Berlin restaurants by occasion — breakfast, lunch, dinner, coffee, sweets, and pizza.';

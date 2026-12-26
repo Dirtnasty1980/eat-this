@@ -1,3 +1,6 @@
+import { localeUrl } from './locale-url';
+import { hasEnContent } from './i18n/pickLocale';
+import { GONE_SLUGS, staticRestaurantRedirect } from './seo/legacyRedirects';
 import type { CategoryRef } from './types';
 
 /**
@@ -21,6 +24,7 @@ export interface CategoryDef {
    * `categoryBySlugQuery`.
    */
   topSpots?: string[];
+  pausedSpots?: { name: string; slug: string; descriptionEn?: string | null }[];
   /** Homepage: Top-Spots plus article recommendations in this category. */
   recommendedSpots?: string[];
 }
@@ -33,6 +37,17 @@ export interface CategoryDef {
 export interface CategoryWithStats extends Pick<CategoryDef, '_id' | 'slug' | 'name' | 'nameEn'> {
   /** Offene Spots dieser Kategorie. */
   restaurantCount?: number;
+}
+
+export function pausedSpotLinks(cat: CategoryDef, locale: 'de' | 'en') {
+  return (cat.pausedSpots ?? [])
+    .filter(({ slug }) => !GONE_SLUGS.has(slug) && !staticRestaurantRedirect(slug))
+    .map(spot => {
+      const path = `/restaurant/${spot.slug}`;
+      // Ein explizites locale="de" erzwingt in next-intl den Umweg über /de/.
+      const href = locale === 'en' && !hasEnContent(spot) ? localeUrl('de', path) : path;
+      return { name: spot.name, href };
+    });
 }
 
 /** DE/EN display label for a category, falling back to the other locale when one is missing. */

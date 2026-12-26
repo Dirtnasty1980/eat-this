@@ -263,7 +263,7 @@ export async function getCategoryBySlug(slug: string): Promise<CategoryDef | nul
   return readSanity<CategoryDef | null>(
     categoryBySlugQuery,
     { slug },
-    { next: { revalidate: SANITY_INTRO_SECONDS, tags: [`category:${slug}`, 'category'] } }
+    { next: { revalidate: SANITY_INTRO_SECONDS, tags: [`category:${slug}`, 'category', 'category-list'] } }
   );
 }
 
