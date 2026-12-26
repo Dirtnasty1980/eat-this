@@ -1,14 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
-import { warmMapAfterLoad } from './map/preloadMapSurface';
 import MapIntentLink from './MapIntentLink';
 import MapDemo from './MapDemo';
 import styles from './HubMapIntro.module.css';
 
 export default function HubMapIntro({ locale }: { locale: 'de' | 'en' }) {
   const de = locale === 'de';
-  useEffect(warmMapAfterLoad, []);
   const mapLabel = de ? 'Map öffnen' : 'Explore the map';
 
   return (

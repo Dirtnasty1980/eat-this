@@ -13,11 +13,12 @@ import { useTranslation } from '@/lib/i18n';
 import { localizedCuisine } from '@/lib/cuisineLabels';
 import { normalizeName } from '@/lib/normalizeName';
 import sanityImageLoader from '@/lib/sanityImageLoader';
-import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
+import { detailPhotoSources } from '@/lib/map/spotPhoto';
 import { prefetchRestaurantDetail, useCachedRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto, spotGallery } from '@/lib/map/spotGallery';
 import { DAY_LABELS } from '@/lib/map/openingHours';
 import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
+import { limitMapPhotos } from '@/lib/map/canWarmMap';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
 import { formatMapPriceLabel } from './restaurantDetail.helpers';
@@ -32,6 +33,11 @@ import styles from './RestaurantList.module.css';
 // a quick flick can outrun the CDN, so keep four screens ready ahead.
 const PHONE_START_LEAD_PX = 320;
 const PHOTO_LEAD_PX = 3200;
+
+function photoLead(full: boolean) {
+  if (full || !isPhoneViewport()) return PHOTO_LEAD_PX;
+  return limitMapPhotos() ? 0 : PHONE_START_LEAD_PX;
+}
 // Native lazy-loading still fetches several phone screens ahead. Desktop's
 // visible rows get their real source in the server HTML; smaller screens start with
 // the visible row, then the observer supplies the rest.
@@ -106,7 +112,7 @@ const Item = memo(
     useEffect(() => {
       const el = cardRef.current;
       if (!el || typeof IntersectionObserver === 'undefined') return;
-      const lead = !fullPhotoLead && isPhoneViewport() ? PHONE_START_LEAD_PX : PHOTO_LEAD_PX;
+      const lead = photoLead(fullPhotoLead);
       const io = new IntersectionObserver(
         (entries) => {
           const near = entries[entries.length - 1].isIntersecting;
@@ -151,7 +157,7 @@ const Item = memo(
         ),
       [restaurant.photo, detail?.gallery]
     );
-    const thumbnails = useMemo(() => photos.map(photo => listPhotoSources(photo.full)), [photos]);
+    const thumbnails = useMemo(() => photos.map(photo => detailPhotoSources(photo.full)), [photos]);
     const { railRef, page, handlers } = usePhotoRail(photos.length, {
       touchDrag: true,
       // Zurück aus dem Detail steht die Karte auf dem Foto, das dort zuletzt
@@ -189,13 +195,13 @@ const Item = memo(
                         <source
                           media="(min-width: 1024px)"
                           srcSet={thumbnails[index].srcSet}
-                          sizes="400px"
+                          sizes={thumbnails[index].sizes}
                         />
                       )}
                       <img
                         src={photoNear === null ? EMPTY_PHOTO : thumbnails[index].src}
                         srcSet={photoNear === null ? undefined : thumbnails[index].srcSet}
-                        sizes={LIST_PHOTO_SIZES}
+                        sizes={thumbnails[index].sizes}
                         // Keep the first photo eager. The desktop panel promotes it via
                         // its media-specific preload, the phone loads the map first.
                         fetchPriority={priority && index === 0 ? 'low' : undefined}
@@ -221,7 +227,7 @@ const Item = memo(
                       <img
                         src={thumbnails[index].src}
                         srcSet={thumbnails[index].srcSet}
-                        sizes={LIST_PHOTO_SIZES}
+                        sizes={thumbnails[index].sizes}
                         alt=""
                         loading="lazy"
                         decoding="async"
@@ -365,7 +371,7 @@ export default function RestaurantList({
       },
       // A resting phone needs only the initial rows. On first scroll, expand
       // the window ahead of fast swipes, just like the photo observers.
-      { rootMargin: `${!fullPhotoLead && isPhoneViewport() ? PHONE_START_LEAD_PX : PHOTO_LEAD_PX}px 0px` }
+      { rootMargin: `${photoLead(fullPhotoLead)}px 0px` }
     );
     io.observe(el);
     return () => io.disconnect();

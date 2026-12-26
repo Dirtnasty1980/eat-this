@@ -32,6 +32,22 @@ for (const route of ['/news', '/en/news']) {
   });
 }
 
+test('the full magazine fan is visible before remote images or scripts arrive', async ({ page }) => {
+  await page.route('https://cdn.sanity.io/**', route => route.abort());
+  await page.route('**/_next/static/**/*.js', route => route.abort());
+  await page.goto('/news', { waitUntil: 'domcontentloaded' });
+  const covers = page.locator('[data-insight-header] [data-magazine-cover]');
+  await expect(covers).toHaveCount(3);
+  for (const cover of await covers.all()) {
+    await expect(cover).toBeVisible();
+    const images = cover.locator('[data-cover-look] img');
+    await expect(images.first()).toBeVisible();
+    await expect.poll(() => images.evaluateAll(nodes => nodes.every(node =>
+      node instanceof HTMLImageElement && node.complete && node.naturalWidth > 0
+    ))).toBe(true);
+  }
+});
+
 test('the first tap has the magazine layout before any scripts load', async ({ page }) => {
   await page.route('**/_next/static/**/*.js', route => route.abort());
   for (const route of ['/news', '/en/kategorie/pizza', '/restaurant/engelbecken']) {

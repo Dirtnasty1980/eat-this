@@ -1,6 +1,6 @@
 import { buildSearchIndex, matchesSearch, needsFuzzy, parseQuery, searchRank, suggestSpots, type SearchDish, type SearchSpot } from './spotSearch';
 import { buildCompletions } from './searchCompletions';
-import { LIST_PHOTO_SIZES, listPhotoSources, detailPhotoSources } from './spotPhoto';
+import { detailPhotoSources } from './spotPhoto';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from './listWindow';
 import { isLandscapePanelViewport, isPhoneViewport } from './viewport';
 import { moveSuggestion, spotMeta, suggestionRows, kinds } from './searchPresentation';
@@ -55,11 +55,11 @@ function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (
     rail.setAttribute('aria-hidden', 'true');
     const photo = element('span', css.photo);
     const picture = element('picture');
-    const sources = listPhotoSources(row.photo);
+    const sources = detailPhotoSources(row.photo);
     const img = element('img');
     img.loading = 'lazy';
     img.alt = '';
-    img.sizes = LIST_PHOTO_SIZES;
+    img.sizes = sources.sizes;
     if (sources.srcSet) img.srcset = sources.srcSet;
     img.src = sources.src;
     img.draggable = false;

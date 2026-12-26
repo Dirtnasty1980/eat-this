@@ -28,6 +28,39 @@ export interface InitialCamera {
 const PIN_SAFE_SIDE = 34;
 const PIN_SAFE_TOP = 115;
 const PIN_HEIGHT_PX = 47;
+
+/** Pixels of the actual map above the viewport. Keep the sheet and pin
+ * coordinates relative to the visible screen even in an embedded browser. */
+function mapOverscan() {
+  const layer = document.querySelector('[data-live-map-layer]');
+  return layer ? parseFloat(getComputedStyle(layer).getPropertyValue('--map-overscan')) || 0 : 0;
+}
+
+export function phoneSpotPadding(canvasH: number, visible: number, overscan = mapOverscan()) {
+  /* The pin's tip lands at 60 % of the visible map, but never so high that
+     the pin, drawn upwards, runs off the top. */
+  const anchor = Math.min(visible, Math.max(0.6 * visible, PIN_HEIGHT_PX + 8));
+  return {
+    top: overscan + Math.max(0, Math.round(2 * anchor - visible)),
+    bottom: Math.max(0, Math.round(canvasH - overscan - visible)),
+    left: 20,
+    right: 20,
+  };
+}
+
+/** Measure the sheet against the renderer that will actually receive the camera. */
+export function phoneSheetPadding(canvasHeight?: number) {
+  if (isLandscapePanelViewport()) return landscapePanelPadding();
+  const peek = (DETAIL_PEEK_DVH / 100) * window.innerHeight;
+  const overscan = mapOverscan();
+  const canvasH = canvasHeight || window.innerHeight + overscan;
+  const sheetTop = document
+    .querySelector<HTMLElement>('[data-map-sheet]')
+    ?.getBoundingClientRect().top;
+  const visible = Math.min(canvasH - overscan, sheetTop != null && sheetTop > 0 ? sheetTop : peek);
+  return phoneSpotPadding(canvasH, visible, overscan);
+}
+
 const landscapePanelPadding = () => ({ top: PIN_HEIGHT_PX, bottom: 0, left: 20, right: 20 });
 export const getUserLocationZoom = () => typeof window === 'undefined' || isSheetViewport() ? 16 : 16.5;
 const desktopSpotZoom = () => typeof window === 'undefined' || isSheetViewport()
@@ -104,35 +137,27 @@ export function useMapCamera({
 
   const flyToSpot = useCallback(
     (spot: LngLat, { duration, padding, zoom = desktopSpotZoom(), eventData }: FlyOptions) => {
+      const flight = navigationRef.current ? duration : 0;
       run(map => {
         if (isLandscapePanelViewport()) map.resize();
-        map.flyTo({ center: [spot.lng, spot.lat], zoom, duration, padding }, eventData);
+        const center: [number, number] = [spot.lng, spot.lat];
+        const live = mapRef.current;
+        // A flight arcs out even at equal zoom, replacing street tiles and
+        // their labels. Pan directly between nearby spots at street level.
+        if (live && map === live && flight && live.getZoom() === zoom && live.getBounds().contains(center)) {
+          live.easeTo({ center, duration: flight, padding }, eventData);
+          return;
+        }
+        map.flyTo({ center, zoom, duration: flight, padding }, eventData);
       });
     },
-    [run]
+    [mapRef, navigationRef, run]
   );
 
-  /* Phone detail padding: centre the target in the part of the map the sheet
-     leaves uncovered, measured from the sheet's real top edge (paging keeps the
-     scroll position). */
-  const phoneDetailFlyPadding = useCallback(() => {
-    if (isLandscapePanelViewport()) return landscapePanelPadding();
-    const peek = (DETAIL_PEEK_DVH / 100) * window.innerHeight;
-    const canvasH = navigationRef.current?.getContainer().clientHeight || window.innerHeight;
-    const sheetTop = document
-      .querySelector<HTMLElement>('[data-map-sheet]')
-      ?.getBoundingClientRect().top;
-    const visible = Math.min(canvasH, sheetTop != null && sheetTop > 0 ? sheetTop : peek);
-    /* The pin's tip lands at 60 % of the visible map, but never so high that
-       the pin, drawn upwards, runs off the top. */
-    const anchor = Math.min(visible, Math.max(0.6 * visible, PIN_HEIGHT_PX + 8));
-    return {
-      top: Math.max(0, Math.round(2 * anchor - visible)),
-      bottom: Math.max(0, Math.round(canvasH - visible)),
-      left: 20,
-      right: 20,
-    };
-  }, [navigationRef]);
+  const phoneDetailFlyPadding = useCallback(
+    () => phoneSheetPadding(navigationRef.current?.getContainer().clientHeight),
+    [navigationRef]
+  );
 
   /* Consumed by the effect below once the phone canvas is back to full height. */
   const pendingCameraRestoreRef = useRef<Camera | null>(null);
@@ -161,13 +186,15 @@ export function useMapCamera({
     if (selectedRestaurantLng == null || selectedRestaurantLat == null) return;
     if (!isPhoneViewport() && !isLandscapePanelViewport()) return;
 
+    // A camera still behind the overview can go straight to the spot.
+    const duration = navigationRef.current ? 400 : 0;
     const centerDetail = () => {
       const map = navigationRef.current;
       if (!map) return;
       map.resize();
       flyToSpot(
         { lng: selectedRestaurantLng, lat: selectedRestaurantLat },
-        { duration: 400, padding: phoneDetailFlyPadding() }
+        { duration, padding: phoneDetailFlyPadding() }
       );
     };
     const cancelReady = pollUntilMapReady({ mapRef: navigationRef, onReady: centerDetail });
@@ -309,13 +336,14 @@ export function useMapCamera({
       }
       // The phone canvas extends below the visual viewport (iOS bar apron), and
       // padding is in canvas coordinates; measure the real container height.
+      const overscan = isPhoneViewport() ? mapOverscan() : 0;
       const canvasH =
-        canvasHeightOverride ?? mapRef.current?.getContainer().clientHeight ?? window.innerHeight;
-      const overhang = Math.max(0, canvasH - window.innerHeight);
+        canvasHeightOverride ?? mapRef.current?.getContainer().clientHeight ?? window.innerHeight + overscan;
+      const overhang = Math.max(0, canvasH - overscan - window.innerHeight);
       /* MapLibre pads the anchor, but the pin is drawn above it; reserve the
          pin's own extent, or pins hang off the edges after a refit. */
       return {
-        top: PIN_SAFE_TOP + safeAreaInsetTop(),
+        top: overscan + PIN_SAFE_TOP + safeAreaInsetTop(),
         bottom: Math.round(visible + overhang) + (namedPins ? 52 : 20),
         left: side,
         right: side,

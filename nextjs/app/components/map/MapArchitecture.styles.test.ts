@@ -132,7 +132,6 @@ describe('Map CSS architecture', () => {
       'pinLogo',
       'pinLogoActive',
       'pinLogoArt',
-      'pinLogoEnter',
       'pinLogoHasMust',
       'spotName',
       'userLoc',
@@ -140,26 +139,12 @@ describe('Map CSS architecture', () => {
     ]);
   });
 
-  it('reveals the markers with movement, never with an opacity fade', () => {
-    /*
-     * Entry motion on a brand surface translates (and may rotate); it does not
-     * fade. The pins are held back until the basemap has painted
-     * (MapCanvasLayer), so they have to arrive, which is when someone reaches
-     * for `opacity`.
-     */
+  it('keeps spot pins in place when the renderer changes', () => {
     const root = postcss.parse(readFileSync(modulePath('MapMarkers.module.css'), 'utf8'));
-    const frames: string[] = [];
-    root.walkAtRules('keyframes', (rule) => {
-      rule.walkDecls((decl) => {
-        expect(
-          decl.prop,
-          `@keyframes ${rule.params} animates ${decl.prop} — entry motion must translate, not fade`
-        ).not.toBe('opacity');
-        frames.push(rule.params);
-      });
+    root.walkRules(rule => {
+      if (!rule.selector.includes('.pinLogo')) return;
+      rule.walkDecls(decl => { expect(decl.prop).not.toMatch(/^animation/); });
     });
-
-    expect(frames, 'the marker drop-in keyframes went missing').toContain('pinDrop');
   });
 
   it('uses stable data contracts between layout, sheet and controls', () => {

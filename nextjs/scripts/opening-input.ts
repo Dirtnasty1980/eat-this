@@ -1,3 +1,4 @@
+import { afterOpeningMedia } from './afterOpeningMedia';
 import { afterOpeningPaint } from '../app/components/map/afterOpeningPaint';
 import { closeBurgerDrawer, onDrawerKeyDown, openBurgerDrawer } from '../app/components/burgerDrawerState';
 
@@ -20,7 +21,7 @@ if (matchMedia('(max-width: 767px)').matches && !location.hash &&
     (page === 'start' || page === 'map' || page === 'news' || page === 'restaurant' ||
       (page === 'kategorie' && location.pathname.includes('/kategorie/')))) {
   root.setAttribute('data-opening', '');
-  afterOpeningPaint(() => root.removeAttribute('data-opening'));
+  afterOpeningMedia(() => root.removeAttribute('data-opening'));
 
   // Paper textures are decorative. Load them when the phone has bandwidth
   // again, immediately on input, or at the deadline if a transfer stalls.

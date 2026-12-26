@@ -1,6 +1,9 @@
+import { shouldPreparePhoneStreets, canWarmMap } from '../lib/map/canWarmMap';
 import { afterOpeningPaint } from '../app/components/map/afterOpeningPaint';
+import { afterOpeningMedia } from './afterOpeningMedia';
 
 declare const RUNTIME_FILES: string[];
+declare const PHONE_FILES: string[];
 
 // The initial HTML already contains the page, links, menu and map controls.
 const entry = document.currentScript as HTMLScriptElement;
@@ -23,8 +26,23 @@ function start() {
     script.async = !ordered.includes(file);
     document.head.appendChild(script);
   }
+  if (!PHONE_FILES.length || !shouldPreparePhoneStreets()) return;
+  // Do not execute the renderer before its controller. Only warm its files
+  // and the WebGL worker while React is parsing the map document.
+  for (const file of PHONE_FILES) {
+    if (file.endsWith('.mjs')) {
+      void fetch(new URL(file, base)).then(response => response.arrayBuffer()).catch(() => {});
+      continue;
+    }
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = file.endsWith('.css') ? 'style' : 'script';
+    link.href = asset(file);
+    document.head.appendChild(link);
+  }
 }
 
 // Larger screens can start immediately. Input bypasses the wait on phones.
-if (matchMedia('(max-width: 767px)').matches) afterOpeningPaint(start);
-else start();
+if (!matchMedia('(max-width: 767px)').matches) start();
+else if (PHONE_FILES.length && canWarmMap(5)) afterOpeningPaint(start);
+else afterOpeningMedia(start);

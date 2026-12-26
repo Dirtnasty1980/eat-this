@@ -8,6 +8,7 @@ import Map, {
 } from 'react-map-gl/maplibre';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
 import { useCityBasemap } from './useCityBasemap';
+import { STREET_GLYPHS, streetTileUrl } from '@/lib/map/streetTiles';
 import { mapWorkerUrl } from './mapWorkerUrl';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { BERLIN_VIEW, SPOT_ZOOM } from '@/lib/map/defaultView';
@@ -16,6 +17,11 @@ import type { InitialCamera } from '@/lib/map/useMapCamera';
 /* Both generated palettes share sources and layer IDs. MapLibre diffs the
    style in place, preserving camera, markers and transit overlays. */
 const serverTheme = () => 'light' as const;
+const tileRequest = (url: string) => ({
+  url: /^https:\/\/tiles\.openfreemap\.org\/fonts\/Noto(?:%20| )Sans(?:%20| )Regular\/0-255\.pbf$/.test(url)
+    ? window.location.origin + STREET_GLYPHS
+    : streetTileUrl(url, window.location.origin),
+});
 
 /* MapLibre 6 ships its worker separately. Let Webpack emit the module as an
    asset so the worker URL also resolves in the production bundle. */
@@ -35,7 +41,9 @@ interface MapCanvasProps {
      never arrive, the caller still has to reveal them rather than sit on an
      empty map. */
   onFirstPaint?: () => void;
+  onPreparePins?: () => void;
   onReady?: () => void;
+  onStreetsReady?: () => void;
   onUnavailable?: (error: Error) => void;
   /* The camera came to rest. `originalEvent` is set for a user gesture and
      undefined for a flight — the list uses that to decide whether to follow. */
@@ -44,7 +52,7 @@ interface MapCanvasProps {
 }
 
 const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
-  ({ getInitialCamera, openingSpot, onMapClick, onUserMoveStart, onFirstPaint, onReady, onUnavailable, onMoveEnd, children }, ref) => {
+  ({ getInitialCamera, openingSpot, onMapClick, onUserMoveStart, onFirstPaint, onPreparePins, onReady, onStreetsReady, onUnavailable, onMoveEnd, children }, ref) => {
     const theme = useSyncExternalStore(subscribeTheme, currentTheme, serverTheme);
     /* Before the first frame, so the map opens on the spots instead of
        flying there from somewhere else. The canvas container already has its
@@ -53,8 +61,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
       ...BERLIN_VIEW,
       ...getInitialCamera?.(),
     }));
-    // Keep local tiles through the first flight. Attaching the vector source
-    // earlier downloads the city and intermediate levels before the spot.
+    // Keep the vector layers off the intermediate zoom levels.
     const [stage, setStage] = useState<'loading' | 'flying' | 'streets'>(() =>
       openingSpot && initialViewState.zoom < SPOT_ZOOM ? 'loading' : 'streets'
     );
@@ -66,7 +73,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
       const timeout = window.setTimeout(() => setStage('streets'), 1200);
       return () => window.clearTimeout(timeout);
     }, [stage, openingSpot]);
-    const basemap = useCityBasemap(theme, stage === 'streets');
+    const basemap = useCityBasemap(theme, stage === 'streets', !!openingSpot);
     useEffect(() => {
       if (basemap.unavailable) onUnavailable?.(new Error('Street basemap unavailable'));
     }, [basemap.unavailable, onUnavailable]);
@@ -88,12 +95,16 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         // Load MapLibre alongside this lazy surface. Without mapLib,
         // react-map-gl starts a second import only after this component mounts.
         mapLib={maplibre}
-        // Bound WebGL fill work on dense screens. Pins and controls are native-resolution DOM.
-        pixelRatio={Math.min(window.devicePixelRatio || 1, 1.5)}
+        // Match the native phone artwork. Keep the ratio fixed throughout
+        // a gesture so the drawing buffer never changes resolution mid-zoom.
+        pixelRatio={Math.min(window.devicePixelRatio || 1, 3)}
         ref={ref}
         initialViewState={initialViewState}
         style={{ width: '100%', height: '100%' }}
         mapStyle={basemap.style}
+        transformRequest={tileRequest}
+        // Zero forces synchronous placement of every label on each moving frame.
+        fadeDuration={100}
         attributionControl={false}
         onClick={() => onMapClick?.()}
         onWheel={onUserMoveStart}
@@ -104,7 +115,14 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
           }
           onMoveEnd?.(event);
         }}
-        onIdle={event => basemap.hideBacking(event.target)}
+        onRender={onPreparePins}
+        onIdle={({ target }) => {
+          if (!target.getLayer('street-names')) return;
+          basemap.hideBacking(target);
+          // Hiding the raster layers needs one more render. Wait for the
+          // settled vector frame, including glyphs and symbol placement.
+          if (onStreetsReady && target.loaded()) onStreetsReady();
+        }}
         onResize={event => sizeChanged(event.target)}
         onLoad={event => {
           sizeChanged(event.target);

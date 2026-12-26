@@ -2,12 +2,16 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import * as L from 'leaflet';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
+import { isPhoneViewport } from '@/lib/map/viewport';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
-import { COMPACT_OPENING_MEDIA, OVERVIEW_GRID, overviewBounds, overviewAsset } from '@/lib/map/cityOverview';
+import { OVERVIEW_GRID, overviewBounds, overviewAsset, PHONE_VIEW, phoneArtwork } from '@/lib/map/cityOverview';
 import { transferPadding, type NavigationMap } from '@/lib/map/useDetailMap';
-import type { InitialCamera } from '@/lib/map/useMapCamera';
+import { phoneSpotPadding, type InitialCamera } from '@/lib/map/useMapCamera';
 import type { OpeningPlane } from './MapOpening';
 import type { OverviewProps } from './LazyMapCanvasLayer';
+import { createOverviewLayers } from './overviewLayers';
+import { warmMapAfterLoad } from './preloadMapSurface';
+import { warmStreetRenderer, warmStreetSource } from './loadStreetLayer';
 import { installOverviewPins } from './overviewPins';
 import { addOverviewStations } from './overviewStations';
 import styles from './MapOverview.module.css';
@@ -38,6 +42,7 @@ function cancelOverviewZoom(map: L.Map) {
 export default function MapOverview(props: OverviewProps & {
   fallback: boolean;
   onTilesReady: () => void;
+  onPinch?: () => void;
   zoomGroupRef: RefObject<((lng: number, lat: number, zoom: number) => void) | null>;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -47,6 +52,7 @@ export default function MapOverview(props: OverviewProps & {
   const fallback = useRef<NavigationMap | null>(null);
   const leaflet = useRef<L.Map | null>(null);
   const refresh = useRef<() => void>(() => {});
+  const previewId = useRef(props.selectedRestaurant?._id);
   // Align the preview with the saved camera before the fallback's first frame.
   useLayoutEffect(() => {
     const target = host.current!;
@@ -65,7 +71,7 @@ export default function MapOverview(props: OverviewProps & {
     if (plane) plane.controlled = true;
     const moved = frame && !selected && !savedCamera && !detailMap.requested && !latest.current.location;
     const zoom = moved
-      ? OVERVIEW_GRID.zoom + 1 + Math.log2(frame.width / (OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize))
+      ? OVERVIEW_GRID.zoom + Math.log2(frame.width / (OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize))
       : opening.zoom + 1;
     const map = L.map(target, {
       zoomControl: false, zoomSnap: 0, minZoom: 3, maxZoom: 21, attributionControl: false,
@@ -111,9 +117,13 @@ export default function MapOverview(props: OverviewProps & {
     };
     const tileUrl = () => overviewAsset(currentTheme(), '{x}-{y}.webp');
     const cityUrl = () => overviewAsset(currentTheme(), 'city.webp');
-    const backing = L.imageOverlay(cityUrl(), bounds, { pane: 'tilePane', zIndex: 0 });
-    backing.once('load', () => latest.current.onTilesReady());
-    const nativeZoom = OVERVIEW_GRID.zoom + 1;
+    const layers = createOverviewLayers(map);
+    const { backing } = layers;
+    backing.onload = () => {
+      backing.onload = null;
+      latest.current.onTilesReady();
+    };
+    const nativeZoom = OVERVIEW_GRID.zoom;
     const tiles = L.tileLayer(tileUrl(), {
       tileSize: OVERVIEW_GRID.tileSize, minNativeZoom: nativeZoom,
       maxNativeZoom: nativeZoom, bounds, noWrap: true,
@@ -129,56 +139,49 @@ export default function MapOverview(props: OverviewProps & {
         left: corner.x + 'px', top: corner.y + 'px', width: size.x + 'px', height: size.y + 'px',
       });
     }
-    let openingTileRequest: HTMLImageElement | undefined;
-    let openingTileTimeout: number | undefined;
-    function stopPrioritizingOpeningTile() {
-      window.clearTimeout(openingTileTimeout);
-      if (openingTileRequest) {
-        openingTileRequest.onload = openingTileRequest.onerror = null;
-        openingTileRequest = undefined;
-      }
-    }
     function addTiles() {
-      stopPrioritizingOpeningTile();
       if (!map.hasLayer(tiles)) tiles.setUrl(tileUrl()).addTo(map);
     }
     function loadTiles() {
-      if (!map.hasLayer(backing)) backing.setUrl(cityUrl()).addTo(map);
-      addTiles();
-    }
-    function loadOpeningTiles() {
-      const cameraCenter: L.LatLngTuple = [opening.latitude, opening.longitude];
-      if (savedCamera || !plane?.hasAttribute('data-compact') ||
-          !window.matchMedia(COMPACT_OPENING_MEDIA).matches || !bounds.contains(cameraCenter)) {
-        addTiles();
-        return;
+      if (!backing.parentElement) {
+        backing.src = cityUrl();
+        map.getPanes().tilePane.prepend(backing);
       }
-      // On a compact phone the centre tile covers most of the opening. Start it
-      // first while the preview covers the edges and Leaflet installs its controls.
-      const { x, y } = map.project(cameraCenter, nativeZoom).divideBy(OVERVIEW_GRID.tileSize).floor();
-      openingTileRequest = new Image();
-      openingTileRequest.onload = openingTileRequest.onerror = addTiles;
-      openingTileRequest.src = overviewAsset(currentTheme(), `${x}-${y}.webp`);
-      // A stalled image must leave room for the rest of the map to load.
-      openingTileTimeout = window.setTimeout(addTiles, 750);
+      addTiles();
     }
     positionOpening();
     map.on('move zoom resize', positionOpening);
-    // Replace the small opening preview with sharp local tiles after first paint.
-    // The full-city backing is only needed for a pan or a missing tile.
-    tiles.once('tileerror', loadTiles);
-    if (!plane || moved) loadTiles();
-    else if (!selected && !detailMap.requested && !latest.current.location) loadOpeningTiles();
+    // The initial rectangle stays opaque until the matching Leaflet image
+    // has decoded. A drag loads only the surrounding grid it actually needs.
+    const phone = plane?.querySelector<HTMLElement>('[data-phone-artwork]');
+    const phoneUrl = () => phoneArtwork(currentTheme());
+    let artwork: L.ImageOverlay | undefined;
+    tiles.on('tileerror', loadTiles);
+    if (!plane || (moved && (!phone?.offsetWidth || plane.hasAttribute('data-moved')))) loadTiles();
+    if (phone?.offsetWidth && !selected && !latest.current.location) {
+      const { left, top, width, height } = PHONE_VIEW;
+      const origin = map.project(bounds.getNorthWest(), nativeZoom);
+      const area = L.latLngBounds(map.unproject(origin.add([left, top]), nativeZoom),
+        map.unproject(origin.add([left + width, top + height]), nativeZoom));
+      // Keep the vector column at every fractional zoom. Its neighbours
+      // can load independently when a drag exposes the edge.
+      artwork = L.imageOverlay(phoneUrl(), area, { pane: 'tilePane', zIndex: 3 });
+      artwork.once('load', () => {
+        if (plane) layers.addPhoneLabels(plane);
+        latest.current.onTilesReady();
+      });
+      artwork.once('error', () => { artwork?.remove(); artwork = undefined; addTiles(); });
+      artwork.addTo(map);
+    } else if (plane && !selected && !detailMap.requested && !latest.current.location) addTiles();
     const unsubscribe = subscribeTheme(() => {
-      if (map.hasLayer(backing)) backing.setUrl(cityUrl());
+      artwork?.setUrl(phoneUrl());
+      if (backing.parentElement) backing.src = cityUrl();
       if (map.hasLayer(tiles)) tiles.setUrl(tileUrl());
-      else if (openingTileRequest) addTiles();
     });
-    const pins = installOverviewPins(map, () => latest.current);
-    const removeStations = addOverviewStations(map);
-    function saveCamera() {
-      const z = map.getZoom();
-      const p = map.unproject(map.project(map.getCenter(), z).add(offset()), z);
+    const pins = installOverviewPins(map, layers, () => latest.current);
+    const removeStations = addOverviewStations(map, layers);
+    function saveCamera(center = map.getCenter(), z = map.getZoom()) {
+      const p = map.unproject(map.project(center, z).add(offset()), z);
       const camera = { longitude: p.lng, latitude: p.lat, zoom: z - 1, padding, viewportHeight: target.clientHeight };
       detailMap.overviewCamera.current = camera;
       return camera;
@@ -195,22 +198,62 @@ export default function MapOverview(props: OverviewProps & {
     let moving = false;
     const pointers = new Set<number>();
     let transfer: (() => void) | null = null;
+    let tapFrame = 0;
     const finish = () => {
-      if (moving || pointers.size || !transfer) return;
+      if (moving || pointers.size || tapFrame || !transfer) return;
       const callback = transfer;
       transfer = null;
       callback();
     };
     const down = (event: PointerEvent) => { pointers.add(event.pointerId); };
-    const up = (event: PointerEvent) => { pointers.delete(event.pointerId); finish(); };
+    const up = (event: PointerEvent) => {
+      if (!pointers.delete(event.pointerId)) return;
+      // A pin receives its click after pointerup. Keep it mounted through
+      // that click, even when the street frame became ready under the finger.
+      if (event.type === 'pointerup' && !moving && !pointers.size &&
+          event.target instanceof Element && event.target.closest('[data-spot-pin]')) {
+        cancelAnimationFrame(tapFrame);
+        tapFrame = requestAnimationFrame(() => { tapFrame = 0; finish(); });
+      } else finish();
+    };
     target.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     detailMap.afterGesture.current = callback => { transfer = callback; finish(); };
+    const needsStreets = () => !latest.current.fallback && !latest.current.detailMap.requested;
+    const cancelWarmup = warmMapAfterLoad(() => {
+      if (!needsStreets() || moving || pointers.size) return;
+      if (!isPhoneViewport()) warmStreetRenderer();
+    }, 120);
+    map.once('zoomstart', () => {
+      if (needsStreets() && !latest.current.mapRef.current && !applyingCamera.current && !resizing) void warmStreetSource();
+    });
+    // Leaflet keeps the touch sequence until the last finger lifts.
+    // Forward fractional camera positions while the fingers are still down.
+    map.on('move', event => {
+      if (!('pinch' in event && event.pinch) || latest.current.fallback || applyingCamera.current) return;
+      saveCamera();
+      latest.current.onPinch?.();
+    });
+    // Keyboard and double-tap zooms have a known destination.
+    map.on('zoomanim', event => {
+      if (!needsStreets() || applyingCamera.current || resizing || Math.abs(event.zoom - zoom) <= 0.01) return;
+      saveCamera(event.center, event.zoom);
+      detailMap.open();
+    });
+    let needsTiles = false;
     map.on('movestart', () => {
       moving = true;
       if (!resizing && !applyingCamera.current) latest.current.onUserMoveStart?.();
-      if (!resizing) loadTiles();
+      needsTiles = !resizing && !applyingCamera.current;
+    });
+    map.on('move', event => {
+      if (!needsTiles) return;
+      // The full-resolution phone image already covers a pinch inward.
+      // Keep neighbouring tile downloads out of the street renderer's way.
+      if ('pinch' in event && event.pinch && artwork && map.getZoom() >= zoom) return;
+      needsTiles = false;
+      loadTiles();
     });
     map.on('moveend', () => {
       const camera = saveCamera();
@@ -227,6 +270,7 @@ export default function MapOverview(props: OverviewProps & {
     const observer = new ResizeObserver(() => {
       resizing = true;
       map.invalidateSize({ pan: true, animate: false });
+      if (artwork && (target.clientWidth > 430 || window.innerHeight > 940)) addTiles();
       if (latest.current.fallback) {
         map.setMinZoom(3);
         map.setMinZoom(map.getBoundsZoom(bounds, true));
@@ -236,6 +280,8 @@ export default function MapOverview(props: OverviewProps & {
     });
     observer.observe(target);
     return () => {
+      cancelWarmup?.();
+      cancelAnimationFrame(tapFrame);
       target.removeEventListener('pointerdown', down);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -246,8 +292,8 @@ export default function MapOverview(props: OverviewProps & {
       unsubscribe();
       removeStations();
       pins.remove();
+      layers.remove();
       refresh.current = () => {};
-      stopPrioritizingOpeningTile();
       cancelOverviewZoom(map);
       map.remove();
       map.off();
@@ -262,7 +308,29 @@ export default function MapOverview(props: OverviewProps & {
     }).addTo(map);
     return () => { outline.remove(); };
   }, [props.district]);
-  useEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId]);
+  // Keep the destination pin in the uncovered part of the map even when
+  // the street server is slow. Use the native overview zoom until handover.
+  useLayoutEffect(() => {
+    const id = props.selectedRestaurant?._id;
+    const previous = previewId.current;
+    previewId.current = id;
+    if (!id || previous === id || props.fallback) return;
+    // The parent restores the sheet scroll position in its layout effect.
+    const frame = requestAnimationFrame(() => {
+      const spot = latest.current.selectedRestaurant;
+      if (!spot) return;
+      const target = host.current;
+      const frame = target?.closest<HTMLElement>('[data-map-frame]');
+      // The sticky frame ends 12px below the sheet edge. Its size is stable
+      // while the list hands scroll ownership to the new detail.
+      const padding = target && frame && isPhoneViewport()
+        ? phoneSpotPadding(target.clientHeight, Math.max(1, Math.min(frame.clientHeight, frame.getBoundingClientRect().bottom) - 12))
+        : latest.current.getInitialCamera()?.padding;
+      fallback.current?.flyTo({ center: [spot.lng, spot.lat], padding });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [props.selectedRestaurant?._id, props.fallback]);
+  useLayoutEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId]);
   useEffect(() => {
     const map = leaflet.current;
     if (!props.fallback || !map) return;

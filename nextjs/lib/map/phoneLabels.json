@@ -1,0 +1,65 @@
+[
+  {
+    "name": "BERLIN",
+    "kind": "city",
+    "x": 1232.25,
+    "y": 1204.875,
+    "angle": 0
+  },
+  {
+    "name": "KREUZBERG",
+    "kind": "suburb",
+    "x": 1330,
+    "y": 1393.75,
+    "angle": 0
+  },
+  {
+    "name": "PRENZLAUER BERG",
+    "kind": "suburb",
+    "x": 1427,
+    "y": 989.75,
+    "angle": 0
+  },
+  {
+    "name": "MITTE",
+    "kind": "suburb",
+    "x": 1284.25,
+    "y": 1200.125,
+    "angle": 0
+  },
+  {
+    "name": "GESUNDBRUNNEN",
+    "kind": "suburb",
+    "x": 1172.375,
+    "y": 883.75,
+    "angle": 0
+  },
+  {
+    "name": "NEUKÖLLN",
+    "kind": "suburb",
+    "x": 1466.625,
+    "y": 1551.625,
+    "angle": 0
+  },
+  {
+    "name": "Spree",
+    "kind": "line",
+    "x": 1416,
+    "y": 1269,
+    "angle": 39
+  },
+  {
+    "name": "Urbanstraße",
+    "kind": "line",
+    "x": 1345,
+    "y": 1447,
+    "angle": 23
+  },
+  {
+    "name": "Columbiadamm",
+    "kind": "line",
+    "x": 1341,
+    "y": 1548,
+    "angle": 16
+  }
+]

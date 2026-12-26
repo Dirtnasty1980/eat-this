@@ -1,10 +1,9 @@
 import sanityImageLoader from '@/lib/sanityImageLoader';
-import { sanityCroppedSources, sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
+import { sanityImageSize, sanitySrcSet } from '@/lib/sanity-image-presets';
 
-export const LIST_PHOTO_SIZES = '(max-width: 1023.98px) 100vw, 400px';
-
-/** Widths for a full gallery photo or the list's fixed 20:11 window. */
-const SPOT_PHOTO_WIDTHS = [400, 600, 700, 800, 900, 1200, 1600, 2400] as const;
+// The list clips the exact gallery file with object-fit. Opening a spot
+// can reuse the decoded photo at the same viewport and pixel ratio.
+const SPOT_PHOTO_WIDTHS = [400, 420, 600, 700, 800, 900, 1200, 1600, 2400] as const;
 
 // Match the cover height in RestaurantHero.module.css so preview, preload
 // and gallery choose the same file, even when a wide photo fills a tall slot.
@@ -18,19 +17,8 @@ export function detailPhotoSources(src: string) {
     `max(420px, clamp(240px, min(420px, 44svh), 480px) * ${ratio})`,
   ].join(', ');
   return {
-    src: sanityImageLoader({ src, width: 1200 }),
-    srcSet: sanitySrcSet(src, [...SPOT_PHOTO_WIDTHS]),
+    src: sanityImageLoader({ src, width: 1200, quality: 75 }),
+    srcSet: sanitySrcSet(src, [...SPOT_PHOTO_WIDTHS], 75),
     sizes,
-  };
-}
-
-// The sheet shows a cropped thumbnail, never the full gallery image. Keep
-// its smaller variants shared by the server, the first search and the list.
-const LIST_PHOTO_WIDTHS = [400, 600, 740, 800, 900, 1200, 1600, 2400];
-
-export function listPhotoSources(src: string) {
-  return sanityCroppedSources(src, LIST_PHOTO_WIDTHS, 20 / 11, 65) ?? {
-    src: sanityImageLoader({ src, width: 600 }),
-    srcSet: sanitySrcSet(src, [...SPOT_PHOTO_WIDTHS]),
   };
 }
