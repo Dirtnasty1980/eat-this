@@ -1,6 +1,6 @@
 import { expect, test } from './test';
 
-test('keeps the preview anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
+test('keeps the opening tiles anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Only the phone reserves the full screen height.');
   await page.setViewportSize({ width: 360, height: 916 });
   const held = Promise.withResolvers<void>();
@@ -8,19 +8,13 @@ test('keeps the preview anchored when browser bars reserve a taller canvas', asy
     await held.promise;
     await route.continue();
   });
-  const previews: string[] = [];
-  page.on('request', request => {
-    const path = new URL(request.url()).pathname;
-    if (path.includes('/basemap/overview/light/opening')) previews.push(path);
-  });
   try {
     await page.goto('/map', { waitUntil: 'commit' });
-    const image = page.locator('[data-opening-plane] picture img');
+    const image = page.locator('[data-phone-artwork]');
     await expect(image).toBeVisible();
+    await expect(image).toHaveCSS('width', '512px');
     await expect(page.locator('[data-opening-pin] img').first()).toHaveCSS('filter', /invert\(1\)/);
     await expect(page.locator('[data-opening-pin] img').first()).toHaveCSS('clip-path', 'none');
-    // Both the full screen and the visible viewport must select the same crop.
-    await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).currentSrc)).toContain('opening-compact.webp');
     await page.setViewportSize({ width: 360, height: 740 });
     // Model useMapViewportVars reserving the screen height before Leaflet starts.
     const delta = await image.evaluate(el => {
@@ -30,7 +24,7 @@ test('keeps the preview anchored when browser bars reserve a taller canvas', asy
     });
     await expect(page.locator('[data-map-canvas]')).toHaveCSS('height', '916px');
     expect(Math.abs(delta)).toBeLessThan(1);
-    expect(previews).toEqual(['/basemap/overview/light/opening-compact.webp']);
+    await expect(image).toHaveCSS('width', '512px');
   } finally {
     held.resolve();
   }
@@ -38,7 +32,7 @@ test('keeps the preview anchored when browser bars reserve a taller canvas', asy
 });
 
 test('shows the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
-  test.skip(!isMobile, 'Only the compact phone view shows the sharp centre before Leaflet.');
+  test.skip(!isMobile, 'Check the narrow phone layout.');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
   const held = Promise.withResolvers<void>();
@@ -46,16 +40,16 @@ test('shows the sharp dark centre while Leaflet is still loading', async ({ isMo
     await held.promise;
     await route.continue();
   });
-  const centre = /\/basemap\/overview\/dark\/2200-1343\.webp\?/;
+  const centre = /\/basemap\/overview\/dark\/phone-vector\.svg\.gz\?/;
   const requests: string[] = [];
   page.on('request', request => {
     if (centre.test(request.url())) requests.push(request.url());
   });
   try {
     await page.goto('/map', { waitUntil: 'domcontentloaded' });
-    const picture = page.locator('[data-opening-plane] picture');
+    const picture = page.locator('[data-phone-artwork]');
     const layer = await picture.evaluate(node => {
-      const style = getComputedStyle(node, '::after');
+      const style = getComputedStyle(node);
       return { image: style.backgroundImage, size: style.width, events: style.pointerEvents };
     });
     expect(layer.image).toMatch(centre);
@@ -69,7 +63,7 @@ test('shows the sharp dark centre while Leaflet is still loading', async ({ isMo
     held.resolve();
   }
   await expect(page.locator('[data-opening-map]')).toHaveCount(0);
-  await expect(page.locator('.leaflet-tile-loaded[src*="/dark/2200-1343."]')).toHaveCount(1);
+  await expect(page.locator('.leaflet-image-layer[src*="/dark/phone-"]')).toHaveCount(1);
   expect(requests).toHaveLength(1);
 });
 
@@ -104,63 +98,57 @@ test('loads the paper below the first photo on early scroll without waiting for 
   }
 });
 
-for (const stalled of [false, true]) {
-  const scenario = stalled ? 'the centre stalls' : 'the centre loads';
-  test(`loads compact map edges when ${scenario}`, async ({ isMobile, page }) => {
-    test.skip(!isMobile, 'Only the compact phone view prioritizes one tile.');
-    await page.setViewportSize({ width: 390, height: 844 });
-    const centre = /\/basemap\/overview\/light\/2200-1343\.webp\?/;
-    const edges = page.locator('.leaflet-tile-loaded:is([src*="2200-1342."], [src*="2200-1344."])');
-    const held = Promise.withResolvers<void>();
-    await page.route(centre, async route => {
-      await held.promise;
-      await route.continue();
-    });
-
-    // Keep the 750 ms fallback independent of network and CI speed.
-    const now = Date.now();
-    await page.clock.install({ time: now });
-    await page.clock.pauseAt(now + 1000);
-    const requested = page.waitForRequest(centre);
-    try {
-      await page.goto('/map', { waitUntil: 'domcontentloaded' });
-      await requested;
-      await expect(page.locator('[data-overview-map] [data-spot-pin]').first()).toBeVisible();
-      await expect(page.locator('[data-opening-map]')).toBeVisible();
-      await expect(page.locator('.leaflet-tile')).toHaveCount(0);
-      if (stalled) {
-        await page.clock.fastForward(750);
-        await expect(edges).toHaveCount(2);
-      }
-    } finally {
-      held.resolve();
-    }
-    await expect(edges).toHaveCount(2);
-    await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+test('a slow centre tile never delays the sharp edges', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Check the narrow phone layout.');
+  await page.setViewportSize({ width: 480, height: 844 });
+  const held = Promise.withResolvers<void>();
+  await page.route('**/4400-2687.webp*', async route => {
+    await held.promise;
+    await route.continue();
   });
-}
+  try {
+    await page.goto('/map', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.leaflet-tile-loaded:is([src*="4400-2686."], [src*="4400-2688."])')).toHaveCount(2);
+    await expect(page.locator('[data-opening-map]')).toBeVisible();
+  } finally {
+    held.resolve();
+  }
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+});
 
-test('shows local Berlin tiles and switches from a draggable 2D overview to vector streets on zoom', async ({ page }) => {
-  const overview: string[] = [];
+test('a missing phone view falls back to native street tiles', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Check the narrow phone layout.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/phone-vector.svg.gz*', route => route.abort());
+  await page.goto('/map');
+  await expect(page.locator('.leaflet-tile-loaded[src*="4400-2687."]')).toBeVisible();
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+});
+
+test('shows local Berlin tiles and switches from a draggable 2D overview to vector streets on zoom', async ({ page, isMobile }) => {
   const vectors: string[] = [];
-  page.on('response', response => {
-    if (!response.ok()) return;
-    if (/\/basemap\/overview\/light\/opening(?:-phone|-compact)?\.webp$/.test(new URL(response.url()).pathname)) overview.push(response.url());
-  });
   page.on('request', request => {
     if (request.url() === 'https://tiles.openfreemap.org/planet') vectors.push(request.url());
   });
-  await page.goto('/map');
+  // Exercise an early zoom even when the phone prepares WebGL before page load.
+  const streets = Promise.withResolvers<void>();
+  if (isMobile) await page.route('**/basemap/style*.json*', async route => {
+    await streets.promise;
+    await route.continue();
+  });
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
-  await expect.poll(() => overview.length).toBeGreaterThan(0);
-  expect(vectors).toHaveLength(0);
-  await expect(page.locator('.maplibregl-canvas')).toHaveCount(0);
-  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  // Phones may already be preparing streets behind the overview.
+  if (!isMobile) expect(vectors).toHaveLength(0);
+  await expect(page.locator('.maplibregl-canvas')).toBeHidden();
+  await expect(page.locator('.leaflet-tile-loaded, .leaflet-image-layer[src*="phone-"]').first()).toBeVisible();
   await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   await page.locator('[data-overview-map]').focus();
   await page.keyboard.press('ArrowRight');
-  expect(vectors).toHaveLength(0);
+  if (!isMobile) expect(vectors).toHaveLength(0);
+  await expect(page.locator('.maplibregl-canvas')).toBeHidden();
   await page.keyboard.press('Equal');
+  streets.resolve();
   await expect.poll(() => vectors.length).toBeGreaterThan(0);
   await expect(page.locator('.maplibregl-canvas')).toBeVisible();
   await expect(page.locator('[data-overview-map]')).toHaveCount(0);
@@ -169,7 +157,11 @@ test('shows local Berlin tiles and switches from a draggable 2D overview to vect
 
 test('keeps the original spot artwork, photo list and search in both palettes', async ({ page, isMobile }) => {
   await page.goto('/map');
-  const map = page.locator('[data-overview-map]');
+  const map = page.locator(isMobile ? '.maplibregl-map' : '[data-overview-map]');
+  if (isMobile) {
+    await expect(map).toBeVisible();
+    await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+  }
   const namedPin = map.locator('[data-spot-pin]').first();
   await expect(namedPin).toBeVisible();
   for (const theme of ['light', 'dark']) {
@@ -178,10 +170,13 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
     await expect(namedPin.locator('img')).toHaveCSS('filter', theme === 'light' ? /invert\(1\)/ : 'none');
     await expect(namedPin.locator('img')).toHaveCSS('clip-path', 'none');
     await expect(namedPin.locator('[data-spot-name]')).toHaveText((await namedPin.getAttribute('aria-label'))!);
+    // Check geometry while the label participates in layout.
+    await namedPin.focus();
     const placement = await namedPin.evaluate(pin => {
       const label = getComputedStyle(pin.querySelector('[data-spot-name]')!);
       return { below: parseFloat(label.top) > pin.clientHeight, left: parseFloat(label.left), center: pin.clientWidth / 2, translate: label.translate };
     });
+    await namedPin.blur();
     expect(placement.below).toBe(true);
     expect(placement.left).toBeCloseTo(placement.center);
     expect(placement.translate).toMatch(/^-50%/);
@@ -407,12 +402,81 @@ test('a touch on overlapping Mitte pins zooms the group before picking the pizza
   await expect(page.locator('[data-detail-root="restaurant"] h2').first()).toHaveText(name);
 });
 
+test('the detail gallery reuses the visible list photo', async ({ page }) => {
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  const row = page.locator('[data-list-row] [role=button]').first();
+  const cover = row.locator('picture img').first();
+  await row.scrollIntoViewIfNeeded();
+  await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain('cdn.sanity.io');
+  const src = await cover.evaluate((img: HTMLImageElement) => img.currentSrc);
+  await row.click();
+  const hero = page.locator('[data-detail-hero] [role=region] button img').first();
+  await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.currentSrc), { timeout: 5000 }).toBe(src);
+});
+
+test('list to spot keeps the sharp overview until the destination streets are ready', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let tip = 0;
+  const release = Promise.withResolvers<void>();
+  await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+    json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/fixtures/test/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+  }));
+  await page.route('https://tiles.openfreemap.org/fixtures/test/**', async route => {
+    await release.promise;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  const overview = page.locator('[data-overview-map] :is(.leaflet-tile-loaded, .leaflet-image-layer[src*="phone-"])').first();
+  const canvas = page.locator('.maplibregl-canvas');
+  await expect(overview).toBeVisible();
+  try {
+    const streets = page.waitForRequest('https://tiles.openfreemap.org/fixtures/test/**');
+    await page.locator('[data-list-row] [role="button"]').first().click();
+    await expect(page.locator('[data-detail-root="restaurant"]')).toBeVisible();
+    await streets;
+    await expect(canvas).toBeHidden({ timeout: 1000 });
+    await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toBeHidden({ timeout: 1000 });
+    await expect(overview).toBeVisible();
+    const pin = page.locator('[data-overview-map] [data-spot-pin][aria-pressed=true]');
+    await expect(pin).toBeVisible();
+    await expect.poll(() => pin.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('[data-spot-pin]') === el;
+    })).toBe(true);
+    tip = await pin.evaluate(el => el.getBoundingClientRect().bottom);
+  } finally {
+    release.resolve();
+  }
+  await expect(canvas).toBeVisible();
+  await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+  const destination = page.locator('.maplibregl-marker [aria-pressed=true]');
+  await expect(destination).toBeVisible();
+  expect(Math.abs(await destination.evaluate(el => el.getBoundingClientRect().bottom) - tip)).toBeLessThan(3);
+});
+
+test('a Kreuzberg detail renders packaged streets without fetching remote vector tiles', async ({ page }) => {
+  const local = new Set<string>();
+  const remote: string[] = [];
+  await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+    json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/version/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+  }));
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (/\/basemap\/streets\/\d+-\d+\.pbf\.gz$/.test(url.pathname) && response.ok()) local.add(url.pathname);
+    if (url.pathname.startsWith('/planet/')) remote.push(url.pathname);
+  });
+  await page.goto('/map?r=aris', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => local.size).toBeGreaterThan(0);
+  await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toBeVisible();
+  expect(remote).toEqual([]);
+});
+
 test('opening a spot requests vector streets at the destination zoom', async ({ page }) => {
   const zooms: number[] = [];
   await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
-    json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+    json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/fixtures/test/{z}/{x}/{y}.pbf'], maxzoom: 14 },
   }));
-  await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
+  await page.route('https://tiles.openfreemap.org/fixtures/test/**', route => {
     zooms.push(Number(new URL(route.request().url()).pathname.split('/')[3]));
     return route.fulfill({ status: 204 });
   });
@@ -420,6 +484,36 @@ test('opening a spot requests vector streets at the destination zoom', async ({ 
   await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toBeVisible();
   await expect.poll(() => zooms.length).toBeGreaterThan(0);
   expect(zooms[0]).toBe(14);
+});
+
+test('neighbouring pins keep the street zoom during the whole pan', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phone spot sheet.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
+    json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+  }));
+  const intermediate: string[] = [];
+  await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
+    intermediate.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/map?r=aris');
+  const pin = (name: string) => page.locator('.maplibregl-marker').getByRole('button', { name, exact: true });
+  await expect(pin("Ari's")).toHaveAttribute('aria-pressed', 'true');
+  // The first background tap leaves more room for the map.
+  await page.touchscreen.tap(155, 80);
+  await expect(page.locator('[data-map-body]')).toHaveAttribute('data-map-snap', 'peek');
+  for (const name of ['LA MAISON', "Ari's", 'LA MAISON']) {
+    const next = pin(name);
+    await next.tap();
+    await expect(next).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => next.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - window.innerWidth / 2);
+    })).toBeLessThan(2);
+  }
+  expect(intermediate).toEqual([]);
 });
 
 test.describe('phone spot map', () => {
@@ -430,20 +524,21 @@ test.describe('phone spot map', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const tiles = new Set<string>();
     await page.route('https://tiles.openfreemap.org/planet', route => route.fulfill({
-      json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'], maxzoom: 14 },
+      json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/fixtures/test/{z}/{x}/{y}.pbf'], maxzoom: 14 },
     }));
-    await page.route('https://tiles.openfreemap.org/planet/test/**', route => {
+    await page.route('https://tiles.openfreemap.org/fixtures/test/**', route => {
       tiles.add(route.request().url());
       return route.fulfill({ status: 204 });
     });
     await page.goto('/map?r=stoke', { waitUntil: 'domcontentloaded' });
     const pin = page.locator('.maplibregl-marker [aria-pressed=true]');
     const canvas = page.locator('.maplibregl-canvas');
-    const height = () => canvas.evaluate(el => el.getBoundingClientRect().height);
+    // The top extends behind the address bar. Only the bottom moves with the grip.
+    const bottom = () => canvas.evaluate(el => el.getBoundingClientRect().bottom);
     const tip = () => pin.evaluate(el => el.getBoundingClientRect().bottom);
     await expect(pin).toBeVisible();
     await expect.poll(() => tiles.size).toBeGreaterThanOrEqual(4);
-    expect(await height()).toBeLessThan(420);
+    expect(await bottom()).toBeLessThan(420);
     expect(tiles.size).toBe(4);
     const y = await tip();
     const handle = page.locator('[data-sheet-handle]');
@@ -459,11 +554,11 @@ test.describe('phone spot map', () => {
     const travel = 690 - (await handle.boundingBox())!.y;
     await drag(travel);
     await expect.poll(() => handle.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(650);
-    await expect.poll(height).toBeGreaterThanOrEqual(780);
+    await expect.poll(bottom).toBeGreaterThanOrEqual(780);
     await expect.poll(() => tiles.size).toBe(6);
     await expect.poll(async () => Math.abs(await tip() - y)).toBeLessThan(2);
     await drag(-travel);
-    await expect.poll(height).toBeLessThan(420);
+    await expect.poll(bottom).toBeLessThan(420);
     await expect.poll(async () => Math.abs(await tip() - y)).toBeLessThan(2);
   });
 });

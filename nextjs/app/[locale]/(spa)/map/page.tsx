@@ -3,8 +3,7 @@ import { preconnect, preload } from 'react-dom';
 import { cookies } from 'next/headers';
 import MapDocument from '@/app/components/map/MapDocument';
 import { THEME_KEY } from '@/lib/theme';
-import { medianPoint } from '@/lib/map/pitchedFit';
-import { overviewAsset, openingPosition, centralOpening, COMPACT_OPENING_MEDIA } from '@/lib/map/cityOverview';
+import { overviewAsset, phoneArtwork, PHONE_MEDIA } from '@/lib/map/cityOverview';
 import { setRequestLocale } from 'next-intl/server';
 import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 import { INDEXABLE_ROBOTS, buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
@@ -13,13 +12,13 @@ import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
 import { byMustEatsThenName, openFirst } from '@/lib/map/listOrder';
 import { berlinNow } from '@/lib/map/openingHours';
 import { buildMapJsonLd } from '@/lib/json-ld';
-import { LIST_PHOTO_SIZES, listPhotoSources } from '@/lib/map/spotPhoto';
+import { detailPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const MAP_INPUT = '/map-input.js?v=20261225a';
+const MAP_INPUT = '/map-input.js?v=20261226f';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
@@ -110,15 +109,23 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   const requestedRestaurantSlug = Array.isArray(query.r) ? query.r[0] : query.r;
   // The streamed response can send its headers before the catalogue resolves.
   // Reserve the city tile now. Deep links first need their destination validated.
-  const centerTile = overviewAsset(palette, '2200-1343.webp');
-  const preloadCenter = () => preload(centerTile, {
-    as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'high',
-  });
-  if (!requestedRestaurantSlug) preloadCenter();
+  const centerTile = overviewAsset(palette, '4400-2687.webp');
+  const showCity = !requestedRestaurantSlug && !query.me;
+  const openings = showCity ? [
+    { href: phoneArtwork(palette), media: PHONE_MEDIA },
+    { href: centerTile, media: 'not all and ' + PHONE_MEDIA },
+  ] : [];
+  for (const { href, media } of openings) preload(href, { as: 'image', media, fetchPriority: 'high' });
+  if (showCity) {
+    // Preload the rest of the central square at lower priority. The outer
+    // rows depend on the screen height and are selected by the opening grid.
+    for (const file of ['4401-2687.webp', '4400-2686.webp', '4401-2686.webp']) {
+      preload(overviewAsset(palette, file), { as: 'image', media: 'not all and ' + PHONE_MEDIA, fetchPriority: 'low' });
+    }
+  }
   const earlySearch = !requestedRestaurantSlug && !['me', 'q', 'cat', 'bezirk', 'price', 'open', 'saved']
     .some(key => key in query);
   if (earlySearch) preload(MAP_INPUT, { as: 'script', fetchPriority: 'high' });
-  preload(overviewAsset(palette, 'opening.webp'), { as: 'image', media: 'not all and (max-width: 599px)', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
      MapLibre has loaded and asks for its first tile. */
@@ -134,20 +141,6 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   const initialMustEatId = !initialRestaurantSlug && requestedCard
     ? initialMapData.mustEats.find(card => card._id === requestedCard)?._id ?? null
     : null;
-  const hasDetail = Boolean(initialRestaurantSlug || initialMustEatId);
-
-  const center = medianPoint(initialMapData.restaurants);
-  const compact = !hasDetail && center && centralOpening(openingPosition(center));
-  if (compact) {
-    // The compact preview paints this tile over the artwork before Leaflet loads.
-    if (requestedRestaurantSlug) preloadCenter();
-    preload(overviewAsset(palette, 'opening-compact.webp'), { as: 'image', media: COMPACT_OPENING_MEDIA, fetchPriority: 'low' });
-  }
-  preload(overviewAsset(palette, 'opening-phone.webp'), {
-    as: 'image', fetchPriority: 'high',
-    media: compact ? '(430px < width <= 599px)' : '(max-width: 599px)',
-  });
-
   const loc = locale === 'en' ? 'en' : 'de';
   // Genau die Zeilen, die im ausgelieferten HTML stehen: dieselbe Menge und
   // dieselbe Reihenfolge, aus der `useMapFilters` ohne Standort und ohne Filter
@@ -163,11 +156,11 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   // occupies the opening viewport and the visible list photo loads from its img.
   const photo = listedRestaurants[0]?.photo;
   if (photo && !initialRestaurantSlug && !query.me) {
-    const thumbnail = listPhotoSources(photo);
+    const thumbnail = detailPhotoSources(photo);
     preload(thumbnail.src, {
       as: 'image',
       imageSrcSet: thumbnail.srcSet,
-      imageSizes: LIST_PHOTO_SIZES,
+      imageSizes: thumbnail.sizes,
       media: '(min-width: 1024px)',
       fetchPriority: 'high',
     });
@@ -181,10 +174,11 @@ export default async function MapPage({ params, searchParams }: PageProps) {
 
   return (
     <>
-      {/* React hoists these into the HTML head, including on hosts that strip Link headers. */}
-      {compact && (
-        <link rel="preload" as="image" href={centerTile} media={COMPACT_OPENING_MEDIA} fetchPriority="high" />
-      )}
+      {/* The viewport meta is available here, even if a browser evaluated
+          HTTP Link media conditions with its default desktop width. */}
+      {openings.map(({ href, media }) => (
+        <link key={href} rel="preload" href={href} media={media} as="image" fetchPriority="high" />
+      ))}
       <script
         id={`schema-map-${loc}`}
         type="application/ld+json"
@@ -196,7 +190,6 @@ export default async function MapPage({ params, searchParams }: PageProps) {
       <MapDocument
         isActive
         earlySearch={earlySearch}
-        initialTheme={palette}
         initialMapData={packMapDocument(initialMapData, { deferredSearch: !earlySearch && !query.q })}
         renderedAt={renderedAt}
         initialRestaurantSlug={initialRestaurantSlug}

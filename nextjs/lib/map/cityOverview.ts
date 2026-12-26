@@ -2,16 +2,29 @@ import type { StyleSpecification } from 'maplibre-gl';
 import type { Theme } from '@/lib/theme';
 
 // The raster CSS and the vector style must change revision together on a palette edit.
-export const BASEMAP_REVISION = '20261222a';
+export const BASEMAP_REVISION = '20261226b';
 
 export function overviewAsset(theme: Theme, file: string) {
-  const revision = file === 'opening-compact.webp' ? BASEMAP_REVISION + '-small' : BASEMAP_REVISION;
-  return '/basemap/overview/' + theme + '/' + file + '?v=' + revision;
+  return '/basemap/overview/' + theme + '/' + file + '?v=' + BASEMAP_REVISION;
 }
 
-export const OVERVIEW_GRID = { zoom: 12, x: 2198, y: 1341, columns: 5, rows: 5, tileSize: 512 };
-// The central nine tiles cover the opening viewport at city scale.
-export const OPENING_GRID = { x: OVERVIEW_GRID.x + 1, y: OVERVIEW_GRID.y + 1, size: 3 };
+// Leaflet's 256 CSS pixels at z13 cover half a MapLibre tile at z12.
+export const OVERVIEW_GRID = { zoom: 13, x: 4396, y: 2682, columns: 10, rows: 10, tileSize: 256 };
+export const OVERVIEW_RENDER_ZOOM = OVERVIEW_GRID.zoom - 1;
+// One column of local vector tiles includes the phone viewport, the area
+// behind browser chrome and a margin for the first pan.
+export const PHONE_VIEW = { left: 1024, top: 784, width: 512, height: 912 };
+export const PHONE_MEDIA = '(max-width: 430px) and (max-height: 940px) and (orientation: portrait)';
+export function phoneArtwork(theme: Theme) {
+  return '/basemap/overview/' + theme + '/phone-vector.svg.gz?v=20261226d';
+}
+
+export function fitsPhoneArtwork(center: { x: number; y: number }) {
+  const scale = OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize / 100;
+  const x = center.x * scale - PHONE_VIEW.left;
+  const y = center.y * scale - PHONE_VIEW.top;
+  return x >= 215 && x <= PHONE_VIEW.width - 215 && y >= 514 && y <= PHONE_VIEW.height - 310;
+}
 
 export function openingPosition({ lng, lat }: { lng: number; lat: number }) {
   const scale = 2 ** OVERVIEW_GRID.zoom;
@@ -20,17 +33,30 @@ export function openingPosition({ lng, lat }: { lng: number; lat: number }) {
   return { x: (x - OVERVIEW_GRID.x) / OVERVIEW_GRID.columns * 100, y: (y - OVERVIEW_GRID.y) / OVERVIEW_GRID.rows * 100 };
 }
 
-// The preload scanner can see the full screen height before browser bars settle.
-// Choose the same crop in the header, picture, CSS and Leaflet by width alone.
-export const COMPACT_OPENING_MEDIA = '(max-width: 430px)';
-
-export function centralOpening(center: { x: number; y: number }) {
-  const size = OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize;
-  const x = center.x * size / 100;
-  const y = center.y * size / 100;
-  return x >= 1240 && x <= 1320 && y >= 1295 && y <= 1340;
+// Two columns cover centred phones. Keep the rest of the
+// plane available for a drag before the interactive map has mounted.
+export function openingTiles(center: { x: number; y: number }) {
+  const { columns, rows, tileSize, x, y } = OVERVIEW_GRID;
+  const cx = center.x * columns / 100;
+  const cy = center.y * rows / 100;
+  const tiles = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < columns; col++) {
+      const dx = Math.abs(col + .5 - cx);
+      const distance = Math.max(dx, Math.abs(row + .5 - cy));
+      tiles.push({
+        file: `${x + col}-${y + row}.webp`,
+        col, row,
+        outer: distance > 2.5,
+        perimeter: distance > 3.5,
+        outsidePhone: dx * tileSize >= tileSize / 2 + 250,
+      });
+    }
+  }
+  return tiles;
 }
 
+export const STREET_MANIFEST = 'https://tiles.openfreemap.org/planet';
 export const OVERVIEW_LAYER = 'berlin-overview';
 export const OVERVIEW_BACKDROP = 'berlin-overview-backdrop';
 
@@ -57,6 +83,9 @@ export function cityOverviewStyle(theme: Theme, origin: string, lightBacking = f
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
+      // MapLibre resolves TileJSON alongside the worker and local artwork.
+      // Street layers request actual vector tiles only at the destination.
+      ...(lightBacking ? { carto: { type: 'vector' as const, url: STREET_MANIFEST } } : {}),
       [OVERVIEW_BACKDROP]: {
         type: 'image', url: origin + overviewAsset(theme, 'city.webp'),
         coordinates: [[west, north], [east, north], [east, south], [west, south]],
@@ -69,7 +98,7 @@ export function cityOverviewStyle(theme: Theme, origin: string, lightBacking = f
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': theme === 'dark' ? '#191816' : '#eeeae3' } },
-      { id: OVERVIEW_BACKDROP, type: 'raster', source: OVERVIEW_BACKDROP, ...(lightBacking ? {} : { maxzoom: OVERVIEW_GRID.zoom }),
+      { id: OVERVIEW_BACKDROP, type: 'raster', source: OVERVIEW_BACKDROP, ...(lightBacking ? {} : { maxzoom: OVERVIEW_RENDER_ZOOM }),
         paint: { 'raster-fade-duration': 0 } },
       { id: OVERVIEW_LAYER, type: 'raster', source: OVERVIEW_LAYER, layout: { visibility: lightBacking ? 'none' : 'visible' }, paint: { 'raster-fade-duration': 0 } },
     ],

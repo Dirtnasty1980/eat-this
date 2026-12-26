@@ -30,6 +30,8 @@
   display: block;
 }
 /* Fotos, Logos und Schrift liegen absolut auf dem Heft. */
+.cover > picture { display: contents; }
+.cover > picture > img,
 .cover > * {
   position: absolute;
 }

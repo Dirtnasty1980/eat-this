@@ -169,7 +169,7 @@ test.describe('server map', () => {
   test.use({ javaScriptEnabled: false });
   test('the opening map and list are readable without scripts', async ({ page }) => {
     await page.goto('/map');
-    await expect(page.locator('[data-opening-plane] picture img')).toBeVisible();
+    await expect(page.locator('[data-phone-artwork]:visible, [data-tile="4400-2687.webp"]:visible')).toBeVisible();
     await expect(page.locator('[data-list-row]').first()).toBeVisible();
   });
 });

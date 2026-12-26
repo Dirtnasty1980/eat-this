@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentType, CSSProperties, ImgHTMLAttributes, ReactNode } from 'react';
 import {
   FRONT_LOGO,
   altTone,
@@ -57,6 +57,7 @@ interface Props {
   cover?: CoverData | null;
   sizes: string;
   widths?: number[];
+  imageComponent?: ComponentType<ImgHTMLAttributes<HTMLImageElement>>;
   /** The page's LCP image: load at once and ahead of the rest. */
   priority?: boolean;
   /** Native srcset from the first render. Otherwise upgrade a small preview near the viewport. */
@@ -96,10 +97,11 @@ export default function MagazineCover({
   cover,
   sizes,
   widths = [480, 800, 1200],
+  imageComponent,
   priority = false,
   loading: nativeLoading,
 }: Props) {
-  const PhotoImage = priority || nativeLoading ? 'img' : PreviewImage;
+  const PhotoImage = imageComponent ?? (priority || nativeLoading ? 'img' : PreviewImage);
   const look = coverLook(issue, cover);
   const issueLine = [issue ? `Issue ${issue}` : '', month].filter(Boolean).join(' · ');
   const issueStack = (

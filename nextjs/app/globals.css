@@ -1393,6 +1393,14 @@ html[data-theme='dark'] {
 
 /* Narrow filter strips on maps and category pages use the same artwork at phone resolution.
    Percentages preserve the original 639×180 image's torn edges at either size. */
+@media (max-width: 430px) and (2dppx < resolution <= 3dppx) and (orientation: portrait) {
+  html[data-active-page='map'] {
+    --et-phone-gaffer-2-white: url('/pics/map/gaffer-2-white-320.webp');
+    --et-phone-gaffer-2-black: url('/pics/map/gaffer-2-black-320.webp');
+    --et-phone-tape-slice: 5% 2.0344% 5% 2.6604% fill;
+    --et-phone-tape-slice-mirrored: 5% 2.6604% 5% 2.0344% fill;
+  }
+}
 @media (max-width: 599px) and (max-resolution: 2dppx) {
   html:is([data-active-page='map'], [data-active-page='kategorie']) {
     --et-phone-gaffer-2-white: url('/pics/map/gaffer-2-white-320.webp');

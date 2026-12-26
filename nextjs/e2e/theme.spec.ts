@@ -2,19 +2,21 @@ import { expect, test } from './test';
 import AxeBuilder from '@axe-core/playwright';
 
 for (const en of [false, true]) {
-  test(`shared theme survives map switching and reload (${en ? 'EN' : 'DE'})`, async ({ page }) => {
+  test(`shared theme survives map switching and reload (${en ? 'EN' : 'DE'})`, async ({ page, isMobile }) => {
     await page.goto(en ? '/en/news' : '/news');
     await page.getByRole('button', { name: en ? 'Menu' : 'Menü', exact: true }).click();
     const menu = page.getByRole('dialog', { name: 'Navigation', exact: true });
     await menu.getByRole('button', { name: en ? 'Dark' : 'Dunkel', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await menu.getByRole('link', { name: 'Map', exact: true }).click();
-    await expect(page.locator('[data-overview-map]')).toBeVisible();
+    const surface = page.locator(isMobile ? '.maplibregl-canvas' : '[data-overview-map]');
+    await expect(surface).toBeVisible();
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    const canvas = await page.locator('[data-overview-map]').elementHandle();
-    await expect(page.locator('[data-overview-map]')).toBeVisible();
+    await expect(surface).toBeVisible();
+    if (isMobile) await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+    const canvas = await surface.elementHandle();
     await page.getByRole('button', { name: en ? 'Menu' : 'Menü', exact: true }).click();
     await menu.getByRole('button', { name: en ? 'Light' : 'Hell', exact: true }).click();
     await menu.getByRole('button', { name: en ? 'Close' : 'Schließen', exact: true }).click();

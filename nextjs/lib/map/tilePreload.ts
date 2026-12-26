@@ -17,6 +17,7 @@
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
+import { streetTileUrl } from './streetTiles';
 import type { LngLat } from './pitchedFit';
 
 const SPOT_TILE_ZOOM = 14;
@@ -64,7 +65,8 @@ export function preloadSpotTiles(
   spot: LngLat | null | undefined
 ): void {
   if (!template || !spot || savesData()) return;
-  for (const url of spotTileUrls(template, spot)) {
+  for (const remote of spotTileUrls(template, spot)) {
+    const url = streetTileUrl(remote);
     if (requested.has(url)) continue;
     requested.add(url);
     fetch(url)

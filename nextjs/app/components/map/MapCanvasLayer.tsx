@@ -8,14 +8,13 @@ import type { MapRestaurant } from '@/lib/types';
 import type { UserLocation } from '@/lib/map';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 import MapCanvas from './MapCanvas';
+import MapPinPlane from './MapPinPlane';
 import RestaurantMarker from './RestaurantMarker';
 import UserLocationMarker from './UserLocationMarker';
 import TransitLayer from './TransitLayer';
 
-/* The pins are DOM, the basemap is WebGL, and the DOM wins the first frame: on
-   a cold load the markers would hang on blank paper until the vector tiles
-   arrive. Hold them until MapLibre reports its first visually complete
-   rendering, then drop them in.
+/* A visible canvas waits for its first complete frame. Behind the interactive
+   overview, build the marker batches while WebGL is loading the streets.
 
    Never trust that report to arrive: a dead CDN would otherwise leave a
    permanently empty map. This is the ceiling after which the pins show
@@ -25,16 +24,6 @@ const FIRST_PAINT_FALLBACK_MS = 2500;
 // Keep a dense first view responsive while the remaining pins mount.
 const PIN_BATCH_SIZE = 16;
 
-/* Only the first group animates. The rest can be painted directly at their
-   final coordinates without hundreds of simultaneous compositor animations. */
-const ENTER_STAGGER_MS = 22;
-const ENTER_STAGGER_CAP = 14;
-
-/* How long the entering class stays on. Must outlast the animation plus the
-   full stagger, and no longer — markers that mount later (a filter change)
-   must NOT drop in again, or every chip tap re-animates the whole map. */
-const ENTER_WINDOW_MS = 460 + ENTER_STAGGER_MS * ENTER_STAGGER_CAP;
-
 /* Only spots inside the viewport get a DOM marker, grown by this much on each
    side so a pan reveals markers that already exist rather than popping them in.
    0.6 of the viewport in each direction covers a fast flick between `moveend`
@@ -42,21 +31,11 @@ const ENTER_WINDOW_MS = 460 + ENTER_STAGGER_MS * ENTER_STAGGER_CAP;
    tight is visible popping. */
 const VIEWPORT_MARGIN = 0.6;
 
-/* Pins wachsen mit dem Zoom und stehen ab Straßenebene fest. Über der Stadt
-   überlappen 400 gleich große Pins zu einer Fläche; kleiner bleibt jeder
-   einzelne lesbar. Unter PIN_ZOOM_FROM bleibt es bei PIN_ZOOM_MIN, ab
-   PIN_ZOOM_TO bei voller Größe, dazwischen linear. Das Ergebnis steht als
-   `--map-pin-zoom` am Container und wirkt als CSS-`scale` auf .pinLogo
-   (MapMarkers.module.css), nicht über React: Ein Render pro Zoom-Frame für
-   jeden Marker wäre viel teurer als eine Variable. */
-const PIN_ZOOM_FROM = 11;
-const PIN_ZOOM_TO = 15;
-const PIN_ZOOM_MIN = 0.72;
-
-const pinZoomScale = (zoom: number) => {
-  const t = Math.min(Math.max((zoom - PIN_ZOOM_FROM) / (PIN_ZOOM_TO - PIN_ZOOM_FROM), 0), 1);
-  return (PIN_ZOOM_MIN + (1 - PIN_ZOOM_MIN) * t).toFixed(2);
-};
+// Keep the initial footprint until the pins move apart at street level.
+function pinSizes(zoom: number) {
+  const t = Math.min(1, Math.max(0, (zoom - 13) / 2));
+  return { scale: (0.79 + 0.21 * t).toFixed(2), art: (0.68 + 0.18 * t).toFixed(2) };
+}
 
 /* The entire react-map-gl / maplibre-gl surface — the canvas plus every
    marker — lives behind this single component so it can be code-split into
@@ -67,6 +46,8 @@ interface MapCanvasLayerProps {
   district?: DistrictArea | null;
   mapRef: RefObject<MapRef | null>;
   onReady?: () => void;
+  behindOverview?: boolean;
+  onStreetsReady?: () => void;
   onUnavailable?: (error: Error) => void;
   getInitialCamera: () => InitialCamera | null;
   onMapClick: () => void;
@@ -87,6 +68,8 @@ export default function MapCanvasLayer({
   district,
   mapRef,
   onReady,
+  behindOverview,
+  onStreetsReady,
   onUnavailable,
   getInitialCamera,
   onMapClick,
@@ -98,14 +81,11 @@ export default function MapCanvasLayer({
   focusedRestaurantId,
   location,
 }: MapCanvasLayerProps) {
-  /* `painted` gates the markers, `entering` only decides whether they arrive
-     with motion — they are separate because the fallback path should still
-     reveal the pins even when the basemap never reported in. */
   const [painted, setPainted] = useState(false);
-  const [entering, setEntering] = useState(false);
   const paintedRef = useRef(false);
   const [bounds, setBounds] = useState<[number, number, number, number] | null>(null);
-  const readBounds = useCallback(() => {
+  const readBounds = useCallback((event?: { type: string }) => {
+    if (event && 'overviewPinch' in event) return;
     const map = mapRef.current?.getMap();
     if (!map) return;
     const b = map.getBounds();
@@ -130,19 +110,12 @@ export default function MapCanvasLayer({
     // every offscreen marker in a second commit.
     readBounds();
     setPainted(true);
-    setEntering(true);
   }, [readBounds]);
 
   useEffect(() => {
     const id = window.setTimeout(reveal, FIRST_PAINT_FALLBACK_MS);
     return () => window.clearTimeout(id);
   }, [reveal]);
-
-  useEffect(() => {
-    if (!entering) return;
-    const id = window.setTimeout(() => setEntering(false), ENTER_WINDOW_MS);
-    return () => window.clearTimeout(id);
-  }, [entering]);
 
   /* Beim Must-Eat-Detail ist `selectedRestaurant` null, das Gericht gehört
      aber zu einem Spot — der steht dann genauso hervorgehoben. */
@@ -172,10 +145,11 @@ export default function MapCanvasLayer({
     let current = '';
     /* Per zoom frame, but only a write when the rounded value moves. */
     const apply = () => {
-      const scale = pinZoomScale(map.getZoom());
-      if (scale === current) return;
-      current = scale;
+      const { scale, art } = pinSizes(map.getZoom());
+      if (scale + art === current) return;
+      current = scale + art;
       container.style.setProperty('--map-pin-zoom', scale);
+      container.style.setProperty('--map-art-scale', art);
     };
     apply();
     map.on('zoom', apply);
@@ -199,15 +173,45 @@ export default function MapCanvasLayer({
     [displayedRestaurants, focusedId, inView]
   );
 
-  // Let the browser paint the first group before adding the rest of a dense map.
-  const [pinLimit, setPinLimit] = useState(PIN_BATCH_SIZE);
+  // The hidden map can prepare larger batches without painting the pins.
+  const preparing = behindOverview && !focusedRestaurant;
+  const batchSize = preparing ? PIN_BATCH_SIZE * 2 : PIN_BATCH_SIZE;
+  const [pinLimit, setPinLimit] = useState(batchSize);
   useEffect(() => {
     if (!painted || pinLimit >= pins.length) return;
     const frame = requestAnimationFrame(() => {
-      startTransition(() => setPinLimit((limit) => limit + PIN_BATCH_SIZE));
+      startTransition(() => setPinLimit((limit) => limit + batchSize));
     });
     return () => cancelAnimationFrame(frame);
-  }, [painted, pinLimit, pins.length]);
+  }, [batchSize, painted, pinLimit, pins.length]);
+
+  // The overview hands off input independently of the visible map. Keep
+  // the projected pins mounted across those wrapper-only renders.
+  const markerPlane = useMemo(() => {
+    if (!painted || (!focusedRestaurant && !pins.length)) return null;
+    return (
+      <MapPinPlane mapRef={mapRef} origin={focusedRestaurant ?? pins[0]}>
+        {pins.slice(0, pinLimit).map((restaurant, i) => (
+          <RestaurantMarker
+            key={restaurant._id}
+            restaurant={restaurant}
+            isSelected={false}
+            tabStop={!focusedRestaurant && i === 0}
+            onClick={onRestaurantClick}
+          />
+        ))}
+        {focusedRestaurant && (
+          <RestaurantMarker
+            key={focusedRestaurant._id}
+            restaurant={focusedRestaurant}
+            isSelected
+            tabStop
+            onClick={onRestaurantClick}
+          />
+        )}
+      </MapPinPlane>
+    );
+  }, [painted, focusedRestaurant, pins, pinLimit, mapRef, onRestaurantClick]);
 
   return (
     <MapCanvas
@@ -216,10 +220,19 @@ export default function MapCanvasLayer({
       openingSpot={!!selectedRestaurant}
       onMapClick={onMapClick}
       onUserMoveStart={onUserMoveStart}
-      onMoveEnd={onMoveEnd}
-      onReady={onReady}
+      onMoveEnd={event => {
+        if (!('overviewPinch' in event)) onMoveEnd(event);
+      }}
+      onReady={() => {
+        // A fast tile cache can beat the last batch, especially on zoom-out.
+        // Commit any remaining pins in the same update as the handover.
+        if (preparing && pinLimit < pins.length) setPinLimit(pins.length);
+        onReady?.();
+      }}
+      onStreetsReady={onStreetsReady}
       onUnavailable={onUnavailable}
       onFirstPaint={reveal}
+      onPreparePins={preparing && !painted ? reveal : undefined}
     >
       {/* Die U- und S-Bahnhöfe. Immer an, nicht erst bei offener
           Detailansicht: sie sind auch beim Stöbern die Antwort auf „wo ist
@@ -233,31 +246,7 @@ export default function MapCanvasLayer({
         </Source>
       )}
       <TransitLayer />
-      {painted &&
-        pins.slice(0, pinLimit).map((restaurant, i) => (
-          <RestaurantMarker
-            key={restaurant._id}
-            restaurant={restaurant}
-            isSelected={false}
-            tabStop={!focusedRestaurant && i === 0}
-            onClick={onRestaurantClick}
-            enterDelayMs={entering && i < ENTER_STAGGER_CAP ? i * ENTER_STAGGER_MS : null}
-          />
-        ))}
-      {/* The focused spot, always its own pin and always last so it paints
-          over its neighbours. It also covers the deep-link case, where the
-          selection can sit outside the visible set entirely (an old share
-          link) — without it the camera would visibly centre on nothing. */}
-      {painted && focusedRestaurant && (
-        <RestaurantMarker
-          key={focusedRestaurant._id}
-          restaurant={focusedRestaurant}
-          isSelected
-          tabStop
-          onClick={onRestaurantClick}
-          enterDelayMs={entering ? 0 : null}
-        />
-      )}
+      {markerPlane}
       {location && <UserLocationMarker location={location} />}
     </MapCanvas>
   );

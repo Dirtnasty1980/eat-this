@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import MapSheetDetail from './RetryableMapSheetDetail';
 import type { Ref, RefObject } from 'react';
-import type { Theme } from '@/lib/theme';
 import type { DetailMap, MapMove } from '@/lib/map/useDetailMap';
 import type { MapRef } from 'react-map-gl/maplibre';
 import type { MapRestaurant, MapMustEat, MapCategory } from '@/lib/types';
@@ -39,7 +38,6 @@ interface MapBodyRefs {
 /* What the body renders: pure UI flags (sheet view, snap, drag) plus the
    data lists / selections / user context that drive markers and the sheet. */
 interface MapBodyState {
-  initialTheme?: Theme;
   isActive: boolean;
   sheetView: SheetView;
   snap: SheetSnap;
@@ -371,7 +369,6 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 <MapCanvasLayer
                   stylesUnavailable={stylesUnavailable}
                   retryVersion={detailRetry} onRetry={retryDetails}
-                  initialTheme={props.initialTheme}
                   mapRef={mapRef}
                   detailMap={detailMap}
                   locale={locale}

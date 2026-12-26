@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { appScroller } from '@/lib/dom/appScroller';
 import { useTranslation } from '@/lib/i18n';
 import { Link, usePathname } from '@/i18n/navigation';
+import { warmHomeMap, warmMapAfterLoad } from './map/preloadMapSurface';
 import MapIntentLink from './MapIntentLink';
 import styles from './SiteNav.module.css';
 
@@ -18,6 +19,11 @@ export default function SiteNav() {
   const pathname = usePathname();
   const activePage = pageSlugFromPath(pathname);
   const [prefetchHome, setPrefetchHome] = useState(false);
+  const [prefetchMap, setPrefetchMap] = useState(false);
+  useEffect(() => {
+    if (activePage !== 'start') return;
+    return warmMapAfterLoad(() => warmHomeMap(() => setPrefetchMap(true)));
+  }, [activePage]);
   const reading = activePage === 'news-article' || activePage === 'restaurant';
   const progressRef = useRef<HTMLSpanElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -142,7 +148,7 @@ export default function SiteNav() {
         {reading && <span ref={progressRef} className={styles.readingProgress} aria-hidden="true" data-reading-progress="" />}
         {/* Left: map text */}
         <div className={`${styles.actions} ${styles.actionsStart}`}>
-          <MapIntentLink href="/map" className={styles.control} id="navMapBtn" aria-label="Map">
+          <MapIntentLink href="/map" prefetch={activePage === 'start' && prefetchMap} className={styles.control} id="navMapBtn" aria-label="Map">
             <span className={styles.word}>map</span>
           </MapIntentLink>
         </div>

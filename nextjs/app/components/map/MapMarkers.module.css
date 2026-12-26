@@ -1,34 +1,19 @@
-/* MapLibre wrapper ------------------------------------------------------- */
-
-.markerRoot:global(.maplibregl-marker) {
+/* MapLibre translates the shared plane. Pins are anchored at bottom centre. */
+.markerRoot {
+  transition-property: none;
   position: absolute;
   top: 0;
   left: 0;
-  display: block;
-  visibility: visible;
-  opacity: 1;
-  /* The browser promotes moving pins as needed. A permanent layer for each
-     restaurant makes the first dense viewport expensive to composite. */
-  will-change: auto;
+  translate: -50% -100%;
 }
 
-/* Zwei Stapelbänder, weil MapLibre keinen Inline-z-index setzt und die Marker
-   rein nach dem DOM ordnet, und diese Reihenfolge ist nicht die des
-   React-Baums. Jeder Marker hängt sich beim Mounten an den Canvas-Container,
-   ein durch einen Filterwechsel neu erzeugter landet also hinter denen, die
-   schon da waren.
-
-   Der z-index gehört an die Marker-Wurzel: Der innere .pinLogoActive-z-index
-   ordnet nur innerhalb dieses Markers, nicht gegen seine Geschwister.
-
-   .markerRootFree < .markerRootActive. Es gibt nur eine Sorte Pin;
-   .markerRootFree hebt sie gemeinsam über alles, was sonst im Container hängt. */
-.markerRootFree:global(.maplibregl-marker) {
-  z-index: 5;
+/* Use the opening grid's north-to-south order even while zooming. */
+.markerRootFree {
+  z-index: var(--pin-order);
 }
 
-.markerRootActive:global(.maplibregl-marker) {
-  z-index: 10;
+.markerRootActive {
+  z-index: 1000000;
 }
 
 /* Spot-Marker: Filterfolie mit eat this ------------------------------- */
@@ -50,8 +35,8 @@
   filter: none;
   transform: none;
   /* Zoomabhängig, gesetzt von MapCanvasLayer (`--map-pin-zoom`). Eigene
-     `scale`-Eigenschaft statt Teil von `transform`: so bleiben Drehung,
-     Hover und Drop-in unberührt, und sie läuft ohne Transition — sie folgt
+     `scale`-Eigenschaft statt Teil von `transform`: so bleiben Drehung
+     und Hover unberührt, und sie läuft ohne Transition — sie folgt
      dem Zoom Frame für Frame, statt hinterherzuziehen. Außerhalb der großen
      Map (Startseite) fehlt die Variable, dort bleibt es bei 1. */
   scale: var(--map-pin-zoom, 1);
@@ -64,33 +49,6 @@
   border-radius: 0;
   outline: 3px solid var(--et-accent);
   outline-offset: 4px;
-}
-
-/* First-load drop-in. The pins are DOM and the basemap is WebGL, so the markers
-   would paint before the tiles. MapCanvasLayer holds them until MapLibre's
-   first complete rendering, so they have to arrive rather than just be there.
-
-   Die Bewegung gehört nur an den inneren Marker; MapLibre positioniert die
-   Wurzel. `backwards` hält verzögerte Marker vor dem ersten Animationsframe
-   oben und lässt nach der Animation den gewählten Zustand gelten. */
-.pinLogoEnter {
-  animation: pinDrop 420ms cubic-bezier(0.18, 0.72, 0.28, 1.06) backwards;
-  animation-delay: var(--pin-enter-delay, 0ms);
-}
-
-@keyframes pinDrop {
-  from {
-    transform: translateY(-56px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pinLogoEnter {
-    animation: none;
-  }
 }
 
 /* Die Karte überlappt die obere rechte Ecke; beide gehören zum selben
@@ -188,6 +146,17 @@
   .userLoc { width: clamp(58px, 3.5vw, 84px); height: clamp(88px, 5.3vw, 128px); }
 }
 
+/* Keep the small painted surfaces reusable during a pinch. Promoting the
+   entire control also rasterizes its text and transparent hit area. */
+@media (pointer: coarse) {
+  /* Keep each moving control on its own transform layer during fractional zoom. */
+  .markerRoot,
+  .pinLogoArt,
+  .pinLogoHasMust::after {
+    will-change: transform;
+  }
+}
+
 /* WebKit can rasterize alpha WebP + drop-shadow as a rectangle while a
    transformed map scrolls. Keep the cut-outs flat on coarse WebKit input. */
 @supports (-webkit-touch-callout: none) {
@@ -198,14 +167,15 @@
   }
 }
 
-.markerRoot:global(.maplibregl-marker):focus-within { z-index: 11; }
+.markerRoot:focus-within { z-index: 1000001; }
 
 .spotName {
+  /* Hidden labels need no font metrics or layout on each zoom step. */
+  display: none;
   position: absolute;
   top: calc(100% + 4px / var(--map-pin-zoom, 1));
   left: 50%;
   translate: -50% 0;
-  visibility: hidden;
   pointer-events: none;
   width: max-content;
   max-width: 11em;
@@ -222,7 +192,7 @@
 }
 :global([data-saved-only]) .spotName {
   max-width: calc(130px / var(--map-pin-zoom, 1));
-  visibility: visible;
+  display: block;
   pointer-events: auto;
   background: var(--et-ground);
   box-shadow: 0 1px 5px #15120e26;
@@ -230,7 +200,7 @@
 }
 .pinLogoActive > .spotName,
 .pinLogo:focus-visible > .spotName {
-  visibility: visible;
+  display: block;
   pointer-events: auto;
 }
 /* Bridge the gap under the pin while the pointer moves down to its name. */
@@ -240,8 +210,8 @@
   inset: calc(-4px / var(--map-pin-zoom, 1)) 0 100%;
 }
 @media (hover: hover) and (pointer: fine) {
-  .pinLogo:hover > .spotName { visibility: visible; pointer-events: auto; }
-  .markerRoot:global(.maplibregl-marker):hover { z-index: 12; }
+  .pinLogo:hover > .spotName { display: block; pointer-events: auto; }
+  .markerRoot:hover { z-index: 1000002; }
 }
 .pinLogoActive > .spotName {
   max-width: 9em;

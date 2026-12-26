@@ -1,0 +1,12 @@
+Berlin streets, 20 December 2026
+Data © OpenStreetMap contributors, available under ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+© OpenMapTiles https://openmaptiles.org/
+Delivered by OpenFreeMap https://openfreemap.org/
+The street tiles are filtered for the Eat This basemap. Source and processing
+instructions are in nextjs/scripts/build-street-tiles.mts (npm run build:street-tiles).
+
+Noto Sans Regular glyphs 0-255 from OpenFreeMap, SIL Open Font License 1.1.
+https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf
+See Noto-OFL.txt.

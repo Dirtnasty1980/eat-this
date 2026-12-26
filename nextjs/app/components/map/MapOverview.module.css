@@ -1,4 +1,6 @@
-.overview, .opening { --map-art-scale: .84; }
+/* Leave more street space between nearby pins without shrinking hit targets. */
+.overview, .opening { --map-art-scale: .68; --map-pin-zoom: .79; }
+.detail { --map-art-scale: .86; }
 
 .overview {
   position: absolute;
@@ -6,19 +8,51 @@
   height: 100%;
   width: 100%;
   isolation: isolate;
-  --map-pin-zoom: .79;
 }
 
-.overview :global(.leaflet-marker-icon) > button {
+/* Leaflet forces crisp-edges on Safari. Use the same sampling as the
+   opening grid when scaling 768px tiles to fractional device pixels. */
+.overview:global(.leaflet-safari) :global(.leaflet-tile) { image-rendering: auto; }
+
+.symbols {
+  position: absolute;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* Match Leaflet's tile easing for double taps and keyboard zoom. */
+:global(.leaflet-zoom-anim) .symbols {
+  transition-property: transform, width, height;
+  transition-duration: .25s;
+  transition-timing-function: cubic-bezier(0, 0, .25, 1);
+}
+
+.symbols > button[data-spot-pin] {
+  pointer-events: auto;
+  z-index: var(--pin-order);
+  scale: calc(var(--map-pin-zoom) * var(--symbol-inverse));
   position: absolute;
   translate: -50% -100%;
   padding: 0;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .openingPlane > a:hover { z-index: 2; }
+/* With reduced motion the global duration still starts a transition for
+   every scale change. Gesture positions must follow the fingers directly. */
+@media (prefers-reduced-motion: reduce) {
+  .overview .symbols,
+  .overview .symbols > *,
+  .overview :global(.leaflet-image-layer) {
+    transition-property: none;
+  }
 }
-.openingPlane > a:focus-visible { z-index: 2; }
+
+.symbols > button[aria-pressed='true'] { z-index: 1000000; }
+.symbols > button:focus-visible { z-index: 1000001; }
+@media (hover: hover) and (pointer: fine) {
+  .symbols > button:hover { z-index: 1000002; }
+  .openingPlane > a:hover { z-index: 1000001; }
+}
+.openingPlane > a:focus-visible { z-index: 1000001; }
 
 .overview:global(.leaflet-container) {
   background: transparent;
@@ -26,7 +60,14 @@
   touch-action: none;
 }
 
-.station { display: flex; gap: 1px; }
+.station {
+  pointer-events: none;
+  position: absolute;
+  translate: -50% -50%;
+  scale: var(--symbol-inverse, 1);
+  display: flex;
+  gap: 1px;
+}
 .station b {
   display: grid;
   place-content: center;
@@ -46,17 +87,31 @@
    ends just behind the sheet's rounded corners. The grip removes this limit
    before exposing more map. Landscape side panels use the full height. */
 @media (max-width: 599.98px), (min-width: 600px) and (max-width: 767.98px) and (height > 500px) {
+  /* Keep the streets a tap away on the same canvas. A pin at the edge
+     moves by half a screen when centred. Clip the extra area to the map. */
+  [data-map-body][data-detail-kind='restaurant'] .detail {
+    --street-margin: min(50vw, 200px);
+    inset-inline: calc(-1 * var(--street-margin));
+    clip-path: inset(0 var(--street-margin));
+  }
   [data-map-body][data-detail-kind='restaurant'] [data-map-frame]:not([data-following]) .detail {
-    height: min(100%, calc(max(var(--detail-map-peek), var(--map-canvas-height, 100lvh) / 2) + 12px));
+    height: min(100%, calc(var(--map-overscan, 0px) + max(var(--detail-map-peek), var(--map-canvas-height, 100lvh) / 2) + 12px));
   }
 }
 
-.pending { visibility: hidden; }
+/* Keep the incoming marker layout measurable without painting it. */
+.pending { visibility: hidden; opacity: 0; }
+
+/* Keep the original gesture target alive through touchend, including when
+   a second pinch starts before Leaflet completes the first one. */
+[data-live-zoom] > .overview { opacity: 0; }
+[data-live-zoom] > .overview :global(.leaflet-map-pane) { visibility: hidden; }
+[data-live-zoom] > .detail { pointer-events: none; }
 
 .notice {
   position: absolute;
   z-index: 4;
-  top: 66px;
+  top: calc(var(--map-overscan, 0px) + 66px);
   left: 14px;
 }
 
@@ -73,6 +128,7 @@
 .opening { position: absolute; inset: 0; overflow: hidden; background: var(--map-basemap-ground); }
 .openingPlane {
   position: absolute;
+  isolation: isolate;
   /* Apply Leaflet's bounds immediately, including with the global reduced-motion duration. */
   transition-property: none;
   --plane-size: 2560px;
@@ -83,34 +139,71 @@
   width: var(--plane-size);
   height: var(--plane-size);
 }
-.openingCity, .openingArt {
+.zoomPins {
   position: absolute;
-  max-width: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.openingPlane[data-drawing-pins] a { display: none; }
+.phone, .openingPlane .phoneLabel { display: none; }
+.phoneLabel {
+  pointer-events: none;
+  position: absolute;
+  translate: -50% -50%;
+  scale: var(--symbol-inverse, 1);
+  white-space: nowrap;
+  font: normal 9.5px/1 Arial, sans-serif;
+  color: #615a51;
+  -webkit-text-stroke: 2px #f5f2eb;
+  paint-order: stroke fill;
+}
+:global(html[data-theme='dark']) .phoneLabel {
+  color: #c4beb3;
+  -webkit-text-stroke-color: #211f1c;
+}
+.phoneLabel[data-kind='city'] { font-size: 14px; }
+.phoneLabel[data-kind='suburb'] { font-size: 9px; letter-spacing: .12em; }
+@media (max-width: 430px) and (max-height: 940px) and (orientation: portrait) {
+  .openingPlane .phoneLabel { display: block; }
+  .phone {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    /* Keep the vector centre above neighbouring raster tiles on a pan. */
+    z-index: -1;
+    background: var(--light-phone) center / 100% 100% no-repeat;
+  }
+  :global(html[data-theme='dark']) .phone { background-image: var(--dark-phone); }
+  .openingPlane:not([data-moved]) > .phone + .openingTiles { display: none; }
+}
+.openingTiles {
+  z-index: -2;
+  position: absolute;
+  inset: 0;
+  display: grid;
   pointer-events: none;
   user-select: none;
 }
-.openingCity {
-  inset: 0;
-  background: url('/basemap/overview/light/city.webp?v=20261222a') center / 100% 100% no-repeat;
+.openingTiles > div { background: var(--light-tile) center / 100% 100% no-repeat; }
+:global(html[data-theme='dark']) .openingTiles > div { background-image: var(--dark-tile); }
+/* Five tiles span the normal view. A larger screen needs one more
+   ring, keeping the outermost tiles off the network until a drag. */
+@media (max-width: 1023.98px) and (max-height: 1400px),
+       (min-width: 1024px) and (max-width: 2800px) and (max-height: 2000px) {
+  .openingPlane:not([data-moved]) .openingTiles > [data-perimeter] { display: none; }
 }
-:global(html[data-theme='dark']) .openingCity {
-  background-image: url('/basemap/overview/dark/city.webp?v=20261222a');
+@media (max-width: 1023.98px) and (max-height: 1000px),
+       (min-width: 1024px) and (max-width: 1800px) and (max-height: 1400px),
+       (min-width: 1920px) and (max-width: 2100px) and (max-height: 1680px) {
+  .openingPlane:not([data-moved]) .openingTiles > [data-outer] { display: none; }
 }
-@media (max-width: 550px) and (max-height: 900px) {
-  .openingPlane[data-phone-covered]:not([data-moved]) .openingCity { display: none; }
-}
-.openingArt { top: 20%; left: 20%; width: 60%; height: 60%; }
-
-/* The bootstrap can restore a local preference before hydration updates the
-   image sources, for example on a first visit with an older saved theme. */
-:global(html[data-theme='dark']) .openingPlane[data-raster-theme='light'] .openingArt {
-  content: url('/basemap/overview/dark/opening.webp?v=20261222a');
-}
-:global(html:not([data-theme='dark'])) .openingPlane[data-raster-theme='dark'] .openingArt {
-  content: url('/basemap/overview/light/opening.webp?v=20261222a');
+@media (max-width: 500px) {
+  .openingPlane:not([data-moved]) .openingTiles > [data-outside-phone] { display: none; }
 }
 .openingPlane[data-filtered] > a { display: none; }
-.openingPlane a { position: absolute; translate: -50% -100%; text-decoration: none; }
+.openingPlane a { position: absolute; z-index: var(--pin-order, auto); translate: -50% -100%; text-decoration: none; }
 
 .creditDock {
   position: absolute;
@@ -154,13 +247,22 @@
   outline-offset: 1px;
 }
 @media (max-width: 767.98px) {
-  .creditDock { left: 8px; top: calc(var(--edge-top, 12px) + 10px); bottom: auto; }
+  .creditDock { left: 8px; top: calc(var(--map-overscan, 0px) + var(--edge-top, 12px) + 10px); bottom: auto; }
 }
 @media (max-width: 599.98px), (min-width: 600px) and (max-width: 767.98px) and (height > 500px) {
   /* Match useMapCamera's visible list area (115px above, 20px below).
      Browser bars can extend the canvas behind the sheet without moving its edge. */
   [data-map-body][data-map-view='list'] .openingPlane {
-    --anchor-y: calc((var(--frame-edge) + 115px + env(safe-area-inset-top, 0px) - 20px) / 2);
+    --anchor-y: calc(var(--map-overscan, 0px) + (var(--opening-edge, var(--frame-edge)) + 115px + env(safe-area-inset-top, 0px) - 20px) / 2);
+  }
+  /* Match the rounded sheet height in useMapCamera and the integer
+     pixel origin of the Leaflet pane before the first handoff. */
+  @supports (top: round(nearest, 1px, 1px)) {
+    [data-map-body][data-map-view='list'] .openingPlane {
+      --opening-edge: round(nearest, var(--frame-edge), 1px);
+      left: round(nearest, var(--anchor-x) - var(--plane-size) * var(--camera-x), 1px);
+      top: round(nearest, var(--anchor-y) - var(--plane-size) * var(--camera-y), 1px);
+    }
   }
 }
 @media (min-width: 1024px) {
@@ -169,41 +271,4 @@
 @media (min-width: 1920px) { .openingPlane { --plane-size: 4305px; } }
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
   .openingPlane { --anchor-y: calc(50% + 23.5px); }
-}
-
-@media (max-width: 599px) {
-  .openingArt { top: 31.25%; left: 37.5%; width: 25%; height: 45%; }
-  :global(html[data-theme='dark']) .openingPlane[data-raster-theme='light'] .openingArt {
-    content: url('/basemap/overview/dark/opening-phone.webp?v=20261222a');
-  }
-  :global(html:not([data-theme='dark'])) .openingPlane[data-raster-theme='dark'] .openingArt {
-    content: url('/basemap/overview/light/opening-phone.webp?v=20261222a');
-  }
-}
-
-/* The compact artwork is the same geographic plane cropped to x=1024..1536,
-   y=912..1680. The city backing covers panning beyond the opening. */
-@media (max-width: 430px) {
-  /* The central 512px square of the 5×5 plane is the same tile Leaflet
-     uses. Paint it over the preview and below the geographic links. */
-  .openingPlane[data-compact] picture::after {
-    content: '';
-    position: absolute;
-    left: 40%;
-    top: 40%;
-    width: 20%;
-    height: 20%;
-    pointer-events: none;
-    background: url('/basemap/overview/light/2200-1343.webp?v=20261222a') center / 100% 100% no-repeat;
-  }
-  :global(html[data-theme='dark']) .openingPlane[data-compact] picture::after {
-    background-image: url('/basemap/overview/dark/2200-1343.webp?v=20261222a');
-  }
-  .openingPlane[data-compact] .openingArt { left: 40%; top: 35.625%; width: 20%; height: 30%; }
-  :global(html[data-theme='dark']) .openingPlane[data-compact][data-raster-theme='light'] .openingArt {
-    content: url('/basemap/overview/dark/opening-compact.webp?v=20261222a-small');
-  }
-  :global(html:not([data-theme='dark'])) .openingPlane[data-compact][data-raster-theme='dark'] .openingArt {
-    content: url('/basemap/overview/light/opening-compact.webp?v=20261222a-small');
-  }
 }

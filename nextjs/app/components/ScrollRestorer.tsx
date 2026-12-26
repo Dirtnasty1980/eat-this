@@ -86,6 +86,10 @@ function install() {
   const restore = (key: string, target: number) => {
     cancelRestore?.();
     restoringKey = key;
+    // On back from a magazine, the article is still tall enough to accept
+    // the spot's scroll position. WebKit clamps it during the route swap.
+    const returningToSpot = target > 0 && document.documentElement.dataset.activePage === 'news-article'
+      && /\/map\/?$/.test(location.pathname) && new URLSearchParams(location.search).has('r');
     let frames = 0;
     let rafId = 0;
     const cancel = () => {
@@ -105,7 +109,9 @@ function install() {
     const jump = (y: number) => window.scrollTo({ top: y, behavior: 'instant' });
     const tick = () => {
       const maxY = document.documentElement.scrollHeight - window.innerHeight;
-      if (maxY >= target) {
+      const spotReady = !returningToSpot || (document.documentElement.dataset.activePage === 'map'
+        && document.querySelector('[data-detail-root="restaurant"]')?.getClientRects().length);
+      if (spotReady && maxY >= target) {
         jump(target);
         if (Math.abs(window.scrollY - target) <= 1) {
           cancel();

@@ -20,7 +20,7 @@ export function transferPadding(camera: SurfaceCamera, height: number) {
   return { ...padding, top: Math.max(0, clipped), bottom: Math.max(0, -clipped) };
 }
 
-/** The overview owns its camera until the user asks for street detail. */
+/** The overview owns its camera until the street map takes over. */
 export function useDetailMap(mapRef: RefObject<MapRef | null>) {
   const overviewCamera = useRef<SurfaceCamera | null>(null);
   const afterGesture = useRef<(transfer: () => void) => void>(transfer => transfer());
