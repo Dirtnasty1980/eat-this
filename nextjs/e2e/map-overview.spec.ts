@@ -228,6 +228,13 @@ test('keeps the selected pizza name in its compact red label', async ({ page }) 
 });
 
 test('reveals names on pin intent and opens the matching spot in either renderer', async ({ page, isMobile }) => {
+  // Keep the overview available for its own tap. A separate test holds
+  // a finger across the handover, and the second pass taps the GL map.
+  const streets = Promise.withResolvers<void>();
+  if (isMobile) await page.route('**/basemap/style*.json*', async route => {
+    await streets.promise;
+    await route.continue();
+  });
   for (const [url, surface] of [['/map', '[data-overview-map]'], ['/map?r=volk', '.maplibregl-map']]) {
     await page.goto(url);
     const pins = page.locator(surface + ' [data-spot-pin][aria-pressed=false]');
@@ -252,7 +259,11 @@ test('reveals names on pin intent and opens the matching spot in either renderer
       : page.locator(surface + ' [data-spot-pin="' + id + '"]');
     const name = await pin.getAttribute('aria-label');
     if (isMobile) {
-      await pin.tap();
+      try {
+        await pin.tap();
+      } finally {
+        streets.resolve();
+      }
     } else {
       await pin.hover();
       const label = pin.locator('[data-spot-name]');

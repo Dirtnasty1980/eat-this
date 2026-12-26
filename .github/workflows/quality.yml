@@ -193,11 +193,9 @@ jobs:
           path: nextjs/.next-verify/cache/fetch-cache
           key: sanity-verify-fetch-cache-${{ github.run_id }}
 
-  # Browser-Abläufe und Barrierefreiheit. Jedes Playwright-Projekt bekommt einen
-  # eigenen Rechner mit eigenem Server und eigenen Emulatoren. Nicht `--shard`:
-  # Das teilt nach Testanzahl und legt das langsame `mobile-safari` komplett auf
-  # einen Rechner. Innerhalb eines Rechners bleibt es bei einem Worker
-  # (playwright.config.ts): Die Tests teilen Server und Emulator-Daten.
+  # Jedes Browser-Projekt hat eigene Emulatoren. Nur den langen mobilen
+  # Chromium-Lauf innerhalb seines Projekts aufteilen. Pro Rechner bleibt
+  # es bei einem Worker, weil die Tests Server und Emulator-Daten teilen.
   e2e:
     needs: nextjs
     if: needs.nextjs.outputs.browser == 'true'
@@ -207,7 +205,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [mobile, mobile-safari, desktop]
+        include:
+          - project: mobile
+            part: 1
+          - project: mobile
+            part: 2
+          - project: mobile-safari
+          - project: desktop
     defaults:
       run:
         working-directory: nextjs
@@ -261,13 +265,13 @@ jobs:
           set -a
           . ./e2e/firebase.env
           set +a
-          npx --yes firebase-tools@14.22.0 emulators:exec --only auth,firestore,storage --project demo-eat-this-quality --config ../firebase.e2e.json "npx tsx e2e/seed-firebase.mts && npx playwright test --project=${{ matrix.project }}"
+          npx --yes firebase-tools@14.22.0 emulators:exec --only auth,firestore,storage --project demo-eat-this-quality --config ../firebase.e2e.json "npx tsx e2e/seed-firebase.mts && npx playwright test --project=${{ matrix.project }} ${{ matrix.part && format('--shard={0}/2', matrix.part) || '' }}"
 
       - name: Browser evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-${{ github.run_id }}-${{ matrix.project }}
+          name: browser-${{ github.run_id }}-${{ matrix.project }}${{ matrix.part && format('-{0}', matrix.part) || '' }}
           path: |
             /tmp/eat-this-playwright-results
             /tmp/eat-this-mobile-*.png

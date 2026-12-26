@@ -46,12 +46,13 @@ for (const en of [false, true]) {
   }
 }
 
-test('search precedes pins and the map stays visible on first load', async ({ page }) => {
+test('search precedes pins and the map stays visible on first load', async ({ page, isMobile }) => {
   await page.goto('/map');
+  const canvas = page.locator(isMobile ? '.maplibregl-canvas' : '[data-overview-map]');
+  await expect(canvas).toBeVisible();
+  if (isMobile) await expect(page.locator('[data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
   await expect(page.locator('[data-spot-pin]').first()).toBeAttached();
   await expect(page.locator('[data-spot-pin][tabindex="0"]')).toHaveCount(1);
-  const canvas = page.locator('[data-overview-map]');
-  await expect(canvas).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const r = document.querySelector('[data-map-sheet]')!.getBoundingClientRect();
     return r.left > 100 || r.top > window.innerHeight * 0.35;
