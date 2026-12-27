@@ -75,21 +75,22 @@ for (const locale of ['de', 'en'] as const) {
   }
 }
 
-test('only the visible slogan blocks the first frame and stays sharp on rotation', async ({ page }) => {
+test('one embedded line stays sharp when rotating the hero', async ({ page }) => {
   await page.route('**/_next/static/**/*.js', route => route.abort());
   await page.goto('/');
-  const visible = page.locator('[data-hub-hero] h1 [aria-hidden]:visible');
-  for (const [width, height, variant] of [
-    [375, 812, 'mobile'], [667, 375, 'desktop'], [710, 560, 'mobile'],
-    [600, 900, 'desktop'], [1440, 900, 'desktop'],
-  ] as const) {
+  const slogan = page.locator('[data-hub-hero] h1 [aria-hidden]');
+  await expect(slogan).toHaveCount(1);
+  await expect(slogan).toHaveCSS('background-image', /data:image\/webp/);
+  const source = await slogan.evaluate(el => getComputedStyle(el).backgroundImage);
+  for (const [width, height] of [
+    [320, 568], [375, 812], [439, 804], [667, 375], [710, 560], [600, 900], [1440, 900],
+  ]) {
     await page.setViewportSize({ width, height });
-    const matched = await page.locator('link[rel=stylesheet][href^="/hero-"]').evaluateAll(
-      (links: HTMLLinkElement[]) => links.filter(l => matchMedia(l.media).matches).map(l => new URL(l.href).pathname)
-    );
-    expect(matched).toEqual(['/hero-' + variant + '.css']);
-    await expect(visible).toHaveCount(1);
-    await expect(visible).toHaveCSS('background-image', /data:image\/webp/);
+    await expect(slogan).toBeInViewport({ ratio: 1 });
+    await expect(slogan).toHaveCSS('background-image', source);
+    const box = (await slogan.boundingBox())!;
+    expect(box.width / box.height).toBeCloseTo(1235 / 140, 1);
+    await expect(page.locator('[data-hero-actions] .et-btn')).toBeInViewport({ ratio: 1 });
   }
 });
 

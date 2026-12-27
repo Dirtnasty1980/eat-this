@@ -18,8 +18,7 @@ export default function HubHeroCopy({ locale }: Props) {
         </div>
         <h1 className={styles.heroHeadline}>
           <span className={styles.heroAccessible}>We tell you what to eat</span>
-          <span className={styles.heroSloganDesktop} aria-hidden="true" />
-          <span className={styles.heroSloganMobile} aria-hidden="true" />
+          <span className={styles.heroSlogan} aria-hidden="true" />
         </h1>
       </div>
       <div className={styles.heroActions} data-hero-actions="">
