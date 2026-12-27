@@ -1,5 +1,4 @@
-/* Die Titelseite des Hefts (MagazineCover.tsx) in fünfzehn Looks nach
-   Mode-Magazinen. Alles in `cqw` der Titelseite, damit sie am Telefon und am
+/* Die Titelseite des Hefts (MagazineCover.tsx) mit redaktionellem Satz. Alles in `cqw` der Titelseite, damit sie am Telefon und am
    Desktop gleich gesetzt ist; wo was liegt und welcher Look, rechnet
    lib/magazineCover.ts. Stapel, Neigung und Wurf legt die Seite außen herum. */
 .cover {
@@ -486,4 +485,56 @@
     var(--cover-edge-right) 100% 0 / 1% 64% repeat-y,
     linear-gradient(#000 0 0) center / 98.667% 99% no-repeat;
   box-shadow: none;
+}
+
+/* The wordmark, folio and last headline line align across the issue fan. */
+.cover[data-cover-look='night'] {
+  --ground: #110f0d;
+  --type: #fffaf0;
+  --edition-accent: #ffe526;
+  --edition-mark: #fffaf0;
+}
+.cover[data-cover-look='print'],
+.cover[data-cover-look='wide'] {
+  --ground: #fff1d9;
+  --type: var(--et-ink);
+  --edition-mark: #df241c;
+}
+.cover[data-cover-look='wide'] {
+  --edition-accent: #cf241c;
+}
+.cover[data-cover-look="night"] .fill { translate: 0 6%; }
+.editionShade {
+  inset: 0;
+  background: linear-gradient(180deg, #090704 0% 6%, #090704d9 19%, transparent 33%),
+    linear-gradient(0deg, #080602f5 0%, #080602c9 20%, transparent 44%);
+}
+.editionPhoto {
+  top: 32cqw;
+  left: 0;
+  width: 100%;
+  height: 63cqw;
+  object-fit: cover;
+}
+.editionMeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  inset: 26.1cqw 4cqw auto;
+  font: 700 2.64cqw/1 var(--et-font-display);
+  letter-spacing: .025em;
+  text-transform: uppercase;
+}
+.editionTitle {
+  inset: auto 4cqw 4.1cqw;
+  text-align: left;
+  text-transform: none;
+  font: 700 var(--size)/.97 var(--et-font-display);
+  letter-spacing: -.055em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.editionTitle > span {
+  display: block;
+  color: var(--edition-accent, currentColor);
 }

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { formatArticleDate } from '@/lib/articleDate';
 import { Link } from '@/i18n/navigation';
 import MagazineCover from './MagazineCover';
+import { magazineTitle } from '@/lib/magazineEdition';
 import MagazineLink from './MagazineLink';
 import styles from './MagazineShelf.module.css';
 
@@ -26,7 +27,7 @@ export function MagazineStory({ issue, locale, compact = false }: {
       className={compact ? `${styles.story} ${styles.compact}` : styles.story}
     >
       <span className={styles.cover} aria-hidden="true">
-        <MagazineCover {...cover} image={imageUrl} locale={locale}
+        <MagazineCover slug={slug} {...cover} image={imageUrl} locale={locale}
           sizes="(max-width: 600px) 22vw, 132px" widths={[160, 240, 320, 480]} />
       </span>
       <span className={styles.text}>
@@ -37,7 +38,7 @@ export function MagazineStory({ issue, locale, compact = false }: {
             {date && <time dateTime={cover.date ?? undefined}>{date}</time>}
           </span>
         )}
-        <strong className={styles.caption}>{cover.title}</strong>
+        <strong className={styles.caption}>{magazineTitle(cover.title)}</strong>
       </span>
     </MagazineLink>
   );

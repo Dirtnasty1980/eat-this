@@ -1,6 +1,7 @@
 import SiteFooter from './SiteFooter';
 import MagazineCover, { formatMonth } from './MagazineCover';
 import NewsFanImage from './NewsFanImage';
+import { magazineTitle } from '@/lib/magazineEdition';
 import MagazineLink from './MagazineLink';
 import type { NewsArticle } from '@/lib/types';
 import styles from './NewsSection.module.css';
@@ -14,11 +15,12 @@ interface NewsSectionProps {
 // Der Fächer steht innerhalb der Seitenränder und ist höchstens 940 px breit.
 // MagazineCover uses the second width for the default source, scaled to each layer.
 const FAN_WIDTHS = [320, 480, 540, 640, 800, 1200];
-function fanSizes(phoneShare: 0.42 | 0.46) {
+function fanSizes(front: boolean) {
   return [
-    '(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) min(51svh, calc((100vw - 56px) * 0.306))',
-    `(max-width: 599.98px) calc((100vw - 40px) * ${phoneShare})`,
-    'min(319.6px, 31.7vw)',
+    `(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) min(${front ? 60 : 51}svh, calc((100vw - 56px) * ${front ? .36 : .306}))`,
+    `(max-width: 599.98px) calc((100vw - 40px) * ${front ? .53 : .42})`,
+    front ? '(min-width: 1024px) min(370px, 25vw)' : '(min-width: 1024px) min(300px, 20.25vw)',
+    front ? 'min(376px, 38vw)' : 'min(319.6px, 31.7vw)',
   ].join(', ');
 }
 
@@ -28,8 +30,16 @@ function recentSizes(index: number) {
   return [
     `(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) ${first ? 50 : 46}svh`,
     `(max-width: 599.98px) min(${first ? 320 : 270}px, calc((100vw - 40px) * ${first ? 0.8 : 0.7}))`,
-    `(max-width: 1099.98px) ${first ? 30 : 25.5}vw`,
-    first ? '380px' : '320px',
+    `(max-width: 1023.98px) ${first ? 30 : 25.5}vw`,
+    'min(290px, 20vw)',
+  ].join(', ');
+}
+
+function archiveSizes(index: number) {
+  return [
+    '(max-width: 639px) min(320px, calc((100vw - 40px) * .8))',
+    '(max-width: 1023px) 30vw',
+    index % 5 < 3 ? 'min(372px, 25.5vw)' : 'min(290px, 20vw)',
   ].join(', ');
 }
 
@@ -41,10 +51,10 @@ function IssueMeta({ article, issue, locale }: { article: NewsArticle; issue: nu
   </p>;
 }
 
-/** A tangible, open issue fan leads into the two recent stories and the compact archive. */
+/** A tangible, open issue fan leads into the two recent stories and the cover grid. */
 export default function NewsSection({ articles, locale }: NewsSectionProps) {
   const de = locale === 'de';
-  const titleOf = (article: NewsArticle) => (de && article.titleDe ? article.titleDe : article.title);
+  const titleOf = (article: NewsArticle) => magazineTitle(de && article.titleDe ? article.titleDe : article.title);
   const excerptOf = (article: NewsArticle) => (de
     ? article.previewExcerptDe || article.excerptDe || article.previewExcerpt || article.excerpt
     : article.previewExcerpt || article.excerpt) || '';
@@ -69,15 +79,15 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
               <div className={styles.fan}>
                 <MagazineLink href={`/news/${current.slug}`} className={styles.leadCover} data-current-issue="">
                   <MagazineCover
-                    title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
+                    slug={current.slug} title={titleOf(current)} image={current.imageUrl} issue={issueOf(0)} date={current.date}
                     locale={locale} cover={current.cover} priority
-                    sizes={fanSizes(0.46)} widths={FAN_WIDTHS} imageComponent={NewsFanImage}
+                    sizes={fanSizes(true)} widths={FAN_WIDTHS} imageComponent={NewsFanImage}
                   />
                 </MagazineLink>
                 {recent.map((article, index) => <MagazineLink key={article.slug} href={`/news/${article.slug}`} className={`${styles.fanSide} ${index === 0 ? styles.fanLeft : styles.fanRight}`}>
-                  <MagazineCover title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
+                  <MagazineCover slug={article.slug} title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover} loading="eager"
-                    sizes={fanSizes(0.42)} widths={FAN_WIDTHS} imageComponent={NewsFanImage} />
+                    sizes={fanSizes(false)} widths={FAN_WIDTHS} imageComponent={NewsFanImage} />
                 </MagazineLink>)}
               </div>
               <div className={styles.leadCopy}>
@@ -98,38 +108,37 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
               <MagazineLink href={`/news/${article.slug}`} className={styles.featureLink}>
                 <span className={styles.featureMedia} aria-hidden="true">
                   <MagazineCover
-                    title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
+                    slug={article.slug} title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 1)} date={article.date}
                     locale={locale} cover={article.cover}
                     loading="lazy" sizes={recentSizes(index)} widths={[320, 480, 540, 640, 800, 1200]}
                   />
                 </span>
-                <IssueMeta article={article} issue={issueOf(index + 1)} locale={locale} />
-                <h2 className={styles.featureTitle}>{titleOf(article)}</h2>
-                {excerptOf(article) && <p className={styles.featureExcerpt}>{excerptOf(article)}</p>}
+                <div>
+                  <IssueMeta article={article} issue={issueOf(index + 1)} locale={locale} />
+                  <h2 className={styles.featureTitle}>{titleOf(article)}</h2>
+                  {excerptOf(article) && <p className={styles.featureExcerpt}>{excerptOf(article)}</p>}
+                </div>
               </MagazineLink>
             </li>)}
           </ul>
         </section>}
 
-        {archive.length > 0 && <section className={styles.archive} aria-labelledby="news-archive">
-          <div className={styles.archiveHead}>
-            <h2 id="news-archive" className={styles.sectionTitle}>{de ? 'Alle weiteren Ausgaben' : 'All other issues'}</h2>
-            <p className={styles.archiveIntro}>{de ? 'Geschichten und Guides aus Berlin.' : 'Stories and guides from Berlin.'}</p>
-          </div>
+        {archive.length > 0 && <section aria-labelledby="news-archive">
+          <h2 id="news-archive" className={styles.archiveLabel}>{de ? 'Magazinarchiv' : 'Magazine archive'}</h2>
           <ul className={styles.archiveList} role="list">
             {archive.map((article, index) => <li key={article.slug} className={styles.archiveItem}>
               <MagazineLink href={`/news/${article.slug}`} className={styles.archiveLink}>
                 <span className={styles.archiveCover} aria-hidden="true">
                   <MagazineCover
-                    title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 3)} date={article.date}
-                    locale={locale} cover={article.cover} sizes="(orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) 144px, (max-width: 1099.98px) 116px, 152px"
-                    loading="lazy" widths={[128, 160, 240, 320, 480]}
+                    slug={article.slug} title={titleOf(article)} image={article.imageUrl} issue={issueOf(index + 3)} date={article.date}
+                    locale={locale} cover={article.cover} sizes={archiveSizes(index)}
+                    loading="lazy" widths={[160, 240, 320, 480, 640, 840]}
                   />
                 </span>
                 <div className={styles.archiveCopy}>
                   <IssueMeta article={article} issue={issueOf(index + 3)} locale={locale} />
-                  <h3 className={styles.archiveTitle}>{titleOf(article)}</h3>
-                  {excerptOf(article) && <p className={styles.archiveExcerpt}>{excerptOf(article)}</p>}
+                  <h3 className={styles.featureTitle}>{titleOf(article)}</h3>
+                  {excerptOf(article) && <p className={styles.featureExcerpt}>{excerptOf(article)}</p>}
                 </div>
               </MagazineLink>
             </li>)}

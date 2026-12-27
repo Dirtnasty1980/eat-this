@@ -67,9 +67,19 @@ for (const locale of ['de', 'en'] as const) {
         await recent.getByRole('heading', { level: 2 }).first().scrollIntoViewIfNeeded();
         await page.screenshot({ path: `/tmp/eat-this-magazine-recent-${locale}-${width}.png` });
       }
-      const archive = page.getByRole('region', { name: locale === 'de' ? 'Alle weiteren Ausgaben' : 'All other issues', exact: true });
-      await archive.getByRole('heading', { level: 2 }).scrollIntoViewIfNeeded();
-      await expect(archive.getByRole('heading', { level: 2 })).toBeInViewport();
+      const archive = page.getByRole('region', { name: locale === 'de' ? 'Magazinarchiv' : 'Magazine archive', exact: true });
+      const fan = page.locator('#news header [data-magazine-cover]');
+      const fanWidths = await fan.evaluateAll(nodes => nodes.map(n => n.clientWidth));
+      expect(fanWidths[0]).toBeGreaterThan(fanWidths[1] * 1.1);
+      const firstIssue = archive.getByRole('link').first();
+      await firstIssue.scrollIntoViewIfNeeded();
+      await expect(firstIssue).toBeInViewport();
+      if (width < 600) {
+        const gap = await archive.getByRole('listitem').evaluateAll(items =>
+          items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().bottom
+        );
+        expect(gap).toBeGreaterThanOrEqual(72);
+      }
       await expect(archive.getByRole('searchbox')).toHaveCount(0);
       await expect(archive.getByRole('combobox')).toHaveCount(0);
       expect(await archive.getByRole('listitem').count()).toBeGreaterThan(1);
@@ -81,6 +91,25 @@ for (const locale of ['de', 'en'] as const) {
       const link = archive.getByRole('link').first();
       await link.scrollIntoViewIfNeeded();
       const frame = link.locator('[data-magazine-cover]');
+      const expectedWidth = width < 640 ? Math.min(320, (width - 40) * .8) : width * .23;
+      expect(await frame.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(Math.floor(expectedWidth));
+      if (width >= 1024) {
+        const front = (await fan.first().boundingBox())!;
+        const title = (await page.locator('#news-current').boundingBox())!;
+        expect(title.x + title.width).toBeLessThan(front.x);
+        const items = await archive.getByRole('listitem').evaluateAll(nodes => nodes.slice(0, 5).map(el => {
+          const box = el.getBoundingClientRect();
+          const cover = el.querySelector('[data-magazine-cover]')!.getBoundingClientRect();
+          const copy = el.querySelector('h3')!.getBoundingClientRect();
+          return { top: box.top, width: box.width, below: copy.top > cover.bottom, beside: copy.left > cover.right };
+        }));
+        expect(items.slice(0, 3).every(i => i.top === items[0].top && i.below)).toBe(true);
+        expect(items[3].top).toBeGreaterThan(items[0].top);
+        expect(items.slice(3).every(i => i.top === items[3].top && i.beside && i.width > items[0].width)).toBe(true);
+      }
+      await expect(link.getByRole('heading', { level: 3 })).toBeVisible();
+      await expect(link.locator('time')).toBeVisible();
+      await expect(link.locator('h3 + p')).toBeVisible();
       await frame.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       if (!isMobile) await frame.hover();
       const inside = frame.locator('[data-issue-preview]');
@@ -237,7 +266,9 @@ test('Crapulix keeps the front facing out until the magazine turns', async ({ pa
   const cover = page.getByRole('region', { name: 'Im Magazin', exact: true }).locator('[data-magazine-cover]').first();
   await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const photos = cover.locator(':scope > [data-cover-look] img');
-  await expect(photos).toHaveCount(2);
+  await expect(cover.locator('[data-cover-look="illustrated"]')).toBeVisible();
+  await expect(photos).toHaveCount(1);
+  await expect(photos).toHaveAttribute('src', /gouache-crapulix-de-/);
   for (const img of await photos.all()) {
     await expect(img).toHaveAttribute('loading', 'eager');
     await expect(img).toHaveAttribute('srcset', /\d+w/);
