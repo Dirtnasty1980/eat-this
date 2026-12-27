@@ -216,6 +216,7 @@ export default function MagazineCover({
       <>
         <PhotoImage
           className={styles.fill}
+          {...(PhotoImage === PreviewImage ? { previewSrc: `${base}-240.webp` } : {})}
           src={`${base}-480.webp`}
           srcSet={[240, 480, 840].map(w => `${base}-${w}.webp ${w}w`).join(', ')}
           sizes={sizes}

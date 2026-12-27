@@ -121,6 +121,10 @@ describe('MagazineCover', () => {
   it.each(['de', 'en'] as const)('uses the localized artwork only for its printed edition in %s', locale => {
     const title = locale === 'de' ? 'Vom Rodeo in die Fleischerei' : 'From Rodeo to Fleischerei';
     const issue = { title, slug: 'fleischerei-berlin-schnitzel', issue: 43, date: '2026-12-10', locale };
+    const preview = render(issue);
+    expect(preview).toContain(`/pics/magazine/gouache-rodeo-${locale}-240.webp`);
+    expect(preview).not.toContain('srcSet=');
+    expect(preview).not.toContain('480.webp');
     const html = render({ ...issue, priority: true });
     expect(html).toContain(`/pics/magazine/gouache-rodeo-${locale}-480.webp`);
     expect(html).toContain(`>${title}<`);
@@ -172,7 +176,7 @@ describe('MagazineCover', () => {
     [2, 'beste-italiener-berlin', 'Pastaküche und Enoteca: Italienische Restaurants in Berlin', 'pasta', '2026-06-07'],
     [1, 'donuts-berlin', 'Brammibal’s und Atelier Dough: Zwei Ideen vom guten Donut', 'donut', '2026-03-12'],
   ] as const)('uses the German print for issue %i only with matching metadata', (issue, slug, title, art, date) => {
-    const props = { issue, slug, title, date };
+    const props = { issue, slug, title, date, loading: 'lazy' as const };
     const html = render(props);
     for (const width of [240, 480, 840]) {
       expect(html).toContain(`/pics/magazine/gouache-${art}-de-${width}.webp`);
@@ -187,7 +191,7 @@ describe('MagazineCover', () => {
     [40, 'kitten-deli-berlin-hummus-sabich', 'Kitten Deli and the bread that goes with the hummus', 'kitten', '2026-12-03'],
     [1, 'donuts-berlin', 'Brammibal’s and Atelier Dough: two takes on a good donut', 'donut', '2026-03-12'],
   ] as const)('uses the English artwork for archive issue %i', (issue, slug, title, art, date) => {
-    const props = { issue, slug, title, date, locale: 'en' as const };
+    const props = { issue, slug, title, date, locale: 'en' as const, loading: 'lazy' as const };
     const html = render(props);
     for (const width of [240, 480, 840]) {
       expect(html).toContain(`/pics/magazine/gouache-${art}-en-${width}.webp`);
