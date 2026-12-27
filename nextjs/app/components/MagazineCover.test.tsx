@@ -171,7 +171,7 @@ describe('MagazineCover', () => {
     [3, 'beste-eisdielen-berlin', 'Berlin schleckt: Von Pandan bis Büffelmilch', 'eis', '2026-06-07'],
     [2, 'beste-italiener-berlin', 'Pastaküche und Enoteca: Italienische Restaurants in Berlin', 'pasta', '2026-06-07'],
     [1, 'donuts-berlin', 'Brammibal’s und Atelier Dough: Zwei Ideen vom guten Donut', 'donut', '2026-03-12'],
-  ] as const)('uses the German print for issue %i and preserves its archive fallback', (issue, slug, title, art, date) => {
+  ] as const)('uses the German print for issue %i only with matching metadata', (issue, slug, title, art, date) => {
     const props = { issue, slug, title, date };
     const html = render(props);
     for (const width of [240, 480, 840]) {
@@ -181,6 +181,19 @@ describe('MagazineCover', () => {
     for (const change of [{ locale: 'en' as const }, { date: '2025-08-10' }, { issue: issue + 1 }, { title: 'Update' }]) {
       expect(render({ ...props, ...change })).not.toContain('gouache-');
     }
+  });
+
+  it.each([
+    [40, 'kitten-deli-berlin-hummus-sabich', 'Kitten Deli and the bread that goes with the hummus', 'kitten', '2026-12-03'],
+    [1, 'donuts-berlin', 'Brammibal’s and Atelier Dough: two takes on a good donut', 'donut', '2026-03-12'],
+  ] as const)('uses the English artwork for archive issue %i', (issue, slug, title, art, date) => {
+    const props = { issue, slug, title, date, locale: 'en' as const };
+    const html = render(props);
+    for (const width of [240, 480, 840]) {
+      expect(html).toContain(`/pics/magazine/gouache-${art}-en-${width}.webp`);
+    }
+    expect(render({ ...props, locale: 'de' })).not.toContain('gouache-');
+    expect(render({ ...props, title: 'Update' })).not.toContain('gouache-');
   });
 
   it('marks itself for MagazineLink', () => {
