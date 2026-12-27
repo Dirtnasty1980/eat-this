@@ -1,5 +1,6 @@
 'use client';
 import MagazineCover from '../MagazineCover';
+import { magazineTitle } from '@/lib/magazineEdition';
 import MagazineLink from '../MagazineLink';
 import type { RestaurantArticleCard } from '@/lib/types';
 import { articleCardText } from '@/lib/articleCard';
@@ -27,6 +28,7 @@ export default function RestaurantDetailArticles({ articles, locale }: Props) {
               <MagazineLink href={`/news/${article.slug}`} className={styles.issue} scrollPeek={index === 0}>
                 <span className={styles.cover}>
                   <MagazineCover
+                    slug={article.slug}
                     title={title}
                     image={article.imageUrl}
                     issue={article.issue}
@@ -42,7 +44,7 @@ export default function RestaurantDetailArticles({ articles, locale }: Props) {
                   {(kicker || date) && (
                     <span className={styles.meta}>{[kicker, date].filter(Boolean).join(' · ')}</span>
                   )}
-                  <span className={styles.title}>{title}</span>
+                  <span className={styles.title}>{magazineTitle(title)}</span>
                 </span>
               </MagazineLink>
             </li>

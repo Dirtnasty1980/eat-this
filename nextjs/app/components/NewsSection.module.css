@@ -5,12 +5,12 @@
 .hero::before { content: ''; position: absolute; z-index: -1; top: calc(-1 * var(--et-page-title-top)); bottom: -30px; left: 50%; width: 100vw; transform: translateX(-50%); background: url('/pics/magazine-paper.webp') center top / cover no-repeat; mask-image: linear-gradient(#000 80%, transparent); pointer-events: none; }
 :global(html[data-theme='dark']) .hero::before { filter: invert(1) brightness(.65); }
 .lead { padding-top: var(--et-page-title-gap); }
-.fan { position: relative; width: min(100%, 940px); height: 480px; margin: 0 auto 26px; }
+.fan { position: relative; width: min(100%, 940px); aspect-ratio: 1 / .56; margin: 0 auto 32px; }
 .leadCover, .fanSide { display: block; position: absolute; width: 34%; filter: drop-shadow(0 10px 12px rgb(21 18 14 / .22)); }
-.leadCover { top: 0; left: 50%; translate: -50% 0; z-index: 2; }
-.fanSide { top: 6%; }
-.fanLeft { left: 5%; transform: rotate(-9deg); }
-.fanRight { right: 5%; transform: rotate(9deg); }
+.leadCover { width: 40%; top: 0; left: 50%; translate: -50% 0; z-index: 2; }
+.fanSide { top: 9%; }
+.fanLeft { left: 4%; transform: rotate(-9deg); }
+.fanRight { right: 4%; transform: rotate(9deg); }
 .leadCopy { display: grid; justify-items: center; gap: 16px; max-width: 1080px; margin-inline: auto; text-align: center; }
 .leadMeta { margin: 0; }
 .leadMeta > :global(.et-label) { font-size: var(--et-type-caption); line-height: 1.25; white-space: normal; }
@@ -18,7 +18,6 @@
 .issueExcerpt { max-width: 78ch; margin: 0; color: var(--et-copy); font-size: 18px; line-height: 1.5; text-wrap: pretty; }
 .read { margin-top: 6px; }
 .recent { padding-top: 32px; }
-.sectionTitle { margin: 0; font-size: clamp(40px, 5.8vw, 84px); font-weight: 700; letter-spacing: -.055em; line-height: .94; text-wrap: balance; }
 .featureList { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 88px; padding: 0; margin: 0 0 96px; list-style: none; }
 .feature { min-width: 0; }
 .feature:nth-child(2) { margin-top: 88px; }
@@ -29,69 +28,68 @@
 .meta { margin: 0; color: var(--et-muted); font-size: var(--et-type-caption); font-weight: 700; letter-spacing: .05em; line-height: 1.5; text-transform: uppercase; overflow-wrap: anywhere; }
 .featureTitle { max-width: 30ch; margin: 12px 0 0; font-size: clamp(26px, 2.5vw, 36px); font-weight: 700; letter-spacing: -.03em; line-height: 1.12; text-wrap: pretty; overflow-wrap: break-word; }
 .featureExcerpt { max-width: 50ch; margin: 18px 0 0; color: var(--et-copy); font-size: 18px; line-height: 1.5; }
-.archive { padding-top: 24px; }
-.archiveHead { margin-bottom: 32px; }
-.archiveIntro { margin: 20px 0 0; font-size: 18px; line-height: 1.5; color: var(--et-copy); }
-.archiveList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 72px; margin: 0; padding: 0; list-style: none; }
+.archiveLabel { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.archiveList {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr);
+ gap: clamp(56px, 5vw, 84px) clamp(20px, 2.5vw, 44px);
+ margin: 0;
+ padding: 0;
+ list-style: none;
+}
 .archiveItem { min-width: 0; }
-.archiveLink { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 28px; align-items: start; padding-block: 24px; }
-.archiveCover { display: block; width: 152px; rotate: -2deg; filter: drop-shadow(0 3px 5px rgb(21 18 14 / .14)); }
-.archiveItem:nth-child(2n) .archiveCover { rotate: 2deg; }
-.archiveCopy { min-width: 0; padding-top: 4px; }
-.archiveTitle { margin: 9px 0 0; font-size: clamp(20px, 1.8vw, 26px); font-weight: 700; letter-spacing: -.025em; line-height: 1.16; text-wrap: pretty; overflow-wrap: break-word; }
-.archiveExcerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: break-word; margin: 12px 0 0; color: var(--et-copy); font-size: 16px; line-height: 1.5; }
+.archiveCover { display: block; width: 100%; filter: drop-shadow(0 3px 5px rgb(21 18 14 / .14)); }
+.archiveCopy { margin-top: 20px; }
+@media (max-width: 639.98px) {
+ .archiveList { row-gap: 80px; }
+ .archiveCover { width: min(80%, 320px); margin-inline: auto; rotate: -4deg; filter: drop-shadow(0 10px 12px rgb(21 18 14 / .18)); }
+ .archiveItem:nth-child(even) .archiveCover { rotate: 5deg; }
+ .archiveCopy { margin-top: 32px; }
+}
+@media (min-width: 640px) {
+ .archiveList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .archiveCopy .featureTitle { font-size: clamp(20px, 1.8vw, 26px); }
+ .archiveCopy .featureExcerpt { margin-top: 12px; font-size: 16px; }
+}
 .empty { margin: 48px 0; font-size: 18px; }
 .shell a:focus-visible { outline: 2px solid var(--et-fg); outline-offset: 6px; }
 @media (hover: hover) {
  /* Nur beim Anheben per Maus braucht das gedrehte Heft eine eigene Ebene, damit die Schrift ruhig bleibt. */
  .leadCover > :global([data-magazine-cover]), .fanSide > :global([data-magazine-cover]), .featureMedia > :global([data-magazine-cover]), .archiveCover > :global([data-magazine-cover]) { transition: translate 220ms ease; will-change: translate; }
  .leadCover:hover > :global([data-magazine-cover]), .fanSide:hover > :global([data-magazine-cover]), .featureLink:hover .featureMedia > :global([data-magazine-cover]), .archiveLink:hover .archiveCover > :global([data-magazine-cover]) { translate: 0 -6px; }
- .featureLink:hover .featureTitle, .archiveLink:hover .archiveTitle { color: var(--et-link); }
+ .featureLink:hover .featureTitle, .archiveLink:hover .featureTitle { color: var(--et-link); }
 }
 @media (prefers-reduced-motion: reduce) {
  .leadCover > :global([data-magazine-cover]), .fanSide > :global([data-magazine-cover]), .featureMedia > :global([data-magazine-cover]), .archiveCover > :global([data-magazine-cover]) { transition: none; }
 }
-@media (min-width: 600px) and (max-width: 1099.98px) {
+@media (min-width: 600px) and (max-width: 1023.98px) {
  .hero { padding-bottom: 40px; }
  .recent { padding-top: 24px; }
- .fan { height: 50vw; }
  .featureList { gap: 48px; }
  .feature:nth-child(2) { margin-top: 56px; }
  .featureMedia { height: 40vw; }
  .featureMedia > :global([data-magazine-cover]) { width: 30vw; }
  .feature:nth-child(2) .featureMedia > :global([data-magazine-cover]) { width: 25.5vw; }
- .archiveList { column-gap: 32px; }
- .archiveLink { grid-template-columns: 116px minmax(0, 1fr); gap: 16px; }
- .archiveCover { width: 116px; }
 }
 @media (max-width: 599.98px) {
  .shell { padding-bottom: 64px; }
  .hero { padding-bottom: 48px; }
- .fan { height: 64vw; margin-bottom: 22px; }
- .leadCover { width: 46%; }
- .fanSide { width: 42%; top: 8%; }
- .fanLeft { left: 3%; }
- .fanRight { right: 3%; }
+ .fan { aspect-ratio: 1 / .72; margin-bottom: 34px; }
+ .leadCover { width: 53%; }
+ .fanSide { width: 42%; top: 12%; }
+ .fanLeft { left: 2%; }
+ .fanRight { right: 2%; }
  .leadCopy { gap: 14px; }
  .currentTitle { font-size: 28px; line-height: 1.08; }
  .issueExcerpt { font-size: 17px; }
- .recent { padding-top: 16px; }
- .sectionTitle { font-size: 42px; }
- .featureList { grid-template-columns: minmax(0, 1fr); gap: 44px; margin: 0 0 64px; }
+ .recent { padding-top: 40px; }
+ .featureList { grid-template-columns: minmax(0, 1fr); gap: 80px; margin: 0 0 80px; }
  .feature:nth-child(2) { margin-top: 0; }
  .featureMedia { height: auto; margin-bottom: 32px; }
  .featureMedia > :global([data-magazine-cover]) { width: min(80%, 320px); }
  .feature:nth-child(2) .featureMedia > :global([data-magazine-cover]) { width: min(70%, 270px); }
  .featureTitle { font-size: 28px; }
  .featureExcerpt { font-size: 17px; margin-top: 14px; }
- .archive { padding-top: 16px; }
- .archiveList { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
- .archiveLink { grid-template-columns: 116px minmax(0, 1fr); gap: 20px; padding-block: 18px; }
- .archiveCover { width: 116px; }
- .archiveTitle { font-size: 20px; }
-}
-@media (max-width: 319.98px) {
- .archiveLink { grid-template-columns: minmax(0, 1fr); }
 }
 /* Nahtlose 144px-Kachel aus scripts/build-mobile-paper.mts. */
 @media (max-width: 599.98px) and (orientation: portrait) {
@@ -99,23 +97,76 @@
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
   .shell { padding-inline: max(28px, calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 16px)); }
- .sectionTitle { font-size: 30px; line-height: 1.05; text-wrap: pretty; }
  .fan { width: min(90%, 150svh); height: 80svh; margin-bottom: 24px; }
- .leadCover, .fanSide { width: 34%; }
- .fanSide { top: 6%; }
- .fanLeft { left: 5%; }
- .fanRight { right: 5%; }
+ .leadCover { width: 40%; }
+ .fanSide { width: 34%; top: 8%; }
+ .fanLeft { left: 4%; }
+ .fanRight { right: 4%; }
  .currentTitle { font-size: 30px; }
  .issueExcerpt { font-size: 16px; }
- .featureList { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; margin-bottom: 48px; }
+ .featureList { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; margin-bottom: 80px; }
  .feature:nth-child(2) { margin-top: 32px; }
  .featureMedia { height: 72svh; margin-bottom: 24px; }
  .featureMedia > :global([data-magazine-cover]) { width: min(100%, 50svh); }
  .feature:nth-child(2) .featureMedia > :global([data-magazine-cover]) { width: min(100%, 46svh); }
  .featureTitle { font-size: 24px; }
  .featureExcerpt { font-size: 16px; }
- .archiveList { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
- .archiveLink { grid-template-columns: 144px minmax(0, 1fr); gap: 24px; }
- .archiveCover { width: 144px; }
- .archiveTitle { font-size: 22px; }
+}
+
+/* Desktop: the lead story and the fan occupy the same spread. */
+@media (min-width: 1024px) {
+ .hero {
+   display: grid;
+   grid-template-columns: minmax(0, 40fr) minmax(0, 57fr);
+   column-gap: 3%;
+   row-gap: var(--et-page-title-gap);
+   padding-bottom: clamp(72px, 7vw, 112px);
+ }
+ .hero > h1 { grid-column: 1; align-self: end; }
+ .lead { display: contents; }
+ .leadCopy { grid-column: 1; grid-row: 2; justify-items: start; align-self: start; text-align: left; gap: clamp(16px, 1.4vw, 24px); }
+ .currentTitle { font-size: clamp(40px, 3.8vw, 58px); line-height: 1; }
+ .issueExcerpt { font-size: clamp(17px, 1.36vw, 20px); max-width: 42ch; text-wrap: pretty; }
+ .fan { grid-column: 2; grid-row: 1 / 3; align-self: center; aspect-ratio: 1 / .64; margin: 0; }
+ .leadCover { width: 47%; }
+ .fanSide { width: 38%; top: 11%; }
+ .fanLeft { left: 3%; }
+ .fanRight { right: 3%; }
+ .empty { grid-column: 1 / -1; }
+
+ /* Five issues fill a row of three standing covers and a pair with text alongside. */
+ .shell { --issue-gap: clamp(64px, 6.7vw, 108px); --aisle: clamp(44px, 4vw, 64px); }
+ .featureList, .archiveList { gap: var(--issue-gap) var(--aisle); }
+ .featureList { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: var(--issue-gap); }
+ .feature:nth-child(2) { margin-top: 0; }
+ .archiveList { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+ .archiveItem { grid-column: span 2; }
+ .archiveItem:nth-child(5n+4), .archiveItem:nth-child(5n+5) { grid-column: span 3; }
+ .archiveCover, .featureMedia {
+   display: block;
+   width: 89%;
+   margin: 0 auto;
+   height: auto;
+   filter: drop-shadow(0 9px 10px rgb(21 18 14 / .17));
+ }
+ .archiveItem:nth-child(5n+1) .archiveCover { rotate: 2deg; }
+ .archiveItem:nth-child(5n+2) .archiveCover { rotate: -2deg; }
+ .archiveItem:nth-child(5n+3) .archiveCover { rotate: 2.5deg; }
+ .archiveCopy { margin-top: clamp(28px, 2.6vw, 40px); }
+ .meta { font-size: clamp(12px, .95vw, 14px); }
+ .meta > span:first-child { color: var(--et-link); }
+ .featureTitle, .archiveCopy .featureTitle { font-size: clamp(26px, 2.2vw, 34px); line-height: 1.04; letter-spacing: -.04em; }
+ .featureExcerpt, .archiveCopy .featureExcerpt { font-size: clamp(16px, 1.2vw, 18px); margin-top: 14px; text-wrap: pretty; }
+
+ .featureLink, .archiveItem:nth-child(5n+4) .archiveLink, .archiveItem:nth-child(5n+5) .archiveLink {
+   display: grid;
+   grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+   align-items: center;
+   gap: clamp(26px, 2.5vw, 40px);
+ }
+ .featureMedia, .archiveItem:nth-child(5n+4) .archiveCover, .archiveItem:nth-child(5n+5) .archiveCover { width: 100%; }
+ .featureMedia > :global([data-magazine-cover]), .feature:nth-child(2) .featureMedia > :global([data-magazine-cover]) { width: 100%; rotate: none; }
+ .feature:first-child .featureMedia, .archiveItem:nth-child(5n+4) .archiveCover { rotate: -3deg; }
+ .feature:nth-child(2) .featureMedia, .archiveItem:nth-child(5n+5) .archiveCover { rotate: 3deg; }
+ .archiveItem:nth-child(5n+4) .archiveCopy, .archiveItem:nth-child(5n+5) .archiveCopy { margin: 0; }
 }
