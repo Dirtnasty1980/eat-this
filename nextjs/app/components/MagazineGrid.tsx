@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { Link } from '@/i18n/navigation';
 import type { HubArticle } from '@/lib/home/getHomeData';
 import MagazineCover from './MagazineCover';
+import { magazineTitle } from '@/lib/magazineEdition';
 import MagazineLink from './MagazineLink';
 import styles from './MagazineGrid.module.css';
 
@@ -54,6 +55,7 @@ function Issue({ article, locale, compact = false }: {
   return (
     <MagazineLink href={`/news/${article.slug}`} className={styles.cover}>
       <MagazineCover
+        slug={article.slug}
         title={article.title} image={article.image} issue={article.issue} month={article.month}
         locale={locale} cover={article.cover}
         sizes={compact
@@ -250,7 +252,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
           <li key={a.slug} style={stackStyle(index, count)} data-selected={index === selected} onFocus={() => setSelected(index)}>
             <Issue article={a} locale={locale} />
             <div className={styles.desktopMeta}><ArticleMeta article={a} /></div>
-            <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
+            <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{magazineTitle(a.title)}</Link></h3>
           </li>
         ))}
       </ol>
@@ -259,7 +261,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
           <div key={article.slug} data-active={index === selected} aria-hidden={index !== selected}>
           <ArticleMeta article={article} />
           <h3>
-            <Link href={`/news/${article.slug}`} tabIndex={index === selected ? undefined : -1}>{article.title}</Link>
+            <Link href={`/news/${article.slug}`} tabIndex={index === selected ? undefined : -1}>{magazineTitle(article.title)}</Link>
           </h3>
           </div>
         ))}
@@ -270,7 +272,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
             <li key={a.slug} data-extra-index={index}>
               <Issue article={a} locale={locale} compact />
               <ArticleMeta article={a} />
-              <h3 className={styles.smallTitle}><Link href={`/news/${a.slug}`}>{a.title}</Link></h3>
+              <h3 className={styles.smallTitle}><Link href={`/news/${a.slug}`}>{magazineTitle(a.title)}</Link></h3>
             </li>
           ))}
         </ol>

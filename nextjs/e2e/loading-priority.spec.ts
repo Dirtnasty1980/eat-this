@@ -84,11 +84,14 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.setViewportSize({ width: 412, height: 823 });
     await page.emulateMedia({ reducedMotion });
     const requests: string[] = [];
-    const fullPhotos: string[] = [];
+    const fullImages = new Set<string>();
     const errors: string[] = [];
     page.on('request', request => {
       if (/home-map\/[^/]+-de\.mp4/.test(request.url())) requests.push(request.url());
-      if (request.url().startsWith('https://cdn.sanity.io/images/') && Number(new URL(request.url()).searchParams.get('w')) > 320) fullPhotos.push(request.url());
+      const url = new URL(request.url());
+      const photo = url.origin === 'https://cdn.sanity.io' && url.pathname.startsWith('/images/') && Number(url.searchParams.get('w')) > 320;
+      const illustration = /^\/pics\/magazine\/gouache-.*-(480|840)\.webp$/.test(url.pathname);
+      if (photo || illustration) fullImages.add(url.href);
     });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/');
@@ -99,7 +102,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     }).toPass();
     await page.keyboard.press('Escape');
     expect(requests).toEqual([]);
-    expect(fullPhotos).toEqual([]);
+    expect(fullImages.size).toBe(0);
     const section = page.locator('[data-hub-map-intro]');
     const video = section.locator('video');
     await video.scrollIntoViewIfNeeded();
@@ -114,7 +117,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await cover.scrollIntoViewIfNeeded();
     await expect(cover).not.toHaveAttribute('data-preview-image');
     await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 160)).toBe(true);
-    expect(fullPhotos.length).toBeGreaterThan(0);
+    expect(fullImages).toContain(await cover.evaluate((img: HTMLImageElement) => img.currentSrc));
     expect(errors).toEqual([]);
   });
 }

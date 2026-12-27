@@ -69,7 +69,8 @@ for (const reduced of [false, true]) {
     const portrait = page.getByRole('button', { name: 'Remys nächste Pose zeigen' });
     const figure = portrait.locator('[data-mood]');
     const stage = page.locator('[data-hub-fragremy]');
-    await stage.evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await portrait.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await expect(portrait).toBeInViewport();
     await expect.poll(() => figure.locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(portrait).toHaveAttribute('data-in-view', '');
     await figure.evaluate(async el => {

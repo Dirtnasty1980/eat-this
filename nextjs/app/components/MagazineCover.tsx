@@ -22,6 +22,7 @@ import {
 import { sanityImagePosition, sanitySrcSet, coverImageScale, sanityCroppedSources } from '@/lib/sanity-image-presets';
 import sanityImageLoader from '@/lib/sanityImageLoader';
 import styles from './MagazineCover.module.css';
+import { magazineEdition, magazineTitle, printedEdition } from '@/lib/magazineEdition';
 import PreviewImage from './PreviewImage';
 
 const TONES: Record<CoverTone, string> = {
@@ -43,6 +44,7 @@ export function formatMonth(iso: string | null | undefined, locale: 'de' | 'en')
 }
 
 interface Props {
+  slug?: string;
   title: string;
   /** Sanity image URL; without one the cover keeps its ground colour. */
   image?: string | null;
@@ -74,13 +76,8 @@ const place = (r: CoverRect): CSSProperties => ({
 const size = (n: number) => ({ '--size': q(n) }) as CSSProperties;
 
 /**
- * Eine Titelseite des Eat-This-Hefts in einem von fünfzehn Looks nach
- * Mode-Magazinen. Welcher Look, steht in lib/magazineCover.ts: Gerichte mit
- * Freisteller bekommen im Wechsel die fünf Freisteller-Looks, alles andere geht
- * reihum durch die zehn Foto-Looks.
- *
- * Das Logo liegt vorne, außer bei „Vor dem Logo“, wo genau das der Witz ist. Im
- * Heft bleibt der Satz fest. Die rechte Ecke kann sich zum Blättern anheben.
+ * Kuratierte Ausgaben haben einen eigenen Satz je Sprache. Für andere
+ * Ausgaben bestimmt das Studio oder die automatische Auswahl den Look.
  *
  * Alles in `cqw` der Titelseite, damit sie in jeder Größe gleich gesetzt ist.
  * Dasselbe Objekt auf der Startseite („Magazin"), im Magazin-Index und
@@ -88,6 +85,7 @@ const size = (n: number) => ({ '--size': q(n) }) as CSSProperties;
  * (MagazineLink), im Artikel selbst steht es deshalb nicht.
  */
 export default function MagazineCover({
+  slug,
   title,
   image,
   issue,
@@ -102,7 +100,11 @@ export default function MagazineCover({
   loading: nativeLoading,
 }: Props) {
   const PhotoImage = imageComponent ?? (priority || nativeLoading ? 'img' : PreviewImage);
-  const look = coverLook(issue, cover);
+  const edition = slug ? magazineEdition(slug, magazineTitle(title), locale) : undefined;
+  const cut = hasCutout(cover) ? cover : null;
+  // The printed artwork includes the headline, issue number and month.
+  const artwork = slug ? printedEdition(slug, title, locale, issue, month) : undefined;
+  const look = artwork ? 'illustrated' : edition?.layout === 'print' && !cut ? 'night' : edition?.layout ?? coverLook(issue, cover);
   const issueLine = [issue ? `Issue ${issue}` : '', month].filter(Boolean).join(' · ');
   const issueStack = (
     <>
@@ -118,7 +120,6 @@ export default function MagazineCover({
   const loading = priority ? 'eager' : nativeLoading ?? 'lazy';
   const fetchPriority = priority ? 'high' : loading === 'eager' ? 'auto' : 'low';
   const [lead, rest] = splitHeadline(title);
-  const cut = hasCutout(cover) ? cover : null;
 
   // Die kleine Vorschau steht schon im HTML. Freisteller brauchen transparente Ränder.
   const photoGround: CSSProperties = {
@@ -131,6 +132,7 @@ export default function MagazineCover({
   // Das Aufmacher-Foto, `factor`-mal so breit wie das Heft.
   const photo = (className: string, factor = 1, style?: CSSProperties) => {
     const slotRatio = className === styles.fill ? 3 / 4
+      : className === styles.editionPhoto ? 1 / .63
       : className === styles.systemPhoto ? 1 / .92
       : className === styles.framed ? .86 / .69 : 1;
     const centered = !style?.objectPosition || style.objectPosition === '50% 50%';
@@ -203,13 +205,50 @@ export default function MagazineCover({
   );
   const spine = <span className={styles.spine} aria-hidden="true" />;
   // Für Vorleser der ganze Titel, wo das Heft nur einen Teil gross setzt.
-  const hiddenTitle = <span className={styles.hidden}>{title}</span>;
+  const hiddenTitle = <span className={styles.hidden}>{magazineTitle(title)}</span>;
 
   let tone: CoverTone | null = null;
   let body: ReactNode;
 
-  // coverLook gibt einen Freisteller-Look nur zurück, wenn `cut` da ist.
-  switch (look) {
+  if (artwork) {
+    const base = `/pics/magazine/gouache-${artwork}`;
+    body = (
+      <>
+        <PhotoImage
+          className={styles.fill}
+          {...(PhotoImage === PreviewImage ? { previewSrc: `${base}-240.webp` } : {})}
+          src={`${base}-480.webp`}
+          srcSet={[240, 480, 840].map(w => `${base}-${w}.webp ${w}w`).join(', ')}
+          sizes={sizes}
+          alt=""
+          loading={loading}
+          fetchPriority={fetchPriority}
+          decoding={priority ? 'auto' : 'async'}
+        />
+        {hiddenTitle}
+        {meta(issueLine, {}, styles.hidden)}
+      </>
+    );
+  } else if (edition) {
+    body = (
+      <>
+        {look === 'print' && cut
+          ? cutout(cut, fitCutout(cut, 94, 65, 50, 64), styles.objectSoft)
+          : look === 'wide'
+            ? photo(styles.editionPhoto)
+            : <>{photo(styles.fill)}<span className={styles.editionShade} aria-hidden="true" /></>}
+        {flatLogo('var(--edition-mark)', { left: q(3), right: q(3), top: q(1.6) })}
+        <span className={styles.editionMeta} data-cover-folio="" aria-hidden="true">
+          <span>{issue ? `Issue ${issue}` : ''}</span>{' '}
+          <span>{edition.place}</span>{' '}
+          <span>{month}</span>
+        </span>
+        <span className={styles.editionTitle} style={size(edition.size)}>
+          {edition.intro}{' '}<span>{edition.accent}</span>
+        </span>
+      </>
+    );
+  } else switch (look) {
     /* ── Freisteller-Looks ─────────────────────────────────────────────── */
     case 'perfect': {
       // Nach Perfect, mit der Schlagzeile statt des Zitats: weiß, das Logo
