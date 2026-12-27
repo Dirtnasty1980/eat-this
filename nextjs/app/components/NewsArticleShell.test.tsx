@@ -628,7 +628,6 @@ describe('NewsArticleShell', () => {
     it('shows the next issues as covers with their own numbers', () => {
       const html = renderWith(issues(['pizza', 'doener', 'eis', 'donuts']));
       expect(html).toContain('>Weitere Ausgaben</h2>');
-      expect(html).not.toContain('Weiter auf dem Teller');
       const related = html.slice(html.indexOf('Weitere Ausgaben'));
       expect(related).toContain('href="/news"');
       expect(related).toContain('Zum Magazin');

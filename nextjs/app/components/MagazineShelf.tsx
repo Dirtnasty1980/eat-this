@@ -60,7 +60,7 @@ export default function MagazineShelf({ issues, heading, locale, inArticle = fal
           </li>
         ))}
       </ul>
-      <Link className={`et-btn et-btn-sm et-btn-square ${styles.archive}`} href="/news">
+      <Link className={`et-btn et-btn-sm ${styles.archive}`} href="/news">
         {locale === 'de' ? 'Zum Magazin' : 'View magazine'}
       </Link>
     </section>

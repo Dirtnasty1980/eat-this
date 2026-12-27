@@ -18,7 +18,7 @@ export default function InfoPage({
   return (
     <main className={styles.page} data-page={slug} id={id}>
       <div className={styles.inner}>
-        <h1 className={styles.title} id={`${id}-title`}>{title}</h1>
+        <h1 className={`et-page-title ${styles.title}`} id={`${id}-title`}>{title}</h1>
         {contact && <div className={styles.contact}>{contact}</div>}
         <div className={styles.body} id={`${id}-body`}>{children}</div>
       </div>

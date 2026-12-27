@@ -46,7 +46,7 @@ export default function CategoryGallery({ items, locale }: {
   return (
     <section className={styles.gallery} aria-labelledby="category-title">
       <header className={styles.header}>
-        <h1 id="category-title">{de ? 'Kategorien' : 'Categories'}</h1>
+        <h1 className="et-page-title" id="category-title">{de ? 'Kategorien' : 'Categories'}</h1>
       </header>
       <nav aria-label={de ? 'Alle Kategorien' : 'All categories'}>
         <CategoryPacks items={items} prioritize />

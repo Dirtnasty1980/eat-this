@@ -117,7 +117,7 @@ export default function DiscoveryMap({ entries, de, pointed, onPoint }: {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
 
     if (typeof document.startViewTransition === 'function') {
-      transitionToDistrict(path, entry.slug, go, 'var(--et-red)', event.currentTarget);
+      transitionToDistrict(path, entry.slug, go, 'var(--et-red)');
       return;
     }
     const bounds = path.getBBox();

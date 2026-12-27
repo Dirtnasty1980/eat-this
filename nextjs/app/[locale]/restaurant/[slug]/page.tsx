@@ -63,7 +63,7 @@ function imageAssetKey(url: string | undefined): string {
  */
 function titleFitStyle(name: string): CSSProperties {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length), 1);
-  return { '--word-fit': `${(100 / (0.62 * longest)).toFixed(2)}cqi` } as CSSProperties;
+  return { '--word-fit': `${(100 / (0.62 * longest + .22)).toFixed(2)}cqi` } as CSSProperties;
 }
 
 export async function generateStaticParams() {
@@ -265,7 +265,13 @@ export default async function RestaurantPage({ params }: PageProps) {
       <main className={styles.page} data-page="restaurant">
         <SpotArrival slug={slug} />
         <header className={styles.head}>
-          <h1 className={styles.title} style={titleFitStyle(displayName)}>{displayName}</h1>
+          <h1
+            className={`et-page-title ${styles.title}`}
+            data-punctuated={/[.!?…]$/u.test(displayName.trim()) || undefined}
+            style={titleFitStyle(displayName)}
+          >
+            {displayName}
+          </h1>
           <p className={styles.closed}>{closedLabel(loc)}</p>
         </header>
         {discovery}
@@ -303,7 +309,7 @@ export default async function RestaurantPage({ params }: PageProps) {
   const menuUrl = restaurantMenuUrl(r);
   const menuLink = menuUrl && (
     <a
-      className="et-btn et-btn-sm et-btn-square"
+      className="et-btn et-btn-sm"
       href={menuUrl}
       target="_blank"
       rel="noopener nofollow noreferrer"
@@ -435,12 +441,17 @@ export default async function RestaurantPage({ params }: PageProps) {
         <article data-reading-content aria-labelledby="spot-title">
           <header className={styles.head}>
             {districtName && <p className={styles.eyebrow}>Berlin · {districtName}</p>}
-            <h1 id="spot-title" className={styles.title} style={titleFitStyle(displayName)}>
+            <h1
+              id="spot-title"
+              className={`et-page-title ${styles.title}`}
+              data-punctuated={/[.!?…]$/u.test(displayName.trim()) || undefined}
+              style={titleFitStyle(displayName)}
+            >
               {heading}
             </h1>
             {shortDescription && <p className={styles.lede}>{shortDescription}</p>}
             {mapHref && (
-              <MapIntentLink href={mapHref} rel="nofollow" className="et-btn et-btn-sm et-btn-square">
+              <MapIntentLink href={mapHref} rel="nofollow" className="et-btn et-btn-sm">
                 <PinIcon />
                 {mapLabel}
               </MapIntentLink>
@@ -520,7 +531,7 @@ export default async function RestaurantPage({ params }: PageProps) {
                 />
               )}
               {mapHref && (
-                <MapIntentLink href={mapHref} rel="nofollow" className={`et-btn et-btn-square ${styles.mapButton}`}>
+                <MapIntentLink href={mapHref} rel="nofollow" className={`et-btn ${styles.mapButton}`}>
                   <PinIcon />
                   {mapLabel}
                 </MapIntentLink>
@@ -529,7 +540,7 @@ export default async function RestaurantPage({ params }: PageProps) {
                 <div className={styles.buttons}>
                   {r.reservationUrl && (
                     <a
-                      className="et-btn et-btn-sm et-btn-square"
+                      className="et-btn et-btn-sm"
                       href={r.reservationUrl}
                       target="_blank"
                       rel="noopener nofollow noreferrer"
@@ -539,13 +550,13 @@ export default async function RestaurantPage({ params }: PageProps) {
                   )}
                   {!tipText && menuLink}
                   {telHref && (
-                    <a className="et-btn et-btn-sm et-btn-square" href={telHref}>
+                    <a className="et-btn et-btn-sm" href={telHref}>
                       {de ? 'Anrufen' : 'Call'}
                     </a>
                   )}
                   {websiteUrl && (
                     <a
-                      className="et-btn et-btn-sm et-btn-square"
+                      className="et-btn et-btn-sm"
                       href={websiteUrl}
                       target="_blank"
                       rel="noopener nofollow noreferrer"
@@ -558,7 +569,7 @@ export default async function RestaurantPage({ params }: PageProps) {
               {otherLocation && (
                 <Link
                   href={otherLocation.href}
-                  className={`et-btn et-btn-sm et-btn-square ${styles.otherLocation}`}
+                  className={`et-btn et-btn-sm ${styles.otherLocation}`}
                 >
                   {otherLocation.label}
                 </Link>

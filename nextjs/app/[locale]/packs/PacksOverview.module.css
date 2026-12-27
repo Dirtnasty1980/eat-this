@@ -13,9 +13,9 @@
 }
 
 .wrap {
-  width: min(100% - clamp(28px, 5vw, 72px), var(--et-wrap-max));
+  width: min(100% - 2 * var(--et-gutter), 1380px);
   margin: 0 auto;
-  padding-top: 28px;
+  padding-top: var(--et-page-title-top);
 }
 
 /* ── Kategorie-Packs ───────────────────────────────────────────────────── */
@@ -168,10 +168,6 @@
 }
 
 @media (max-width: 559px) {
-  .wrap {
-    width: calc(100% - 28px);
-  }
-
   .catalog {
     padding-top: 28px;
   }
@@ -197,10 +193,6 @@
 
 }
 
-@media (min-width: 1600px) {
-  .wrap { width: min(100% - 112px, 1880px); }
-}
-
 /* iOS rendert Filter-Schatten auf neun Ausschnitt-Bildern spürbar zäh. */
 @supports (-webkit-touch-callout: none) {
   @media (pointer: coarse) {
@@ -214,14 +206,13 @@
   .art { transition: none; }
 }
 
-.pageTitle { margin: 0 0 clamp(32px, 5vw, 64px); font: 700 clamp(40px, 13vw, 184px)/.88 var(--et-font-display); letter-spacing: -.055em; text-align: center; white-space: nowrap; }
+.pageTitle { margin-bottom: var(--et-page-title-gap); }
 
 :global(html[data-vintage]) main.page.page.page { background: var(--et-ground); }
 
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
   .wrap { width: min(calc(100% - 2 * max(28px, calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 16px))), var(--et-wrap-max)); }
 
-.pageTitle { font-size: clamp(42px, 17svh, 80px); }
 .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tile { --pack-w: clamp(88px, 12.8vw, 120px); padding: clamp(16px, 2.15vw, 22px); gap: clamp(16px, 2.15vw, 22px); }
 .tileName { font-size: clamp(24px, 3.2vw, 30px); }

@@ -8,17 +8,11 @@
 
 .inner {
   width: 100%;
-  /* Abstand zum fixen Kopf: Kopf und Seite sind beide weiß, ohne ihn
-     klebt der Titel an der Kante und wirkt wie darunter geschoben. */
-  padding: clamp(40px, 5vw, 72px) max(12px, var(--et-safe-right)) 80px max(12px, var(--et-safe-left));
+  padding: var(--et-page-title-top) var(--et-page-inset) 80px;
 }
 
 .title {
-  margin: 0 0 32px;
-  font: 700 clamp(40px, 5.625vw, 72px) / 1.1 var(--et-font-body);
-  letter-spacing: -0.055em;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  margin-bottom: var(--et-page-title-gap);
   scroll-margin-top: calc(var(--site-nav-h) + 12px);
 }
 
@@ -97,12 +91,7 @@
 
 @media (max-width: 600px) {
   .inner {
-    padding-top: 8px;
     padding-bottom: 56px;
-  }
-
-  .title {
-    margin-bottom: 28px;
   }
 }
 

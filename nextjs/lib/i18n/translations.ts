@@ -104,7 +104,7 @@ const en = {
     /* Two states, two texts. The kicker names WHICH of them you are in, the
        heading is the same either way, and the button says what it clears —
        "Reset filters" was wrong for someone who had only typed something. */
-    emptyTitle: 'This plate stays empty.',
+    emptyTitle: 'This plate stays empty',
     emptyKickerSearch: 'Your search',
     emptyKickerFilter: 'Your filters',
     emptyKickerBoth: 'Search and filters',
@@ -478,7 +478,7 @@ const deOverrides: DeepPartial<TranslationsShape> = {
        sondern nur etwas eingetippt hatte. Der Kicker benennt jetzt, worin man
        steckt, und der Suchtext nennt die Anfrage beim Namen — sonst bleibt
        offen, ob man sich vertippt hat oder ob es das wirklich nicht gibt. */
-    emptyTitle: 'Hier bleibt der Teller leer.',
+    emptyTitle: 'Hier bleibt der Teller leer',
     emptyKickerSearch: 'Deine Suche',
     emptyKickerFilter: 'Deine Filter',
     emptyKickerBoth: 'Suche und Filter',

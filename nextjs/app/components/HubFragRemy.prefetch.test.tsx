@@ -4,8 +4,6 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 const widget = vi.hoisted(() => ({ load: vi.fn().mockResolvedValue({}) }));
 vi.mock('./buddy/loadBuddyWidget', () => ({ loadBuddyWidget: widget.load }));
-vi.mock('gsap', () => ({ default: { matchMedia: () => ({ add() {}, revert() {} }), killTweensOf() {} } }));
-vi.mock('next/image', () => ({ default: () => null }));
 import HubFragRemy from './HubFragRemy';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); widget.load.mockClear(); });
@@ -15,7 +13,9 @@ it.each([false, true])('leaves the hero clear and warms chat when its stage appr
   const disconnect = vi.fn();
   vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
   vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: IntersectionObserverCallback) { notify = callback; }
+    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      if (options?.rootMargin) notify = callback;
+    }
     observe() {} disconnect = disconnect;
   });
   render(<NextIntlClientProvider locale="de" messages={{}}><HubFragRemy /></NextIntlClientProvider>);

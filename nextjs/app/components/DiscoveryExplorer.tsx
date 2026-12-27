@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
+import { useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { transitionToDistrictName } from '@/lib/districtMapTransition';
 import DiscoveryMap from './DiscoveryMap';
@@ -22,17 +22,9 @@ export default function DiscoveryExplorer({ entries, locale }: {
   const de = locale === 'de';
   const [pointed, setPointed] = useState<MapArea | null>(null);
 
-  function openName(event: MouseEvent<HTMLAnchorElement>, entry: DiscoveryEntry) {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-      event.shiftKey || event.altKey || typeof Element.prototype.animate !== 'function' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const name = event.currentTarget.querySelector<HTMLElement>('[data-district-name]');
-    if (name) transitionToDistrictName(name, entry.slug);
-  }
-
   return (
     <section className={styles.explorer} aria-labelledby="discovery-title" data-discovery="bezirk">
-      <h1 className={styles.title} id="discovery-title">Berlin</h1>
+      <h1 className={`et-page-title ${styles.title}`} id="discovery-title">Berlin</h1>
       <DiscoveryMap entries={entries} de={de} pointed={pointed} onPoint={setPointed} />
       <nav className={styles.directory} aria-label={de ? 'Bezirke als Liste' : 'District list'}>
         <ul className={styles.districtList}>
@@ -43,7 +35,7 @@ export default function DiscoveryExplorer({ entries, locale }: {
                 prefetch={false}
                 className={styles.districtLink}
                 data-highlighted={pointed?.slug === entry.slug}
-                onClick={event => openName(event, entry)}
+                onClick={event => transitionToDistrictName(event, entry.slug)}
                 onPointerEnter={() => setPointed(entry)}
                 onPointerLeave={() => setPointed(null)}
                 onFocus={() => setPointed(entry)}

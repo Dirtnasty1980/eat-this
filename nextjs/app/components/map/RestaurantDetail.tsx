@@ -367,7 +367,7 @@ export default function RestaurantDetail({
             <div className={styles.rdActs}>
               {r.reservationUrl && (
                 <a
-                  className={`et-btn et-btn-sm et-btn-square ${styles.rdActBtn}`}
+                  className={`et-btn et-btn-sm et-btn-restaurant ${styles.rdActBtn}`}
                   href={r.reservationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -384,7 +384,7 @@ export default function RestaurantDetail({
               )}
               {mapsHref && (
                 <a
-                  className={`et-btn et-btn-sm et-btn-square ${styles.rdActBtn}`}
+                  className={`et-btn et-btn-sm et-btn-restaurant ${styles.rdActBtn}`}
                   href={mapsHref}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -400,7 +400,7 @@ export default function RestaurantDetail({
               )}
               {r.menuUrl && (
                 <a
-                  className={`et-btn et-btn-sm et-btn-square ${styles.rdActBtn}`}
+                  className={`et-btn et-btn-sm et-btn-restaurant ${styles.rdActBtn}`}
                   href={r.menuUrl}
                   target="_blank"
                   rel="noopener nofollow noreferrer"

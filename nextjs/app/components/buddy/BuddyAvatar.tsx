@@ -1,53 +1,225 @@
-import BuddyMouth, { type BuddyMouthShape } from './BuddyMouth';
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styles from './BuddyAvatar.module.css';
 
-// Remy's moods. 'talking' and 'happy' keep the neutral base and only change
-// the mouth; 'thinking' and 'greeting' swap the whole base frame.
-export type BuddyMood = 'idle' | 'talking' | 'thinking' | 'happy' | 'greeting';
+// Both sheets have four columns. Small changes use only the face patch.
+// The full drawings share the same neckline and shoulders.
+const expressions = [
+  'sceptical', 'left', 'down', 'blink',
+  'up', 'doubt', 'savour', 'surprise',
+  'eyesLeft', 'side', 'eyesDown', 'eyesUp',
+  'quickBlink', 'raised', 'reading', 'brow',
+  'deadpan', 'gasp', 'caught', 'squint',
+  'sour', 'crestfallen', 'stern', 'content',
+  'squeeze', 'startled', 'pucker', 'yawn',
+  'smile', 'smirk', 'wink', 'delighted',
+  'pleased', 'bright', 'smileLeft', 'halfWink',
+] as const;
+const gestures = [
+  'dip', 'inhale', 'chinUp', 'sniff', 'tilt', 'peek', 'straighten', 'nod',
+  'chuckle', 'laughLift', 'laughOpen', 'laughPeak',
+  'catchBreath', 'laughLower', 'laughAgain', 'laughFade',
+] as const;
+const frames = [...expressions, ...gestures];
+type Frame = typeof frames[number];
+type Beat = readonly [frame: Frame, holdMs: number, x?: number, y?: number];
 
-// O-mouth ('thinking') and the closed smile ('greeting') share the base
-// framing, so swapping the whole frame doesn't move the head.
-const BASE_SRC: Record<BuddyMood, string> = {
-  idle: '/buddy/buddy.webp?v=feinripp',
-  talking: '/buddy/buddy.webp?v=feinripp',
-  thinking: '/buddy/buddy-think.webp?v=feinripp',
-  happy: '/buddy/buddy.webp?v=feinripp',
-  greeting: '/buddy/buddy-smile.webp?v=feinripp',
-};
+// Hold the smile while the left eyelid closes and opens.
+const wink = [
+  ['smirk', 230], ['halfWink', 65], ['wink', 165], ['halfWink', 65],
+  ['smirk', 325], ['smile', 240],
+] as const satisfies readonly Beat[];
 
-type BuddyAvatarProps = { mood: BuddyMood; size?: number | '100%'; breathe?: boolean };
+// Two bursts with a short intake of breath, then a smaller chuckle on the way down.
+const laugh = [
+  ['bright', 125], ['chuckle', 95], ['laughLift', 75], ['laughOpen', 100],
+  ['laughPeak', 185], ['catchBreath', 125], ['laughOpen', 95], ['laughPeak', 145],
+  ['catchBreath', 85], ['laughLower', 80], ['laughAgain', 150], ['laughFade', 110],
+  ['delighted', 130], ['smile', 100],
+] as const satisfies readonly Beat[];
 
-const MOUTH: Record<BuddyMood, BuddyMouthShape> = {
-  idle: 'closed',
-  talking: 'talk',
-  thinking: 'closed',
-  happy: 'wide',
-  greeting: 'closed',
-};
+// Position each drawing against the bottom edge. The eyes move first.
+// He ducks when caught, then pops up a little further to the left.
+const entrance = [
+  ['sceptical', 230, 9, 53], ['eyesLeft', 125, 9, 53], ['side', 215, 9, 53],
+  ['raised', 160, 9, 51], ['caught', 95, 9, 49],
+  ['blink', 54, 8, 57], ['dip', 60, 6, 73], ['dip', 140, 3, 83],
+  ['inhale', 55, -2, 73], ['peek', 65, -5, 51], ['peek', 260, -5, 40],
+  ['tilt', 70, -4, 43], ['straighten', 60, -3, 32], ['surprise', 55, -1, 15],
+  ['gasp', 65, 0, 4], ['chinUp', 95], ['nod', 90], ['deadpan', 275],
+  ['smirk', 145], ...laugh, ['smile', 280],
+] as const satisfies readonly Beat[];
 
-export function BuddyAvatarFallback({
-  mood,
-  size = 56,
-  breathe = true,
-}: BuddyAvatarProps) {
-  const imageSize = typeof size === 'number' ? size : 1024;
+const sequences = {
+  idle: [['sceptical', 710], ['eyesLeft', 180], ['side', 350], ['quickBlink', 95]],
+  greeting: [['sceptical', 360], ['eyesLeft', 210], ['side', 350], ['blink', 105],
+    ['smile', 180], ...laugh, ['smirk', 410], ['smile', 235], ['sceptical', 430]],
+  listening: [['eyesDown', 195], ['reading', 530], ['blink', 90], ['down', 1650]],
+  pizza: [['eyesLeft', 160], ['left', 310], ['savour', 340], ['inhale', 95],
+    ['chinUp', 220], ['sniff', 140], ['inhale', 115], ['pleased', 410], ['smileLeft', 540]],
+  date: [['eyesLeft', 210], ['quickBlink', 90], ['brow', 210], ['tilt', 450],
+    ['peek', 260], ['straighten', 100], ...wink],
+  surprise: [['eyesUp', 145], ['up', 155], ['surprise', 120], ['gasp', 480],
+    ['startled', 210], ['blink', 105], ['squint', 440]],
+  thinking: [['eyesUp', 240], ['up', 780], ['quickBlink', 95], ['doubt', 1150]],
+  talking: [['eyesLeft', 150], ['side', 410], ['sceptical', 310], ['brow', 530], ['quickBlink', 85]],
+  happy: laugh,
+} as const satisfies Record<string, readonly Beat[]>;
+
+export type BuddyMood = keyof typeof sequences;
+
+// A take includes anticipation, a held expression and a return to neutral.
+// Alternate head movement with close facial acting, varying the rest between takes.
+const takes = [
+  [['eyesLeft', 165], ['doubt', 260], ['tilt', 420], ['peek', 275],
+    ['straighten', 115], ['gasp', 365], ['quickBlink', 95], ['squint', 510]],
+  [['eyesDown', 150], ['stern', 210], ['pucker', 130], ['sour', 470],
+    ['squeeze', 120], ['sour', 190], ['blink', 105], ['deadpan', 460]],
+  [['eyesLeft', 145], ['smileLeft', 385], ['smile', 180], ...laugh, ['pleased', 340], ['smile', 380]],
+  [['reading', 290], ['blink', 85], ['dip', 150], ['inhale', 105],
+    ['chinUp', 160], ['sniff', 280], ['chinUp', 90], ['inhale', 115], ['content', 480]],
+  [['eyesUp', 155], ['raised', 270], ['deadpan', 380], ['yawn', 460],
+    ['gasp', 180], ['caught', 340], ['quickBlink', 95], ['eyesLeft', 230]],
+  [['eyesLeft', 180], ['left', 270], ['brow', 190], ['squint', 360],
+    ['nod', 115], ['dip', 110], ['nod', 95], ['savour', 370], ['smileLeft', 410], ...wink],
+  [['eyesDown', 185], ['down', 320], ['crestfallen', 410], ['quickBlink', 90],
+    ['startled', 275], ['surprise', 165], ['blink', 95], ['brow', 370]],
+] as const satisfies readonly (readonly Beat[])[];
+
+export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }: {
+  mood: BuddyMood;
+  lazy?: boolean;
+  paused?: boolean;
+  peek?: 'edge' | 'cards';
+}) {
+  const [ready, setReady] = useState(false);
+  const stage = useRef<HTMLSpanElement>(null);
+  const face = useRef<HTMLImageElement>(null);
+  const expression = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const portrait = face.current;
+    const layer = expression.current;
+    const box = stage.current;
+    if (!portrait || !layer || !box) return;
+    if (!window.matchMedia || !window.IntersectionObserver) {
+      box.dataset.arrived = '';
+      return;
+    }
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    let visible = false;
+    let loading = false;
+    let disposed = false;
+
+    // Keep the decoded elements mounted. Using the same URLs as CSS backgrounds
+    // can start fresh requests in WebKit at the moment the portrait is hidden.
+    const faces = new Image();
+    const heads = new Image();
+    faces.alt = heads.alt = '';
+
+    const update = () => {
+      if (!visible || !motion.matches || document.hidden) {
+        setReady(false);
+        return;
+      }
+      if (faces.parentNode === layer) {
+        setReady(true);
+        return;
+      }
+      if (loading) return;
+      loading = true;
+      faces.src = '/buddy/expressions.webp';
+      Promise.all([portrait.decode(), faces.decode()]).then(() => {
+        loading = false;
+        if (disposed || !visible || !motion.matches || document.hidden) return;
+        layer.append(faces);
+        setReady(true);
+        heads.src = '/buddy/gestures.webp';
+        heads.decode().then(() => {
+          if (!disposed) layer.append(heads);
+        }).catch(() => { /* Keep playing the facial expressions. */ });
+      }).catch(() => {
+        loading = false;
+        box.dataset.arrived = '';
+      });
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      // Measure the fixed stage. Moving the drawing must not restart the take.
+      if (!entry.isIntersecting) {
+        visible = false;
+        delete box.dataset.arrived;
+      } else if (!peek || entry.intersectionRatio >= .72 || entry.intersectionRect.bottom >= entry.boundingClientRect.bottom - 1) {
+        visible = true;
+      }
+      update();
+    }, { threshold: peek ? [0, .72, 1] : 0 });
+    observer.observe(box);
+    motion.addEventListener?.('change', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener?.('change', update);
+      document.removeEventListener('visibilitychange', update);
+      disposed = true;
+      layer.replaceChildren();
+    };
+  }, [peek]);
+
+  useLayoutEffect(() => {
+    const layer = expression.current;
+    const box = stage.current;
+    const drawing = layer?.parentElement;
+    if (!box || !layer || !drawing) return;
+    if (paused || mood !== 'greeting') box.dataset.arrived = '';
+    if (!ready || paused) return;
+    const enter = peek && !box.hasAttribute('data-arrived');
+    box.dataset.arrived = '';
+    let timer: ReturnType<typeof setTimeout>;
+    let take = 0;
+    const play = (beats: readonly Beat[], done: () => void, index = 0) => {
+      const [frame, hold, x = 0, y = 0] = beats[index];
+      if (enter && beats === entrance) {
+        // The middle card covers the lower third of the enlarged portrait.
+        const offset = peek === 'cards' ? Math.max(-1, Math.min(6, x)) : x;
+        const depth = peek === 'cards' ? Math.max(0, y - 34) : y;
+        drawing.style.translate = offset || depth ? `${offset}% ${depth}%` : '';
+      }
+      const position = frames.indexOf(frame);
+      const gesture = position >= expressions.length;
+      const sheet = layer.children[gesture ? 1 : 0] as HTMLImageElement | undefined;
+      if (sheet) {
+        const cell = gesture ? position - expressions.length : position;
+        const rows = (gesture ? gestures : expressions).length / 4;
+        sheet.style.transform = `translate(${-(cell % 4) * 25}%, ${-Math.floor(cell / 4) * 100 / rows}%)`;
+        layer.toggleAttribute('data-gesture', gesture);
+        layer.dataset.frame = frame;
+      }
+      timer = setTimeout(() => {
+        if (index + 1 < beats.length) play(beats, done, index + 1);
+        else done();
+      }, hold);
+    };
+    const nextTake = () => {
+      play(takes[take], () => play([['sceptical', 550 + Math.random() * 900]], nextTake));
+      take = (take + 1) % takes.length;
+    };
+    play(enter ? entrance : sequences[mood], nextTake);
+    return () => {
+      clearTimeout(timer);
+      drawing.style.removeProperty('translate');
+      layer.removeAttribute('data-gesture');
+      delete layer.dataset.frame;
+    };
+  }, [ready, mood, paused, peek]);
+
   return (
-    <div
-      className={styles.wrap}
-      data-mood={mood}
-      data-breathe={breathe ? undefined : 'off'}
-      aria-hidden="true"
-      style={{ width: size, height: size }}
-    >
-      <div className={styles.stage}>
+    <span ref={stage} className={styles.wrap} data-mood={mood} data-peek={peek} aria-hidden="true">
+      <span className={styles.drawing}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className={styles.face} src={BASE_SRC[mood]} alt="" width={imageSize} height={imageSize} />
-        <BuddyMouth shape={MOUTH[mood]} />
-      </div>
-    </div>
+        <img ref={face} src="/buddy/remy.webp" alt="" width={1080} height={1080} loading={lazy ? 'lazy' : 'eager'} />
+        <span ref={expression} className={styles.expression} />
+      </span>
+    </span>
   );
-}
-
-export default function BuddyAvatar(props: BuddyAvatarProps) {
-  return <BuddyAvatarFallback {...props} />;
 }

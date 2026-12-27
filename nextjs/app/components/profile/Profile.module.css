@@ -804,22 +804,13 @@ main.page .head {
 
 .profileTop {
   display: grid;
-  gap: clamp(22px, 3.6svh, 38px);
-  padding: calc(var(--site-nav-h) + clamp(8px, 2svh, 24px)) 12px clamp(18px, 2.6svh, 30px);
-}
-.profileTop h1 {
-  margin: 0;
-  text-align: center;
-  font: 700 clamp(44px, min(15vw, 9.6svh), 90px)/0.95 var(--et-font-display);
-  letter-spacing: -0.06em;
+  gap: var(--et-page-title-gap);
+  padding: calc(var(--site-nav-h) + var(--et-page-title-top)) var(--et-page-inset) clamp(18px, 2.6svh, 30px);
 }
 @media (max-height: 700px) {
   .profileTop {
-    padding-block: calc(var(--site-nav-h) + 6px) 14px;
+    padding-bottom: 14px;
     gap: 20px;
-  }
-  .profileTop h1 {
-    font-size: clamp(40px, 7svh, 48px);
   }
   .tab {
     gap: 4px;
@@ -1210,7 +1201,7 @@ main.page .tabPanel:global(.hv-wrap) {
   width: 40px;
   height: 40px;
   background: var(--et-quiet);
-  border-radius: 50%;
+  border-radius: var(--et-radius-button);
 }
 .banner {
   grid-template-columns: minmax(148px, 1.15fr) minmax(0, 1fr);

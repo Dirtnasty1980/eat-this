@@ -54,8 +54,8 @@ describe('MagazineCover', () => {
   it('sets the plate headline straight, not round a circle', () => {
     const html = as('plate');
     expect(html).not.toContain('<svg');
-    expect(html).toContain('Auf dem Teller · Issue 20 · August 2026');
-    expect(render({ cover: { look: 'plate' }, locale: 'en' })).toContain('On the plate · Issue 20');
+    expect(html).toContain('Magazin · Issue 20 · August 2026');
+    expect(render({ cover: { look: 'plate' }, locale: 'en' })).toContain('Magazine · Issue 20');
   });
 
   it('prints the issue and month, never the full date', () => {

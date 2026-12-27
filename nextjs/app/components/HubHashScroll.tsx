@@ -24,7 +24,16 @@ export default function HubHashScroll() {
     const scroll = () => {
       if (cancelled) return;
       const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
+      if (!el) return;
+      // Repeated smooth scrolls can interrupt one another in mobile WebKit.
+      // Remy stands at the bottom of the section, below the questions.
+      if (id === 'hub-fragremy') {
+        const nav = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        const fits = el.offsetHeight + nav <= window.innerHeight;
+        el.scrollIntoView({ behavior: 'instant', block: fits ? 'start' : 'end' });
+      } else {
+        el.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }
     };
     const timers = [0, 120, 300, 550, 800].map((d) => setTimeout(scroll, d));
     const raf = requestAnimationFrame(scroll);

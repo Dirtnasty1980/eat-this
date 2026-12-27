@@ -44,7 +44,7 @@ export function DistrictGuideLinks({ de, hub }: {
         </DistrictLink>
         <Link className={styles.mapLink} href={`/map?bezirk=${slug}`} rel="nofollow">
           <BerlinMapArtwork activeSlug={slug} />
-          <span className="et-btn et-btn-sm et-btn-square">{de ? 'Map öffnen' : 'Open map'}</span>
+          <span className="et-btn et-btn-sm">{de ? 'Map öffnen' : 'Open map'}</span>
         </Link>
       </div>
     </nav>

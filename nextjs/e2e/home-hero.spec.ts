@@ -109,3 +109,56 @@ test('the first frame shares a single embedded wordmark across navigation, hero 
   });
   expect(marks).toEqual({ copies: 1, shared: true });
 });
+
+test('Remy stays behind the cards throughout the entrance and opens chat independently', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 665 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const hero = page.locator('[data-hub-hero]');
+  const remy = hero.getByRole('button', { name: 'Mit Remy chatten' });
+  await expect(remy).toBeVisible();
+  const deck = hero.getByRole('link', { name: 'Must Eats entdecken' });
+  await expect(deck).toHaveAttribute('href', '/must-eats');
+  const sample = await hero.evaluate(el => new Promise<{ clipped: boolean; popped: boolean; laughed: boolean }>(resolve => {
+    const button = el.querySelector('[data-hero-remy]')!;
+    const cards = [...el.querySelectorAll('[data-hero-card]')];
+    const start = performance.now();
+    const result = { clipped: true, popped: false, laughed: false };
+    const measure = () => {
+      const box = button.getBoundingClientRect();
+      const cut = box.bottom;
+      const front = cards[2].getBoundingClientRect();
+      const frame = button.querySelector('[data-frame]')?.getAttribute('data-frame');
+      if (frame === 'peek') result.popped = true;
+      if (frame === 'laughPeak') result.laughed = true;
+      if (getComputedStyle(button).overflow !== 'hidden' || cut <= front.top || cut >= front.bottom) result.clipped = false;
+      for (let x = box.left + 2; x < box.right - 1; x += 3) {
+        if (!document.elementFromPoint(x, cut - 1)?.closest('[data-hero-card]')) result.clipped = false;
+      }
+      if (result.laughed || performance.now() - start > 10000) resolve(result);
+      else requestAnimationFrame(measure);
+    };
+    measure();
+  }));
+  expect(sample).toEqual({ clipped: true, popped: true, laughed: true });
+  await remy.click();
+  await expect(page.locator('#buddy-panel')).toBeVisible();
+  await expect(page.locator('[data-buddy-intro] button').first()).toHaveCSS('border-radius', '2px');
+});
+
+test('Remy and all three Must Eats stay accessible without motion', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto('/en');
+  const hero = page.locator('[data-hub-hero]');
+  const remy = hero.getByRole('button', { name: 'Chat with Remy' });
+  for (const [width, height] of [[320,568], [390,844], [844,390], [1440,900]]) {
+    await page.setViewportSize({ width, height });
+    await expect(remy).toBeInViewport({ ratio: .99 });
+    await expect(remy.locator('[data-frame]')).toHaveCount(0);
+    await expect(hero.getByRole('link', { name: 'Explore the map' })).toBeInViewport();
+    await expect(hero.locator('[data-hero-card]')).toHaveCount(3);
+  }
+  await hero.locator('[data-hero-card]').last().click();
+  await expect(page).toHaveURL(/\/en\/must-eats$/);
+});

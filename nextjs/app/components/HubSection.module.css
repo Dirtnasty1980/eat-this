@@ -117,30 +117,62 @@
   white-space: nowrap;
 }
 .heroArt { grid-column: 2; grid-row: 1 / -1; display: block; position: relative; width: 100%; height: 100%; min-height: 0; container-type: size; }
-.heroFan { position: absolute; display: block; width: min(94cqw, 145.6cqh); aspect-ratio: 728 / 470; left: 50%; top: 47%; transform: translate(-50%, -50%); }
-.heroCard { position: absolute; display: block; width: 35%; aspect-ratio: 513 / 705; }
+.heroFan {
+  position: absolute;
+  width: min(100cqw, 99cqh);
+  aspect-ratio: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+/* The fixed crop ends inside the overlap of all three cards. Only the
+   drawing inside it moves, so neither the shirt nor the hit area can escape. */
+.heroRemy {
+  position: absolute;
+  z-index: 0;
+  top: -1.6%;
+  left: 14%;
+  width: 72%;
+  height: 63%;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.heroRemy:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+.heroRemy > span { position: absolute; inset: 0 0 auto; }
+.heroDeck { position: absolute; z-index: 1; inset: 50% 0 0; }
+.heroCard {
+  position: absolute;
+  display: block;
+  width: 31%;
+  aspect-ratio: 513 / 705;
+  filter: drop-shadow(1px 3px 3px #1f120d2b);
+}
 .heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 5.85% / 4.26%; background-size: 100% 100%; }
 .heroCardLeft img { background-image: var(--hero-sausage); }
 .heroCardRight img { background-image: var(--hero-sabich); }
 .heroCardFront img { background-image: var(--hero-fish); }
-.heroCardLeft { left: 5%; top: 35%; transform: rotate(-8deg); }
-.heroCardRight { left: 60%; top: 35%; transform: rotate(8deg); }
-.heroCardFront { left: 32.5%; top: 4%; }
+.heroCardLeft { left: 8%; top: 4%; transform: rotate(-15deg); }
+.heroCardRight { left: 61%; top: 4%; transform: rotate(15deg); }
+.heroCardFront { left: 34.5%; top: 12%; transform: rotate(-2deg); }
 @media (max-width: 767.98px) {
-  .heroInner { padding: clamp(12px, 2.8svh, 24px) 24px clamp(16px, 3.8svh, 32px); }
-  .heroCopy { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 112fr) minmax(0, 91fr) minmax(0, 286fr) auto; gap: 16px; justify-items: center; }
+  .heroInner { padding: 1.75svh 20px 3.25svh; }
+  .heroCopy { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 100fr) minmax(0, 70fr) minmax(0, 364fr) auto; gap: clamp(7px, 1.35svh, 14px); justify-items: center; }
   .heroBrand { grid-column: 1; grid-row: 1; max-width: 342px; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
   .heroMark { width: auto; max-width: 100%; height: 100%; max-height: 112px; aspect-ratio: 342 / 112; }
-  .heroHeadline { grid-row: 2; width: min(100%, 272px); height: 100%; margin: 0; display: flex; align-items: flex-start; justify-content: center; min-height: 0; }
+  .heroHeadline { grid-row: 2; width: 75%; transform: rotate(-4deg); height: 100%; margin: 0; display: flex; align-items: flex-start; justify-content: center; min-height: 0; }
   .heroSloganDesktop { display: none; }
   .heroSloganMobile { display: block; width: auto; max-width: 100%; height: 100%; max-height: 91px; aspect-ratio: 1200 / 468; background: var(--hero-mobile) center / contain no-repeat; }
   .heroArt { grid-column: 1; grid-row: 3; width: 100%; height: 100%; margin: 0; }
-  .heroFan { width: min(100cqw, 104cqh, 342px); aspect-ratio: 342 / 286; top: 46%; }
-  .heroCard { width: 40%; }
-  .heroCardLeft { left: 3%; top: 35%; }
-  .heroCardRight { left: 57%; top: 35%; }
-  .heroCardFront { left: 30%; top: 2%; }
-  .heroActions { grid-row: 4; gap: 12px; margin-top: 0; }
+  .heroActions { grid-row: 4; gap: 14px; margin-top: 0; }
+  .heroSummaryLead { font-size: clamp(19px, 5.7vw, 25px); }
   .page { --hv-display: clamp(46px, 15vw, 72px); }
 }
 
@@ -151,15 +183,10 @@
   .heroCopy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 24px; justify-items: center; }
   .heroBrand { grid-column: 1; grid-row: 1; width: 360px; max-width: 100%; height: auto; }
   .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); }
-  .heroHeadline { grid-column: 1; grid-row: 2; width: 320px; max-width: 100%; height: auto; margin: 0; }
+  .heroHeadline { grid-column: 1; grid-row: 2; transform: none; width: 320px; max-width: 100%; height: auto; margin: 0; }
   .heroSloganDesktop { display: block; }
   .heroSloganMobile { display: none; }
   .heroArt { grid-column: 1; grid-row: 3; }
-  .heroFan { width: min(100cqw, 148cqh, 540px); aspect-ratio: 728 / 470; top: 46%; }
-  .heroCard { width: 35%; }
-  .heroCardLeft { left: 5%; top: 35%; }
-  .heroCardRight { left: 60%; top: 35%; }
-  .heroCardFront { left: 32.5%; top: 4%; }
   .heroActions { grid-column: 1; grid-row: 4; margin-top: 0; }
 }
 
@@ -191,17 +218,12 @@
  .heroBrandGroup { display: flex; flex-direction: column; gap: var(--hero-brand-gap); grid-column: 1; grid-row: 2; width: var(--hero-brand-width); }
  .heroBrand { grid-column: 1; grid-row: 2; display: block; height: auto; width: 100%; max-width: none; justify-self: start; }
  .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); background-position: left center; }
- .heroHeadline { grid-column: 1; grid-row: 3; display: block; height: auto; width: 100%; max-width: none; margin: 0; text-align: center; }
+ .heroHeadline { grid-column: 1; grid-row: 3; transform: none; display: block; height: auto; width: 100%; max-width: none; margin: 0; text-align: center; }
  .heroSloganDesktop { display: block; }
  .heroSloganMobile { display: none; }
  .heroActions { grid-column: 1; grid-row: 3; align-items: flex-start; gap: 8px; margin-top: 14px; text-align: left; }
  .heroSummary { font-size: clamp(12px, 4dvh, 15px); }
  .heroArt { grid-column: 2; grid-row: 1 / -1; height: 100%; }
- .heroFan { width: min(100cqw, 124cqh); aspect-ratio: 728 / 470; top: 48%; }
- .heroCard { width: 40%; }
- .heroCardLeft { left: 0; top: 18%; }
- .heroCardRight { left: 60%; top: 18%; }
- .heroCardFront { left: 30%; top: 0; }
 }
 
 

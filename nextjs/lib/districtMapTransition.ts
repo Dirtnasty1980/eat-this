@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react';
+
 let finishNavigation: (() => void) | undefined;
 
 /** Hold the new snapshot until the destination map has mounted. */
@@ -17,23 +19,12 @@ export function transitionToDistrictMap(navigate: () => void) {
 
 export function districtMapReady() { finishNavigation?.(); }
 
-function districtOutsideViewport(screen: DOMRect) {
-  const navBottom = document.getElementById('navbar')?.getBoundingClientRect().bottom ?? 0;
-  return screen.top < navBottom || screen.bottom > window.innerHeight;
-}
-
 /** Carry the selected shape to its actual position in the district header.
  *  `fill` is the colour the shape has at the moment of the click. */
 export function transitionToDistrict(
-  path: SVGPathElement, slug: string, navigate: () => void, fill: string, trigger: Element,
+  path: SVGPathElement, slug: string, navigate: () => void, fill: string,
 ) {
   const screen = path.getBoundingClientRect();
-  // When the map has scrolled out of sight, start the shape at the chosen name.
-  if (!trigger.contains(path) && districtOutsideViewport(screen)) {
-    const name = (trigger.querySelector('span') ?? trigger).getBoundingClientRect();
-    screen.x = name.left + (name.width - screen.width) / 2;
-    screen.y = name.top + (name.height - screen.height) / 2;
-  }
   const bounds = path.getBBox();
   const pad = Math.max(bounds.width, bounds.height) * .08;
   const scale = screen.width / bounds.width;
@@ -77,9 +68,18 @@ export function transitionToDistrict(
 
 /** Let the link navigate normally. Move the actual heading from the list
  *  label's position and type size, keeping the letters sharp as they grow. */
-export function transitionToDistrictName(name: HTMLElement, slug: string) {
+export function transitionToDistrictName(event: MouseEvent<HTMLAnchorElement>, slug: string) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+    event.shiftKey || event.altKey || typeof Element.prototype.animate !== 'function' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const link = event.currentTarget;
+  const name = link.querySelector<HTMLElement>('[data-district-name]') ?? link;
   const start = name.getBoundingClientRect();
-  const size = parseFloat(getComputedStyle(name).fontSize);
+  const style = getComputedStyle(name);
+  const size = parseFloat(style.fontSize);
+  const color = style.color;
+  const tracking = (parseFloat(style.letterSpacing) || 0) / size;
   const selector = `[data-district-header="${CSS.escape(slug)}"] #district-title`;
   const observer = new MutationObserver(() => {
     const title = document.querySelector<HTMLElement>(selector);
@@ -93,8 +93,10 @@ export function transitionToDistrictName(name: HTMLElement, slug: string) {
     const x = start.left - end.left;
     const y = start.top - end.top;
     title.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${scale})`, transformOrigin: 'top left' },
-      { transform: 'none', transformOrigin: 'top left' },
+      { transform: `translate(${x}px, ${y}px) scale(${scale})`, transformOrigin: 'top left',
+        color, letterSpacing: `${tracking}em` },
+      { transform: 'none', transformOrigin: 'top left', color: getComputedStyle(title).color,
+        letterSpacing: getComputedStyle(title).letterSpacing },
     ], { id: 'district-name', duration: 540, easing: 'cubic-bezier(.25, .75, .25, 1)' });
 
     // Fade in the surrounding header as the name clears the intro.

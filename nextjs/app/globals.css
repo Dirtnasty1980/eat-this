@@ -72,7 +72,9 @@
   --et-quiet: #f2f1ef;
   --et-copy: #45423e;
   --et-line: #d6d4d1;
-  --et-type-page: clamp(40px, 5.2vw, 72px);
+  --et-page-title-top: clamp(24px, 3vw, 48px);
+  --et-page-title-gap: clamp(24px, 3vw, 44px);
+  --et-page-inset: max(var(--et-gutter), (100vw - 1380px) / 2);
   --et-type-heading: clamp(28px, 3vw, 40px);
   /* Hält im Querformat Abstand zu Dynamic Island und Notch; sonst sind die
      seitlichen Insets 0. */
@@ -179,8 +181,8 @@
 
   --et-radius-photo: 10px;
   --et-radius-control: 7px;
-  --et-radius-pill: 999px;
-  /* Knöpfe in drei Grössen (Ansage 22.10.2026), alle als Pille:
+  --et-radius-button: 2px;
+  /* Knöpfe in drei Grössen:
      Standard für alles Normale, gross nur für den einen Kauf einer Seite,
      klein für Knöpfe auf Fotos, Karten und in Listen. Breite = Text plus
      Polster. */
@@ -255,7 +257,7 @@ html[data-theme='dark'] {
    scrollt mit ihrem Inhalt; keine Ebene über der ganzen Seite. Unterseiten
    (Magazin, Spots, Artikel) sind nur leicht gealtert (siehe unten). Der Grund bleibt
    weiß (dunkel: Ink), Schrift und Spuren sind farbneutral — kein Creme.
-   Knöpfe tragen dezentes Druckkorn auf glatten, runden Flächen. Die vollen Kratzer tragen
+   Knöpfe tragen dezentes Druckkorn auf glatten Flächen. Die vollen Kratzer tragen
    Etiketten (aktiver
    Menüpunkt, Spot-Name im Artikel). Ansage 21.10.2026. */
 html[data-vintage] {
@@ -1202,7 +1204,7 @@ ol {
 /* ---------------------------------------------------------------------------
    Der Knopf. Eine Definition für jeden Text-Knopf der App (Ansage 22.10.2026:
    „die müssen alle gleich sein, und ändere ich sie, ziehen alle mit"):
-   Pille wie alter Magazindruck: feines Korn, leichte Druckspuren,
+   Wie alter Magazindruck: feines Korn, leichte Druckspuren,
    fett, Neue Haas Grotesk.
    Module setzen nur noch, WO ein Knopf steht (Abstand, Breite, Raster) —
    nie Farbe, Form, Schrift oder Hover. Gleich spezifische Modulregeln
@@ -1225,7 +1227,7 @@ ol {
   min-height: var(--et-btn-h);
   padding: 0 var(--et-btn-pad);
   border: 0;
-  border-radius: var(--et-radius-pill);
+  border-radius: var(--et-radius-button);
   background-color: var(--et-btn-bg, var(--et-solid));
   background-image: var(--et-grain, none);
   background-size: 200px auto;
@@ -1242,11 +1244,9 @@ ol {
     background-color var(--et-motion-fast),
     color var(--et-motion-fast);
 }
-.homeV2 .et-btn,
-.et-btn-square { border-radius: 2px; }
-[data-detail-root='restaurant'] .et-btn-sm.et-btn-square { --et-btn-pad-sm: 0px; }
+[data-detail-root='restaurant'] .et-btn-sm.et-btn-restaurant { --et-btn-pad-sm: 0px; }
 [data-detail-root='restaurant'] .et-btn-sm.et-btn-text { --et-btn-pad-sm: 4px; }
-html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-square {
+html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-restaurant {
   --et-btn-bg: var(--et-line);
   --et-btn-fg: var(--et-fg);
 }
@@ -1279,7 +1279,6 @@ html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-square {
 }
 .et-btn.et-btn-raised {
   border: 1px solid color-mix(in srgb, currentColor 32%, var(--et-btn-bg, var(--et-solid)));
-  border-radius: 7px;
   box-shadow: inset 0 1px rgb(255 255 255 / 12%), 0 3px 0 rgb(0 0 0 / 80%);
 }
 .et-btn.et-btn-raised:not(:disabled):is(:active, [data-et-pressed]) {
@@ -1497,9 +1496,7 @@ html[data-theme='dark'] .et-btn-text {
 .et-btn.et-btn-text:not(:disabled, [aria-disabled='true']):is(:active, [data-et-pressed]) {
   color: var(--et-fg);
 }
-/* Fokus als Fläche, kein Ring: ein Ring mit Abstand um die Pille las sich
-   als doppelter Rahmen (Ansage 22.10.2026: „kein doppelten Rahmen im
-   Button"). Gelb mit Ink-Schrift. */
+/* Der Fokus färbt die gesamte Fläche gelb mit Ink-Schrift. */
 .et-btn:focus-visible {
   outline: 0;
   background-color: #ffc600;
@@ -1710,4 +1707,90 @@ html[data-category-entering]::view-transition-new(root) { animation-duration: 45
 /* Compact controls on short login windows use the shared button system. */
 @container login-modal (min-width: 480px) and (max-height: 504px) {
   [data-login-panel] .et-btn { --et-btn-h: 44px; --et-btn-font: 14px; --et-btn-pad: 20px; }
+}
+
+/* Seitentitel. In schmalen Spalten begrenzt das längste Wort die Größe. */
+.et-page-title {
+  --title-size: min(9.5vw, 140px);
+  margin: 0 0 0 -.046em;
+  font: 700 min(var(--title-size), var(--title-fit, 100vw)) / .95 var(--et-font-display);
+  letter-spacing: -.055em;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* Der Punkt nutzt den reservierten Rand und braucht keine eigene Zeile. */
+:is(.et-page-title, .et-title-dot, .et-info-title, html[data-active-page='map'] .notification-title):not([data-punctuated]) {
+  padding-inline-end: .22em;
+}
+:is(.et-page-title, .et-title-dot, .et-info-title, html[data-active-page='map'] .notification-title):not([data-punctuated])::after {
+  content: '';
+  display: inline-block;
+  margin-inline: .065em -.22em;
+  width: .155em;
+  height: .155em;
+  background: var(--et-red);
+}
+
+@media (max-width: 767.98px) {
+  .et-page-title { --title-size: min((100vw - 2 * var(--et-gutter)) * .172, 96px); }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
+  .et-page-title { --title-size: 48px; }
+}
+
+/* Kartendialoge und Hinweise im Such- und Ergebnisbereich. */
+html[data-active-page='map'] .notification {
+  width: min(420px, 100vw - 2 * var(--et-gutter));
+  padding: clamp(18px, 5.4vw, 26px);
+  gap: 14px;
+  background-image: var(--et-sheet, none);
+  background-size: 200px auto, cover;
+  background-blend-mode: normal;
+  container-type: inline-size;
+}
+html[data-active-page='map'] .notification-eyebrow,
+.et-info-kicker {
+  align-self: flex-start;
+  padding: 0;
+  color: var(--et-fg);
+  background: none;
+  font: 700 12px / 1.2 var(--et-font-display);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+html[data-active-page='map'] .notification[data-tone='error'] .notification-eyebrow {
+  color: var(--et-link);
+}
+html[data-active-page='map'] .notification-title,
+.et-info-title {
+  margin: 0 0 0 -.046em;
+  font: 700 var(--info-size, min(12.4cqi, 46px)) / .98 var(--et-font-display);
+  letter-spacing: -.055em;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--et-fg);
+}
+html[data-active-page='map'] .notification-detail,
+html[data-active-page='map'] .notification-steps li {
+  color: var(--et-fg);
+  font: 400 16px / 1.38 var(--et-font-body);
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+html[data-active-page='map'] .notification-steps { margin: 0; gap: 14px; }
+html[data-active-page='map'] .notification-steps li::before {
+  color: var(--et-link);
+  font-weight: 700;
+}
+html[data-active-page='map'] .notification-actions {
+  flex-wrap: wrap;
+  margin-top: 6px;
+  gap: 10px;
+}
+html[data-active-page='map'] .notification-actions .et-btn {
+  flex: 1 1 108px;
+  --et-btn-pad: 12px;
 }

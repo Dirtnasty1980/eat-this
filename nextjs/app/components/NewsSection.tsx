@@ -63,7 +63,7 @@ export default function NewsSection({ articles, locale }: NewsSectionProps) {
       {recent.length > 0 && <link rel="preload" as="image" href="/pics/vintage/cover-wear-a.webp?v=1" fetchPriority="high" />}
       <main id="news" className={styles.shell} data-insight-content="">
         <header className={styles.hero} data-insight-header="">
-          <h1 className={styles.heroTitle}>{de ? 'Auf dem Teller' : 'On the plate'}</h1>
+          <h1 className="et-page-title">{de ? 'Magazin' : 'Magazine'}</h1>
           {current ? (
             <section className={styles.lead} aria-labelledby="news-current">
               <div className={styles.fan}>
