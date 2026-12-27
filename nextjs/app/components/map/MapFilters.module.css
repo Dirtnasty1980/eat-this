@@ -53,6 +53,8 @@
 }
 .filterChipRow > *::after {
   inset: 4px 0;
+  /* Nur die Schräge der Bandvorlage ausgleichen. Schrift und Tippfläche bleiben gerade. */
+  transform: skew(-3.5deg, .32deg);
   border-image: var(--et-tape-active-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
   filter: var(--filter-tone) drop-shadow(0 1px 1.5px rgb(0 0 0 / .15));
 }

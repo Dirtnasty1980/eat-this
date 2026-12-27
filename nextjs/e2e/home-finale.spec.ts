@@ -9,8 +9,8 @@ for (const reduced of [false, true]) {
     const face = stage.locator('[data-remy-tap]');
     const tap = () => isMobile ? face.tap() : face.click();
     const pick = stage.getByRole('link');
-    await expect.poll(() => stage.locator('[data-expression]').evaluate(el => getComputedStyle(el).transform))
-      .toBe(reduced ? 'none' : 'matrix(1, 0, 0, 1, 0, 0)');
+    await expect(face).toHaveAttribute('data-in-view', '');
+    await expect(face.locator('[data-mood]')).toBeInViewport();
     await tap();
     await tap();
     await expect(pick).toHaveCount(0);

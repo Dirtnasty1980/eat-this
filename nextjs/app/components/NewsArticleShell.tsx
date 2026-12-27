@@ -526,7 +526,8 @@ export default function NewsArticleShell({
                 `news/[slug]/page.tsx` bleibt. */}
             <div className={styles.introCopy}>
               <h1
-                className={styles.heroTitle}
+                className={`et-page-title ${styles.heroTitle}`}
+                data-punctuated={/[.!?…]$/u.test(title.trim()) || undefined}
                 style={{ '--title-longest': longestTitleWord(title) } as React.CSSProperties}
               >
                 {title}

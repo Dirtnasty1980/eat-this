@@ -28,7 +28,7 @@ describe('MagazineGrid', () => {
     const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);
     expect(html).toContain('/news/beste-pizza');
     expect(html).toContain('Beste Pizza 2026');
-    expect(html).toContain('Teller.');
+    expect(html).toContain('>Magazin</h2>');
     expect(html).toContain('data-issue-preview');
     expect(html).not.toContain('Nächste Ausgabe');
     expect(html).not.toContain('Alle Artikel');

@@ -123,7 +123,7 @@
   color: #fff;
   background: transparent;
   border: 0;
-  border-radius: var(--et-radius-pill);
+  border-radius: var(--et-radius-button);
   cursor: pointer;
   transition: background-color var(--et-motion-fast);
 }
@@ -189,9 +189,8 @@
   clip-path: inset(0 -100vmax);
 }
 .introFigure {
-  /* Das Artwork ist auf 115 % skaliert. Ein schmaler Saum liegt hinter
-     dem Schreibfeld, damit die gezeichnete Unterkante verdeckt bleibt. */
-  --remy-figure-size: calc(100cqh / 1.125);
+  /* Die untersten zwei Prozent des Shirts liegen hinter dem Eingabefeld. */
+  --remy-figure-size: calc(100cqh / .98);
   width: var(--remy-figure-size);
   height: var(--remy-figure-size);
   margin-inline: auto;
@@ -287,7 +286,7 @@
 .botList li { line-height: var(--et-leading-copy); }
 .botList li::marker { color: #fff; }
 
-/* Fragen-Pillen wie auf Remys Bühne: eine Spur dunkler als das Rot, damit
+/* Fragen wie auf Remys Bühne: eine Spur dunkler als das Rot, damit
    die weiße Schrift über 4,5:1 bleibt. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
@@ -296,13 +295,15 @@
   color: #fff;
   background: var(--buddy-chip);
   border: 0;
-  border-radius: var(--et-radius-pill);
+  border-radius: var(--et-radius-button);
   font: 700 16px / 1.25 var(--et-font-body);
   text-align: left;
   cursor: pointer;
   transition: background-color var(--et-motion-fast), color var(--et-motion-fast);
 }
-.chip:focus-visible { outline: 3px solid #15120e; outline-offset: 3px; }
+@media (forced-colors: none) {
+  .chip:focus-visible { outline: none; color: var(--buddy-card-fg); background: #fff; }
+}
 @media (hover: hover) {
   .chip:hover { color: var(--buddy-card-fg); background: #fff; }
 }
@@ -364,7 +365,7 @@
   line-height: 1.4;
 }
 
-/* Ein Artikel als dunklere Fläche auf dem Rot, wie die Fragen-Pillen. */
+/* Ein Artikel als dunklere Fläche auf dem Rot, wie die Fragen. */
 .articleCard {
   display: grid;
   gap: 6px;
@@ -530,7 +531,7 @@
   width: 6px;
   height: 6px;
   background: #fff;
-  border-radius: var(--et-radius-pill);
+  border-radius: 50%;
   animation: buddyDot 0.9s ease-in-out infinite;
 }
 .typingDots i:nth-child(2) { animation-delay: 0.15s; }

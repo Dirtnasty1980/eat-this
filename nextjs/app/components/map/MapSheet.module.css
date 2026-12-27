@@ -348,9 +348,10 @@
 }
 
 .detailError {
+  container-type: inline-size;
   padding: 20px;
   background: var(--et-ground);
   color: var(--et-fg);
 }
 .detailError p { margin-block: 8px 16px; }
-.detailError button + button { margin-inline-start: 8px; }
+.detailError button { margin: 0 8px 8px 0; }

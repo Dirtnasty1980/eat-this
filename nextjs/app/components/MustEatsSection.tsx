@@ -67,7 +67,7 @@ export default function MustEatsSection({ initialMapData, locale }: Props) {
           initialMapData={initialMapData}
           header={
             <header className={styles.head}>
-              <h1 className={styles.title}>Must Eats</h1>
+              <h1 className={`et-page-title ${styles.title}`}>Must Eats</h1>
               <div className={styles.intro}>
                 <p>{c.sub(initialMapData.mustEats.length)}</p>
                 <MustEatsOnboarding initialMapData={initialMapData} tone="plain" triggerLabel={c.howItWorks} />

@@ -33,7 +33,7 @@ export default class RetryableMapSheetDetail extends Component<Props> {
     const title = props.kind === 'restaurant' ? props.restaurant.name : props.mustEat.restaurant.name;
     if (this.state.failed) {
       return <div ref={props.contentRef} className={styles.detailError} data-sheet-content="">
-        <h2>{title}</h2>
+        <h2 className="et-info-title" data-punctuated={/[.!?…]$/u.test(title) || undefined}>{title}</h2>
         <p role="status">{english ? 'Spot details could not be loaded.' : 'Die Spotdetails konnten nicht geladen werden.'}</p>
         <button type="button" className="et-btn et-btn-sm" onClick={onRetry}>
           {english ? 'Retry spot details' : 'Spotdetails erneut laden'}
@@ -49,7 +49,7 @@ export default class RetryableMapSheetDetail extends Component<Props> {
           <RestaurantHero restaurant={props.restaurant} locale={locale} closeTarget={props.closeTarget}
             onClose={props.onClose} previewPhoto={props.restaurant.photo} />
         </div>
-      : <div className={styles.detailError} aria-busy="true"><h2>{title}</h2></div>;
+      : <div className={styles.detailError} aria-busy="true"><h2 className="et-info-title" data-punctuated={/[.!?…]$/u.test(title) || undefined}>{title}</h2></div>;
     return <Suspense fallback={preview}>
       <Detail {...props} />
     </Suspense>;

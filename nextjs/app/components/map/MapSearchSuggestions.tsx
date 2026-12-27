@@ -131,7 +131,7 @@ export default function MapSearchSuggestions({
           })}
         </ul>
       ) : (
-        <p role="status" className={styles.mapSearchSuggestionNone}>
+        <p role="status" className={`et-info-title ${styles.mapSearchSuggestionNone}`}>
           {locale === 'en' ? 'No spot found' : 'Kein Spot gefunden'}
         </p>
       )}

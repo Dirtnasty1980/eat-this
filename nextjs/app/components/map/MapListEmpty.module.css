@@ -1,6 +1,5 @@
-/* Map List Empty — no grey box (house rule): the state lies on the list's
-   ground, its heading on the same strip of tape as the spot names. */
 .esBlock {
+  container-type: inline-size;
   position: relative;
   display: grid;
   justify-items: start;
@@ -10,20 +9,9 @@
   color: var(--et-fg);
   text-align: left;
 }
-.esKicker {
-  margin: 0;
-}
-.esHeading {
-  margin: 2px 0 0;
-  font-family: var(--et-font-display);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  text-transform: none;
-}
 .esSub {
   max-width: 30ch;
+  overflow-wrap: anywhere;
   margin: 2px 0 4px;
   color: var(--et-fg);
   font-family: var(--et-font-display);
@@ -40,10 +28,4 @@
 }
 .esBtnPrimary {
   width: 100%;
-}
-
-@media (min-width: 1024px) {
-  .esHeading {
-    font-size: 34px;
-  }
 }

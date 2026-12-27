@@ -30,22 +30,23 @@ for (const reduced of [false, true]) {
     }
   });
 
-  test(`Remy keeps his original glasses while reacting to each question (${reduced})`, async ({ page }) => {
+  test(`Remy keeps his portrait while reacting to each question (${reduced})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.goto('/');
     const stage = page.locator('[data-hub-fragremy]');
-    const figure = stage.locator('[data-expression]');
+    const figure = stage.locator('[data-mood]');
     await stage.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await expect.poll(() => figure.evaluate(el => getComputedStyle(el).transform)).toBe(reduced ? 'none' : 'matrix(1, 0, 0, 1, 0, 0)');
+    await expect(figure).toBeInViewport();
     const questions = stage.locator('[data-fragremy-chips] button');
-    await expect(figure.locator('img').first()).toHaveAttribute('src', /buddy\/buddy\.webp/);
-    for (const [i, expression] of ['open', 'neutral', 'laugh'].entries()) {
+    await expect(figure.locator('img').first()).toHaveAttribute('src', /buddy\/remy\.webp/);
+    for (const [i, expression] of ['pizza', 'date', 'surprise'].entries()) {
       await questions.nth(i).focus();
-      await expect(figure).toHaveAttribute('data-expression', expression);
+      await expect(questions.nth(i)).toHaveCSS('border-radius', '2px');
+      await expect(figure).toHaveAttribute('data-mood', expression);
       await expect(figure.locator('svg')).toHaveCount(0);
     }
     await questions.last().blur();
-    await expect(figure).toHaveAttribute('data-expression', 'neutral');
+    await expect(figure).toHaveAttribute('data-mood', 'idle');
   });
 }
 
@@ -54,7 +55,7 @@ for (const { slug, group, prefix, reduced } of [
   { slug: 'friedrichshain', group: 'small', prefix: '/en', reduced: false },
   { slug: 'wedding', group: 'large', prefix: '', reduced: true },
 ]) {
-  test(`home district name opens the matching outline (${slug})`, async ({ page, isMobile }) => {
+  test(`home district name travels to its heading without moving the map (${slug})`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.goto(prefix || '/');
     const href = `${prefix}/bezirk/${slug}`;
@@ -66,14 +67,49 @@ for (const { slug, group, prefix, reduced } of [
       await link.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await expect(region).not.toBeInViewport();
     }
-    const shared = await observeDistrictZoom(region);
+    await observeDistrictZoom(region);
+    await page.evaluate(() => document.fonts.ready);
+    // Die Startseite animiert die Liste beim Scrollen. Am Klick messen, nicht davor.
+    await link.evaluate(el => {
+      el.addEventListener('click', () => {
+        const { x, y } = el.getBoundingClientRect();
+        document.documentElement.dataset.nameStart = JSON.stringify({ x, y });
+      }, { once: true });
+    });
     if (isMobile) await link.tap();
     else if (group === 'small') await link.press('Enter');
     else await link.click();
     await expect(page).toHaveURL(href);
     await expect(page.locator(`[data-district-outline="${slug}"]`)).toBeVisible();
-    const root = page.locator('html');
-    if (reduced || !shared) await expect(root).not.toHaveAttribute('data-zoom');
-    else await expect(root).toHaveAttribute('data-zoom', 'shared');
+    const title = page.locator('#district-title');
+    const origin = await title.evaluate(node => {
+      const flight = node.getAnimations().find(animation => animation.id === 'district-name');
+      if (!flight) return null;
+      const frame = (flight.effect as KeyframeEffect).getKeyframes()[0];
+      const matrix = new DOMMatrix(String(frame.transform));
+      return { x: matrix.m41, y: matrix.m42 };
+    });
+    if (reduced) expect(origin).toBeNull();
+    else {
+      expect(origin).not.toBeNull();
+      await expect.poll(() => title.evaluate(el => el.getAnimations().length)).toBe(0);
+      const start = await page.evaluate(() => JSON.parse(document.documentElement.dataset.nameStart!));
+      const end = (await title.boundingBox())!;
+      expect(end.x + origin!.x).toBeCloseTo(start.x, 0);
+      expect(end.y + origin!.y).toBeCloseTo(start.y, 0);
+    }
+    await expect(page.locator('html')).not.toHaveAttribute('data-zoom');
   });
 }
+
+test('home map still carries the district outline', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const path = page.locator('[data-districts-map] a[href="/bezirk/mitte"] path');
+  await path.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const shared = await observeDistrictZoom(path);
+  await path.dispatchEvent('click', { button: 0 });
+  await expect(page).toHaveURL('/bezirk/mitte');
+  await expect(page.locator('[data-district-outline="mitte"]')).toBeVisible();
+  if (shared) await expect(page.locator('html')).toHaveAttribute('data-zoom', 'shared');
+});

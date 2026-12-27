@@ -150,7 +150,6 @@ export default function BuddyWidget() {
   );
 
   const [happyBeat, setHappyBeat] = useState(false);
-  const [greetingBeat, setGreetingBeat] = useState(false);
   // Was der Vorleser hört: einmal die fertige Antwort, statt bei jedem Token
   // die ganze Unterhaltung neu.
   const [srStatus, setSrStatus] = useState('');
@@ -188,8 +187,7 @@ export default function BuddyWidget() {
     [isStreaming, locating, location, notifyLocationFailure, requestLocation, send, setGeo]
   );
 
-  // A short "happy" laugh beat the moment an answer with spot recommendations
-  // finishes streaming.
+  // Kurz innehalten, wenn die Empfehlungen vollständig sind.
   useEffect(() => {
     const prev = wasStreaming.current;
     wasStreaming.current = isStreaming;
@@ -216,18 +214,6 @@ export default function BuddyWidget() {
     const t = setTimeout(() => setHappyBeat(false), 1600);
     return () => clearTimeout(t);
   }, [happyBeat]);
-
-  // When the panel opens on an empty chat the greeting text is already there,
-  // so Remy "speaks" it: a brief mouth flap, then settle.
-  useEffect(() => {
-    if (!(open && messages.length === 0)) {
-      setGreetingBeat(false);
-      return;
-    }
-    setGreetingBeat(true);
-    const t = setTimeout(() => setGreetingBeat(false), 2500);
-    return () => clearTimeout(t);
-  }, [open, messages.length]);
 
   /* Die Frage nach oben, die Antwort darunter, und dann steht die Ansicht.
 
@@ -520,20 +506,11 @@ export default function BuddyWidget() {
 
   const title = 'Remy';
 
-  // Expression policy: the mouth flap only runs once answer text is actually
-  // appearing, or when he "speaks" the already-visible greeting. Smile
-  // (greeting) and laugh (happy) stay brief stills.
   const lastMsg = messages[messages.length - 1];
   const answerStarted = lastMsg?.role === 'assistant' && lastMsg.content.length > 0;
-  const panelMood: BuddyMood = happyBeat
-    ? 'happy'
-    : isStreaming
-      ? answerStarted
-        ? 'talking'
-        : 'idle'
-      : greetingBeat
-        ? 'talking'
-        : 'idle';
+  const panelMood: BuddyMood = isStreaming
+    ? answerStarted ? 'talking' : 'thinking'
+    : happyBeat ? 'happy' : draft.trim() ? 'listening' : 'idle';
   return (
     <>
       {open && (
@@ -551,7 +528,7 @@ export default function BuddyWidget() {
               {messages.length > 0 && (
                 <button className={styles.restart} type="button" aria-label={t.restart} onClick={startOver}>
                   <div className={styles.avatarFrame} ref={placePortrait} data-buddy-avatar="header" aria-hidden="true">
-                    <BuddyAvatar mood={panelMood} size={40} breathe={false} />
+                    <BuddyAvatar mood={panelMood} />
                   </div>
                 </button>
               )}
@@ -637,7 +614,7 @@ export default function BuddyWidget() {
                 <div className={styles.portraitRail}>
                   <div className={styles.introPortrait} aria-hidden="true">
                     <div className={styles.introFigure} ref={placePortrait} data-buddy-avatar="intro">
-                      <BuddyAvatar mood={panelMood} size="100%" breathe={false} />
+                      <BuddyAvatar mood={draft.trim() ? 'listening' : 'greeting'} />
                     </div>
                   </div>
                 </div>

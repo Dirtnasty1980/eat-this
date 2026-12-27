@@ -63,13 +63,32 @@ for (const reduced of [false, true]) {
     await expect(page.locator('h1')).toBeVisible();
     if (printedTitle) await expect(page.locator('h1')).toHaveText(printedTitle);
   });
-  test(`Remy enters and settles on the red surface (${reduced})`, async ({ page }) => {
+  test(`Remy reacts without moving the portrait (${reduced})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.goto('/');
-    const figure=page.locator('[data-hub-fragremy] [data-expression]');
-    await page.locator('[data-hub-fragremy]').evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    const portrait = page.getByRole('button', { name: 'Remys nächste Pose zeigen' });
+    const figure = portrait.locator('[data-mood]');
+    const stage = page.locator('[data-hub-fragremy]');
+    await stage.evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await expect.poll(() => figure.locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await expect.poll(()=>figure.evaluate(el=>getComputedStyle(el).transform)).toBe(reduced ? 'none' : 'matrix(1, 0, 0, 1, 0, 0)');
+    await expect(portrait).toHaveAttribute('data-in-view', '');
+    await figure.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(animation => animation.finished));
+    });
+    const origin = (await figure.boundingBox())!;
+    const section = (await stage.boundingBox())!;
+    expect(Math.abs(origin.y + origin.height - section.y - section.height)).toBeLessThan(1);
+    await page.locator('[data-fragremy-chips] button').first().focus();
+    await expect(figure).toHaveAttribute('data-mood', 'pizza');
+    if (reduced) await expect(figure.locator('[data-frame]')).toHaveCount(0);
+    else await expect(figure.locator('[data-frame]')).toHaveCount(1);
+    expect(await figure.boundingBox()).toEqual(origin);
+    await portrait.click();
+    const drawing = portrait.locator('picture img');
+    await expect.poll(() => drawing.evaluate((img: HTMLImageElement) =>
+      img.complete && img.naturalWidth > 0 ? img.currentSrc : ''
+    )).toMatch(reduced ? /\/pose-21\.webp$/ : /\/fries\.webp$/);
+    await expect(figure).toBeHidden();
     await expect(page.getByRole('textbox', {name:'Deine Frage an Remy'})).toBeVisible();
   });
 }

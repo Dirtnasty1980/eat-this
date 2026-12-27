@@ -228,7 +228,7 @@
   width: 12px;
   height: 12px;
   text-align: center;
-  border-radius: 50%;
+  border-radius: var(--et-radius-button);
   color: var(--et-ground);
   background: var(--et-fg);
   font: bold 10px/12px Georgia, serif;

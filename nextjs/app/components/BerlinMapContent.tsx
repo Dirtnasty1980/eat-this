@@ -28,7 +28,7 @@ export default function BerlinMapContent({ label, ...artwork }: Props) {
     <>
       <span className={styles.copy}>
         <span className={styles.title}>Berlin</span>
-        <span className="et-btn et-btn-sm et-btn-square">{label}</span>
+        <span className="et-btn et-btn-sm">{label}</span>
       </span>
       <BerlinMapArtwork {...artwork} />
     </>

@@ -56,7 +56,7 @@ export default async function NewsPage({ params }: PageProps) {
           {
             '@type': 'ListItem',
             position: 2,
-            name: de ? 'Auf dem Teller' : 'On the plate',
+            name: de ? 'Magazin' : 'Magazine',
             item: localeUrl(activeLocale, '/news'),
           },
         ],

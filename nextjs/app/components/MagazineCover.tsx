@@ -83,7 +83,7 @@ const size = (n: number) => ({ '--size': q(n) }) as CSSProperties;
  * Heft bleibt der Satz fest. Die rechte Ecke kann sich zum Blättern anheben.
  *
  * Alles in `cqw` der Titelseite, damit sie in jeder Größe gleich gesetzt ist.
- * Dasselbe Objekt auf der Startseite („Auf dem Teller"), im Magazin-Index und
+ * Dasselbe Objekt auf der Startseite („Magazin"), im Magazin-Index und
  * unter „Weitere Ausgaben". Ein Tipp darauf schlägt das Heft auf
  * (MagazineLink), im Artikel selbst steht es deshalb nicht.
  */
@@ -635,7 +635,7 @@ export default function MagazineCover({
       // Teller: farbiges Papier mit rundem Loch, die Schlagzeile gerade
       // darunter (Text im Kreis ist schwer zu lesen).
       tone = plateTone(issue);
-      const rubric = locale === 'de' ? 'Auf dem Teller' : 'On the plate';
+      const rubric = locale === 'de' ? 'Magazin' : 'Magazine';
       body = (
         <>
           {meta(

@@ -50,7 +50,7 @@ test('magazine opens an article and the footer switches language', async ({
   await page.goto('/news');
   await page.getByRole('button', { name: 'EN — English', exact: true }).click();
   await expect(page).toHaveURL(/\/en\/news$/);
-  await expect(page.locator('h1')).toHaveText('On the plate');
+  await expect(page.locator('h1')).toHaveText('Magazine');
 });
 
 test('reduced motion keeps magazine navigation usable', async ({ page }) => {

@@ -7,8 +7,7 @@
   display: flow-root;
   min-height: 100svh;
   overflow-x: clip;
-  padding: var(--site-nav-h) var(--et-wrap-pad-mobile)
-    40px;
+  padding: var(--site-nav-h) var(--et-gutter) 40px;
   background: var(--et-ground);
   color: var(--pack-fg);
   font-family: var(--et-font-body);
@@ -17,7 +16,7 @@
 .inner {
   width: min(100%, var(--et-wrap-max));
   margin: 0 auto;
-  padding-top: 12px;
+  padding-top: var(--et-page-title-top);
 }
 
 /* ── Kopf ──────────────────────────────────────────────────────────────── */
@@ -27,7 +26,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: clamp(16px, 4vw, 56px);
-  padding: 20px 0;
+  padding-bottom: 20px;
   color: var(--pack-fg);
 }
 
@@ -36,18 +35,10 @@
   width: 100%;
   min-width: 0;
   max-width: 640px;
-  text-align: center;
+  container-type: inline-size;
 }
 
-.name {
-  margin: 0;
-  color: var(--pack-fg);
-  font-size: clamp(64px, 8vw, 112px);
-  font-weight: 700;
-  letter-spacing: -0.055em;
-  line-height: 0.9;
-  text-transform: none;
-}
+.name { --title-fit: 19cqi; }
 
 /* Der Platz des Kaufknopfes bei einem Pack ohne Karte. Keine deaktivierte
    Taste: ein grauer Knopf lädt zum Draufdrücken ein und antwortet nicht. */
@@ -137,7 +128,6 @@
 @media (min-width: 1600px) {
   .inner { width: min(100%, 1880px); }
   .copy { max-width: 780px; }
-  .name { font-size: var(--et-type-page); }
   .packArt { width: min(100%, 360px); }
 }
 
@@ -159,10 +149,6 @@
     width: min(52vw, 210px);
   }
 
-  .name {
-    font-size: clamp(46px, 14vw, 68px);
-    line-height: 0.9;
-  }
 
 }
 
@@ -185,8 +171,7 @@
  .hero > .actions { grid-area: actions; align-self: start; }
 }
 @media (max-width: 767.98px) {
- .hero { justify-items: center; gap: 20px; padding-block: 20px 28px; }
- .hero .name { font-size: clamp(44px, 12vw, 60px); line-height: .98; }
+ .hero { justify-items: center; gap: 20px; padding-bottom: 28px; }
  .hero .spectrum { margin: 16px auto 0; }
  .hero .sub { max-width: 34ch; margin: 14px auto 0; font-size: 17px; line-height: 1.45; }
  .hero > .stage { width: 100%; padding: 0; }
@@ -200,7 +185,6 @@
   .hero > .copy { grid-area: copy; }
   .hero > .stage { grid-area: art; }
   .hero > .actions { grid-area: actions; justify-items: start; text-align: left; }
-  .hero .name { font-size: 40px; }
   .hero .spectrum, .hero .sub { margin-top: 12px; }
   .hero .sub { font-size: 16px; }
   .hero .packArt { width: min(24vw, 52svh); }

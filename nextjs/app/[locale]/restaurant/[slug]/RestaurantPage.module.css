@@ -37,15 +37,7 @@
   container-type: inline-size;
 }
 
-.title {
-  margin: 0;
-  font-size: min(92px, 15.6cqi, var(--word-fit));
-  font-weight: 700;
-  letter-spacing: -0.065em;
-  line-height: 0.94;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
+.title { --title-fit: var(--word-fit); }
 
 .lede {
   max-width: 720px;

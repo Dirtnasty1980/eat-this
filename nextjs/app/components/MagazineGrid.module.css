@@ -1,12 +1,9 @@
 .section { padding: 80px var(--home-gutter); border-bottom: 0; background: var(--et-ground); color: var(--et-fg); }
 .header { display: grid; grid-template-columns: 1fr 1fr; gap: 70px; align-items: end; max-width: 1400px; margin: auto; }
 .header { container-type: inline-size; }
-/* Höchstens so gross, dass „Teller." in die halbe Kopfbreite passt
-   (HubSection.module.css, --hv-display). */
-.header h2 { margin: 0; font: 700 min(var(--hv-display, clamp(40px, 5.6vw, 80px)), calc((100cqi - 70px) * .13))/.92 var(--et-font-body); letter-spacing: -.055em; overflow-wrap: normal; }
+.header h2 { margin: 0; font: 700 min(var(--hv-display, clamp(40px, 5.6vw, 80px)), calc((100cqi - 70px) * .108))/.92 var(--et-font-body); letter-spacing: -.055em; overflow-wrap: normal; }
 .intro { padding-bottom: 4px; }
 .intro p { max-width: 530px; margin: 0 0 24px; font-size: 20px; line-height: 1.4; }
-.intro .kicker { font-size: var(--et-type-caption); font-weight: 700; letter-spacing: .01em; margin-bottom: 16px; }
 .covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; max-width: 1400px; margin: 64px auto 0; padding: 0; list-style: none; }
 .covers li { min-width: 0; }
 .cover { display: block; position: relative; width: 100%; color: inherit; }
@@ -15,10 +12,9 @@
 @media (max-width: 599.98px) and (orientation: portrait) {
   .section { padding-block: 48px; }
   .header { display: block; }
-  .header h2 { font-size: min(var(--hv-display, 40px), 26cqi); }
+  .header h2 { font-size: min(var(--hv-display, 40px), 21cqi); }
   .intro { margin-top: 24px; }
   .intro p { font-size: 17px; margin-bottom: 0; }
-  .intro .kicker { margin-bottom: 12px; }
   .section .intro .desktopLink { display: none; }
   /* Die Hefte liegen schon vor der ersten Geste in ihrer Stapelposition. */
   .covers { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 32px; padding: 0 16px 36px; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
@@ -35,7 +31,7 @@
 @media (min-width: 600px) and (max-width: 1023.98px) {
   .section { padding-block: 48px; }
   .header { gap: 28px; }
-  .header h2 { font-size: min(var(--hv-display), calc((100cqi - 28px) * .13)); }
+  .header h2 { font-size: min(var(--hv-display), calc((100cqi - 28px) * .108)); }
   .intro p { font-size: 17px; }
   .covers { gap: 18px; margin-top: 36px; }
   .section .moreCovers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 18px; }

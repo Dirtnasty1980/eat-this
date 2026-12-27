@@ -143,7 +143,7 @@ export default function NotificationToast() {
           aria-describedby={isLayer && notice?.detail ? detailId : undefined}
         >
           <span className="et-label notification-eyebrow">{notice?.eyebrow ?? ''}</span>
-          <span className="notification-title" id={titleId}>
+          <span className="notification-title" id={titleId} data-punctuated={/[.!?…]$/u.test(notice?.title ?? '') || undefined}>
             {notice?.title ?? ''}
           </span>
           {notice?.detail && (

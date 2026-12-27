@@ -223,7 +223,7 @@ export default function AlbumBook({ name, groups, renderSlot, coverFaces }: Prop
             </div>
             {i === 1 && (
               <div className={styles.remy}>
-                <BuddyAvatar mood="greeting" size="100%" breathe={false} />
+                <BuddyAvatar mood="greeting" />
               </div>
             )}
             {wide && destination <= pages.length && (
