@@ -193,7 +193,7 @@ export default function ProfileShell({ publicFaceUpIds }: Props) {
         <MapDataNotice error={mapDataError} hasData={hasMapData} onRetry={refetchMapData} />
 
         <header className={styles.profileTop}>
-          <h1>{t('pageTitle')}</h1>
+          <h1 className="et-page-title">{t('pageTitle')}</h1>
           <ProfileNavigation tab={tab} onChange={pickTab} avatar={avatarIdx} />
         </header>
         <div

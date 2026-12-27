@@ -1,7 +1,7 @@
 .gallery {
   max-width: var(--issue-wide);
   margin-inline: auto;
-  padding-top: calc(var(--site-nav-h) + clamp(24px, 3vw, 48px));
+  padding-top: calc(var(--site-nav-h) + var(--et-page-title-top));
   container-type: inline-size;
 }
 .recommendations {
@@ -10,22 +10,12 @@
   container-type: inline-size;
   --columns: 2;
 }
-.header h1, .recommendations h2 {
-  margin: 0 0 clamp(24px, 3vw, 44px) -.046em;
-  font: 700 min(18cqi, 9.5vw, 140px) / .95 var(--et-font-display);
-  letter-spacing: -.055em;
-}
+.header { margin-bottom: var(--et-page-title-gap); }
 .recommendations h2 {
-  font-size: min(15cqi, 8vw, 116px);
+  margin: 0 0 var(--et-page-title-gap) -.046em;
+  font: 700 min(15cqi, 8vw, 116px) / .95 var(--et-font-display);
+  letter-spacing: -.055em;
   scroll-margin-top: calc(var(--site-nav-h) + 28px);
-}
-.header h1::after {
-  content: '';
-  display: inline-block;
-  margin-left: .065em;
-  width: .155em;
-  height: .155em;
-  background: var(--et-red);
 }
 
 .packs {
@@ -103,7 +93,6 @@
   .packs a:hover img { rotate: 0deg; scale: 1.08; }
 }
 @media (max-width: 767.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 501px) {
-  .header h1 { font-size: 18cqi; }
   .recommendations h2 { font-size: 15cqi; }
   .packs {
     margin-inline: calc(-1 * var(--issue-gutter));
@@ -119,7 +108,7 @@
   .gallery { padding-bottom: clamp(36px, 5vw, 72px); }
 }
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
-  .header h1, .recommendations h2 { font-size: 48px; }
+  .recommendations h2 { font-size: 48px; }
   .gallery { padding-bottom: 32px; }
   .packs li { --inset: 6cqi; }
   .packs a { padding-block-start: 11cqi; }

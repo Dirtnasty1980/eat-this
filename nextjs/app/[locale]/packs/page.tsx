@@ -64,7 +64,7 @@ export default async function PacksOverviewPage({ params }: PageProps) {
     <PackOwnershipProvider initial={coverage}>
       <main className={styles.page}>
         <div className={styles.wrap}>
-          <h1 className={styles.pageTitle}>Booster Packs</h1>
+          <h1 className={`et-page-title ${styles.pageTitle}`}>Booster Packs</h1>
           <AllBerlinBoard
             locale={loc}
             variant="hero"

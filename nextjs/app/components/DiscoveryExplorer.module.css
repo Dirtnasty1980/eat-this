@@ -4,29 +4,18 @@
   grid-template-columns: minmax(0, 37fr) minmax(0, 57fr);
   grid-template-areas: 'title map' 'list map';
   grid-template-rows: auto auto;
-  align-content: center;
+  align-content: start;
   column-gap: 6%;
   box-sizing: border-box;
   min-height: 100svh;
   max-width: calc(1380px + 2 * var(--et-gutter));
   margin-inline: auto;
-  padding: calc(var(--site-nav-h) + clamp(24px, 4svh, 52px)) var(--et-gutter) clamp(36px, 5svh, 64px);
+  padding: calc(var(--site-nav-h) + var(--et-page-title-top)) var(--et-gutter) clamp(36px, 5svh, 64px);
 }
 
 .title {
   grid-area: title;
-  white-space: nowrap;
-  margin: 0 0 clamp(24px, 3.4svh, 40px) -.045em;
-  font: 700 min(12vw, 18svh, 182px) / .95 var(--et-font-display);
-  letter-spacing: -.048em;
-}
-.title::after {
-  content: '';
-  display: inline-block;
-  margin-left: .065em;
-  width: .155em;
-  height: .155em;
-  background: var(--et-red);
+  margin-bottom: var(--et-page-title-gap);
 }
 
 .directory { grid-area: list; }
@@ -128,11 +117,8 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'title' 'map' 'list';
     grid-template-rows: auto auto auto;
-    align-content: start;
     min-height: var(--discovery-mobile-min-height, 100lvh);
-    padding-block: calc(var(--site-nav-h) + 22px) 40px;
   }
-  .title { margin-bottom: 12px; font-size: min(22vw, 116px); }
   .mapSection { position: static; }
   .geography { width: min(100%, 480px); }
   .mapStatus { margin: 2px 0 8px; }
@@ -141,7 +127,6 @@
 
 @media (min-width: 600px) and (max-width: 1023.98px) and (orientation: landscape) {
   .explorer { grid-template-columns: minmax(0, 45fr) minmax(0, 51fr); column-gap: 4%; }
-  .title { font-size: min(14vw, 20svh); }
   .mapSection { align-self: start; }
   .districtLink { font-size: clamp(20px, 2.8vw, 26px); }
 }

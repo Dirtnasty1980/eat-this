@@ -49,9 +49,8 @@ export default function HubHeader({ kind, slug, name, titlePrefix, description, 
   const area = !category && geography.regions.find(region => region.spotSlugs.includes(slug));
   const frame = area && districtFrame(area.path);
   // Platz für breite Großbuchstaben und den roten Punkt reservieren.
-  const longestWord = Math.max(...name.split(' ').map(word => word.length));
-  const titleWidth = longestWord * .6 + .25;
-  const lastWordStart = name.lastIndexOf(' ') + 1;
+  const titleLength = category ? Math.max(...name.split(' ').map(word => word.length)) : name.length;
+  const titleWidth = titleLength * .6 + .25;
 
   return (
     <header className={styles.header} data-district-header={category ? undefined : slug}>
@@ -63,15 +62,15 @@ export default function HubHeader({ kind, slug, name, titlePrefix, description, 
             Berlin
           </Link>
         )}
-        <h1 className={styles.title} tabIndex={-1} id={category ? 'category-title' : 'district-title'}
+        <h1 className={`et-page-title ${styles.title}`} tabIndex={-1} id={category ? 'category-title' : 'district-title'}
           aria-label={titlePrefix ? titlePrefix + name : undefined}
           style={{ '--title-fit': `${100 / titleWidth}cqi` } as CSSProperties}>
           {titlePrefix && <span className={styles.prefix}>{titlePrefix}</span>}
-          {name.slice(0, lastWordStart)}<span className={styles.ending}>{name.slice(lastWordStart)}</span>
+          {name}
           {category && <span className={styles.prefix}> in Berlin</span>}
         </h1>
         {description && <p className={styles.description}>{firstSentence(description)}</p>}
-        <MapIntentLink href={`/map?${category ? 'cat' : 'bezirk'}=${slug}`} className="et-btn et-btn-square">
+        <MapIntentLink href={`/map?${category ? 'cat' : 'bezirk'}=${slug}`} className="et-btn">
           {de ? 'Zur Map' : 'View map'}
         </MapIntentLink>
       </div>

@@ -158,8 +158,8 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
     <main className={styles.page} data-page="about" id="staticPageAbout">
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
-          <h1 className={styles.title} id="staticPageAbout-title">
-            {de ? 'Über' : 'About'} <span>{de ? 'mich' : 'me'}</span>
+          <h1 className="et-page-title" id="staticPageAbout-title">
+            {de ? 'Über mich' : 'About me'}
           </h1>
           {lead && (
             <div className={styles.lede}>

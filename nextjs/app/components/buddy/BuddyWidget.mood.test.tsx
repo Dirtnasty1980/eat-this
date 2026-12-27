@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Expression policy: idle while streaming with no answer text yet; the mouth
-// flap starts only once text is actually appearing.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -69,14 +67,14 @@ const panelMood = () =>
   document.querySelector('#buddy-panel [data-mood]')?.getAttribute('data-mood');
 
 describe('BuddyWidget expression policy', () => {
-  it('stays idle while streaming with no answer text yet', () => {
+  it('thinks while streaming with no answer text yet', () => {
     chat.messages = [
       { role: 'user', content: 'Wo gibt’s gute Pizza?' },
       { role: 'assistant', content: '' },
     ];
     chat.isStreaming = true;
     renderOpenWidget();
-    expect(panelMood()).toBe('idle');
+    expect(panelMood()).toBe('thinking');
     expect(document.body.textContent).toContain('Remy denkt nach …');
     expect(document.body.textContent).not.toContain('Antwort wird geladen');
   });
@@ -89,9 +87,7 @@ describe('BuddyWidget expression policy', () => {
     chat.isStreaming = true;
     renderOpenWidget();
     expect(panelMood()).toBe('talking');
-    // The small header portrait keeps its head still; only the mouth moves.
-    const header = document.querySelector('[data-buddy-avatar="header"] [data-mood]');
-    expect(header?.getAttribute('data-breathe')).toBe('off');
+    expect(document.querySelector('[data-buddy-avatar="header"] img')?.getAttribute('src')).toBe('/buddy/remy.webp');
   });
 
   it('idles when nothing is streaming', () => {

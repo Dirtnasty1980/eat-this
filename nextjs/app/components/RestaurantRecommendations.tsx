@@ -37,7 +37,7 @@ export default function RestaurantRecommendations({ variant, heading, spots, hre
           </li>
         ))}
       </ul>
-      {href && <Link href={href} className="et-btn et-btn-sm et-btn-square">{label}</Link>}
+      {href && <Link href={href} className="et-btn et-btn-sm">{label}</Link>}
     </section>
   );
 }

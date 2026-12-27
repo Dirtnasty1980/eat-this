@@ -53,6 +53,10 @@ describe('HubHeroCopy', () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('We tell you what to eat');
     expect(html).toContain('data-hero-mark');
+    expect(html).toContain('aria-label="Mit Remy chatten"');
+    expect(html).toContain('data-peek="cards"');
+    expect(html).toContain('src="/buddy/remy.webp"');
+    expect(html.indexOf('data-hero-remy')).toBeLessThan(html.indexOf('data-hero-card'));
     const cards = html.match(/<img [^>]*alt="[^"]+ · [^"]+"[^>]*>/g)!;
     expect(cards).toHaveLength(3);
     expect(cards[0]).toMatch(/fetchpriority="auto"/i);
@@ -69,6 +73,7 @@ describe('HubHeroCopy', () => {
     const english = render('en');
     expect(english).toContain('Discover them on the map, try them in person and collect the cards.');
     expect(english).toContain('Explore the map');
+    expect(english).toContain('aria-label="Chat with Remy"');
   });
 
   it('keeps exactly the same hero before and after sign-in, including hydration', () => {

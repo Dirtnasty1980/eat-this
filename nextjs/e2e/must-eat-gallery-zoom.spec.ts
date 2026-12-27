@@ -109,13 +109,17 @@ for (const locale of ['de', 'en'] as const) {
     await page.setViewportSize({ width: 441, height: 804 });
     await page.goto(de ? '/must-eats' : '/en/must-eats');
     const trigger = page.getByRole('button', { name: de ? 'So funktioniert’s' : 'How it works', exact: true });
-    const checkCenter = async (item: Locator) => {
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveCSS('text-align', 'left');
+    const intro = (await page.locator('main header p').first().boundingBox())!;
+    // The title overhangs its column slightly to align the first letter optically.
+    const titleStart = await heading.evaluate(el =>
+      el.getBoundingClientRect().left - parseFloat(getComputedStyle(el).marginLeft));
+    expect(Math.abs(titleStart - intro.x)).toBeLessThan(2);
+    for (const item of [trigger, page.locator('main header [data-guest-only]')]) {
       const box = (await item.boundingBox())!;
-      expect(Math.abs(box.x + box.width / 2 - 220.5)).toBeLessThan(2);
-    };
-    await checkCenter(page.getByRole('heading', { level: 1 }));
-    await checkCenter(trigger);
-    await checkCenter(page.locator('main header [data-guest-only]'));
+      expect(Math.abs(box.x - intro.x)).toBeLessThan(2);
+    }
     await trigger.click();
     const dialog = page.locator('[data-must-eats-onboarding]');
     const control = (name: string) => dialog.getByRole('button', { name, exact: true });

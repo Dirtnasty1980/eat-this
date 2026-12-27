@@ -24,11 +24,11 @@ describe('SiteImage', () => {
     // dann jede Qualität außer 75 zurück.
     const { container } = render(
       <ImageConfigContext.Provider value={{ ...imageConfigDefault, qualities: [75, 80, 90] }}>
-        <SiteImage src="/buddy/buddy.webp" alt="" width={120} height={120} />
+        <SiteImage src="/buddy/remy.webp" alt="" width={120} height={120} />
       </ImageConfigContext.Provider>
     );
     expect(container.querySelector('img')!.getAttribute('src')).toMatch(
-      /^\/_next\/image\?url=%2Fbuddy%2Fbuddy\.webp&w=\d+&q=80$/
+      /^\/_next\/image\?url=%2Fbuddy%2Fremy\.webp&w=\d+&q=80$/
     );
   });
 });

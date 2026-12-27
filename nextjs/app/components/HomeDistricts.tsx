@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useRouter } from '@/i18n/navigation';
-import { transitionToDistrict } from '@/lib/districtMapTransition';
+import { transitionToDistrict, transitionToDistrictName } from '@/lib/districtMapTransition';
 import { DISTRICT_PATHS } from '@/lib/home/districtPaths';
 import MapIntentLink from './MapIntentLink';
 import styles from './HomeDistricts.module.css';
@@ -15,8 +15,8 @@ const STEP_MS = 2200;
 /**
  * Die Bezirke der Startseite. Auf der Karte wandert die rote Fläche fortlaufend
  * von Bezirk zu Bezirk der Liste, der Name daneben wird mit rot. Zeigt jemand
- * auf einen Namen oder eine Fläche, hält sie dort an. Beide öffnen die
- * Bezirksseite mit demselben Zoom. Für Tastatur und Screenreader stehen
+ * auf einen Namen oder eine Fläche, hält sie dort an. Ein Name wird zum Titel der
+ * Bezirksseite, eine Kartenfläche zum Umriss. Für Tastatur und Screenreader stehen
  * die Namen zur Verfügung. Die Karte ist für Screenreader ausgeblendet.
  */
 export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
@@ -59,7 +59,7 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
     onFocus: () => setHeld(index),
     onBlur: () => release(index),
   });
-  const open = (event: MouseEvent<HTMLAnchorElement>, slug: string, index: number) => {
+  const openMap = (event: MouseEvent<HTMLAnchorElement>, slug: string, index: number) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const path = document.getElementById(`${mapId}-${slug}`);
     if (!(path instanceof SVGPathElement)) return;
@@ -70,11 +70,11 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
     const go = () => router.push(`/bezirk/${slug}`);
     if (typeof document.startViewTransition !== 'function'
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go(); return; }
-    transitionToDistrict(path, slug, go, getComputedStyle(path).fill, event.currentTarget);
+    transitionToDistrict(path, slug, go, getComputedStyle(path).fill);
   };
   const link = ([slug, name]: string[], index: number) => (
     <Link key={slug} href={`/bezirk/${slug}`} data-active={index === shown || undefined}
-      {...hold(index)} onClick={event => open(event, slug, index)}>{name}</Link>
+      {...hold(index)} onClick={event => transitionToDistrictName(event, slug)}>{name}</Link>
   );
 
   return (
@@ -88,7 +88,7 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
               onPointerEnter={() => { setHeld(index); router.prefetch(`/bezirk/${slug}`); }}
               onPointerLeave={() => release(index)}
               onPointerCancel={() => release(index)}
-              onClick={event => open(event, slug, index)}>
+              onClick={event => openMap(event, slug, index)}>
               <path id={`${mapId}-${slug}`} d={DISTRICT_PATHS[slug]} fillRule="evenodd" data-active={index === shown || undefined} />
             </Link>
           ))}

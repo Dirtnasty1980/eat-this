@@ -24,7 +24,7 @@ export default function HubBackToTop({ locale }: { locale: 'de' | 'en' }) {
   }
 
   return visible ? (
-    <button type="button" className={`et-btn et-btn-sm et-btn-square ${styles.backToTop}`} onClick={returnToTop}>
+    <button type="button" className={`et-btn et-btn-sm ${styles.backToTop}`} onClick={returnToTop}>
       {locale === 'de' ? 'Nach oben' : 'Back to top'}
     </button>
   ) : null;

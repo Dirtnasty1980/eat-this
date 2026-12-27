@@ -144,7 +144,7 @@ test('home Remy keeps the questions and input together in landscape', async ({ p
   await input.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(input).toBeInViewport({ ratio: 1 });
   const form = (await remy.locator('form').boundingBox())!;
-  const face = (await remy.locator('img[src*="buddy.webp"]').boundingBox())!;
+  const face = (await remy.locator('img[src*="remy.webp"]').boundingBox())!;
   expect(face.x).toBeGreaterThanOrEqual(form.x + form.width);
   await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-home-remy.png' });
 });

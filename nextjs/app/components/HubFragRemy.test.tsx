@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, screen } from '@testing-library/react';
+import { act, render, fireEvent, cleanup, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { BUDDY_ASK_EVENT } from '@/lib/buddy/homeStage';
 import HubFragRemy from './HubFragRemy';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const show = (locale = 'de') => render(<NextIntlClientProvider locale={locale} messages={{}}><HubFragRemy /></NextIntlClientProvider>);
 
 describe('HubFragRemy', () => {
@@ -19,28 +19,66 @@ describe('HubFragRemy', () => {
   it('uses a different expression for each question and resets on blur', () => {
     show();
     const buttons = document.querySelectorAll('[data-fragremy-chips] button');
-    const figure = document.querySelector('[data-expression]')!;
-    ['open', 'neutral', 'laugh'].forEach((expression, index) => {
+    const figure = document.querySelector('[data-mood]')!;
+    ['pizza', 'date', 'surprise'].forEach((expression, index) => {
       fireEvent.focus(buttons[index]);
-      expect(figure.getAttribute('data-expression')).toBe(expression);
+      expect(figure.getAttribute('data-mood')).toBe(expression);
       fireEvent.blur(buttons[index]);
-      expect(figure.getAttribute('data-expression')).toBe('neutral');
+      expect(figure.getAttribute('data-mood')).toBe('idle');
     });
   });
-  // Whole open/laugh drawings over the base showed his shoulders twice:
-  // there is one body, and only the mouth follows the expression.
-  it('draws one body and changes only the mouth', () => {
+  it('shows all 24 drawings and four one-shot studies only on request', () => {
     show();
-    const figure = document.querySelector('[data-expression]')!;
-    const bodies = [...figure.querySelectorAll('img')].filter((img) => !img.src.includes('buddy-mouths'));
-    expect(bodies).toHaveLength(1);
-    const mouth = () => figure.querySelector('[data-mouth]')!.getAttribute('data-mouth');
-    const buttons = document.querySelectorAll('[data-fragremy-chips] button');
-    expect(mouth()).toBe('closed');
-    fireEvent.focus(buttons[0]);
-    expect(mouth()).toBe('open');
-    fireEvent.focus(buttons[2]);
-    expect(mouth()).toBe('wide');
+    const button = screen.getByRole('button', { name: 'Remys nächste Pose zeigen' });
+    expect(button.querySelector('picture')).toBeNull();
+    for (const study of ['fries', 'shrug', 'espresso', 'turn']) {
+      fireEvent.click(button);
+      const source = button.querySelector('source')!;
+      expect(source.getAttribute('srcset')).toBe(`/buddy/${study}.webp`);
+      expect(source.media).toBe('(prefers-reduced-motion: no-preference)');
+    }
+    for (let i = 1; i <= 24; i++) {
+      fireEvent.click(button);
+      expect(button.querySelector('picture img')?.getAttribute('src')).toBe(`/buddy/pose-${i}.webp`);
+    }
+    fireEvent.focus(screen.getByRole('textbox'));
+    expect(button.querySelector('picture')).toBeNull();
+    expect(button.querySelector('[data-mood]')?.getAttribute('data-mood')).toBe('listening');
+  });
+  it('keeps the previous picture until the latest tap has loaded', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    show();
+    const button = screen.getByRole('button', { name: 'Remys nächste Pose zeigen' });
+    const ready = () => button.querySelector('picture img[data-ready]');
+    fireEvent.click(button);
+    const first = button.querySelector('picture img')!;
+    fireEvent.load(first);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(ready()).toBe(first);
+    const next = button.querySelector('picture img:not([data-ready])')!;
+    fireEvent.load(next);
+    expect(ready()).toBe(next);
+    expect(button.querySelectorAll('picture')).toHaveLength(1);
+    fireEvent.blur(button);
+    expect(ready()).toBeNull();
+  });
+  it('lets the latest tap finish before resuming the spontaneous reactions', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    show();
+    const button = screen.getByRole('button', { name: 'Remys nächste Pose zeigen' });
+    const tap = () => {
+      fireEvent.click(button);
+      fireEvent.load(button.querySelector('picture img')!);
+    };
+    tap();
+    vi.advanceTimersByTime(5000);
+    tap();
+    act(() => vi.advanceTimersByTime(1500));
+    expect(button.querySelector('picture source')?.getAttribute('srcset')).toBe('/buddy/shrug.webp');
+    act(() => vi.advanceTimersByTime(3000));
+    expect(button.querySelector('picture')).toBeNull();
   });
   it('opens the selected question immediately with reduced motion', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addListener: vi.fn(), removeListener: vi.fn() }));

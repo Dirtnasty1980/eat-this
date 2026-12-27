@@ -74,7 +74,7 @@ export default async function PackDetailPage({ params }: PageProps) {
         <div className={styles.inner}>
           <section className={styles.hero}>
             <div className={styles.copy}>
-              <h1 className={styles.name}>
+              <h1 className={`et-page-title ${styles.name}`}>
                 {heroName}
                 <br />
                 {t.pack}
