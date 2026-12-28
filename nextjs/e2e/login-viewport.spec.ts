@@ -1,4 +1,12 @@
-import { expect, test } from './test';
+import { expect, test, type Page } from './test';
+
+async function setKeyboardViewport(page: Page, height?: number) {
+  await page.evaluate(height => {
+    if (height === undefined) Reflect.deleteProperty(visualViewport!, 'height');
+    else Object.defineProperty(visualViewport!, 'height', { configurable: true, value: height });
+    visualViewport!.dispatchEvent(new Event('resize'));
+  }, height);
+}
 
 for (const locale of ['de', 'en']) {
   test(`signup fits phones, tablets and rotation without scrolling (${locale})`, async ({ page, browserName }) => {
@@ -36,6 +44,46 @@ for (const locale of ['de', 'en']) {
     }
   });
 
+  test(`phone keyboard keeps the login title and form above the keys (${locale})`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Software keyboard on phones');
+    await page.emulateMedia({ reducedMotion: locale === 'de' ? 'no-preference' : 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(locale === 'de' ? '/about' : '/en/about');
+    await page.locator('#burgerBtn').click();
+    await page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', {
+      name: locale === 'de' ? 'Anmelden' : 'Sign in', exact: true,
+    }).click();
+    const panel = page.locator('[data-login-panel]');
+    const email = panel.getByRole('textbox');
+    const pack = panel.locator('img[src*="starter-pack-front"]');
+    await email.click();
+    await page.evaluate(() => document.fonts.ready);
+    for (const height of [410, 360]) {
+      await setKeyboardViewport(page, height);
+      await expect(pack).toBeHidden();
+      await expect(panel.getByRole('heading')).toBeVisible();
+      await expect(email).toBeFocused();
+      await expect.poll(() => panel.getByRole('link').last().evaluate((el, height) => {
+        const gap = height - el.getBoundingClientRect().bottom;
+        return gap >= 0 && gap < 30;
+      }, height)).toBe(true);
+    }
+    await email.fill('mika@example.com');
+    await setKeyboardViewport(page);
+    await expect(pack).toBeVisible();
+    await expect(email).toHaveValue('mika@example.com');
+
+    await page.setViewportSize({ width: 667, height: 375 });
+    await email.fill('');
+    await setKeyboardViewport(page, 170);
+    await expect(panel.locator('label')).toHaveCSS('clip-path', 'none');
+    await expect.poll(() => panel.locator('label').evaluate(el => {
+      const label = el.getBoundingClientRect();
+      const input = el.parentElement!.querySelector('input')!.getBoundingClientRect();
+      return label.top >= 0 && label.height > 12 && label.bottom <= input.top && input.bottom <= 170;
+    })).toBe(true);
+  });
+
   test(`email link opened in another browser keeps the address above the confirmation button (${locale})`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: locale === 'de' ? 'no-preference' : 'reduce' });
     await page.goto(`${locale === 'de' ? '/' : '/en'}?mode=signIn&oobCode=example&apiKey=demo`, { waitUntil: 'domcontentloaded' });
@@ -57,6 +105,35 @@ for (const locale of ['de', 'en']) {
       }, { message: `Address and confirmation must fit and align at ${width}×${height}` }).toBe(true);
     }
     await address.fill('mika@example.com');
+    await expect(address).toHaveCSS('text-align', 'left');
+    await expect(address).toHaveCSS('outline-style', 'none');
     await expect(confirm).toBeEnabled();
+    if (isMobile) {
+      for (const [width, height, available] of [[390, 844, 360], [375, 667, 300], [667, 375, 170]]) {
+        await page.setViewportSize({ width, height });
+        await address.focus();
+        await setKeyboardViewport(page, available);
+        for (const control of [address, confirm]) {
+          await expect.poll(() => control.evaluate((el, available) => {
+            const rect = el.getBoundingClientRect();
+            return rect.top >= 0 && rect.height >= 44 && rect.bottom <= available &&
+              rect.left >= 0 && rect.right <= innerWidth;
+          }, available), { message: `Control above keyboard at ${width}×${available}` }).toBe(true);
+        }
+        await expect(address).toHaveValue('mika@example.com');
+        await setKeyboardViewport(page);
+      }
+    }
   });
 }
+
+test('starter pack keeps a visible email label while typing', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const form = page.locator('[data-hub-starter] form');
+  const email = form.getByRole('textbox');
+  await email.focus();
+  await expect(email).toBeFocused();
+  await expect(form.locator('label')).toHaveText('E-Mail');
+  await expect.poll(() => form.locator('label').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(12);
+  await expect(email).toHaveCSS('outline-style', 'none');
+});

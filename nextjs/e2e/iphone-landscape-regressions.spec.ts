@@ -214,7 +214,13 @@ for (const action of ['Frag Remy', 'Anmelden']) {
         visualViewport!.dispatchEvent(new Event('resize'));
         visualViewport!.dispatchEvent(new Event('scroll'));
       }, height);
-      for (const control of [input, panel.getByRole('button').first(), panel.locator('button[type="submit"]')]) {
+      const controls = [input, panel.getByRole('button').first(), panel.locator('button[type="submit"]')];
+      if (action === 'Anmelden') {
+        const label = panel.locator('label');
+        await expect(label).toHaveCSS('clip-path', 'none');
+        controls.push(label);
+      }
+      for (const control of controls) {
         await expect.poll(async () => {
           const rect = (await control.boundingBox())!;
           return rect.y >= 70 && rect.y + rect.height <= 70 + height;

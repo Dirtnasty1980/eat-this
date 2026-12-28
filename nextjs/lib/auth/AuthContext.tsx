@@ -48,6 +48,12 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 // All cookie mutations in this document share a queue, including remounts.
 // Do not abort requests: their Set-Cookie may already be on its way.
 let sessionMutation: Promise<unknown> = Promise.resolve();
+
+/** Die Starter-Pack-Tour im Sprachlayout überlebt den seitengebundenen Provider. */
+export function waitForImageSessionSync() {
+  return sessionMutation;
+}
+
 // Shared with the queue: a remount must not schedule a signed-in sync during logout.
 let endingSessions = 0;
 function enqueueSessionMutation<T>(operation: () => Promise<T>): Promise<T> {

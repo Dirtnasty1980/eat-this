@@ -217,6 +217,61 @@ for (const retry of [false, true]) {
   });
 }
 
+test('Google sign-in from the menu leaves the album scrollable when the starter pack arrives first', async ({ context, page, isMobile, browserName }) => {
+  test.skip(!isMobile, 'Phone menu and album gestures');
+  await emulatorRoutes(context);
+  await page.goto('/about');
+  await page.locator('#burgerBtn').click();
+  await page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: 'Anmelden', exact: true }).click();
+
+  // Keep the login route mounted while the starter pack loads ahead of the image session.
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/auth/premium-access', async route => {
+    if (route.request().method() === 'POST') await pending;
+    await route.continue();
+  });
+  await page.route('**/profile*', async route => {
+    await pending;
+    await route.continue();
+  });
+  const tour = page.getByRole('dialog', { name: 'Dein Einstieg in Eat This' });
+  try {
+    const opening = page.waitForEvent('popup');
+    await page.locator('[data-login-panel]').getByRole('button', { name: /Google/ }).click();
+    const popup = await opening;
+    await popup.waitForLoadState('domcontentloaded');
+    await popup.getByRole('button', { name: /Add new account/ }).press('Enter');
+    await popup.getByRole('button', { name: /Auto-generate/ }).press('Enter');
+    await popup.getByText('Sign in with Google.com', { exact: true }).click();
+    await expect(tour.getByText('Später einrichten')).toBeVisible();
+    await expect(page.locator('[data-login-panel]')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page).toHaveURL(/\/profile$/);
+  await tour.getByText('Später einrichten').click();
+  await tour.getByRole('button', { name: 'Direkt ins Deck' }).click();
+  await expect(tour).toHaveCount(0);
+  const album = page.getByRole('button', { name: 'Album öffnen' });
+  await expect(album).toBeInViewport();
+  await expect(page.locator('body')).not.toHaveCSS('overflow-y', 'hidden');
+  if (browserName === 'chromium') {
+    const client = await context.newCDPSession(page);
+    const box = (await album.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 8; step++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 20 * step }] });
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    await page.keyboard.press('PageDown');
+  }
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+});
+
 test('the profile loads a private starter card through the signed-in browser', async ({ context, page, request }) => {
   const account = await createAccount(request);
   const grant = await request.post('/api/starter-pack', {
