@@ -10,7 +10,10 @@ vi.mock('next-intl', () => ({
       key
     ] ?? key,
 }));
+const session = vi.hoisted(() => ({ pathname: '/', ready: Promise.resolve() }));
+vi.mock('@/lib/auth/AuthContext', () => ({ waitForImageSessionSync: () => session.ready }));
 vi.mock('@/i18n/navigation', () => ({
+  usePathname: () => session.pathname,
   Link: ({
     children,
     href,
@@ -61,6 +64,8 @@ async function freshModule() {
 }
 
 beforeEach(() => {
+  session.pathname = '/';
+  session.ready = Promise.resolve();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.useFakeTimers();
   identityStep.identityStepPrefill.mockReset().mockResolvedValue(null);
@@ -82,6 +87,21 @@ afterEach(() => {
 });
 
 describe('Ankunft nach der Anmeldung', () => {
+  it('lädt Karten erst mit der Bild-Sitzung und schließt im Profil ohne erneute Navigation', async () => {
+    let finish!: () => void;
+    session.ready = new Promise<void>((resolve) => { finish = resolve; });
+    session.pathname = '/profile';
+    render(<SignInReward />);
+    await arrive();
+    expect(screen.getByRole('button', { name: 'Direkt ins Deck' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pack öffnen' }));
+    const face = screen.getByRole('button', { name: 'Vergrößern' }).querySelector('img')!;
+    expect(face.src).toContain('card-back');
+    await act(async () => finish());
+    expect(face.src).toContain('/api/must-eat-image/a?w=540');
+    fireEvent.click(screen.getByRole('button', { name: 'Mein Deck' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
   it('behält das Pack bis zum Öffnen und zeigt sofort die eigenen Karten und beide Wege', async () => {
     render(<SignInReward />);
     expect(screen.queryByRole('dialog')).toBeNull();

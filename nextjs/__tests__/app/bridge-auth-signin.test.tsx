@@ -4,6 +4,7 @@ import { cleanup, render } from '@testing-library/react';
 
 const state = vi.hoisted(() => ({
   user: null as { uid: string; displayName: string; email: string } | null,
+  firebaseUid: undefined as string | null | undefined,
   loading: false,
   loginOpen: false,
   intent: null as { heartRestaurantId?: string } | null,
@@ -13,7 +14,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/i18n/navigation', () => ({ useRouter: state.useRouter }));
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: state.user, loading: state.loading }),
+  useAuth: () => ({ user: state.user, loading: state.loading, firebaseUid: state.firebaseUid }),
   useLoginModal: () => ({
     isOpen: state.loginOpen,
     reason: null,
@@ -36,6 +37,7 @@ const showNotice = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   state.user = { uid: 'user-1', displayName: 'Food Fan', email: 'food@example.com' };
+  state.firebaseUid = state.user.uid;
   state.loading = false;
   state.loginOpen = true;
   state.intent = null;
@@ -58,21 +60,25 @@ describe('BridgeAuth — direct sign-in', () => {
     expect(state.useRouter).not.toHaveBeenCalled();
   });
 
-  it('waits for auth to resolve', () => {
+  it('releases the login before the starter pack even while the image session is pending', () => {
     state.loading = true;
+    state.user = null;
+    state.firebaseUid = undefined;
     const { rerender } = render(<BridgeAuth />);
     expect(state.close).not.toHaveBeenCalled();
-    state.loading = false;
+    state.firebaseUid = 'user-1';
     rerender(<BridgeAuth />);
     expect(state.close).toHaveBeenCalledOnce();
   });
 
   it('keeps the form open for guests and leaves closed modals alone', () => {
     state.user = null;
+    state.firebaseUid = null;
     const { rerender } = render(<BridgeAuth />);
     expect(state.close).not.toHaveBeenCalled();
     state.loginOpen = false;
     state.user = { uid: 'u1', displayName: 'Food Fan', email: 'food@example.com' };
+    state.firebaseUid = state.user.uid;
     rerender(<BridgeAuth />);
     expect(state.close).not.toHaveBeenCalled();
   });

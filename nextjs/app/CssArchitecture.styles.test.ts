@@ -193,8 +193,9 @@ describe('CSS architecture contracts', () => {
       'modalBenefitNote',
       'modalEyebrow',
       'slogan',
+      'srOnly',
     ])
       expect(localClasses.has(className), className).toBe(false);
-    expect(declarationsFor(root, '.srOnly').get('position')).toContain('absolute');
+    expect(declarationsFor(root, '.address').get('text-align')).toContain('left');
   });
 });

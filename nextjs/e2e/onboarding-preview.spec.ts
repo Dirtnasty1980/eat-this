@@ -34,6 +34,8 @@ for (const reduced of [false, true]) {
         await button('Mit Google anmelden').click();
       }
       await page.getByRole('textbox').fill('Mika');
+      await expect(page.getByRole('textbox')).toHaveCSS('outline-style', 'none');
+      await expect(page.getByRole('textbox')).toHaveCSS('text-align', 'left');
       await page.getByRole('radio').last().click();
       await expect(page.getByRole('radio').last()).toHaveAttribute('aria-checked', 'true');
       await expect(button('Zum Starter Pack')).toBeInViewport({ ratio: 1 });
@@ -68,7 +70,7 @@ for (const reduced of [false, true]) {
       await expect(page.locator('[data-album-fan]').first()).toBeVisible();
       await expect(page.locator('[data-cover-position="front"]')).toHaveAttribute('src', chosen!);
       await expect(page.locator('[data-cover-flight]')).toHaveCount(0);
-      await expect(page.getByText('Mikas Deck', { exact: false }).first()).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Mika Eats', exact: true })).toBeVisible();
       await button('Alle Screens').click();
       await button('Abgelaufener Link').click();
       await button('Zur Anmeldung').click();
@@ -110,7 +112,7 @@ test('Anmeldung A und B, Mail und vollständige Packöffnung', async ({ page }, 
   await expect(dialog).not.toContainText(/bis zu|ohne passwort/i);
   await expect(dialog).toBeFocused();
   await expect(dialog.locator('h2')).toHaveCSS('text-align', 'center');
-  await expect(dialog.getByRole('textbox')).toHaveCSS('text-align', 'center');
+  await expect(dialog.getByRole('textbox')).toHaveCSS('text-align', 'left');
   await dialog
     .locator('img')
     .evaluateAll((imgs) => Promise.all(imgs.map((el) => (el as HTMLImageElement).decode())));
