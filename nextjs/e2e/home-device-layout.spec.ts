@@ -116,7 +116,7 @@ test('Remy stays painted when a head gesture cannot be fetched twice', async ({ 
   await portrait.scrollIntoViewIfNeeded();
   await expect(portrait.locator('[data-frame]')).toBeVisible();
   await expect.poll(() => portrait.evaluate(el =>
-    Math.abs(el.querySelector('img')!.getBoundingClientRect().top - el.getBoundingClientRect().top)
+    Math.abs(el.firstElementChild!.getBoundingClientRect().top - el.getBoundingClientRect().top)
   )).toBeLessThan(1);
   const image = await portrait.screenshot({ scale: 'css' });
   const { data } = await sharp(image).resize(20, 20).removeAlpha().raw().toBuffer({ resolveWithObject: true });

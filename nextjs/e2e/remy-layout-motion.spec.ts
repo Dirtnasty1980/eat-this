@@ -43,12 +43,17 @@ async function expectPortraitAtComposer(page: Page) {
     const composer = node.closest('#buddy-panel')!.querySelector('form')!;
     const field = composer.getBoundingClientRect();
     const mask = canvas.getBoundingClientRect();
-    const picture = node.querySelector('img')!.getBoundingClientRect();
+    const stage = node.firstElementChild!;
+    const picture = stage.getBoundingClientRect();
+    const head = stage.querySelector('img')!.getBoundingClientRect();
     const visible = (field.top - picture.top) / picture.height;
     return getComputedStyle(canvas).clipPath !== 'none'
       && Math.abs(mask.bottom - field.top) < 1
       && mask.left >= field.left - 1
       && mask.right <= field.right + 1
+      && getComputedStyle(stage.firstElementChild!, '::before').backgroundImage.includes('/buddy/remy.webp')
+      && head.top > picture.top
+      && head.top - picture.top <= picture.height * 0.121
       && visible >= 0.97
       && visible < 0.99;
   })).toBe(true);

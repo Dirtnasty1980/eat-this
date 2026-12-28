@@ -54,13 +54,7 @@
 .empty { margin: 48px 0; font-size: 18px; }
 .shell a:focus-visible { outline: 2px solid var(--et-fg); outline-offset: 6px; }
 @media (hover: hover) {
- /* Nur beim Anheben per Maus braucht das gedrehte Heft eine eigene Ebene, damit die Schrift ruhig bleibt. */
- .leadCover > :global([data-magazine-cover]), .fanSide > :global([data-magazine-cover]), .featureMedia > :global([data-magazine-cover]), .archiveCover > :global([data-magazine-cover]) { transition: translate 220ms ease; will-change: translate; }
- .leadCover:hover > :global([data-magazine-cover]), .fanSide:hover > :global([data-magazine-cover]), .featureLink:hover .featureMedia > :global([data-magazine-cover]), .archiveLink:hover .archiveCover > :global([data-magazine-cover]) { translate: 0 -6px; }
  .featureLink:hover .featureTitle, .archiveLink:hover .featureTitle { color: var(--et-link); }
-}
-@media (prefers-reduced-motion: reduce) {
- .leadCover > :global([data-magazine-cover]), .fanSide > :global([data-magazine-cover]), .featureMedia > :global([data-magazine-cover]), .archiveCover > :global([data-magazine-cover]) { transition: none; }
 }
 @media (min-width: 600px) and (max-width: 1023.98px) {
  .hero { padding-bottom: 40px; }

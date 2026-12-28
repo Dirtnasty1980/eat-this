@@ -105,6 +105,17 @@ function CodaContent({ blocks }: { blocks: PortableTextBlock[] }) {
   );
 }
 
+function Chapter({ title, blocks }: { title: string; blocks: PortableTextBlock[] }) {
+  return (
+    <section>
+      <h2 className={styles.heading}>{title}</h2>
+      <div className={styles.body}>
+        <PortableTextRenderer blocks={blocks} />
+      </div>
+    </section>
+  );
+}
+
 async function AboutCards({ locale }: { locale: Locale }) {
   const { mustEats, revealedMustEatIds } = await getPublicCards();
   // Pair the four contrasting card colors, then fill vacancies from other open cards.
@@ -158,8 +169,8 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
     <main className={styles.page} data-page="about" id="staticPageAbout">
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
-          <h1 className="et-page-title" id="staticPageAbout-title">
-            {de ? 'Über mich' : 'About me'}
+          <h1 className={styles.title} id="staticPageAbout-title">
+            {de ? 'Über' : 'About'} <span>{de ? 'mich' : 'me'}</span>
           </h1>
           {lead && (
             <div className={styles.lede}>
@@ -181,26 +192,14 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
             <PortableTextRenderer blocks={bridge} />
           </div>
         )}
-        {origin && (
-          <section className={styles.chapter}>
-            <h2 className={styles.heading}>{origin.title}</h2>
-            <div className={styles.body}>
-              <PortableTextRenderer blocks={origin.blocks} />
-            </div>
-          </section>
-        )}
+        {origin && <Chapter {...origin} />}
         {selection && (
-          <section className={styles.map}>
-            <div>
-              <h2 className={styles.heading}>{selection.title}</h2>
-              <div className={styles.body}>
-                <PortableTextRenderer blocks={selection.blocks} />
-              </div>
-            </div>
+          <>
             <div className={styles.demo}>
               <MapDemo locale={locale} />
             </div>
-          </section>
+            <Chapter {...selection} />
+          </>
         )}
       </div>
 

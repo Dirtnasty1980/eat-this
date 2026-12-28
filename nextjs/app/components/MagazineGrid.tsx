@@ -16,9 +16,9 @@ const MOBILE = '(max-width: 599.98px) and (orientation: portrait)';
    sich unten wieder unter den Stapel. */
 const POSES = [
   { x: 0, y: 0, rotation: 0, scale: 1 },
-  { x: -10, y: 12, rotation: -4.5, scale: 0.955 },
-  { x: 12, y: 20, rotation: 3.5, scale: 0.92 },
-  { x: -5, y: 27, rotation: -1.5, scale: 0.89 },
+  { x: -19, y: 0, rotation: -7, scale: 0.95 },
+  { x: 19, y: 2, rotation: 7, scale: 0.95 },
+  { x: 0, y: 12, rotation: 1, scale: 0.95 },
 ];
 
 const depthOf = (index: number, top: number, count: number) => (index - top + count) % count;
@@ -38,31 +38,68 @@ function stackStyle(index: number, count: number): CSSProperties {
 
 type DatedIssue = HubArticle & { month: string };
 
-function ArticleMeta({ article }: { article: DatedIssue }) {
-  const { month } = article;
-  return <p className={styles.metadata}>
-    <span>Issue {String(article.issue).padStart(2, '0')}</span>
-    {month && <><span aria-hidden="true"> · </span><time dateTime={article.date!}>{month}</time></>}
-  </p>;
-}
-
-/** The link keeps its full hit area while the cover pivots at the spine. */
-function Issue({ article, locale, compact = false }: {
+function Story({ article, locale, compact = false }: {
   article: DatedIssue;
   locale: 'de' | 'en';
   compact?: boolean;
 }) {
+  const { month, excerpt } = article;
+  const teaser = compact && excerpt && excerpt.length > 140
+    ? excerpt.split(/(?<=[.!?])\s+(?=\p{Lu})/u, 1)[0]
+    : excerpt;
+  const title = magazineTitle(article.title);
+  const read = locale === 'en' ? 'Read' : 'Lesen';
   return (
-    <MagazineLink href={`/news/${article.slug}`} className={styles.cover}>
-      <MagazineCover
-        slug={article.slug}
-        title={article.title} image={article.image} issue={article.issue} month={article.month}
-        locale={locale} cover={article.cover}
-        sizes={compact
-          ? '(orientation: landscape) and (max-height: 500px) 23vw, (max-width: 1023px) 42vw, 23vw'
-          : '(orientation: landscape) and (max-height: 500px) 31vw, (max-width: 599px) 80vw, 31vw'}
-        widths={compact ? [240, 480, 800] : [480, 800, 1200]}
-      />
+    <>
+      <p className={styles.metadata}>
+        <span className="et-label">Issue {String(article.issue).padStart(2, '0')}</span>
+        {month && <time dateTime={article.date!}>{month}</time>}
+      </p>
+      <h3 className={styles.title}>{title}</h3>
+      {teaser && <p className={styles.excerpt}>{teaser}</p>}
+      {!compact && <MagazineLink
+        href={`/news/${article.slug}`}
+        coverFrom={`[data-home-issue="${article.issue}"]`}
+        className="et-btn"
+        aria-label={`${read}: ${title}`}
+      >
+        {read}
+      </MagazineLink>}
+    </>
+  );
+}
+
+/** The link keeps its full hit area while the cover pivots at the spine. */
+function Issue({ article, locale, layout }: {
+  article: DatedIssue;
+  locale: 'de' | 'en';
+  layout: 'lead' | 'stack' | 'row';
+}) {
+  const compact = layout !== 'lead';
+  // On phones the stack hides its captions. Keep them as the links’ accessible names.
+  const captionId = layout === 'stack' ? `home-issue-${article.issue}` : undefined;
+  return (
+    <MagazineLink
+      href={`/news/${article.slug}`}
+      className={styles.cover}
+      data-home-issue={article.issue}
+      aria-labelledby={captionId}
+      aria-label={compact ? undefined : magazineTitle(article.title)}
+    >
+      <span className={styles.art} aria-hidden="true">
+        <MagazineCover
+          slug={article.slug}
+          title={article.title} image={article.image} issue={article.issue} month={article.month}
+          locale={locale} cover={article.cover}
+          sizes={layout === 'row'
+            ? '(max-width: 599px) 35vw, (max-width: 899px) 22vw, min(15vw, 218px)'
+            : compact
+              ? '(max-width: 599px) 72vw, min(25vw, 365px)'
+              : '(max-width: 599px) 72vw, min(38vw, 440px)'}
+          widths={compact ? [240, 480, 800] : [480, 800, 1200]}
+        />
+      </span>
+      {compact && <div id={captionId} className={styles.caption}><Story article={article} locale={locale} compact /></div>}
     </MagazineLink>
   );
 }
@@ -75,7 +112,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
   // nahtlos übernimmt (px/ms).
   const flick = useRef<{ dir: number; speed: number } | null>(null);
   const list = articles.slice(0, 4);
-  const more = articles.slice(3, 8);
+  const more = articles.slice(4, 8);
   const count = list.length;
 
   // Der Stapel selbst: Posen setzen, Ziehen anbinden. Nur am Telefon; am
@@ -239,45 +276,33 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
   if (!count) return null;
   const en = locale === 'en';
   return (
-    <section className={styles.section} data-hub-magazine="" aria-labelledby="home-magazine-title">
-      <div className={styles.header}>
-        <h2 className="et-title-dot" id="home-magazine-title">{en ? 'Magazine' : 'Magazin'}</h2>
-        <div className={styles.intro}>
-          <p>{en ? 'What’s on the plate and who’s behind it. Restaurant visits, kitchens and stories from Berlin.' : 'Was auf den Teller kommt und wer dahintersteht. Restaurantbesuche, Küchen und Geschichten aus Berlin.'}</p>
-          <Link href="/news" className={`et-btn ${styles.desktopLink}`}>{en ? 'More magazines' : 'Weitere Magazine'}</Link>
-        </div>
-      </div>
-      <ol ref={coversRef} className={styles.covers} aria-label={en ? 'Magazine' : 'Magazin'}>
-        {list.map((a, index) => (
-          <li key={a.slug} style={stackStyle(index, count)} data-selected={index === selected} onFocus={() => setSelected(index)}>
-            <Issue article={a} locale={locale} />
-            <div className={styles.desktopMeta}><ArticleMeta article={a} /></div>
-            <h3 className={styles.articleTitle}><Link href={`/news/${a.slug}`}>{magazineTitle(a.title)}</Link></h3>
-          </li>
-        ))}
-      </ol>
-      <div className={styles.selectedTitle} aria-live="polite">
-        {list.map((article, index) => (
-          <div key={article.slug} data-active={index === selected} aria-hidden={index !== selected}>
-          <ArticleMeta article={article} />
-          <h3>
-            <Link href={`/news/${article.slug}`} tabIndex={index === selected ? undefined : -1}>{magazineTitle(article.title)}</Link>
-          </h3>
+    <section className={styles.section} id="hub-magazine" data-hub-magazine="" aria-labelledby="home-magazine-title">
+      <div className={styles.inner}>
+        <h2 className={`et-title-dot ${styles.heading}`} id="home-magazine-title">{en ? 'Magazine' : 'Magazin'}</h2>
+        <div className={styles.shelf}>
+          <ol ref={coversRef} className={styles.covers} aria-label={en ? 'Magazine' : 'Magazin'}>
+            {list.map((a, index) => (
+              <li key={a.slug} style={stackStyle(index, count)} data-selected={index === selected} onFocus={() => setSelected(index)}>
+                <Issue article={a} locale={locale} layout={index === 0 ? 'lead' : 'stack'} />
+                {index === 0 && <div className={styles.lead}><Story article={a} locale={locale} /></div>}
+              </li>
+            ))}
+          </ol>
+          <div className={styles.selected} aria-live="polite">
+            {list.map((article, index) => (
+              <div key={article.slug} data-active={index === selected} aria-hidden={index !== selected} inert={index !== selected}>
+                <Story article={article} locale={locale} />
+              </div>
+            ))}
           </div>
-        ))}
+          {more.length > 0 && (
+            <ol className={styles.more} aria-label={en ? 'Earlier issues' : 'Frühere Ausgaben'}>
+              {more.map(a => <li key={a.slug}><Issue article={a} locale={locale} layout="row" /></li>)}
+            </ol>
+          )}
+        </div>
+        <Link href="/news" className={`et-btn ${styles.archive}`}>{en ? 'All issues' : 'Alle Ausgaben'}</Link>
       </div>
-      {more.length > 0 && (
-        <ol className={styles.moreCovers} aria-label={en ? 'More magazine stories' : 'Weitere Magazin-Geschichten'}>
-          {more.map((a, index) => (
-            <li key={a.slug} data-extra-index={index}>
-              <Issue article={a} locale={locale} compact />
-              <ArticleMeta article={a} />
-              <h3 className={styles.smallTitle}><Link href={`/news/${a.slug}`}>{magazineTitle(a.title)}</Link></h3>
-            </li>
-          ))}
-        </ol>
-      )}
-      <Link href="/news" className={`et-btn ${styles.mobileLink}`}>{en ? 'More magazines' : 'Weitere Magazine'}</Link>
     </section>
   );
 }

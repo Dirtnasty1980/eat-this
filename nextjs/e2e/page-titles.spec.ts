@@ -10,7 +10,7 @@ for (const locale of ['de', 'en']) {
       reducedMotion: locale === 'de' ? 'no-preference' : 'reduce',
     });
     let reference;
-    for (const slug of ['kategorie', 'bezirk', 'news', 'must-eats', 'packs', 'about', 'contact', 'datenschutz']) {
+    for (const slug of ['kategorie', 'bezirk', 'news', 'must-eats', 'packs', 'contact', 'datenschutz']) {
       const prefix = locale === 'de' ? '' : '/en';
       await page.goto(`${prefix}/${slug}`, { waitUntil: 'domcontentloaded' });
       if (locale === 'en') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

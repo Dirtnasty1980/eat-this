@@ -169,7 +169,7 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }
   useLayoutEffect(() => {
     const layer = expression.current;
     const box = stage.current;
-    const drawing = layer?.parentElement;
+    const drawing = box?.firstElementChild as HTMLElement | null;
     if (!box || !layer || !drawing) return;
     if (paused || mood !== 'greeting') box.dataset.arrived = '';
     if (!ready || paused) return;
@@ -216,9 +216,11 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }
   return (
     <span ref={stage} className={styles.wrap} data-mood={mood} data-peek={peek} aria-hidden="true">
       <span className={styles.drawing}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={face} src="/buddy/remy.webp" alt="" width={1080} height={1080} loading={lazy ? 'lazy' : 'eager'} />
-        <span ref={expression} className={styles.expression} />
+        <span className={styles.head}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img ref={face} src="/buddy/remy.webp" alt="" width={1080} height={1080} loading={lazy ? 'lazy' : 'eager'} />
+          <span ref={expression} className={styles.expression} />
+        </span>
       </span>
     </span>
   );
