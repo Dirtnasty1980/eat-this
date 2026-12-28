@@ -18,7 +18,10 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await page.emulateMedia({ reducedMotion: english ? 'reduce' : 'no-preference' });
     await page.goto(`${prefix}/news/essen-trinken-schoeneberg`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('h1')).toContainText(/Schöneberg/);
+    const headline = page.locator('article h1');
+    await expect(headline).toContainText(/Schöneberg/);
+    await expect(headline).toHaveCSS('text-align', 'center');
+    expect(await headline.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
     await expect(page).toHaveTitle(/Schöneberg.*eat this\./);
     await page.evaluate(() => document.fonts.ready);
     const progress = page.locator('[data-reading-progress]');

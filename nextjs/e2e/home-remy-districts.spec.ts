@@ -30,24 +30,35 @@ for (const reduced of [false, true]) {
     }
   });
 
-  test(`Remy keeps his portrait while reacting to each question (${reduced})`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    await page.goto('/');
-    const stage = page.locator('[data-hub-fragremy]');
-    const figure = stage.locator('[data-mood]');
-    await stage.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await expect(figure).toBeInViewport();
-    const questions = stage.locator('[data-fragremy-chips] button');
-    await expect(figure.locator('img').first()).toHaveAttribute('src', /buddy\/remy\.webp/);
-    for (const [i, expression] of ['pizza', 'date', 'surprise'].entries()) {
-      await questions.nth(i).focus();
-      await expect(questions.nth(i)).toHaveCSS('border-radius', '2px');
-      await expect(figure).toHaveAttribute('data-mood', expression);
-      await expect(figure.locator('svg')).toHaveCount(0);
-    }
-    await questions.last().blur();
-    await expect(figure).toHaveAttribute('data-mood', 'idle');
-  });
+  for (const route of ['/', '/about']) {
+    test(`Remy keeps his portrait while reacting to each question on ${route} (${reduced})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+      await page.goto(route);
+      const stage = page.locator('[data-hub-fragremy]');
+      const figure = stage.locator('[data-mood]');
+      await figure.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await expect(figure).toBeInViewport();
+      await expect.poll(() => figure.evaluate(node => {
+        const drawing = node.firstElementChild!;
+        const head = drawing.querySelector('img')!.getBoundingClientRect();
+        const body = drawing.getBoundingClientRect();
+        const offset = (head.top - body.top) / body.height;
+        return Math.abs(node.getBoundingClientRect().bottom - node.closest('section')!.getBoundingClientRect().bottom) < 1
+          && getComputedStyle(drawing, '::before').backgroundImage.includes('/buddy/remy.webp')
+          && offset >= 0.019 && offset <= 0.121;
+      })).toBe(true);
+      const questions = stage.locator('[data-fragremy-chips] button');
+      await expect(figure.locator('img').first()).toHaveAttribute('src', /buddy\/remy\.webp/);
+      for (const [i, expression] of ['pizza', 'date', 'surprise'].entries()) {
+        await questions.nth(i).focus();
+        await expect(questions.nth(i)).toHaveCSS('border-radius', '2px');
+        await expect(figure).toHaveAttribute('data-mood', expression);
+        await expect(figure.locator('svg')).toHaveCount(0);
+      }
+      await questions.last().blur();
+      await expect(figure).toHaveAttribute('data-mood', 'idle');
+    });
+  }
 }
 
 for (const { slug, group, prefix, reduced } of [

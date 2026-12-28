@@ -417,7 +417,7 @@ export const latestNewsArticlesQuery = `{
     titleDe,
     "slug": slug.current,
     date,
-    excerpt, excerptDe,
+    excerpt, excerptDe, previewExcerpt, previewExcerptDe,
     "imageUrl": ${groqImageUrl('image', 'card')},
     ${newsCoverProjection}
   }

@@ -79,13 +79,6 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
     column.append(text);
     print.append(column);
   }
-  // The map's first issue can enter the panel before its photo and cutout arrive.
-  // Keep the original in place until the bending strips have the same artwork.
-  if (onScroll) {
-    const images = cover.querySelectorAll<HTMLImageElement>('[data-cover-look] img');
-    await Promise.all(Array.from(images, image => image.decode()));
-    if (signal.aborted) return;
-  }
   page.replaceChildren(print);
 
   const state = { turn: 0 };
@@ -95,6 +88,7 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
   sheet.setAttribute('aria-hidden', 'true');
   sheet.inert = true;
   let strips: HTMLElement[] = [];
+  let target = 0;
   function paint() {
     page.dataset.turn = String(state.turn);
     sheet.style.setProperty('--bend', String(state.turn / PEEK));
@@ -103,13 +97,30 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
   }
   const clear = () => {
     gsap.killTweensOf(state);
+    target = 0;
     sheet.remove();
     sheet.replaceChildren();
     strips = [];
     state.turn = 0;
     delete page.dataset.turn;
   };
-  const show = () => {
+  const animate = () => {
+    gsap.to(state, {
+      turn: target, overwrite: true,
+      duration: onScroll ? .22 : target ? .78 : .49,
+      ease: onScroll ? 'power2.out' : 'power2.inOut',
+      onUpdate: paint,
+      onComplete: target ? undefined : clear,
+    });
+  };
+  const reveal = (turn: number) => {
+    target = turn;
+    if (strips.length) {
+      if (page.hasAttribute('data-turn')) animate();
+      else if (!target) clear();
+      return;
+    }
+    if (!target) return;
     const viewport = document.documentElement.clientWidth;
     const currentWidth = cover.offsetWidth;
     if (width !== currentWidth) {
@@ -120,16 +131,25 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
     }
     print.style.width = `${viewport}px`;
     print.style.transform = `scale(${width / viewport})`;
-    if (!strips.length) {
-      sheet.style.perspective = `${width * 10.5}px`;
-      strips = makeSheet(sheet, cover, width).strips;
-      strips.forEach((strip, i) => {
-        strip.style.setProperty('--paper-width', `${width}px`);
-        strip.style.setProperty('--paper-x', `${-i * width / strips.length}px`);
-      });
-      cover.append(sheet);
-    }
-    paint();
+    sheet.style.perspective = `${width * 10.5}px`;
+    strips = makeSheet(sheet, cover, width).strips;
+    strips.forEach((strip, i) => {
+      strip.style.setProperty('--paper-width', `${width}px`);
+      strip.style.setProperty('--paper-x', `${-i * width / strips.length}px`);
+    });
+    // Keep the original in front until every strip has decoded its own image.
+    // A fast exit or resize can discard these strips while decoding.
+    sheet.style.visibility = 'hidden';
+    cover.append(sheet);
+    const current = strips;
+    void Promise.all(Array.from(sheet.querySelectorAll('img'), img => img.decode())).then(() => {
+      if (current !== strips) return;
+      sheet.style.visibility = '';
+      paint();
+      animate();
+    }, () => {
+      if (current === strips) clear();
+    });
   };
   signal.addEventListener('abort', () => {
     clear();
@@ -146,21 +166,14 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
       }
       if (width !== cover.offsetWidth && strips.length) clear();
       const turn = PEEK * .46 * (1 + Math.cos(distance * Math.PI));
-      if (!strips.length) show();
-      gsap.to(state, { turn, duration: .22, ease: 'power2.out', overwrite: true, onUpdate: paint });
+      reveal(turn);
     }, clear);
     signal.addEventListener('abort', stop, { once: true });
     return;
   }
   const update = () => {
     const active = link.matches(':hover, :focus-visible');
-    if (active) show();
-    if (!strips.length) return;
-    gsap.to(state, {
-      turn: active ? PEEK : 0, overwrite: true,
-      duration: active ? .78 : .49,
-      ease: 'power2.inOut', onUpdate: paint, onComplete: active ? undefined : clear,
-    });
+    reveal(active ? PEEK : 0);
   };
   for (const event of ['pointerenter', 'pointerleave', 'focus', 'blur']) {
     link.addEventListener(event, update, { signal });

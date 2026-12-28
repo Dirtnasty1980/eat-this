@@ -1,5 +1,5 @@
 .section:global(.homeV2):global(.hv-wrap) { width: 100%; max-width: none; margin: 0; padding: 0; --et-ground: #d9382a; background-color: var(--et-ground); color: #fff; }
-.body { position: relative; isolation: isolate; min-height: 580px; padding: 48px var(--home-gutter, 48px); overflow: hidden; }
+.body { position: relative; isolation: isolate; min-height: 580px; padding: 48px var(--home-gutter, 48px); overflow: clip; }
 .content { position: relative; z-index: 1; max-width: 720px; width: 58%; }
 .title { display: grid; margin: 0 0 20px; color: #fff; font-family: var(--et-font-body); font-weight: 700; }
 .hello { font-size: clamp(20px, 1.8vw, 26px); font-weight: 400; line-height: 1.2; }

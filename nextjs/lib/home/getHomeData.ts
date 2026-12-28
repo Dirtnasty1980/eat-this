@@ -2,6 +2,7 @@ import { getLatestNewsArticles } from '@/lib/sanity.server';
 import type { CoverData } from '@/lib/magazineCover';
 export interface HubArticle {
   title: string;
+  excerpt?: string;
   slug: string;
   image: string | null;
   /** ISO-Datum der Veröffentlichung — das Heft nennt seinen Monat. */
@@ -29,6 +30,8 @@ export async function latestIssues(limit: number, locale: 'de' | 'en'): Promise<
   return latest.articles.map((a, i) => ({
     title: locale === 'de' && a.titleDe ? a.titleDe : a.title,
     slug: a.slug,
+    excerpt: (locale === 'de' ? a.previewExcerptDe || a.excerptDe : undefined)
+      || a.previewExcerpt || a.excerpt || undefined,
     image: a.imageUrl ?? null,
     date: a.date ?? null,
     issue: latest.total - i,

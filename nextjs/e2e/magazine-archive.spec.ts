@@ -315,3 +315,40 @@ test('the first tap can lift a full-sized cover before further stylesheets arriv
   }
   await expect(page.locator('article h1')).toBeVisible();
 });
+
+test('hover keeps the printed cover until every folding strip is ready', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Mouse hover');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.closest('[data-sheet]')) {
+        await new Promise<void>(resolve => window.addEventListener('release-paper', () => resolve(), { once: true }));
+      }
+    };
+  });
+  for (const [url, selector] of [['/', '[data-home-issue]'], ['/news', '[data-current-issue]']]) {
+    await page.goto(url);
+    const link = page.locator(selector).first();
+    const art = link.locator('[data-magazine-cover] > [data-cover-look]');
+    const sheet = link.locator('[data-sheet]');
+    await link.hover();
+    await expect(sheet).toHaveCount(1);
+    await expect(art).toHaveCSS('opacity', '1');
+    await expect(sheet).toBeHidden();
+    await page.mouse.move(1, 1);
+    await expect(sheet).toHaveCount(0);
+    await link.hover();
+    await expect(sheet).toHaveCount(1);
+    await expect(art).toHaveCSS('opacity', '1');
+    await expect(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('release-paper')));
+      await expect(sheet).toBeVisible({ timeout: 250 });
+    }).toPass({ timeout: 4000 });
+    await expect(link.locator('[data-issue-preview]')).toBeVisible();
+    await page.mouse.move(1, 1);
+    await expect(sheet).toHaveCount(0);
+    await expect(art).toHaveCSS('opacity', '1');
+  }
+});
