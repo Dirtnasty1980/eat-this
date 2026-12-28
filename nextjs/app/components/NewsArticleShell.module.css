@@ -1,4 +1,4 @@
-/* Aufbau nach Kaleidoscope: Schlagzeile links, Kapitel und Fazit mittig,
+/* Aufbau nach Kaleidoscope: alles mittig, Schlagzeile, Kapitel und Fazit groß,
    Fotos eckig. Schrift und Farben wie die Startseite, keine neuen.
 
    `--article-ground` ist der Grund, `--article-fg` die Schrift darauf,
@@ -61,13 +61,12 @@ div.page {
 .header {
   display: grid;
   justify-items: center;
-  padding-top: var(--et-page-title-top);
+  padding-top: clamp(40px, 5.5vw, 84px);
   margin-bottom: clamp(48px, 6vw, 88px);
   text-align: center;
 }
 
 .introCopy {
-  container-type: inline-size;
   display: grid;
   justify-items: center;
   width: 100%;
@@ -75,9 +74,18 @@ div.page {
 }
 
 .heroTitle {
-  --title-fit: calc(100cqi / (var(--title-longest) * .7 + .22));
   width: 100%;
+  max-width: none;
+  margin: 0;
+  /* Die Schlagzeile ist schwarz; die Kapitel darunter bleiben rot. */
   color: var(--article-fg);
+  /* The headline spans the page while the prose keeps its reading width. */
+  font-size: clamp(40px, 5.2vw, 80px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: var(--et-leading-title);
+  text-transform: none;
+  text-wrap: balance;
 }
 
 .byline {
@@ -632,6 +640,10 @@ div.page {
     --gut: 16px;
   }
 
+  .header {
+    padding-top: 30px;
+  }
+
   /* Randlos über die ganze Breite wie die Fotos im Text. Ohne `vh`: Chrome auf
      dem iPhone ändert es, während es beim Scrollen seine Leisten ein- und
      ausblendet, und das Foto würde dabei höher und niedriger, als werde es
@@ -679,6 +691,19 @@ div.page {
 
   .imageRow figure[data-gif] figcaption {
     padding-inline: 6px;
+  }
+
+  /* Lange Komposita („Mitternachtshunger") sind in Versalien breiter als die
+     Spalte. Statt zu trennen wird die Schlagzeile so klein, dass ihr längstes
+     Wort passt (0,7em je Zeichen); `anywhere` fängt den Rest ab. */
+  .introCopy {
+    container-type: inline-size;
+  }
+
+  .heroTitle {
+    max-width: none;
+    font-size: min(clamp(38px, 10.5vw, 52px), 100cqi / (var(--title-longest) * 0.7));
+    overflow-wrap: anywhere;
   }
 
   .lede {

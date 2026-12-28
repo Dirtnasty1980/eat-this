@@ -68,7 +68,7 @@ for (const locale of ['de', 'en']) {
   });
 }
 
-test('restaurant article aligns its title left, centers the facts and keeps the first photo on its own', async ({ page, isMobile }) => {
+test('restaurant article centers the full profile and keeps the first photo on its own', async ({ page, isMobile }) => {
   await page.goto('/restaurant/schneeweiss');
   const facts = page.locator('section[aria-labelledby="spot-facts"]');
   await expect(facts.getByRole('heading', { name: 'Öffnungszeiten' })).toBeVisible();
@@ -88,8 +88,9 @@ test('restaurant article aligns its title left, centers the facts and keeps the 
   const text = await page.locator('article > div > p').first().boundingBox();
   expect(text!.y).toBeGreaterThan(first.bottom);
   expect(text!.y + text!.height).toBeLessThan(second.top);
-  await expect(page.locator('article h1')).toHaveCSS('text-align', 'left');
-  await expect(facts).toHaveCSS('text-align', 'center');
+  for (const el of [page.locator('article h1'), facts]) {
+    await expect(el).toHaveCSS('text-align', 'center');
+  }
   const discovery = page.getByRole('navigation', { name: 'Berlin-Karte', exact: true });
   const district = discovery.getByRole('link', { name: 'Berlin Map öffnen – Friedrichshain' });
   await expect(district).toHaveAttribute('href', '/map?bezirk=friedrichshain');

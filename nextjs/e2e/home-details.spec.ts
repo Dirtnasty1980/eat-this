@@ -135,3 +135,19 @@ test('magazine keeps its issue on a short drag, cancellation and vertical scroll
   await expect(page).toHaveURL(/\/$/);
   await session.detach();
 });
+
+test('homepage magazine pairs older covers with their stories and ends with the archive', async ({ page }) => {
+  await page.goto('/');
+  const magazine = page.locator('#hub-magazine');
+  const issues = magazine.locator('ol:last-of-type [data-home-issue]:visible');
+  await expect(issues.first()).toBeVisible();
+  for (const issue of await issues.all()) {
+    await expect(issue.locator('time')).toBeVisible();
+    await expect(issue.getByRole('heading', { level: 3 })).toBeVisible();
+    await expect(issue.locator('h3 + p')).toHaveText(/\S+/);
+  }
+  const archive = magazine.getByRole('link', { name: 'Alle Ausgaben', exact: true });
+  await expect(archive).toHaveAttribute('href', '/news');
+  const last = (await issues.last().boundingBox())!;
+  expect((await archive.boundingBox())!.y).toBeGreaterThan(last.y + last.height);
+});

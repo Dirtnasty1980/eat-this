@@ -12,6 +12,8 @@ for (const locale of ['de', 'en']) {
       await expect(main).toHaveCSS('background-image', 'none');
       const heading = main.getByRole('heading', { level: 1 });
       await expect(heading).toHaveAccessibleName(de ? 'Über mich' : 'About me');
+      const dot = await heading.locator('span').evaluate(el => getComputedStyle(el, '::after').borderRadius);
+      expect(dot).toBe('50%');
       const portrait = main.getByRole('img', { name: de ? /Gründer/ : /founder/ });
       await expect(portrait).toBeVisible();
       const bounds = await portrait.boundingBox();
@@ -97,3 +99,23 @@ for (const locale of ['de', 'en']) {
     });
   }
 }
+
+test('About keeps the whole portrait beside the introduction on short desktops', async ({ page }) => {
+  for (const prefix of ['', '/en']) {
+    await page.goto(`${prefix}/about`);
+    const hero = page.locator('#staticPageAbout > header');
+    const intro = hero.locator('p').first();
+    const portrait = hero.getByRole('img');
+    await intro.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const viewport of [{ width: 1280, height: 600 }, { width: 1536, height: 720 }]) {
+      await page.setViewportSize(viewport);
+      await expect(portrait).toBeInViewport({ ratio: 0.999 });
+      await expect(intro).toBeInViewport({ ratio: 1 });
+      const text = (await intro.boundingBox())!;
+      const image = (await portrait.boundingBox())!;
+      expect(text.x + text.width).toBeLessThan(image.x);
+      expect(text.y + text.height).toBeLessThan(image.y + image.height);
+    }
+  }
+});

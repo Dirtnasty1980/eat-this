@@ -157,6 +157,16 @@ test('Remy and all three Must Eats stay accessible without motion', async ({ pag
     await page.setViewportSize({ width, height });
     await expect(remy).toBeInViewport({ ratio: .99 });
     await expect(remy.locator('[data-frame]')).toHaveCount(0);
+    const placement = await remy.evaluate(button => {
+      const drawing = button.querySelector('[data-peek] > span')!.getBoundingClientRect();
+      const head = button.querySelector('img')!.parentElement!;
+      return {
+        offset: (head.getBoundingClientRect().top - drawing.top) / drawing.height,
+        layoutOffset: head.offsetTop,
+      };
+    });
+    expect(placement.offset).toBeCloseTo(0.055, 2);
+    expect(placement.layoutOffset).toBe(0);
     await expect(hero.getByRole('link', { name: 'Explore the map' })).toBeInViewport();
     await expect(hero.locator('[data-hero-card]')).toHaveCount(3);
   }

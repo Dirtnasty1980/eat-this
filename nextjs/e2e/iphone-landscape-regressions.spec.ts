@@ -107,14 +107,16 @@ test('Zoom controls stay clear of the enlarged card after rotation', async ({ pa
   await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-zoom.png' });
 });
 
-test('home uses six equally sized magazines and an intact Must Eats introduction', async ({ page }) => {
+test('home features one large magazine above five issues and an intact Must Eats introduction', async ({ page }) => {
   await page.goto('/');
   const magazines = page.locator('[data-hub-magazine]');
   await show(magazines);
   const covers = magazines.locator('ol > li:visible [data-magazine-cover]');
   await expect(covers).toHaveCount(6);
   const widths = await covers.evaluateAll(es => es.map(e => e.getBoundingClientRect().width));
-  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
+  expect(widths[0]).toBeGreaterThan(Math.max(...widths.slice(1)));
+  await expect(magazines.getByRole('heading', { level: 3 })).toHaveCount(6);
+  await expect(magazines.locator('li time:visible')).toHaveCount(6);
   const section = page.locator('[data-hub-musteats]');
   await show(section);
   const title = section.locator('h2');
@@ -163,7 +165,7 @@ test('landscape menu groups navigation beside account controls without scrolling
   await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-menu.png' });
 });
 
-test('iPad Mini magazines form two equally sized rows in both orientations', async ({ page }) => {
+test('iPad Mini keeps five issues below the feature in both orientations', async ({ page }) => {
   await page.goto('/');
   for (const viewport of [{ width: 744, height: 996 }, { width: 1133, height: 628 }]) {
     await page.setViewportSize(viewport);
@@ -171,7 +173,10 @@ test('iPad Mini magazines form two equally sized rows in both orientations', asy
     await expect(covers).toHaveCount(6);
     await expect.poll(async () => {
       const widths = await covers.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().width));
-      return Math.max(...widths) - Math.min(...widths);
+      const [lead, ...rest] = widths;
+      if (lead <= Math.max(...rest)) return Infinity;
+      const row = rest.slice(0, 3);
+      return Math.max(...row) - Math.min(...row);
     }).toBeLessThan(2);
   }
 });
