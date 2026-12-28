@@ -76,9 +76,17 @@ function Issue({ article, locale, layout }: {
   layout: 'lead' | 'stack' | 'row';
 }) {
   const compact = layout !== 'lead';
+  // On phones the stack hides its captions. Keep them as the links’ accessible names.
+  const captionId = layout === 'stack' ? `home-issue-${article.issue}` : undefined;
   return (
-    <MagazineLink href={`/news/${article.slug}`} className={styles.cover} data-home-issue={article.issue} aria-label={magazineTitle(article.title)}>
-      <span className={styles.art}>
+    <MagazineLink
+      href={`/news/${article.slug}`}
+      className={styles.cover}
+      data-home-issue={article.issue}
+      aria-labelledby={captionId}
+      aria-label={compact ? undefined : magazineTitle(article.title)}
+    >
+      <span className={styles.art} aria-hidden="true">
         <MagazineCover
           slug={article.slug}
           title={article.title} image={article.image} issue={article.issue} month={article.month}
@@ -91,7 +99,7 @@ function Issue({ article, locale, layout }: {
           widths={compact ? [240, 480, 800] : [480, 800, 1200]}
         />
       </span>
-      {compact && <div className={styles.caption}><Story article={article} locale={locale} compact /></div>}
+      {compact && <div id={captionId} className={styles.caption}><Story article={article} locale={locale} compact /></div>}
     </MagazineLink>
   );
 }

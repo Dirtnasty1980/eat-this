@@ -146,6 +146,14 @@ test('homepage magazine pairs older covers with their stories and ends with the 
     await expect(issue.getByRole('heading', { level: 3 })).toBeVisible();
     await expect(issue.locator('h3 + p')).toHaveText(/\S+/);
   }
+  for (const issue of await magazine.locator('[data-home-issue]:visible').all()) {
+    const title = issue.locator('h3');
+    if (await title.count()) {
+      await expect(issue).toHaveAccessibleName(/^Issue \d+ .+/i);
+    } else {
+      await expect(issue).toHaveAccessibleName(/\S+/);
+    }
+  }
   const archive = magazine.getByRole('link', { name: 'Alle Ausgaben', exact: true });
   await expect(archive).toHaveAttribute('href', '/news');
   const last = (await issues.last().boundingBox())!;
