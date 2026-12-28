@@ -2,7 +2,7 @@ import {googleProfile, isOwnerPhoto} from '../../nextjs/scripts/lib/photo-curati
 import type {SanityClient} from 'sanity'
 import {ownCredit, canConfirmOwn, isOwn, type Photo, type Spot} from './spotPhotos'
 
-export type Source = typeof ownCredit
+type Source = typeof ownCredit
 export type Picture = {
   id: string
   spot: Spot

@@ -50,7 +50,7 @@ vi.mock('@/lib/firebase/admin', () => ({
       }
       // Zwei Bereichsfilter auf der Dokument-ID, dann `get`.
       const query = {
-        where: (field: unknown, op: string, value: string) => {
+        where: (_field: unknown, op: string, value: string) => {
           mocks.where(op, value);
           return query;
         },

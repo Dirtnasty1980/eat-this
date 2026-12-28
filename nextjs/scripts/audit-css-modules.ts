@@ -23,12 +23,9 @@ if (dynamic.length) {
   for (const finding of dynamic) console.log(`  ${formatFinding(finding)}`);
 }
 
-if (!missing.length) {
-  console.log(
-    dynamic.length ? '\nKeine toten CSS-Modul-Klassen.' : 'Keine toten CSS-Modul-Klassen.'
-  );
-  process.exit(0);
+if (missing.length) {
+  console.log(`\n${missing.length} fehlende CSS-Modul-Klasse(n).`);
+  process.exitCode = 1;
+} else {
+  console.log('Alle statisch geprüften CSS-Modul-Klassen sind definiert.');
 }
-
-console.log(`\n${missing.length} tote Klasse(n).`);
-process.exit(1);
