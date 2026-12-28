@@ -1672,16 +1672,6 @@ html[data-district-entering]::view-transition-new(root) { animation-duration: 45
   ::view-transition-group(district-opening) { animation-duration: 0s; }
 }
 
-/* The chosen pack flies from the category overview into its page. */
-::view-transition-group(category-pack) { animation-duration: 800ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
-::view-transition-old(category-pack), ::view-transition-new(category-pack) { height: 100%; object-fit: contain; }
-html[data-category-entering]::view-transition-old(root) { animation-duration: 300ms; }
-html[data-category-entering]::view-transition-new(root) { animation-duration: 450ms; animation-delay: 150ms; }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(category-pack) { animation-duration: 0s; }
-}
-
-
 /* Safari keeps sampling the map document across phone rotation. The short
    landscape rail scrolls internally without locking the document root. */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {

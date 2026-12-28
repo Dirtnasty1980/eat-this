@@ -21,7 +21,6 @@ import { localeUrl } from '@/lib/locale-url';
 import { buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
 import { metadataSource } from '@/lib/seo/metadataSource';
 import { buildBrandedTitle } from '@/lib/seo/metadata-text';
-import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import styles from '@/app/components/HubIssue.module.css';
 import { CategoryRecommendations } from '@/app/components/CategoryGallery';
@@ -29,19 +28,6 @@ import { FavoritesTitle, IssueGuides, IssueSpots } from '@/app/components/HubIss
 import HubHeader from '@/app/components/HubHeader';
 import HubBackToTop from '@/app/components/HubBackToTop';
 import KategorieBoost from '@/app/components/KategorieBoost';
-
-// Titelmotive stammen immer aus den aktuell freigegebenen Fotos der Rubrik.
-const coverSpots: Record<string, string> = {
-  breakfast: 'father-carpenter',
-  coffee: 'bonanza-coffee-mitte',
-  dinner: 'bergmanns',
-  drinks: 'arturo',
-  'fast-food': 'goldies',
-  'fine-dining': 'jungbluth',
-  lunch: 'barkinkitchen',
-  pizza: 'mamida',
-  sweets: 'five-elephant-mitte',
-};
 
 interface PageProps {
   params: Promise<{ locale: string; slug: string }>;
@@ -156,8 +142,6 @@ export default async function KategorieDetailPage({ params }: PageProps) {
   const { curated, opening, directory } = hubSections(restaurants, c.topSpots);
   const showCuratedPizzaTips = loc === 'en' && slug === 'pizza' && curated;
   const orderedRestaurants = [...opening, ...directory];
-  const photo = directory.find(spot => spot.slug === coverSpots[slug])?.photo
-    ?? directory.find(spot => spot.photo)?.photo ?? opening.find(spot => spot.photo)?.photo;
 
   const nachbarKategorien = alleKategorien
     .filter((x) => x.slug && x.slug !== slug && (x.restaurantCount ?? 0) > 0)
@@ -237,7 +221,6 @@ export default async function KategorieDetailPage({ params }: PageProps) {
           slug={slug}
           name={label}
           description={blurb || ''}
-          photos={photo ? [photo] : []}
           locale={loc}
         />
 
@@ -254,7 +237,7 @@ export default async function KategorieDetailPage({ params }: PageProps) {
 
         {directory.length > 0 && (
           <section id="alle" aria-labelledby="more-spots-title">
-            <h2 id="more-spots-title" className={styles.secTitle}>
+            <h2 id="more-spots-title" className={`et-title-dot ${styles.secTitle}`}>
               {de ? 'Weitere Spots' : 'More spots'}
             </h2>
             <IssueSpots restaurants={directory} locale={loc} kind="category" layout="directory" />
@@ -262,17 +245,9 @@ export default async function KategorieDetailPage({ params }: PageProps) {
         )}
 
         {paused.length > 0 && (
-          <section id="paused-spots" aria-labelledby="paused-title" className={styles.paused}>
-            <h2 id="paused-title">{de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}</h2>
-            <ul>
-              {paused.map(spot => (
-                <li key={spot.href}>
-                  <Link href={spot.href} prefetch={false}>
-                    {spot.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <section id="paused-spots" aria-labelledby="paused-title">
+            <h2 id="paused-title" className={`et-title-dot ${styles.secTitle}`}>{de ? 'Vorübergehend geschlossen' : 'Temporarily closed'}</h2>
+            <IssueSpots restaurants={paused} locale={loc} kind="category" layout="directory" />
           </section>
         )}
 

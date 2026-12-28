@@ -12,6 +12,7 @@ type Spot = Pick<RestaurantCard, 'name' | 'slug' | 'photo' | 'district' | 'price
 
 interface Props {
   spot: Spot;
+  spotHref?: string;
   locale: 'de' | 'en';
   variant?: 'standard' | 'featured' | 'directory' | 'nearby' | 'article';
   description?: string;
@@ -20,18 +21,18 @@ interface Props {
   cardLink?: ReactNode;
   heart?: ReactNode;
   mapLink?: { href: string; label?: string; onSelect?: () => void };
-  photoProps?: { srcSet?: string; sizes: string; onError?: () => void };
+  photoProps?: { loading?: 'eager' | 'lazy'; fetchPriority?: 'high' | 'auto'; srcSet?: string; sizes: string; onError?: () => void };
   priceLabel?: string;
   distance?: string;
   status?: ReactNode;
 }
 
 export default function RestaurantSpotCard({
-  spot, locale, variant = 'standard', description, tip, photoAlt = '', cardLink,
+  spot, spotHref, locale, variant = 'standard', description, tip, photoAlt = '', cardLink,
   heart, mapLink, photoProps, priceLabel, distance, status,
 }: Props) {
   const { name, slug, photo, district } = spot;
-  const href = `/restaurant/${slug}`;
+  const href = spotHref ?? `/restaurant/${slug}`;
   const price = priceLabel ?? formatPriceLabel(spot, locale);
   const cuisine = spot.cuisineType && localizedCuisine(spot.cuisineType, locale);
 
@@ -44,10 +45,13 @@ export default function RestaurantSpotCard({
   const Name = hub ? 'h3' : 'span';
   const details = hub || article ? [district, cuisine].filter(Boolean).join(' · ') : cuisine;
   const count = directory || onPhoto ? 0 : Math.min(3, spot.mustEatCount ?? 0);
-  const crop = photo && hub
-    ? sanityCroppedSources(photo, directory
-      ? [144, 192, 240, 320, 400, 480, 640]
-      : [320, 400, 540, 640, 750, 828, 960, 1320], directory ? 1 : 4 / 3, 75)
+  const showMedia = Boolean(photo || featured || nearby || article);
+  // Bei ALL IN. liegt der Burger im unteren Bilddrittel. Ein redaktioneller Ausschnitt hat Vorrang.
+  const source = directory && photo?.includes('/cf5bc2fdb2744f370450536d5f7cbc75db6eb7ed-') && !/[?&](rect|fp-[xy])=/.test(photo)
+    ? photo + (photo.includes('?') ? '&' : '?') + 'fp-y=0.675'
+    : photo;
+  const crop = source && hub
+    ? sanityCroppedSources(source, [320, 400, 540, 640, 750, 828, 960, 1320], directory ? 2.08 : 4 / 3, 75)
     : undefined;
   const image = photo && (
     // eslint-disable-next-line @next/next/no-img-element
@@ -55,14 +59,14 @@ export default function RestaurantSpotCard({
       srcSet={crop?.srcSet ?? sanitySrcSet(photo, [320, 480, 640, 960, 1440])}
       sizes={nearby ? '(max-width: 580px) 94vw, (max-width: 767px) 540px, 360px'
         : article ? '(max-width: 800px) 94vw, 768px'
-        : directory ? '(max-width: 385px) 32vw, (max-width: 599px) 210px, 190px'
+        : directory ? '(max-width: 899px) calc(100vw - 40px), (max-width: 1480px) 46vw, 678px'
         : '(max-width: 520px) calc(100vw - 32px), 480px'}
       style={{ objectPosition: sanityImagePosition(photo) }}
       loading="lazy" decoding="async" {...photoProps} />
   );
   const content = (
     <>
-      {hub ? (
+      {hub && showMedia ? (
         <span data-spot-photo="">
           {image || <span className={styles.initial} aria-hidden="true">{normalizeName(name).charAt(0)}</span>}
         </span>
@@ -71,7 +75,7 @@ export default function RestaurantSpotCard({
       <div className={styles.caption}>
         <Name className={styles.name}>
           {hub ? (
-            <SpotLink href={href} className={featured || nearby ? 'et-label' : undefined}>{spotTitle(name)}</SpotLink>
+            <SpotLink href={href} className={showMedia ? 'et-label' : undefined}>{spotTitle(name)}</SpotLink>
           ) : article ? <span className="et-label">{spotTitle(name)}</span> : spotTitle(name)}
         </Name>
         {!hub && !article && district && <span className={styles.meta}>{district}</span>}
@@ -100,7 +104,7 @@ export default function RestaurantSpotCard({
 
   return (
     <div className={styles.frame} data-spot-variant={variant}
-      data-cards={count} data-media={photo || hub || article ? '' : undefined}>
+      data-cards={count} data-media={showMedia ? '' : undefined}>
       {hub ? <div className={styles.spot}>{content}</div> : (
         <MapIntentLink className={styles.spot} data-spot-card=""
           href={mapLink?.href ?? href} aria-label={mapLink?.label} onClick={mapLink?.onSelect}
