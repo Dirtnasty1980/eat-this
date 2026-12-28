@@ -930,6 +930,19 @@
     display: none;
   }
 }
+/* Im Querformat kann über der Tastatur nur eine Zeile frei bleiben. */
+@container login-modal (min-width: 480px) and (max-height: 80px) {
+  :global([data-keyboard]) :global([data-login-panel]) .form {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  :global([data-keyboard]) :global([data-login-panel]) .address {
+    grid-column: 1;
+    align-self: center;
+  }
+  :global([data-keyboard]) :global([data-login-panel]) .feedback {
+    grid-row: 2;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   :global([data-keyboard]) :global([data-login-panel]) .credentials {
     animation: keyboardEntry 180ms ease-out;
