@@ -43,7 +43,7 @@ export type Entry = Spot & {
   pack?: boolean
   order?: number
 }
-export const photoFields = '_key,asset,googleImport,credit,creditUrl,alt,hotspot,crop,_upload'
+const photoFields = '_key,asset,googleImport,credit,creditUrl,alt,hotspot,crop,_upload'
 export const DASHBOARD_QUERY = `*[_type in ${JSON.stringify(types)} && !(_id in path("versions.**"))] | order(_updatedAt desc){
  _id,_type,_rev,_updatedAt,name,"title":coalesce(name,titleDe,title,restaurantRef->name,"Ohne Titel"),
  _type=="restaurant"=>{

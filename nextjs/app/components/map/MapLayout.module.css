@@ -1,7 +1,5 @@
-
 .shell {
   --et-wear: none;
-  --map-action: #a82b2e;
   --et-offer-red: #a82b2e;
   --et-accent-text: var(--et-link);
   background: var(--et-ground);

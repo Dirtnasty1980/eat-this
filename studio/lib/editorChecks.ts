@@ -39,7 +39,7 @@ const fields: Record<string, string> = {
   mustEatCard: 'mustEatRef',
   articleCard: 'articleRef',
 }
-export function references(blocks?: Block[]) {
+function references(blocks?: Block[]) {
   return (blocks ?? []).flatMap((b) => {
     const field = fields[String(b._type)]
     if (!field) return []

@@ -41,7 +41,6 @@ const en = {
     teaserMystery: 'What’s inside?',
     teaserTap: 'Tap the card.',
   },
-  news: {},
   map: {
     openNow: 'Open',
     filterAll: 'All',
@@ -150,7 +149,6 @@ const en = {
     revealUnavailable: 'Reveals are unavailable. Try again later.',
     revealNetwork: 'Check your connection and try again.',
   },
-  breadcrumb: {},
   footer: {
     signIn: 'Sign in',
     about: 'About me',
@@ -414,7 +412,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     teaserMystery: 'Was steckt drin?',
     teaserTap: 'Tipp auf die Karte.',
   },
-  news: {},
   map: {
     filterAll: 'Alle',
     myLocationAriaLabel: 'Mein Standort',
@@ -523,7 +520,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     revealUnavailable: 'Aufdecken gerade nicht möglich. Versuch es später nochmal.',
     revealNetwork: 'Prüf deine Verbindung und versuch es nochmal.',
   },
-  breadcrumb: {},
   footer: {
     signIn: 'Anmelden',
     about: '\u00dcber mich',
