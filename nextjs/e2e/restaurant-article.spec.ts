@@ -112,7 +112,7 @@ test('restaurant article centers the full profile and keeps the first photo on i
   await page.emulateMedia({ reducedMotion: isMobile ? 'reduce' : 'no-preference' });
   await categoryLink.click();
   await expect(page).toHaveURL(/\/kategorie\/dinner$/);
-  await expect(page.locator('[data-category-pack="dinner"] img')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dinner in Berlin', level: 1 })).toBeVisible();
 });
 
 test('restaurant article aligns visit hours, credits and sections across viewports', async ({ page, isMobile }) => {

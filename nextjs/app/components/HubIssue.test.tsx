@@ -58,13 +58,14 @@ describe('IssueSpots', () => {
 });
 
 describe('IssueSpots on a category page', () => {
-  it('groups the final four spots into pairs with the same photo size', () => {
+  it('uses the same photo size for every favorite and prioritizes only the first', () => {
     const html = renderToStaticMarkup(
       <IssueSpots restaurants={Array.from({ length: 10 }, (_, n) => spot(`spot-${n}-1200x800`))} locale="en" kind="category" />
     );
     const cards = html.split('<article ').slice(1);
-    expect(cards.map((card, i) => card.includes('data-pair-start') ? i + 1 : null).filter(Boolean)).toEqual([7, 9]);
-    expect(html.match(/444px/g)).toHaveLength(10);
+    expect(cards.filter(card => card.includes('444px'))).toHaveLength(10);
+    expect(cards[0]).toContain('fetchPriority="high"');
+    expect(cards.slice(1).every(card => card.includes('loading="lazy"'))).toBe(true);
     expect(html).toContain('w=640&amp;h=480');
     expect(html).toContain('loading="lazy"');
   });
@@ -97,6 +98,15 @@ describe('IssueSpots on a category page', () => {
     expect(html.replace(/<[^>]+>/g, '')).toContain('Kreuzberg · Italienisch · 10–20 €');
   });
 
+  it('keeps the name link and omits the placeholder when a directory spot has no photo', () => {
+    const html = renderToStaticMarkup(
+      <IssueSpots restaurants={[spot('cafe', { photo: undefined })]} locale="de" layout="directory" />
+    );
+    expect(html).toContain('href="/restaurant/cafe"');
+    expect(html).not.toContain('data-spot-photo');
+    expect(html).not.toContain('et-label');
+  });
+
   it.each([1, 13])('uses the directory layout without Must Eat labels for %i more spots', count => {
     const restaurants = Array.from({ length: count }, (_, n) =>
       spot(`spot-${n}`, { district: 'Mitte', mustEatCount: 1, shortDescription: 'Pizza aus dem Holzofen.' })
@@ -105,6 +115,7 @@ describe('IssueSpots on a category page', () => {
       <IssueSpots restaurants={restaurants} locale="de" kind="category" layout="directory" />
     );
     expect(html.match(/data-spot-variant="directory"/g)).toHaveLength(count);
+    expect(html.match(/class="et-label"/g)).toHaveLength(count);
     expect(html).toContain('Mitte · Italienisch');
     expect(html).toContain('Pizza aus dem Holzofen.');
     expect(html).not.toContain('Must Eat');

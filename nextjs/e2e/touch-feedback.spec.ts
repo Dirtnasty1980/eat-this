@@ -83,7 +83,7 @@ for (const route of ['/bezirk/neukoelln', '/bezirk/schoeneberg', '/kategorie/swe
     test(`spot photos visibly confirm a press: ${route} (${reducedMotion})`, async ({ page, isMobile }) => {
       await page.emulateMedia({ reducedMotion });
       await page.goto(route);
-      const cards = page.locator('[data-spot-card]');
+      const cards = page.locator('[data-spot-card]:has([data-spot-photo] img)');
       for (const [index, theme] of [[0, 'light'], [await cards.count() - 1, 'dark']] as const) {
         await page.evaluate(value => document.documentElement.setAttribute('data-theme', value), theme);
         const card = cards.nth(index);

@@ -6,8 +6,8 @@
    färbt nur die weisse Fläche rot; die Grenzlinien bleiben schwarz darüber. */
 .marks { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply; pointer-events: none; }
 .section .marks a { outline: none; -webkit-tap-highlight-color: transparent; }
-.marks a { fill: #c2261f; fill-opacity: 0; transition: fill-opacity 450ms ease; }
-.marks path { pointer-events: fill; cursor: pointer; }
+/* Nur der Link vererbt die Klickfläche. Die <use>-Kopie bleibt auch in WebKit inaktiv. */
+.marks a { fill: #c2261f; fill-opacity: 0; transition: fill-opacity 450ms ease; pointer-events: fill; cursor: pointer; }
 .marks a:has([data-active]) { fill-opacity: 1; }
 .pieces { display: none; }
 @media (prefers-reduced-motion: no-preference) {

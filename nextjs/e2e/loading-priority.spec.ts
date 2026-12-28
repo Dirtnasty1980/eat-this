@@ -175,7 +175,7 @@ for (const path of ['/', '/news']) {
   });
 }
 
-test('the phone loads only the matching cropped lead on a category page', async ({page}) => {
+test('the phone prioritizes the first recommendation on a category page', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   const requests: string[] = [];
   page.on('request', request => {
@@ -183,20 +183,16 @@ test('the phone loads only the matching cropped lead on a category page', async 
   });
   const response = await page.goto('/en/kategorie/pizza');
   expect(response?.headers().link).toContain('<https://cdn.sanity.io>; rel=preconnect');
-  const pack = page.locator('[data-category-pack] img');
-  await expect(pack).toBeInViewport();
-  await expect(pack).toHaveAttribute('fetchpriority', 'high');
-  await expect(pack).toHaveAttribute('loading', 'eager');
-  const lead = page.locator('main > header img[src*="cdn.sanity.io"]').first();
+  const lead = page.locator('#restaurants [data-spot-photo] img').first();
   await expect(lead).toHaveAttribute('fetchpriority', 'high');
   const preload = page.locator('head link[as="image"][imagesrcset*="cdn.sanity.io"]').first();
   await expect(preload).toHaveAttribute('fetchpriority', 'high');
   const url = new URL(await lead.evaluate((img: HTMLImageElement) => img.currentSrc));
   const width = Number(url.searchParams.get('w'));
   expect(width).toBeGreaterThan(0);
-  expect(width).toBeLessThanOrEqual(960);
-  expect(Number(url.searchParams.get('h'))).toBe(width);
-  expect(url.searchParams.get('q')).toBe('65');
+  expect(width).toBeLessThanOrEqual(1320);
+  expect(Number(url.searchParams.get('h'))).toBe(Math.round(width * .75));
+  expect(url.searchParams.get('q')).toBe('75');
   expect(await preload.getAttribute('imagesrcset')).toContain(url.href);
   expect(requests.filter(request => new URL(request).pathname === url.pathname)).toEqual([url.href]);
 });

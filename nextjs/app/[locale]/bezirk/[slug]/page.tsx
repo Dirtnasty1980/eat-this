@@ -115,18 +115,6 @@ export default async function BezirkDetailPage({ params }: PageProps) {
   const moreTitle = directory.length === 1
     ? (de ? 'Noch ein Spot in' : 'One more spot in')
     : (de ? 'Weitere Spots in' : 'More spots in');
-  // Für Mitte bilden Bar und Pizza das Titelmotiv. Es kommen nur aktuell
-  // freigegebene Fotos aus diesem Bezirk infrage.
-  const cover = isMitte ? ['coccodrillo', 'w-pizza-mitte'] : [];
-  const photos = new Set<string>();
-  for (const spot of [
-    ...cover.map(slug => restaurants.find(spot => spot.slug === slug)),
-    ...opening.slice(3), ...directory, ...opening.slice(0, 3),
-  ]) {
-    if (spot?.photo) photos.add(spot.photo);
-    if (photos.size === 2) break;
-  }
-
   const jsonLd = buildBezirkJsonLd({
     bezirk: b,
     // `position` im ItemList ist eine Rangbehauptung — Schema und Seite dürfen
@@ -150,7 +138,6 @@ export default async function BezirkDetailPage({ params }: PageProps) {
           name={b.name}
           titlePrefix={isMitte ? (de ? 'Restaurants in Berlin-' : 'Where to eat in Berlin ') : undefined}
           description={description}
-          photos={[...photos]}
           locale={loc}
         />
 
@@ -165,7 +152,7 @@ export default async function BezirkDetailPage({ params }: PageProps) {
 
         {directory.length > 0 && (
           <section aria-labelledby="district-more-title">
-            <h2 id="district-more-title" className={styles.secTitle}>
+            <h2 id="district-more-title" className={`et-title-dot ${styles.secTitle}`}>
               {moreTitle} {b.name}
             </h2>
             <IssueSpots restaurants={directory} locale={loc} layout="directory" />

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { categoryArt, categoryTile } from '@/lib/categoryArt';
 import Image from './SiteImage';
-import CategoryPackLink from './CategoryPackLink';
+import { Link } from '@/i18n/navigation';
 import styles from './CategoryGallery.module.css';
 
 type CategoryItem = { slug: string; label: string; count?: number };
@@ -18,7 +18,7 @@ function CategoryPacks({ items, prioritize = false }: { items: CategoryItem[]; p
             data-ink={tone?.ink || undefined}
             style={tone ? ({ '--tile': tone.tile } as CSSProperties) : undefined}
           >
-            <CategoryPackLink slug={item.slug}>
+            <Link href={`/kategorie/${item.slug}`}>
               <span className={styles.stage}>
                 {art && <Image src={art} alt="" width={945} height={1490}
                   sizes={prioritize
@@ -27,7 +27,7 @@ function CategoryPacks({ items, prioritize = false }: { items: CategoryItem[]; p
                   priority={prioritize && index < 3} />}
               </span>
               <span className={styles.label}>{item.label}</span>
-            </CategoryPackLink>
+            </Link>
             {item.count !== undefined && (
               <span className={styles.count}>{item.count} {item.count === 1 ? 'Spot' : 'Spots'}</span>
             )}

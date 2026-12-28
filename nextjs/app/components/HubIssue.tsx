@@ -8,15 +8,9 @@ import RestaurantSpotCard from './RestaurantSpotCard';
 import styles from './HubIssue.module.css';
 
 type Locale = 'de' | 'en';
-type Spot = RestaurantCard;
+type Spot = RestaurantCard & { href?: string };
 
 export const spotAnchor = (slug: string) => `spot-${slug}`;
-
-// Statt einer einzelnen Karte am Ende zwei gleich breite Paare bilden.
-function startsPair(index: number, count: number) {
-  const remaining = count - index;
-  return (remaining === 2 && count % 3 !== 0) || (remaining === 4 && count % 3 === 1);
-}
 
 export function FavoritesTitle() {
   return (
@@ -42,20 +36,21 @@ export function IssueSpots({
 }) {
   const category = kind === 'category';
   return (
-    <div data-issue-spots={layout} data-issue-kind={kind} className={`${styles.spots} ${layout === 'directory' ? styles.directory : styles.featured}`}>
+    <div data-issue-spots={layout} className={`${styles.spots} ${layout === 'directory' ? styles.directory : styles.featured}`}>
       {restaurants.map((r, index) => {
         const desc = pickLocale(r.shortDescription, r.shortDescriptionEn, locale);
         const tip = showTipsInline ? (locale === 'de' ? r.tip : r.tipEn)?.trim() : undefined;
-        const pairStart = layout === 'featured' && startsPair(index, restaurants.length);
         return (
-          <article key={r._id} className={styles.spot} id={spotAnchor(r.slug)} data-spot-card data-pair-start={pairStart || undefined}>
+          <article key={r._id} className={styles.spot} id={spotAnchor(r.slug)} data-spot-card>
             <RestaurantSpotCard
               locale={locale}
               variant={layout}
               spot={{ ...r, district: category ? r.district || r.bezirk?.name : undefined }}
+              spotHref={r.href}
               description={desc}
               tip={tip}
               photoProps={layout === 'featured' ? {
+                ...(index === 0 && { loading: 'eager', fetchPriority: 'high' }),
                 sizes: '(max-width: 767px) 92vw, (max-width: 1480px) 31vw, 444px',
               } : undefined}
             />

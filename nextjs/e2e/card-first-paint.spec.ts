@@ -31,24 +31,40 @@ test('map list card badges start loading as soon as the row appears', async ({ p
   expect(await badges.evaluateAll(images => images.every(img => (img as HTMLImageElement).loading !== 'lazy'))).toBe(true);
 });
 
-test('all category directory cards have the same height without clipping their text', async ({ page, isMobile }) => {
+test('directory labels overlap wide photos without clipping text before hydration', async ({ page, isMobile }) => {
   await blockAppScripts(page);
-  await page.goto('/kategorie/pizza#alle', { waitUntil: 'domcontentloaded' });
+  await page.goto('/kategorie/lunch#alle', { waitUntil: 'domcontentloaded' });
   const cards = page.locator('#alle [data-spot-variant="directory"]');
   await expect(cards.first()).toBeVisible();
-  expect(await cards.count()).toBeGreaterThan(1);
-  for (const width of isMobile ? [320, 375, 390] : [768, 1024, 1440]) {
+  await expect(cards.locator('[data-spot-photo] img').first()).toBeVisible();
+  for (const width of isMobile ? [320, 375, 390, 488] : [768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 820 });
-    const heights = await cards.evaluateAll(async rows => {
+    const section = page.locator('#more-spots-title');
+    const headingSize = await section.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const dot = await section.evaluate(el => parseFloat(getComputedStyle(el, '::after').width));
+    expect(dot).toBeGreaterThan(0);
+    const sizes = await cards.locator('h3').evaluateAll(names => names.map(el => parseFloat(getComputedStyle(el).fontSize)));
+    expect(new Set(sizes).size).toBe(1);
+    expect(headingSize / sizes[0]).toBeGreaterThanOrEqual(1.45);
+    const failures = await cards.evaluateAll(async rows => {
       await document.fonts.ready;
-      return rows.map(row => {
+      return rows.filter(row => {
         const card = row.firstElementChild!;
-        return { height: card.getBoundingClientRect().height, overflow: card.scrollHeight - card.clientHeight };
-      });
+        const box = card.getBoundingClientRect();
+        const link = card.querySelector('h3 a')!;
+        const label = link.getBoundingClientRect();
+        const photo = card.querySelector('[data-spot-photo] img')?.getBoundingClientRect();
+        if (card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1) return true;
+        if (label.left < box.left - 1 || label.right > box.right + 1) return true;
+        if (!photo) return !!card.querySelector('[data-spot-photo], .et-label') || Math.abs(label.left - box.left) > 1;
+        const meta = card.querySelector('h3 + span')?.getBoundingClientRect();
+        if (meta && meta.top - label.bottom < 8) return true;
+        return !link.matches('.et-label') || Math.abs(photo.width - box.width) > 1
+          || Math.abs(photo.width / photo.height - 2.08) > .01
+          || label.top >= photo.bottom || label.bottom <= photo.bottom;
+      }).map(row => row.querySelector('h3')?.textContent);
     });
-    const sizes = heights.map(item => item.height);
-    expect.soft(Math.max(...sizes) - Math.min(...sizes), String(width)).toBeLessThan(1);
-    expect.soft(Math.max(...heights.map(item => item.overflow))).toBeLessThanOrEqual(1);
+    expect.soft(failures, String(width)).toEqual([]);
   }
 });
 

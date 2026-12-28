@@ -169,18 +169,22 @@ export const allArticleSlugsQuery = `
 
 export const mustEatCountProjection = '"mustEatCount": count(*[_type == "mustEat" && restaurantRef._ref == ^._id])';
 
-export const restaurantsByBezirkQuery = `
-  *[_type == "restaurant" && ${liveRestaurant()} && bezirkRef->slug.current == $bezirkSlug] | order(name asc) {
+const restaurantCardFields = `
     _id,
     name,
     "slug": slug.current,
     cuisineType,
-    ${mustEatCountProjection},
     shortDescription,
     shortDescriptionEn,
     "district": coalesce(district, bezirkRef->name),
     priceRange,
     "photo": ${publishableRestaurantImageUrl('image', 'card')}
+`;
+
+export const restaurantsByBezirkQuery = `
+  *[_type == "restaurant" && ${liveRestaurant()} && bezirkRef->slug.current == $bezirkSlug] | order(name asc) {
+    ${restaurantCardFields},
+    ${mustEatCountProjection}
   }
 `;
 
@@ -188,19 +192,11 @@ export const restaurantsByCategoryQuery = `
   *[_type == "restaurant" && ${liveRestaurant()}
     && $categorySlug in categories[]->slug.current
   ] | order(name asc) {
-    _id,
-    name,
-    "slug": slug.current,
-    cuisineType,
+    ${restaurantCardFields},
     ${mustEatCountProjection},
-    shortDescription,
-    shortDescriptionEn,
-    "district": coalesce(district, bezirkRef->name),
     "bezirk": bezirkRef->{ name },
-    priceRange,
     tip,
-    tipEn,
-    "photo": ${publishableRestaurantImageUrl('image', 'card')}
+    tipEn
   }
 `;
 
@@ -387,7 +383,7 @@ export const categoryBySlugQuery = `
     "topSpots": topSpots[defined(@->slug.current)]->slug.current,
     "pausedSpots": *[_type == "restaurant" && ${notPermanentlyClosed()} && isClosed == true
       && defined(slug.current) && seo.noIndex != true && $slug in categories[]->slug.current
-    ] | order(name asc) { name, "slug": slug.current, descriptionEn }
+    ] | order(name asc) { ${restaurantCardFields}, descriptionEn }
   }
 `;
 
