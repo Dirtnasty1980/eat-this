@@ -49,18 +49,7 @@ for (const [device, width, height] of viewports) {
       }
       const heroCard = page.locator('[class*="heroCardFront"]').first();
       await expect.poll(async () => (await heroCard.boundingBox())?.width ?? 0).toBeGreaterThan(60);
-      const intro = page.locator('[data-hub-map-intro]');
-      await showSection(intro);
-      const phone = intro.locator('[class*="showcase"]').first();
-      if (viewport.width < 1024) expect((await phone.boundingBox())!.width).toBeLessThanOrEqual(240);
-      const cards = page.locator('[data-hub-musteats] [data-stack-photo]');
-      await showSection(page.locator('[data-hub-musteats]'));
-      expect((await cards.first().boundingBox())!.width).toBeLessThanOrEqual(240);
-      if (viewport.width >= 600 && viewport.width <= 899) {
-        const first = (await cards.nth(0).boundingBox())!;
-        const third = (await cards.nth(2).boundingBox())!;
-        expect(Math.abs(first.y - third.y), 'tablet cards use three columns').toBeLessThan(2);
-      }
+      await expect(page.locator('[data-hub-hero] + [data-hub-magazine]')).toHaveCount(1);
       const remy = page.locator('[data-hub-fragremy]');
       await showSection(remy);
       const face = remy.locator('img[src*="remy.webp"]');
@@ -75,7 +64,7 @@ for (const [device, width, height] of viewports) {
       // For looking at locally; CI does not keep this folder.
       if (!process.env.CI && orientation !== 'portrait-return') {
         await page.screenshot({ path: `/tmp/eat-this-device-layout/${info.project.name}-${device}-${orientation}-remy.png` });
-        await showSection(page.locator('[data-hub-musteats]'));
+        await showSection(page.locator('[data-hub-hero]'));
         await page.screenshot({ path: `/tmp/eat-this-device-layout/${info.project.name}-${device}-${orientation}-cards.png` });
       }
     }

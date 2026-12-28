@@ -1,3 +1,4 @@
+import { hasHydratedNode } from './hydration';
 import { expect, test, type Locator } from './test';
 
 function nativeTapHighlights(controls: Locator) {
@@ -345,13 +346,14 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 }
 
 for (const { route, selector } of [
-  { route: '/', selector: '[data-hub-musteats] a:has([data-stack-photo="open"])' },
+  { route: '/', selector: '[data-hero-card][aria-pressed="true"]' },
   { route: '/news/essen-trinken-schoeneberg', selector: 'a:has([data-article-card-state])' },
 ]) {
   test(`must-eat press stays opaque and moves: ${route}`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(route);
     const card = page.locator(selector).first();
+    if (route === '/') await expect.poll(() => card.evaluateAll(hasHydratedNode)).toBe(true);
     await card.scrollIntoViewIfNeeded();
     await card.evaluate(element => {
       element.addEventListener('pointerdown', () => {

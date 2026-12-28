@@ -107,7 +107,7 @@ test('Zoom controls stay clear of the enlarged card after rotation', async ({ pa
   await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-zoom.png' });
 });
 
-test('home features one large magazine above five issues and an intact Must Eats introduction', async ({ page }) => {
+test('home features one large magazine above five issues directly after the hero', async ({ page }) => {
   await page.goto('/');
   const magazines = page.locator('[data-hub-magazine]');
   await show(magazines);
@@ -117,13 +117,7 @@ test('home features one large magazine above five issues and an intact Must Eats
   expect(widths[0]).toBeGreaterThan(Math.max(...widths.slice(1)));
   await expect(magazines.getByRole('heading', { level: 3 })).toHaveCount(6);
   await expect(magazines.locator('li time:visible')).toHaveCount(6);
-  const section = page.locator('[data-hub-musteats]');
-  await show(section);
-  const title = section.locator('h2');
-  expect(await title.evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(40);
-  const text = section.locator('p').first();
-  expect((await text.boundingBox())!.width).toBeGreaterThanOrEqual(190);
-  await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-home-musteats.png' });
+  await expect(page.locator('[data-hub-hero] + [data-hub-magazine]')).toHaveCount(1);
 });
 
 test('Remy chat suggestions fit when the browser toolbar reduces landscape height', async ({ page }) => {

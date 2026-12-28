@@ -56,8 +56,8 @@ test('map video keeps the map visible while the first frame is loading', async (
     await movie.promise;
     await route.continue();
   });
-  await page.goto('/');
-  const video = page.locator('[data-hub-map-intro] video');
+  await page.goto('/about');
+  const video = page.locator('video');
   try {
     await video.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect(video).toHaveAttribute('src', /\.mp4$/);
@@ -76,18 +76,16 @@ test('map video keeps the map visible while the first frame is loading', async (
     movie.resolve();
   }
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
-  await expect(page.locator('[data-hub-map-intro] video + img')).toBeHidden();
+  await expect(page.locator('video + img')).toBeHidden();
 });
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  test(`map video waits for its section and respects reduced motion (${reducedMotion})`, async ({ page }) => {
+  test(`home loads magazine covers on approach (${reducedMotion})`, async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 823 });
     await page.emulateMedia({ reducedMotion });
-    const requests: string[] = [];
     const fullImages = new Set<string>();
     const errors: string[] = [];
     page.on('request', request => {
-      if (/home-map\/[^/]+-de\.mp4/.test(request.url())) requests.push(request.url());
       const url = new URL(request.url());
       const photo = url.origin === 'https://cdn.sanity.io' && url.pathname.startsWith('/images/') && Number(url.searchParams.get('w')) > 320;
       const illustration = /^\/pics\/magazine\/gouache-.*-(480|840)\.webp$/.test(url.pathname);
@@ -101,18 +99,6 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
       await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible({ timeout: 1000 });
     }).toPass();
     await page.keyboard.press('Escape');
-    expect(requests).toEqual([]);
-    expect(fullImages.size).toBe(0);
-    const section = page.locator('[data-hub-map-intro]');
-    const video = section.locator('video');
-    await video.scrollIntoViewIfNeeded();
-    await expect(video).toBeInViewport();
-    if (reducedMotion === 'reduce') {
-      expect(requests).toEqual([]);
-      await section.getByRole('button', { name: 'Video abspielen' }).click();
-    }
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
-    expect(new Set(requests).size).toBe(1);
     const cover = page.locator('[data-hub-magazine] [data-progressive-image]').first();
     await cover.scrollIntoViewIfNeeded();
     await expect(cover).not.toHaveAttribute('data-preview-image');

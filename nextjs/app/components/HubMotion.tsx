@@ -175,7 +175,7 @@ function armPreload(): () => void {
     { root: appScroller(), rootMargin: '300px 0px' }
   );
   document
-    .querySelectorAll(':is([data-hub-magazine], [data-hub-musteats], [data-hub-districts]) img[loading="lazy"]')
+    .querySelectorAll(':is([data-hub-magazine], [data-hub-districts]) img[loading="lazy"]')
     .forEach((img) => io.observe(img));
   return () => io.disconnect();
 }

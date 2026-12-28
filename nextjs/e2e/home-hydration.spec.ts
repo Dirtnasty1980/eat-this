@@ -1,3 +1,4 @@
+import { hasHydratedNode } from './hydration';
 import { expect, test } from './test';
 
 test('removes extension attributes from individual nodes and large batches before hydration', async ({ page }) => {
@@ -35,10 +36,6 @@ const WATCH_HERO = () => {
     if (log.first && heroes.length === 0) log.gone = true;
   }).observe(document, { childList: true, subtree: true });
 };
-
-// React hängt seinen Fiber an den Knoten, sobald es ihn übernommen hat.
-const hasHydratedNode = (nodes: Element[]) =>
-  nodes.some(el => Object.keys(el).some(key => key.startsWith('__reactFiber')));
 
 test('the server-rendered home page survives hydration on a slow phone', async ({
   page,

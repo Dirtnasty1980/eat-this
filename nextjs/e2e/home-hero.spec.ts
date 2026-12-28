@@ -12,7 +12,7 @@ test('the first hero frame includes the logo, slogan and fan before image downlo
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     const hero = page.locator('[data-hub-hero]');
     await expect(hero.getByRole('heading', { name: 'We tell you what to eat' })).toBeVisible();
-    await expect(hero.getByRole('link', { name: 'Map öffnen' })).toBeInViewport();
+    await expect(hero.getByRole('link', { name: 'Auf der Map ansehen' })).toBeInViewport();
     const artwork = hero.locator('[data-hero-mark], h1 [aria-hidden]:visible, [data-hero-card] img');
     await expect(artwork).toHaveCount(5);
     for (const layer of await artwork.all()) {
@@ -52,7 +52,7 @@ for (const locale of ['de', 'en'] as const) {
       }
       await expect(images.first()).toHaveAttribute('fetchpriority', 'auto');
       await expect(images.nth(1)).toHaveAttribute('fetchpriority', 'high');
-      await expect(images.last()).toHaveAttribute('fetchpriority', 'high');
+      await expect(images.last()).toHaveAttribute('fetchpriority', 'auto');
       const spread = await cards.evaluateAll((nodes) => {
         const boxes = nodes.map((node) => node.getBoundingClientRect());
         return (
@@ -63,14 +63,13 @@ for (const locale of ['de', 'en'] as const) {
       expect(spread).toBeGreaterThan(1);
       const cta = page.locator('[data-hero-actions] .et-btn');
       await expect(cta).toBeVisible();
-      await expect(cta).toHaveText(locale === 'de' ? 'Map öffnen' : 'Explore the map');
-      await expect(page.locator('[data-hero-actions] p')).toHaveText(
-        locale === 'de'
-          ? 'Berlins Must Eats. Auf der Map entdecken, vor Ort probieren und als Sammelkarten verewigen.'
-          : 'Berlin’s Must Eats. Discover them on the map, try them in person and collect the cards.',
-      );
+      await expect(cta).toHaveText(locale === 'de' ? 'Auf der Map ansehen' : 'View on the map');
+      const id = await cards.nth(1).getAttribute('data-hero-card');
+      const href = `${locale === 'en' ? '/en' : ''}/map?me=${id}`;
+      await expect(cta).toHaveAttribute('href', href);
+      await expect(page.locator('[data-hero-actions] h2')).toHaveText(/.+/);
       await cta.click();
-      await expect(page).toHaveURL(new RegExp(`${locale === 'en' ? '/en' : ''}/map$`));
+      await expect(page).toHaveURL(href);
     });
   }
 }
@@ -118,8 +117,6 @@ test('Remy stays behind the cards throughout the entrance and opens chat indepen
   const hero = page.locator('[data-hub-hero]');
   const remy = hero.getByRole('button', { name: 'Mit Remy chatten' });
   await expect(remy).toBeVisible();
-  const deck = hero.getByRole('link', { name: 'Must Eats entdecken' });
-  await expect(deck).toHaveAttribute('href', '/must-eats');
   const sample = await hero.evaluate(el => new Promise<{ clipped: boolean; popped: boolean; laughed: boolean }>(resolve => {
     const button = el.querySelector('[data-hero-remy]')!;
     const cards = [...el.querySelectorAll('[data-hero-card]')];
@@ -128,7 +125,7 @@ test('Remy stays behind the cards throughout the entrance and opens chat indepen
     const measure = () => {
       const box = button.getBoundingClientRect();
       const cut = box.bottom;
-      const front = cards[2].getBoundingClientRect();
+      const front = cards[1].getBoundingClientRect();
       const frame = button.querySelector('[data-frame]')?.getAttribute('data-frame');
       if (frame === 'peek') result.popped = true;
       if (frame === 'laughPeak') result.laughed = true;
@@ -167,9 +164,11 @@ test('Remy and all three Must Eats stay accessible without motion', async ({ pag
     });
     expect(placement.offset).toBeCloseTo(0.055, 2);
     expect(placement.layoutOffset).toBe(0);
-    await expect(hero.getByRole('link', { name: 'Explore the map' })).toBeInViewport();
+    await expect(hero.getByRole('link', { name: 'View on the map' })).toBeInViewport();
     await expect(hero.locator('[data-hero-card]')).toHaveCount(3);
   }
-  await hero.locator('[data-hero-card]').last().click();
-  await expect(page).toHaveURL(/\/en\/must-eats$/);
+  const last = hero.locator('[data-hero-card]').last();
+  await last.press('Enter');
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  await expect(hero.getByRole('link')).toHaveAttribute('href', '/en/map?me=' + await last.getAttribute('data-hero-card'));
 });

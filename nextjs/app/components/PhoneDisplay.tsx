@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import styles from './PhoneDisplay.module.css';
 
-/** Shared iPhone casing and display chrome for the home and About previews. */
+/** Shared iPhone casing and display chrome for the Map preview. */
 export default function PhoneDisplay({ children }: { children: ReactNode }) {
   return (
     <div className={styles.display}>

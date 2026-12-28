@@ -1,7 +1,7 @@
 .page {
   --home-gutter: clamp(24px, 4.45vw, 80px);
   /* Die Section-Überschriften so groß und eng wie „Remy.", eine Größe für alle:
-     Magazin, Must Eats, Fragen, Starter Pack. Am Telefon so, dass ein Wort mit
+     Magazin, Fragen, Starter Pack. Am Telefon so, dass ein Wort mit
      sieben Zeichen („Teller.", „Fragen?") noch in die Spalte passt. */
   --hv-display: clamp(60px, 7.8vw, 124px);
   width: 100%; min-height: 100svh; overflow-x: clip;
@@ -25,17 +25,10 @@
   composes: artwork from './HeroArtwork.generated.module.css';
   --hero-background: url('/pics/home/silver-hero/hero-paper.webp?v=20261103'), var(--hero-paper);
   position: relative; overflow: hidden; box-sizing: border-box;
-  --hero-brand-gap: 28px;
   isolation: isolate;
-  padding-top: var(--site-nav-h); height: 100svh;
-  --et-solid: #1b1f1f; --et-on-solid: #f0f2f0;
-  background-color: #f1f1ef;
-  color: var(--et-ink);
-}
-:global(html[data-theme='dark']) .hero {
-  --et-solid: var(--et-white);
-  --et-on-solid: var(--et-ink);
-  color: var(--et-white);
+  padding-top: var(--site-nav-h); min-height: 100svh;
+  background-color: var(--et-ground);
+  color: var(--et-fg);
 }
 :global(html[data-theme='dark']) .hero::before {
   content: '';
@@ -66,55 +59,80 @@
     --hero-background: url('/pics/home/silver-hero/hero-paper-480.webp'), var(--hero-paper);
   }
 }
-.heroInner { position: relative; padding: clamp(20px, 4svh, 48px) 56px; height: 100%; max-width: 1440px; margin: auto; box-sizing: border-box; }
+.heroInner {
+  max-width: 1440px;
+  margin: auto;
+  padding: clamp(16px, 3svh, 42px) clamp(24px, 4vw, 56px);
+}
 .heroCopy {
-  display: grid; grid-template-columns: minmax(0, 560fr) minmax(0, 728fr);
-  grid-template-rows: 1fr auto auto auto 1fr; column-gap: 40px;
-  align-items: center; height: 100%; min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 560fr) minmax(0, 728fr);
+  grid-template-rows: 1fr auto auto 1fr;
+  column-gap: 40px;
+  min-height: calc(100svh - var(--site-nav-h) - 2 * clamp(16px, 3svh, 42px));
+  align-items: center;
 }
-.heroBrandGroup { display: contents; }
-.heroBrand { grid-column: 1; grid-row: 2; width: 100%; min-height: 0; }
-.heroMark {
-  display: block; width: 100%; aspect-ratio: var(--et-wordmark-ratio); max-height: 24svh; background: var(--et-wordmark-background);
-}
-.heroHeadline { grid-column: 1; grid-row: 3; translate: 0 clamp(-14px, -1.5svh, -8px); margin: var(--hero-brand-gap) auto 0; width: 97%; }
+.heroBrandGroup { grid-area: 2 / 1; width: 100%; }
+.heroMark { display: block; width: 100%; aspect-ratio: var(--et-wordmark-ratio); background: var(--et-wordmark-background); }
+.heroHeadline { margin: 12px auto 0; width: 97%; }
 .heroAccessible { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .heroSlogan { display: block; width: 100%; aspect-ratio: 1235 / 140; background: var(--hero-slogan) center / contain no-repeat; }
 :global(html[data-theme='dark']) .hero .heroSlogan { filter: brightness(0) invert(1); }
 .heroActions {
-  grid-column: 1; grid-row: 4;
-  display: flex; flex-direction: column; align-items: center;
-  gap: 20px; margin-top: 24px;
+  grid-area: 3 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
+  margin-top: clamp(12px, 2svh, 24px);
+  gap: 12px;
 }
-.heroSummary {
+.heroDots { display: flex; }
+.heroDots button {
   display: grid;
-  gap: 0.32em;
-  max-width: 100%;
-  margin: 0;
-  font-family: var(--et-font-display);
-  font-size: clamp(15px, 1.42vw, 21px);
-  line-height: 1.3;
-  letter-spacing: -0.018em;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  color: inherit;
+  background: none;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.heroDots button::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .46;
+}
+.heroDots button[aria-pressed='true']::before { opacity: 1; scale: 1.18; }
+.heroSummary {
+  font: 400 clamp(17px, 1.55vw, 23px)/1.2 var(--et-font-display);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
   text-wrap: balance;
+  max-width: 100%;
 }
-.heroSummaryLead {
-  font-size: clamp(1.12em, 4.65vw, 1.28em);
-  font-weight: 700;
-  letter-spacing: -0.05em;
+.heroSummary h2 {
+  font: 700 clamp(32px, 3.75vw, 54px)/1 var(--et-font-display);
+  letter-spacing: -.055em;
+  margin: 0 0 .14em;
 }
-.heroSummaryAccent {
-  display: inline-block;
-  padding: 0.06em 0.35em 0.1em;
-  background: var(--et-accent);
-  color: var(--et-on-accent);
-  font-style: italic;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
+.heroSummary p { margin: 0; }
+.heroSummary .heroDescription {
+  margin: .65em auto .4em;
+  font: 400 clamp(15px, 1.28vw, 19px)/1.25 var(--et-font-body);
+  letter-spacing: -.015em;
+  max-width: 38ch;
 }
-.heroArt { grid-column: 2; grid-row: 1 / -1; display: block; position: relative; width: 100%; height: 100%; min-height: 0; container-type: size; }
+.heroArt {
+  grid-area: 1 / 2 / -1;
+  align-self: stretch;
+  position: relative;
+  container-type: size;
+}
 .heroFan {
   position: absolute;
   width: min(100cqw, 99cqh);
@@ -124,72 +142,88 @@
   transform: translate(-50%, -50%);
   isolation: isolate;
 }
-/* The fixed crop ends inside the overlap of all three cards. Only the
-   drawing inside it moves, so neither the shirt nor the hit area can escape. */
+/* Remys unterer Bildrand bleibt hinter der vorderen Karte. */
 .heroRemy {
   position: absolute;
-  z-index: 0;
-  top: -1.6%;
-  left: 14%;
-  width: 72%;
-  height: 63%;
-  display: block;
+  top: -1%;
+  left: 26.5%;
+  width: 47%;
+  height: 51%;
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
-.heroRemy:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
 .heroRemy > span { position: absolute; inset: 0 0 auto; }
-.heroDeck { position: absolute; z-index: 1; inset: 50% 0 0; }
-.heroCard {
+.heroDeck {
   position: absolute;
-  display: block;
-  width: 31%;
-  aspect-ratio: 513 / 705;
-  filter: drop-shadow(1px 3px 3px #1f120d2b);
+  inset: 36% 0 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
-.heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 5.85% / 4.26%; background-size: 100% 100%; }
-.heroCardLeft img { background-image: var(--hero-sausage); }
-.heroCardRight img { background-image: var(--hero-sabich); }
-.heroCardFront img { background-image: var(--hero-fish); }
-.heroCardLeft { left: 8%; top: 4%; transform: rotate(-15deg); }
-.heroCardRight { left: 61%; top: 4%; transform: rotate(15deg); }
-.heroCardFront { left: 34.5%; top: 12%; transform: rotate(-2deg); }
+.heroCard {
+  --et-press-opacity: 1;
+  position: absolute;
+  width: 37%;
+  aspect-ratio: 513 / 705;
+  top: 12%;
+  padding: 0;
+  border: 0;
+  border-radius: 5.85% / 4.26%;
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(1px 5px 5px #1f120d38);
+}
+.heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; background-size: 100% 100%; }
+.heroCardLeft { left: 5%; transform: rotate(-12deg); }
+.heroCardRight { left: 58%; transform: rotate(12deg); }
+.heroCardFront { left: 27%; top: 0; width: 46%; z-index: 2; }
+.heroCard:focus-visible, .heroRemy:focus-visible, .heroDots button:focus-visible {
+  outline: 3px solid var(--et-fg);
+  outline-offset: 3px;
+}
+.heroCard:focus-visible { z-index: 3; }
+.heroCard:is(:active, [data-et-pressed]) { scale: .97; }
+
 @media (max-width: 767.98px) {
-  .heroInner { padding: 1.75svh 20px 3.25svh; }
-  .heroCopy { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 100fr) minmax(0, 36fr) minmax(0, 398fr) auto; gap: clamp(7px, 1.35svh, 14px); justify-items: center; }
-  .heroBrand { grid-column: 1; grid-row: 1; max-width: 342px; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
-  .heroMark { width: auto; max-width: 100%; height: 100%; max-height: 112px; aspect-ratio: 342 / 112; }
-  .heroHeadline { grid-row: 2; width: 100%; height: 100%; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 0; }
-  .heroSlogan { width: auto; max-width: 100%; height: min(100%, 39px, (100vw - 40px) * 140 / 1235); }
-  .heroArt { grid-column: 1; grid-row: 3; width: 100%; height: 100%; margin: 0; }
-  .heroActions { grid-row: 4; gap: 14px; margin-top: 0; }
-  .heroSummaryLead { font-size: clamp(19px, 5.7vw, 25px); }
   .page { --hv-display: clamp(46px, 15vw, 72px); }
 }
-
-@media (max-width: 599.98px) and (orientation: portrait) {
-  .heroFan { width: min(107cqw, 100cqh); }
-  .heroSummary { font-size: clamp(15px, 4.2vw, 18px); }
-  .heroSummaryLead { font-size: clamp(22px, 7.3vw, 32px); }
+@media (max-width: 1023.98px) and (orientation: portrait) {
+  .hero { min-height: 0; }
+  .heroInner { padding: 1.6svh 18px 2.6svh; }
+  .heroCopy {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(172px, 1fr) auto;
+    height: min(calc(95.8svh - var(--site-nav-h)), 960px);
+    min-height: min-content;
+  }
+  .heroBrandGroup { grid-area: 1 / 1; width: min(96%, 39svh, 390px); justify-self: center; }
+  .heroHeadline { margin-top: 1svh; width: 100%; }
+  .heroArt { grid-area: 2 / 1; margin: 1.1svh -16px 0; }
+  .heroActions { grid-area: 3 / 1; margin-top: .5svh; gap: clamp(5px, 1svh, 10px); }
+  .heroSummary { font-size: clamp(16px, 4.8vw, 21px); }
+  .heroSummary h2 { font-size: clamp(29px, 8.6vw, 42px); }
+  .heroSummary .heroDescription { font-size: clamp(14px, 4vw, 18px); min-height: 2.5em; }
+  .heroDots button { width: 26px; height: 28px; }
 }
-
-/* The signup uses the shared backdrop; the footer owns its themed paper. */
-@media (min-width: 600px) and (max-width: 1023.98px) and (orientation: portrait) {
-  .hero { height: min(100svh, 820px); }
-  .heroInner { padding: 32px var(--home-gutter); }
-  .heroCopy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 24px; justify-items: center; }
-  .heroBrand { grid-column: 1; grid-row: 1; width: 360px; max-width: 100%; height: auto; }
-  .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); }
-  .heroHeadline { grid-column: 1; grid-row: 2; width: 320px; max-width: 100%; height: auto; margin: 0; }
-  .heroSlogan { width: 100%; height: auto; }
-  .heroArt { grid-column: 1; grid-row: 3; }
-  .heroActions { grid-column: 1; grid-row: 4; margin-top: 0; }
+@media (orientation: portrait) and (max-height: 635px) {
+  .heroBrandGroup { width: 36svh; }
+  .heroSummary .heroDescription { margin: 5px auto; }
+  .heroDots button { height: 24px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero { min-height: 100dvh; }
+  .heroInner { padding: 8px max(28px, calc(var(--et-safe-right, 0px) + 12px)) 8px max(28px, calc(var(--et-safe-left, 0px) + 12px)); }
+  .heroCopy { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: calc(100dvh - var(--site-nav-h) - 16px); column-gap: 20px; }
+  .heroBrandGroup { width: min(100%, 56dvh); justify-self: center; }
+  .heroHeadline { margin-top: 4px; }
+  .heroActions { gap: 4px; margin-top: 3px; }
+  .heroSummary { font-size: 15px; }
+  .heroSummary h2 { font-size: 24px; }
+  .heroSummary .heroDescription { margin: 5px auto; font-size: 14px; }
+  .heroDots button { height: 24px; }
 }
 
 .paperEnd {
@@ -214,21 +248,6 @@
 
 
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
- .hero { --hero-brand-width: min(100%, 240px, 30vw); height: 100dvh; min-height: 0; }
- .heroInner { padding: 8px max(32px, calc(var(--et-safe-right, 0px) + 20px)) max(8px, env(safe-area-inset-bottom, 0px)) max(32px, calc(var(--et-safe-left, 0px) + 20px)); }
- .heroCopy { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 28px; row-gap: 0; justify-items: stretch; }
- .heroBrandGroup { display: flex; flex-direction: column; gap: var(--hero-brand-gap); grid-column: 1; grid-row: 2; width: var(--hero-brand-width); }
- .heroBrand { grid-column: 1; grid-row: 2; display: block; height: auto; width: 100%; max-width: none; justify-self: start; }
- .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); background-position: left center; }
- .heroHeadline { grid-column: 1; grid-row: 3; display: block; height: auto; width: 100%; max-width: none; margin: 0; text-align: center; }
- .heroSlogan { width: 100%; height: auto; }
- .heroActions { grid-column: 1; grid-row: 3; align-items: flex-start; gap: 8px; margin-top: 14px; text-align: left; }
- .heroSummary { font-size: clamp(12px, 4dvh, 15px); }
- .heroArt { grid-column: 2; grid-row: 1 / -1; height: 100%; }
-}
-
-
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
  .page { --home-gutter: max(28px, calc(max(var(--et-safe-left, 0px), var(--et-safe-right, 0px)) + 16px)); }
 }
 
@@ -244,7 +263,6 @@
     box-shadow: inset 0 0 0 1px #fff5;
     transition: opacity .25s;
   }
-  .heroCard[data-tilted] { z-index: 1; }
   .heroCard[data-tilted] .heroFace {
     transition-duration: .16s, .25s;
     transform: perspective(860px) translateY(-4%) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.055);

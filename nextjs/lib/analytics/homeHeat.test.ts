@@ -17,13 +17,13 @@ describe('parseHomeBeacon', () => {
         home: 'progress',
         device: 'phone',
         depths: [10, 20, 40, 40, 47, -10],
-        reached: ['hero', 'map', 'map', 'nav', 'erfunden'],
+        reached: ['hero', 'magazine', 'magazine', 'nav', 'erfunden'],
       })
     ).toEqual({
       kind: 'progress',
       device: 'phone',
       depths: [10, 20, 40],
-      reached: ['hero', 'map'],
+      reached: ['hero', 'magazine'],
     });
   });
 

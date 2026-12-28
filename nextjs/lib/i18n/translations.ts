@@ -35,11 +35,6 @@ const en = {
     onbStart: "Let's go",
     onbPacksCta: 'Packs',
     onbClose: 'Close',
-    teaserTitle: 'Must Eats',
-    teaserSub: 'What should you order, and where? That’s exactly what our cards tell you.',
-    teaserCta: 'More about Must Eats',
-    teaserMystery: 'What’s inside?',
-    teaserTap: 'Tap the card.',
   },
   map: {
     openNow: 'Open',
@@ -406,11 +401,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     onbStart: "Los geht's",
     onbPacksCta: 'Packs',
     onbClose: 'Schließen',
-    teaserTitle: 'Must Eats',
-    teaserSub: 'Was solltest du wo unbedingt bestellen? Genau das verraten dir unsere Karten.',
-    teaserCta: 'Mehr zu den Must Eats',
-    teaserMystery: 'Was steckt drin?',
-    teaserTap: 'Tipp auf die Karte.',
   },
   map: {
     filterAll: 'Alle',

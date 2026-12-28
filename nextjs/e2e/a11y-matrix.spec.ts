@@ -120,16 +120,12 @@ const STATES: State[] = [
     name: 'starter login',
     open: async (page, locale) => {
       await page.goto(`${prefix(locale)}/`);
-      await expect(page.locator('[data-hub-musteats] ul')).toHaveAttribute('data-deal-state', 'spread');
-      await page
-        .getByRole('button', {
-          name: locale === 'en' ? 'Face-down Must Eat — sign in to reveal' : 'Verdecktes Must Eat — anmelden und aufdecken',
-          exact: true,
-        })
-        .click();
+      await page.locator('#burgerBtn').click();
+      await page.getByRole('dialog', { name: 'Navigation' })
+        .getByRole('button', { name: locale === 'de' ? 'Anmelden' : 'Sign in', exact: true }).click();
       await expect(
         page.getByRole('heading', {
-          name: locale === 'en' ? 'Discover your Starter Pack.' : 'Entdecke dein Starter Pack.',
+          name: locale === 'en' ? 'Your first pack.' : 'Dein erstes Pack.',
           exact: true,
         })
       ).toBeVisible();

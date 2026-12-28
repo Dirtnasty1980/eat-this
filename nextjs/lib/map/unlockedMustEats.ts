@@ -6,8 +6,7 @@
  *  until revealed on site (50 m proximity).
  *
  *  This is the single source of truth for "which must-eats render face-up"
- *  across the map, the /must-eats gallery, the profile collection and the
- *  /home teaser. */
+ *  across the map, the /must-eats gallery and the profile collection. */
 export function resolveUnlockedMustEatIds(args: {
   uid: string | null;
   storedUnlockedIds: Set<string>;

@@ -8,7 +8,7 @@
  *
  *   BurgerDrawer, MustEatsOnboarding,
  *   RestaurantDetail (starter-pack banner)   no reason → the Starter Pack
- *   MustEatDetail, HubMustEatsTeaser,
+ *   MustEatDetail,
  *   MustEatsOnboarding (map must-eat detail) { kind: 'card' } → the tapped card
  *   useFavorites                             { kind: 'heart' } → the spot
  *

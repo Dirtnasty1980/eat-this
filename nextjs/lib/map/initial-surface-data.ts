@@ -1,40 +1,43 @@
+import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import type { MapMustEat } from '@/lib/types';
 import type { InitialMapData } from './server-initial-map-data';
 import { compareCardNumber } from './cardOrder';
 
-// The homepage shows five already-public cards.
-const HOME_FACE_UP_COUNT = 5;
-
 export type InitialMustEatsData = Pick<InitialMapData, 'mustEats' | 'revealedMustEatIds'>;
 
-/**
- * The home teaser shares useMapData but renders only its cards and their
- * embedded spot details. Map-only collections stay out of the HTML/RSC payload.
- */
-export function selectHomeInitialMapData(
-  data: InitialMustEatsData & Pick<InitialMapData, 'totalCount'>
-): InitialMapData {
-  const revealedIds = new Set(data.revealedMustEatIds);
-  const seenRestaurants = new Set<string>();
-  const faceUp: MapMustEat[] = [];
+export interface HomeRecommendation {
+  id: string;
+  dish: string;
+  spot: string;
+  description: string;
+  image: string;
+}
 
-  // One card per restaurant: every tile carries its restaurant's name, so a
-  // second card from the same place reads as a duplicate entry rather than as
-  // a second recommendation.
-  for (const mustEat of data.mustEats) {
-    if (!revealedIds.has(mustEat._id)) continue;
-    if (faceUp.length >= HOME_FACE_UP_COUNT) break;
-    if (seenRestaurants.has(mustEat.restaurant._id)) continue;
-    seenRestaurants.add(mustEat.restaurant._id);
-    faceUp.push(mustEat);
+// Links, Mitte, rechts. Nur öffentlich freigegebene Motive dürfen in den Fächer.
+const HERO_PICKS = ['mustead-main-10', 'mustead-main-14', 'mustead-main-9'];
+
+export function selectHomeCards(data: InitialMustEatsData, locale: 'de' | 'en'): HomeRecommendation[] {
+  const revealed = new Set(data.revealedMustEatIds);
+  const seen = new Set<string>();
+  const cards: HomeRecommendation[] = [];
+  const picks = HERO_PICKS.map(id => data.mustEats.find(card => card._id === id));
+  for (const card of [...picks, ...data.mustEats]) {
+    if (!card?.dish || !card.image || !revealed.has(card._id) || card.archived) continue;
+    const { _id, name, district } = card.restaurant;
+    if (seen.has(_id)) continue;
+    seen.add(_id);
+    const description = locale === 'de' ? card.description : card.descriptionEn;
+    cards.push({
+      id: card._id,
+      dish: card.dish,
+      spot: [spotNameWithoutDistrict(name, district), district].filter(Boolean).join(' · '),
+      description: description?.replace(/\s*\|\s*/g, '. ').trim() ?? '',
+      image: card.image,
+    });
+    // Drei Empfehlungen im Hero, fünf Motive für Remy und den Footer.
+    if (cards.length === 5) break;
   }
-
-  return {
-    ...data,
-    restaurants: [],
-    categories: [],
-    mustEats: [...faceUp, ...data.mustEats.filter((card) => !revealedIds.has(card._id)).slice(0, 1)],
-  };
+  return cards;
 }
 
 /**
