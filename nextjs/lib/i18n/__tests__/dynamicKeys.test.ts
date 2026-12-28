@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'next-intl';
+import { PROFILE_TABS } from '@/app/components/profile/ProfileNavigation';
 import { translations, type Lang } from '@/lib/i18n/translations';
 
 /**
@@ -11,10 +12,8 @@ import { translations, type Lang } from '@/lib/i18n/translations';
  * „Spot Scout“. Zusammengesetzte Schlüssel brauchen deshalb eine Liste, die
  * jemand pflegt: diese hier.
  */
-const ZUSAMMENGESETZT: Record<string, string[]> = {
-  // app/components/profile/AvatarPickerModal.tsx — CHOICES = [1, 2, 3]
-  profile: ['avatarChoice1', 'avatarChoice2', 'avatarChoice3'],
-};
+const avatarKeys = ['avatarChoice1', 'avatarChoice2', 'avatarChoice3'];
+const profileKeys = [...avatarKeys, ...PROFILE_TABS.map((id) => `tab_${id}`)];
 
 function translator(lang: Lang, namespace: string) {
   return createTranslator({
@@ -28,23 +27,21 @@ function translator(lang: Lang, namespace: string) {
 }
 
 describe('zusammengesetzte Übersetzungsschlüssel', () => {
-  for (const [namespace, keys] of Object.entries(ZUSAMMENGESETZT)) {
-    for (const lang of ['de', 'en'] as const) {
-      it(`${namespace} liefert in ${lang} echten Text statt der Schlüssel`, () => {
-        const t = translator(lang, namespace);
-        for (const key of keys) {
-          const text = t(key as never);
-          expect(text, key).not.toBe(`${namespace}.${key}`);
-          expect(text, key).not.toContain(key);
-        }
-      });
-    }
+  for (const lang of ['de', 'en'] as const) {
+    it(`Profil liefert in ${lang} echten Text für Avatare und Tabs`, () => {
+      const t = translator(lang, 'profile');
+      for (const key of profileKeys) {
+        const text = t(key as never);
+        expect(text.trim(), key).not.toBe('');
+        expect(text, key).not.toContain(key);
+      }
+    });
   }
 
   it('gibt den drei Avataren verschiedene Namen', () => {
     // Drei Karten mit demselben Namen wären ein Fehler eigener Art.
     const t = translator('de', 'profile');
-    const namen = ZUSAMMENGESETZT.profile.map((key) => t(key as never));
+    const namen = avatarKeys.map((key) => t(key as never));
     expect(new Set(namen).size).toBe(namen.length);
   });
 });

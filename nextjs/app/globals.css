@@ -75,7 +75,6 @@
   --et-page-title-top: clamp(24px, 3vw, 48px);
   --et-page-title-gap: clamp(24px, 3vw, 44px);
   --et-page-inset: max(var(--et-gutter), (100vw - 1380px) / 2);
-  --et-type-heading: clamp(28px, 3vw, 40px);
   /* Hält im Querformat Abstand zu Dynamic Island und Notch; sonst sind die
      seitlichen Insets 0. */
   --et-gutter: max(clamp(20px, 3.4vw, 48px), calc(max(var(--et-safe-left), var(--et-safe-right)) + 16px));
@@ -148,7 +147,6 @@
   /* Alle drei gemessenen Wettbewerber fahren ausnahmslos 1.6–1.7 im
      Fließtext. 1.5 war der größte systematische Rückstand der Seite. */
   --et-leading-copy: 1.6;
-  --et-tracking-title: -0.02em;
   --et-tracking-label: 0.16em;
   --et-tracking-meta: 0.1em;
 
@@ -159,7 +157,6 @@
   --et-section-gap-mobile: 64px;
   --et-head-gap: clamp(16px, 2vw, 28px);
   --et-rail-gap: 14px;
-  --et-control-gap: 8px;
 
   /* Der Vorhang hinter einem Fenster und hinter JEDEM Zoom (Must-Eat-Karte,
      Galerie-Foto) — die beiden Lightboxen waren auseinandergelaufen, 0.22
@@ -957,14 +954,6 @@ summary:active,
 .et-btn:not(:disabled, [aria-disabled='true']):active {
   translate: 0 1px;
 }
-:root {
-  --et-press-tile: 0.985;
-}
-
-/* ══ Früher css/style.css ═════════════════════════════════════════════════
-   Bis 26.09.2026 eine eigene, von Hand versionierte Datei, die jedes Layout
-   per <link> nachlud. Die Regeln stehen hier in ihrer alten Reihenfolge am
-   Ende — dort, wo die nachgeladene Datei in der Kaskade stand. */
 
 /* A11Y: skip-to-content — hidden off-screen until keyboard focus */
 .skip-link {
@@ -1463,10 +1452,6 @@ html[data-theme='dark'] .et-btn-text {
   outline-offset: 3px;
   color: var(--et-fg);
 }
-.et-btn-light-hover {
-  --et-btn-hover: var(--et-white);
-  --et-btn-hover-fg: var(--et-ink);
-}
 .et-btn svg {
   flex: none;
   width: 1.1em;
@@ -1505,10 +1490,6 @@ html[data-theme='dark'] .et-btn-text {
 .et-btn.et-btn-text:focus-visible {
   background-color: transparent;
   color: var(--et-btn-hover-fg);
-}
-.et-btn.et-btn-light-hover:focus-visible {
-  background-color: var(--et-white);
-  color: var(--et-ink);
 }
 .et-btn:disabled,
 .et-btn[aria-disabled='true'] {
