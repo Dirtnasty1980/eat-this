@@ -1,15 +1,29 @@
 import { expect, test } from './test';
 
-test('only prepares magazine covers for movement on hover devices', async ({ page }) => {
+test('magazine covers stay anchored when the page preview opens', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/news');
   const covers = page.locator('[data-magazine-cover]');
   await expect(covers.first()).toBeVisible();
-  const hover = await page.evaluate(() => matchMedia('(hover: hover)').matches);
-  const prepared = await covers.evaluateAll((nodes) =>
-    nodes.filter((node) => getComputedStyle(node).willChange.includes('translate')).length
-  );
-  if (hover) expect(prepared).toBeGreaterThan(0);
-  else expect(prepared).toBe(0);
+  expect(await covers.evaluateAll(nodes =>
+    nodes.some(node => getComputedStyle(node).willChange.includes('translate'))
+  )).toBe(false);
+  if (!await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) return;
+
+  const issue = page.locator('[data-current-issue]');
+  const frame = issue.locator('[data-magazine-cover]');
+  const position = () => frame.evaluate(el => {
+    const cover = el.getBoundingClientRect();
+    const link = el.closest('a')!.getBoundingClientRect();
+    return [cover.left - link.left, cover.top - link.top];
+  });
+  const start = await position();
+  await issue.hover();
+  await expect(issue.locator('[data-issue-preview]')).toBeVisible();
+  expect(await position()).toEqual(start);
+  await page.mouse.move(1, 1);
+  await expect(issue.locator('[data-sheet]')).toHaveCount(0);
+  expect(await position()).toEqual(start);
 });
 
 for (const route of ['/news', '/en/news']) {
