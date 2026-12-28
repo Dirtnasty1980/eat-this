@@ -152,7 +152,8 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
   const { intro, sections } = splitSections(doc.body ?? []);
   // Sanity keeps the intro, two origin chapters, Must Eats and contact in reading order.
   const [lead, quote, ...bridge] = intro;
-  const [origin, selection, mustEats, ...closing] = sections;
+  const chapters = sections.slice(0, 2);
+  const [mustEats, ...closing] = sections.slice(2);
 
   return (
     <main className={styles.page} data-page="about" id="staticPageAbout">
@@ -176,31 +177,25 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
         </blockquote>
       )}
       <div className={styles.story}>
-        {bridge.length > 0 && (
-          <div className={styles.bridge}>
-            <PortableTextRenderer blocks={bridge} />
-          </div>
-        )}
-        {origin && (
-          <section className={styles.chapter}>
-            <h2 className={styles.heading}>{origin.title}</h2>
-            <div className={styles.body}>
-              <PortableTextRenderer blocks={origin.blocks} />
+        <div className={styles.storyText}>
+          {bridge.length > 0 && (
+            <div className={styles.bridge}>
+              <PortableTextRenderer blocks={bridge} />
             </div>
-          </section>
-        )}
-        {selection && (
-          <section className={styles.map}>
-            <div>
-              <h2 className={styles.heading}>{selection.title}</h2>
+          )}
+          {chapters.map((chapter, index) => (
+            <section key={index}>
+              <h2 className={styles.heading}>{chapter.title}</h2>
               <div className={styles.body}>
-                <PortableTextRenderer blocks={selection.blocks} />
+                <PortableTextRenderer blocks={chapter.blocks} />
               </div>
-            </div>
-            <div className={styles.demo}>
-              <MapDemo locale={locale} />
-            </div>
-          </section>
+            </section>
+          ))}
+        </div>
+        {chapters.length === 2 && (
+          <div className={styles.demo}>
+            <MapDemo locale={locale} />
+          </div>
         )}
       </div>
 
