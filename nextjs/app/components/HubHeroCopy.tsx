@@ -50,7 +50,7 @@ export default function HubHeroCopy({ locale, cards }: Props) {
       </div>
       <div className={styles.heroArt}>
         <div className={styles.heroFan}>
-          <HeroRemy locale={locale} fan={cards.length >= 3} />
+          <HeroRemy locale={locale} cardIndex={cards.length >= 3 ? current : undefined} />
           {card && (
             <div className={styles.heroDeck} data-hero-deck="" role="group" aria-label="Must Eats" {...deckProps}>
               {cards.map((item, index) => {

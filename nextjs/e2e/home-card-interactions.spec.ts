@@ -251,3 +251,24 @@ test('the fan delays extra images on vertical scroll and keeps each dish readabl
   await expect(fallback).toBeVisible();
   expect(await fallback.evaluate(el => getComputedStyle(el, '::before').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test('Remy reacts to the last selection and resumes his expressions', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const remy = page.locator('[data-hero-remy] [data-peek]');
+  const frame = remy.locator('[data-frame]');
+  const deck = page.locator('[data-hero-deck]');
+  const front = deck.locator('[aria-current=true] a');
+  await page.waitForFunction(() => !!document.querySelector('[data-hero-remy] [data-frame="smirk"]'));
+  await front.press('ArrowRight');
+  await front.press('ArrowRight');
+  await expect(deck).not.toHaveAttribute('data-moving');
+  await page.waitForFunction(() => !!document.querySelector('[data-hero-remy] [data-frame="pleased"]'));
+  await page.waitForFunction(() => !!document.querySelector('[data-hero-remy] [data-frame="squint"]'));
+  await front.press('ArrowLeft');
+  await page.waitForFunction(() => !!document.querySelector('[data-hero-remy] [data-frame="wink"]'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await front.press('ArrowLeft');
+  await expect(frame).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+});

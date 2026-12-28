@@ -121,3 +121,50 @@ it.each(['edge', 'cards'] as const)('peeks, ducks, pops up and laughs at the %s 
     Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
   }
 });
+
+it('keeps only the final card selection during loading and quick changes', async () => {
+  vi.useFakeTimers();
+  let notify!: IntersectionObserverCallback;
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: IntersectionObserverCallback) { notify = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal('matchMedia', () => media);
+  let decode!: () => void;
+  const ready = new Promise<void>(resolve => { decode = resolve; });
+  Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: () => ready });
+  try {
+    const avatar = (index: number) => <BuddyAvatar mood="greeting" peek="cards" cardIndex={index} />;
+    const { container, rerender } = render(avatar(1));
+    const frame = () => container.querySelector('[data-frame]')?.getAttribute('data-frame');
+    notify([{ isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry], {} as IntersectionObserver);
+    rerender(avatar(2));
+    rerender(avatar(3));
+    await act(async () => decode());
+    const seen = new Set<string | undefined | null>();
+    for (let t = 0; t < 3200; t += 20) {
+      vi.advanceTimersByTime(20);
+      seen.add(frame());
+    }
+    expect(seen.has('pleased')).toBe(true);
+    expect(seen.has('wink')).toBe(false);
+    rerender(avatar(4));
+    vi.advanceTimersByTime(300);
+    rerender(avatar(5));
+    vi.advanceTimersByTime(350);
+    expect(frame()).not.toBe('raised');
+    vi.advanceTimersByTime(530);
+    expect(frame()).toBe('wink');
+    act(() => {
+      media.matches = false;
+      media.dispatchEvent(new Event('change'));
+    });
+    rerender(avatar(6));
+    vi.advanceTimersByTime(500);
+    expect(frame()).toBeUndefined();
+  } finally {
+    Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+  }
+});
