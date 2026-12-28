@@ -113,13 +113,15 @@ for (const { slug, group, prefix, reduced } of [
   });
 }
 
-test('home map still carries the district outline', async ({ page }) => {
+test('home map still carries the district outline', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const path = page.locator('[data-districts-map] a[href="/bezirk/mitte"] path');
   await path.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const shared = await observeDistrictZoom(path);
-  await path.dispatchEvent('click', { button: 0 });
+  await page.evaluate(() => document.fonts.ready);
+  if (isMobile) await path.tap();
+  else await path.click();
   await expect(page).toHaveURL('/bezirk/mitte');
   await expect(page.locator('[data-district-outline="mitte"]')).toBeVisible();
   if (shared) await expect(page.locator('html')).toHaveAttribute('data-zoom', 'shared');

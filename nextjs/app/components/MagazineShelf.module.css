@@ -2,7 +2,7 @@
   grid-area: title;
   text-align: left;
   margin: 0 0 0 -.046em;
-  font: 700 min(18cqi, 9.5vw, 140px) / .95 var(--et-font-display);
+  font: 700 var(--issue-section-size, min(18cqi, 9.5vw, 140px)) / .95 var(--et-font-display);
   letter-spacing: -.055em;
   scroll-margin-top: calc(var(--site-nav-h) + 60px);
 }
@@ -79,7 +79,7 @@
 }
 .meta time { white-space: nowrap; }
 .caption {
-  font: 700 clamp(21px, min(6.25vw, 3.2vw + 14px), 52px) / 1.04 var(--et-font-display);
+  font: 700 var(--issue-item-size, clamp(21px, min(6.25vw, 3.2vw + 14px), 52px)) / 1.04 var(--et-font-display);
   overflow-wrap: anywhere;
   letter-spacing: -.048em;
   text-align: left;

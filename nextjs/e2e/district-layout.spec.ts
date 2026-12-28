@@ -16,8 +16,10 @@ for (const prefix of ['', '/en']) {
     }));
     expect(rows.length).toBeGreaterThanOrEqual(3);
     if (desktop) {
-      expect.soft(rows.at(-1)!.y).toBe(rows.at(-2)!.y);
-      expect.soft(rows.at(-1)!.right).toBeCloseTo(page.viewportSize()!.width - rows.at(-2)!.x, 0);
+      for (const [i, card] of rows.entries()) {
+        expect(card.x).toBeCloseTo(rows[i % 3].x, 0);
+        expect(card.y).toBe(rows[i - i % 3].y);
+      }
       const width = rows[0].right - rows[0].x;
       expect(rows.every(row => Math.abs(row.right - row.x - width) < 1)).toBe(true);
     }
@@ -70,17 +72,22 @@ test('Must Eat sits at the foot of the card, clear of the photo edge', async ({ 
   const badges = page.locator('#restaurants .et-label-must-eat');
   await expect(badges.first()).toBeVisible();
   for (const badge of await badges.all()) {
-    const { gap, atFoot } = await badge.evaluate(el => {
+    const { gap, atFoot, offset } = await badge.evaluate(el => {
       const photo = el.closest('article')!.querySelector('[data-spot-photo]')!.getBoundingClientRect();
-      const card = el.previousElementSibling!.getBoundingClientRect();
+      const front = el.previousElementSibling!;
+      const card = front.getBoundingClientRect();
       const label = el.getBoundingClientRect();
+      const angle = parseFloat(getComputedStyle(front).rotate) * Math.PI / 180;
+      const foot = card.x + card.width / 2 - Math.sin(angle) * front.clientHeight / 2;
       return {
         gap: label.top - photo.bottom,
+        offset: Math.abs(foot - (label.x + label.width / 2)),
         atFoot: label.top < card.bottom && label.bottom > card.bottom,
       };
     });
     expect(gap).toBeGreaterThan(6);
     expect(atFoot).toBe(true);
+    expect(offset).toBeLessThan(2);
   }
 });
 
@@ -100,16 +107,17 @@ test('district favorite labels stay white when the card is hovered', async ({ pa
   }
 });
 
-test('district map, compact directory and return to the district title', async ({ page }) => {
+test('district map, photo directory and return to the district title', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/bezirk/mitte');
   const header = page.locator('[data-district-header]');
   await expect(header.getByRole('link', { name: 'Zur Map' })).toHaveAttribute('href', '/map?bezirk=mitte');
-  await expect(header.locator('img')).toHaveCount(2);
+  await expect(header.locator('img')).toHaveCount(0);
+  await expect(header.locator('[data-district-outline]')).toBeVisible();
   const back = page.getByRole('button', { name: 'Nach oben' });
   await expect(back).toHaveCount(0);
   const list = page.getByRole('region', { name: 'Weitere Spots in Mitte' });
-  const entry = list.locator('[data-spot-card]').nth(4);
+  const entry = list.locator('[data-spot-card]:has([data-spot-photo] img)').nth(4);
   await entry.scrollIntoViewIfNeeded();
   await expect(entry).toBeInViewport();
   await expect(entry.locator('[data-spot-variant="directory"]')).toBeVisible();
@@ -121,8 +129,8 @@ test('district map, compact directory and return to the district title', async (
   await expect(list.locator('.et-label-must-eat')).toHaveCount(0);
   const photo = (await entry.locator('[data-spot-photo]').boundingBox())!;
   const row = (await entry.boundingBox())!;
-  expect(photo.width / row.width).toBeGreaterThan(.27);
-  expect(photo.width / row.width).toBeLessThan(.4);
+  expect(photo.width).toBeCloseTo(row.width, 0);
+  expect(photo.width / photo.height).toBeCloseTo(2.08, 2);
   await expect(back).toHaveCount(0);
   await page.evaluate(() => window.scrollBy(0, -180));
   await back.click();
@@ -131,16 +139,10 @@ test('district map, compact directory and return to the district title', async (
   await expect(back).toHaveCount(0);
 });
 
-test('district grids keep a consistent card size, including the final pairs', async ({ page, isMobile }) => {
+test('district grids keep consistent column widths through the last row', async ({ page, isMobile }) => {
   for (const slug of ['kreuzberg', 'prenzlauer-berg', 'steglitz']) {
     await page.goto('/bezirk/' + slug, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => document.fonts.ready);
-    if (!isMobile) {
-      const header = page.locator('[data-district-header]');
-      const outline = (await header.locator('[data-district-outline]').boundingBox())!;
-      const title = (await header.locator('h1').boundingBox())!;
-      expect(outline.x, slug).toBeGreaterThan(title.x + title.width);
-    }
     for (const variant of ['featured', 'directory']) {
       const cards = page.locator(`[data-spot-variant="${variant}"]`);
       const sizes = await cards.evaluateAll(items => items.map(item => {
@@ -152,10 +154,69 @@ test('district grids keep a consistent card size, including the final pairs', as
       expect(sizes.length).toBeGreaterThan(0);
       expect(sizes.some(size => size.overlap), slug).toBe(false);
       expect(sizes.every(size => Math.abs(size.width - sizes[0].width) < 1), slug).toBe(true);
-      if (!isMobile) expect(sizes.every(size => Math.abs(size.height - sizes[0].height) < 1), slug).toBe(true);
+      if (!isMobile && variant === 'directory') {
+        const grid = page.locator('[data-issue-spots="directory"]');
+        const column = await grid.evaluate(el => (el.clientWidth - parseFloat(getComputedStyle(el).columnGap)) / 2);
+        expect(Math.abs(sizes[0].width - column), slug).toBeLessThan(1);
+      }
+      if (!isMobile && variant === 'featured') expect(sizes.every(size => Math.abs(size.height - sizes[0].height) < 1), slug).toBe(true);
     }
     const count = await page.locator('[data-spot-variant="directory"]').count();
     await expect(page.locator('#district-more-title')).toContainText(count === 1 ? 'Noch ein Spot in' : 'Weitere Spots in');
+  }
+});
+
+test('the first spot photos are in view on a short desktop screen', async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const slug of ['steglitz', 'neukoelln', 'prenzlauer-berg']) {
+    await page.goto('/bezirk/' + slug);
+    await page.evaluate(() => document.fonts.ready);
+    const photo = page.locator('#restaurants [data-spot-photo]').first();
+    const bounds = (await photo.boundingBox())!;
+    expect(720 - bounds.y, slug).toBeGreaterThanOrEqual(120);
+  }
+});
+
+test('the complete red district outline stays clear of the intro', async ({ page, isMobile }) => {
+  await page.goto('/bezirk/neukoelln');
+  await page.evaluate(() => document.fonts.ready);
+  const header = page.locator('[data-district-header]');
+  const heading = header.locator('h1');
+  const dot = await heading.evaluate(el => getComputedStyle(el, '::after').backgroundColor);
+  expect(dot).toBe(await heading.evaluate(el => getComputedStyle(el).color));
+  const shape = header.locator('[data-district-outline] path');
+  await expect(shape).toHaveCSS('fill', 'rgb(217, 56, 42)');
+  const outline = (await shape.boundingBox())!;
+  const title = (await heading.boundingBox())!;
+  const intro = (await header.locator('p').boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(outline.height).toBeGreaterThan(Math.min(width * .3, height * .3, 350));
+  if (isMobile) expect(outline.x).toBeLessThan(title.x + title.width);
+  else expect(outline.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(outline.y).toBeLessThan(title.y + title.height);
+  expect(outline.y + outline.height).toBeGreaterThan(title.y);
+  expect(outline.x + outline.width).toBeLessThan(page.viewportSize()!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
+  if (intro.x + intro.width > outline.x) expect(outline.y + outline.height).toBeLessThan(intro.y);
+});
+
+test('wide and tall district silhouettes fit inside the header gutters', async ({ page, isMobile }) => {
+  for (const slug of ['kreuzberg', 'schoeneberg', 'steglitz']) {
+    await page.goto('/bezirk/' + slug);
+    const header = page.locator('[data-district-header]');
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of isMobile ? [320, 390, 488] : [900, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 804 });
+      const bounds = (await header.boundingBox())!;
+      const outline = (await header.locator('[data-district-outline] path').boundingBox())!;
+      const intro = (await header.locator('p').boundingBox())!;
+      expect(outline.x, slug).toBeGreaterThanOrEqual(bounds.x);
+      expect(outline.x + outline.width, slug).toBeLessThanOrEqual(bounds.x + bounds.width);
+      expect(outline.y, slug).toBeGreaterThan(bounds.y);
+      expect(outline.y + outline.height, slug).toBeLessThan(bounds.y + bounds.height);
+      expect(outline.x >= intro.x + intro.width || outline.y + outline.height < intro.y, slug).toBe(true);
+    }
   }
 });
 
@@ -188,7 +249,7 @@ test('district footer stays centered after resizing a wide page to a phone', asy
   expect(box.x + box.width / 2).toBeCloseTo(160, 0);
 });
 
-test('tablet and landscape favorites leave no single card on a row', async ({ page }) => {
+test('tablet and landscape favorites fill three columns from the left', async ({ page }) => {
   for (const [path, width, height] of [
     ['/bezirk/mitte', 844, 390],
     ['/bezirk/kreuzberg', 992, 804],
@@ -196,11 +257,10 @@ test('tablet and landscape favorites leave no single card on a row', async ({ pa
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(path);
-    const sizes = await page.locator('#restaurants [data-spot-card]').evaluateAll(cards => {
-      const tops = cards.map(card => Math.round(card.getBoundingClientRect().top));
-      return [...new Set(tops)].map(y => tops.filter(top => top === y).length);
-    });
-    expect(sizes.length).toBeGreaterThan(0);
-    expect(sizes).not.toContain(1);
+    const positions = await page.locator('#restaurants [data-spot-card]').evaluateAll(cards =>
+      cards.map(card => Math.round(card.getBoundingClientRect().left)));
+    const columns = positions.slice(0, 3);
+    expect(new Set(columns).size).toBe(3);
+    expect(positions.every((x, index) => x === columns[index % 3])).toBe(true);
   }
 });

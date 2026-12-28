@@ -130,6 +130,24 @@ test('category recommendations navigate without JavaScript', async ({ browser, b
   } finally { await context.close(); }
 });
 
+test('desktop section headings stand apart from the directory and magazine titles', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop typography');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/kategorie/lunch');
+  await expect(page.locator('#category-title')).toHaveCSS('font-size', '204.8px');
+  const headings = page.locator('main > section > h2, main > nav > h2');
+  await expect(page.locator('#more-categories')).toBeVisible();
+  expect(await headings.count()).toBeGreaterThanOrEqual(4);
+  for (const heading of await headings.all()) {
+    await expect(heading).toHaveCSS('font-size', '56px');
+  }
+  const dot = await page.locator('#more-spots-title').evaluate(title => getComputedStyle(title, '::after').width);
+  expect(parseFloat(dot)).toBeGreaterThan(0);
+  const items = page.locator('#alle h3, #more-issues + ul strong');
+  const sizes = await items.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontSize));
+  expect([...new Set(sizes)]).toEqual(['30px']);
+});
+
 test('category headings keep the dot on the baseline and spot grids stay uniform', async ({ page }) => {
   for (const slug of ['lunch', 'sweets', 'pizza', 'drinks']) {
     await page.goto(`/kategorie/${slug}`);
@@ -148,7 +166,7 @@ test('category headings keep the dot on the baseline and spot grids stay uniform
       expect(sizes.length, slug).toBeGreaterThan(0);
       expect(sizes.some(size => size.overlap), slug).toBe(false);
       expect(sizes.every(size => Math.abs(size.width - sizes[0].width) < 1), slug).toBe(true);
-      if (page.viewportSize()!.width >= 900) {
+      if (section === '#restaurants' && page.viewportSize()!.width >= 900) {
         expect(sizes.every(size => Math.abs(size.height - sizes[0].height) < 1), slug).toBe(true);
       }
     }
@@ -206,7 +224,8 @@ for (const motion of ['no-preference', 'reduce'] as const) {
         return [...new Set(tops)].map(y => tops.filter(top => top === y).length);
       });
       expect(rows.length).toBeGreaterThan(0);
-      expect(Math.min(...rows)).toBeGreaterThan(1);
+      expect(rows.slice(0, -1).every(count => count === 3)).toBe(true);
+      expect(rows.at(-1)).toBeLessThanOrEqual(3);
       await expect(page.getByText('Kuratiert von', { exact: true })).toHaveCount(0);
       await expect(cards.locator('[data-favorite]')).toHaveCount(0);
     }
@@ -242,7 +261,9 @@ test('category gallery opens the full directory and keeps the selected category 
   if (isMobile) await sweets.tap();
   else await sweets.click();
   await expect(page).toHaveURL(/\/kategorie\/sweets$/);
-  await expect(page.locator('[data-category-pack] img')).toBeVisible();
+  await expect(page.locator('#category-title')).toHaveText('Süßes in Berlin');
+  await expect(page.locator('main > header img')).toHaveCount(0);
+  await expect(page.locator('main > header p')).not.toHaveText(/^Süßes in Berlin/);
   const directory = page.locator('section#alle');
   await expect(directory).toBeVisible();
   const directoryLinks = directory.locator('a[href*="/restaurant/"]');
@@ -252,7 +273,21 @@ test('category gallery opens the full directory and keeps the selected category 
   await expect(page.locator('main > header a[href*="/map"]')).toHaveAttribute('href', '/map?cat=sweets');
   await expect(page.locator('[data-filtered]')).toHaveCount(0);
   const guides = page.getByRole('region', { name: 'Magazin', exact: true });
-  const hrefs = await page.locator('main [data-spot-card] h3 a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
+  // Nach der Winterpause kann die Kategorie wieder ausschließlich offene Spots haben.
+  const paused = page.locator('#paused-spots');
+  if (await paused.count()) {
+    await expect(paused.getByRole('heading', { name: 'Vorübergehend geschlossen' })).toBeVisible();
+    await expect(paused.locator('details, button')).toHaveCount(0);
+    const cards = paused.locator('[data-spot-variant="directory"]');
+    await expect(cards.first()).toBeVisible();
+    for (const card of await cards.all()) {
+      await expect(card.locator('h3 a[href*="/restaurant/"]')).toBeVisible();
+      if (await card.getAttribute('data-media') !== null) {
+        await expect(card.locator('[data-spot-photo] img')).toBeVisible();
+      }
+    }
+  }
+  const hrefs = await page.locator(':is(#restaurants, #alle) [data-spot-card] h3 a').evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
   expect(new Set(hrefs).size).toBe(hrefs.length);
   const jsonLd = JSON.parse((await page.locator('#schema-kategorie-sweets').textContent())!);
   const list = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'ItemList');

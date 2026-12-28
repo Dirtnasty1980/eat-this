@@ -1,7 +1,7 @@
 import { localeUrl } from './locale-url';
 import { hasEnContent } from './i18n/pickLocale';
 import { GONE_SLUGS, staticRestaurantRedirect } from './seo/legacyRedirects';
-import type { CategoryRef } from './types';
+import type { CategoryRef, RestaurantCard } from './types';
 
 /**
  * Category data is sourced from the `category` document type in Sanity.
@@ -24,7 +24,7 @@ export interface CategoryDef {
    * `categoryBySlugQuery`.
    */
   topSpots?: string[];
-  pausedSpots?: { name: string; slug: string; descriptionEn?: string | null }[];
+  pausedSpots?: (RestaurantCard & { descriptionEn?: string | null })[];
   /** Homepage: Top-Spots plus article recommendations in this category. */
   recommendedSpots?: string[];
 }
@@ -46,7 +46,7 @@ export function pausedSpotLinks(cat: CategoryDef, locale: 'de' | 'en') {
       const path = `/restaurant/${spot.slug}`;
       // Ein explizites locale="de" erzwingt in next-intl den Umweg über /de/.
       const href = locale === 'en' && !hasEnContent(spot) ? localeUrl('de', path) : path;
-      return { name: spot.name, href };
+      return { ...spot, href };
     });
 }
 
