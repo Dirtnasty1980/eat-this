@@ -104,7 +104,7 @@ it('embeds only the three selected public previews in the hero', async () => {
   const { default: previews } = await import('./heroPreviews.generated.json');
   const ids = Object.keys(previews);
   const recommendations = ids.map(id => ({
-    id, dish: id, spot: 'Spot', image: '/card.webp', description: 'Tip',
+    id, dish: id, spot: 'Spot', mapHref: '/map?r=' + id, image: '/card.webp', description: 'Tip',
   }));
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="de" messages={getCatalogMessages('de', 100)} timeZone="Europe/Berlin">

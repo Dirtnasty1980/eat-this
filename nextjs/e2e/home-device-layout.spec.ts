@@ -47,7 +47,7 @@ for (const [device, width, height] of viewports) {
           expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
         }
       }
-      const heroCard = page.locator('[data-hero-card][aria-pressed=true]').first();
+      const heroCard = page.locator('[data-hero-card][aria-current=true]').first();
       await expect.poll(async () => (await heroCard.boundingBox())?.width ?? 0).toBeGreaterThan(60);
       await expect(page.locator('[data-hub-hero] + [data-hub-magazine]')).toHaveCount(1);
       const remy = page.locator('[data-hub-fragremy]');

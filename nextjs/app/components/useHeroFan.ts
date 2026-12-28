@@ -11,12 +11,18 @@ function distance(steps: number, count: number) {
 function pose(offset: number) {
   const d = Math.abs(offset);
   const side = Math.sign(offset);
-  const lift = Math.sin(Math.PI * Math.min(d, 1));
-  const edge = d <= 1 ? Math.sin(d * Math.PI / 2) : (2 - d) ** 2;
-  const x = side * (57.6 * edge + 6.5 * lift);
-  const y = 2.4 * Math.min(d, 1) - 4 * lift - 5 * Math.max(0, d - 1);
-  const tilt = side * (12 * edge - 2 * lift);
-  const scale = 1 - .196 * Math.min(d, 1) - .14 * Math.max(0, d - 1);
+  // Am Rand läuft die Bewegung flach aus, ohne die Zielposition
+  // zu überschreiten. Die äußeren Karten bleiben fast gleich groß.
+  const edge = Math.min(d, 1);
+  const behind = Math.max(0, d - 1);
+  const retreat = behind * behind * (3 - 2 * behind);
+  // Beim Ebenenwechsel liegen die beiden Motive nebeneinander.
+  // Dadurch wechselt keine sichtbare Bildfläche plötzlich den Besitzer.
+  const spread = Math.sin(Math.min(edge / .55, 1) * Math.PI / 2);
+  const x = side * 49.5 * (spread - retreat);
+  const y = 2 * edge - 4 * retreat;
+  const tilt = side * 9 * (edge ** 4 - retreat);
+  const scale = 1 - .09 * edge - .19 * retreat;
   return {
     transform: `translate3d(${x}%, ${y}%, 0) rotate(${tilt}deg) scale(${scale})`,
     zIndex: d < .5 ? '3' : d <= 1 ? '2' : '1',
@@ -29,16 +35,13 @@ type Drag = {
 };
 
 export function useHeroFan(count: number) {
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState(count >= 3 ? 1 : 0);
   const [started, setStarted] = useState(false);
-  const initial = count >= 3 ? 1 : 0;
-  const current = selected !== null && selected < count ? selected : initial;
+  const current = selected < count ? selected : 0;
   const deck = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const suppressClick = useRef(false);
   const position = useRef(current);
   const frame = useRef(0);
-  const sliderJump = useRef(false);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
@@ -62,8 +65,7 @@ export function useHeroFan(count: number) {
     }
   }
 
-  function goTo(index: number, fromSlider = false) {
-    sliderJump.current = fromSlider;
+  function goTo(index: number) {
     cancelAnimationFrame(frame.current);
     const next = ((index % count) + count) % count;
     if (next !== current) setSelected(next);
@@ -75,7 +77,7 @@ export function useHeroFan(count: number) {
       return;
     }
     const start = performance.now();
-    const duration = Math.min(460, 155 + 185 * Math.sqrt(Math.abs(steps)));
+    const duration = Math.min(360, 140 + 205 * Math.sqrt(Math.abs(steps)));
     const animate = (now: number) => {
       const t = Math.max(0, (now - start) / duration);
       if (t >= 1) return draw(next, true);
@@ -87,7 +89,7 @@ export function useHeroFan(count: number) {
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0 || count < 2) return;
-    suppressClick.current = false;
+    e.currentTarget.removeAttribute('data-dragged');
     cancelAnimationFrame(frame.current);
     drag.current = {
       id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp,
@@ -99,36 +101,33 @@ export function useHeroFan(count: number) {
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     const gesture = drag.current;
-    if (gesture?.id !== e.pointerId) return;
+    if (!gesture || gesture.id !== e.pointerId) return;
     const dx = e.clientX - gesture.x;
     const dy = e.clientY - gesture.y;
     if (!gesture.axis) {
       if (Math.hypot(dx, dy) < 7) return;
       gesture.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       if (gesture.axis === 'x') setStarted(true);
-      suppressClick.current = true;
+      e.currentTarget.setAttribute('data-dragged', '');
     }
     if (gesture.axis !== 'x' || count < 3 || gesture.reduced) return;
     // Am Ende der Geste nimmt der Widerstand zu. Auch ein langer Zug
     // bewegt den Fächer höchstens eine Empfehlung weiter.
-    const delta = Math.tanh(dx / (gesture.width * .46));
+    const delta = Math.tanh(dx / (gesture.width * .75));
     draw(gesture.origin - delta);
   }
 
   function finish(e: PointerEvent<HTMLDivElement>) {
     const gesture = drag.current;
-    if (gesture?.id !== e.pointerId) return;
+    if (!gesture || gesture.id !== e.pointerId) return;
     drag.current = null;
     const dx = e.clientX - gesture.x;
     const dy = e.clientY - gesture.y;
-    if (Math.hypot(dx, dy) > 10) suppressClick.current = true;
+    if (Math.hypot(dx, dy) > 10) e.currentTarget.setAttribute('data-dragged', '');
     const horizontal = gesture.axis !== 'y' && Math.abs(dx) > Math.abs(dy);
     const flick = Math.abs(dx) >= 20 && Math.abs(dx) > .45 * (e.timeStamp - gesture.time);
     if (e.type === 'pointerup' && horizontal && (Math.abs(dx) >= 32 || flick)) {
-      // Einen langen Sprung am Regler kann man am sichtbaren Motiv
-      // übernehmen. Direkt aufeinanderfolgende Wischer zählen je eine Karte.
-      const far = sliderJump.current && Math.abs(distance(current - gesture.origin, count)) > 1;
-      goTo((far ? Math.round(gesture.origin) : current) - Math.sign(dx));
+      goTo(current - Math.sign(dx));
     } else if (deck.current?.hasAttribute('data-moving')) {
       goTo(current);
     }
@@ -143,13 +142,21 @@ export function useHeroFan(count: number) {
       tabIndex: visible ? 0 : -1,
       style: { '--pose': placement?.transform, '--layer': placement?.zIndex } as CSSProperties,
       onClick: (event: React.MouseEvent) => {
-        if (!suppressClick.current || event.detail === 0) goTo(index);
+        if (event.detail !== 0 && deck.current?.hasAttribute('data-dragged')) event.preventDefault();
+      },
+      onKeyDown: (event: React.KeyboardEvent<HTMLAnchorElement>) => {
+        if (count < 2 || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const target = (current + (event.key === 'ArrowRight' ? 1 : -1) + count) % count;
+        (deck.current?.children[target] as HTMLAnchorElement | undefined)?.focus({ preventScroll: true });
+        goTo(target);
       },
     };
   }
 
   return {
-    current, started, changed: selected !== null, selectFromSlider: (index: number) => goTo(index, true), cardProps,
+    current, started, cardProps,
     deckProps: { ref: deck, onPointerDown, onPointerMove, onPointerUp: finish, onPointerCancel: finish, onLostPointerCapture: finish },
   };
 }

@@ -8,7 +8,7 @@ function mapData(): InitialMapData {
   const mustEats = Array.from({ length: 9 }, (_, index) => ({
     _id: `must-eat-${index + 1}`,
     dish: 'Sabich', image: '/card.webp', description: 'Ei', descriptionEn: 'Egg',
-    restaurant: { _id: `restaurant-${index + 1}`, name: `Spot ${index + 1}` },
+    restaurant: { _id: `restaurant-${index + 1}`, name: `Spot ${index + 1}`, slug: `spot-${index + 1}` },
   })) as MapMustEat[];
 
   return {
@@ -37,7 +37,9 @@ describe('initial surface data selectors', () => {
     data.mustEats[4].dish = undefined;
     const cards = selectHomeCards(data, 'de');
     expect(cards.map(card => card.id)).toEqual(['must-eat-1', 'must-eat-6', 'must-eat-8']);
-    expect(cards[0].description).toBe('Ei');
+    expect(cards[0]).toMatchObject({ description: 'Ei', mapHref: '/map?r=spot-2' });
+    data.mustEats[0].restaurant.slug = '';
+    expect(selectHomeCards(data, 'de').map(card => card.id)).toEqual(['must-eat-6', 'must-eat-8']);
     expect(selectHomeCards({ ...data, revealedMustEatIds: [] }, 'de')).toEqual([]);
   });
 

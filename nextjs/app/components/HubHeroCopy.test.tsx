@@ -5,6 +5,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import HubHeroCopy from './HubHeroCopy';
 
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ prefetch: _prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean }) => <a {...props} />,
+}));
+
 vi.mock('./MapIntentLink', () => ({
   default: (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} />,
 }));
@@ -12,7 +16,7 @@ vi.mock('./MapIntentLink', () => ({
 afterEach(cleanup);
 
 const cards = ['A', 'B', 'C'].map(dish => ({
-  dish, id: 'id-' + dish, spot: 'Spot ' + dish, description: 'Tip ' + dish,
+  dish, id: 'id-' + dish, mapHref: '/map?r=spot-' + dish, spot: 'Spot ' + dish, description: 'Tip ' + dish,
   image: '/api/must-eat-image/' + dish,
 }));
 
@@ -24,38 +28,35 @@ it.each(['de', 'en'] as const)('shows the open fan and direct link before hydrat
   expect(html).toContain('data-peek="cards"');
   expect(html.match(/data-hero-card=/g)).toHaveLength(3);
   expect(html).toContain('Tip B');
-  expect(html).toContain('href="/map?me=id-B"');
+  expect(html).toContain('href="/map?r=spot-B"');
   expect(html).toContain(locale === 'de' ? 'Auf der Map ansehen' : 'View on the map');
 });
 
-it('keeps dish, spot, tip and map destination together for card and slider selections', () => {
+it('keeps dish, spot, tip and map destination together for card selections', () => {
   render(<HubHeroCopy locale="de" cards={cards} />);
-  const slider = screen.getByRole('slider', { name: 'Must Eat auswählen' });
-  fireEvent.click(screen.getByRole('button', { name: 'C · Spot C' }));
-  expect(slider.getAttribute('aria-valuetext')).toBe('3 von 3 · C');
-  fireEvent.change(slider, { target: { value: '1' } });
-  expect(slider.getAttribute('aria-valuetext')).toBe('1 von 3 · A');
-  expect(screen.getByRole('button', { name: 'A · Spot A' }).getAttribute('aria-pressed')).toBe('true');
+  const current = screen.getByRole('link', { name: 'B · Spot B' });
+  expect(current.getAttribute('href')).toBe('/map?r=spot-B');
+  expect(screen.getByRole('link', { name: 'C · Spot C' }).getAttribute('href')).toBe('/map?r=spot-C');
+  fireEvent.keyDown(current, { key: 'ArrowLeft' });
+  expect(screen.getByRole('link', { name: 'A · Spot A' }).getAttribute('aria-current')).toBe('true');
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('A');
-  expect(screen.getByText('Spot A')).toBeTruthy();
-  expect(screen.getByText('Tip A')).toBeTruthy();
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/map?me=id-A');
+  expect(screen.getByRole('heading', { level: 2 }).parentElement?.textContent).toBe('ASpot ATip A');
+  expect(screen.getByRole('link', { name: 'Auf der Map ansehen' }).getAttribute('href')).toBe('/map?r=spot-A');
 });
 
-it('keeps the first card usable without pagination when only one is available', () => {
+it('links directly to the sole available card', () => {
   render(<HubHeroCopy locale="de" cards={cards.slice(0, 1)} />);
-  expect(screen.queryByRole('slider')).toBeNull();
-  expect(screen.getByRole('link').getAttribute('href')).toBe('/map?me=id-A');
+  expect(screen.getByRole('link', { name: 'Auf der Map ansehen' }).getAttribute('href')).toBe('/map?r=spot-A');
 });
 
-it('counts quick swipes separately and lets a finger take over an unfinished slider jump', () => {
+it('counts quick swipes separately before the next animation frame', () => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('no-preference') }));
   // No animation frame between gestures: only the finger has moved the fan.
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
   try {
     const ten = Array.from({ length: 10 }, (_, index) => ({
-      ...cards[0], id: String(index), dish: String(index),
+      ...cards[0], id: String(index), dish: String(index), mapHref: '/map?r=spot-' + index,
     }));
     render(<HubHeroCopy locale="de" cards={ten} />);
     const deck = screen.getByRole('group', { name: 'Must Eats' });
@@ -73,10 +74,7 @@ it('counts quick swipes separately and lets a finger take over an unfinished sli
       swipe();
       expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(dish);
     }
-    fireEvent.change(screen.getByRole('slider'), { target: { value: '7' } });
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/map?me=6');
-    swipe();
-    expect(screen.getByRole('link').getAttribute('href')).toBe('/map?me=3');
+    expect(screen.getByRole('link', { name: 'Auf der Map ansehen' }).getAttribute('href')).toBe('/map?r=spot-4');
   } finally {
     vi.unstubAllGlobals();
   }

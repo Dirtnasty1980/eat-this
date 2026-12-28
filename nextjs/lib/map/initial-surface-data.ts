@@ -1,6 +1,7 @@
 import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import type { MapMustEat } from '@/lib/types';
 import type { InitialMapData } from './server-initial-map-data';
+import { mustEatMapHref } from './mustEatMapHref';
 import { compareCardNumber } from './cardOrder';
 
 export type InitialMustEatsData = Pick<InitialMapData, 'mustEats' | 'revealedMustEatIds'>;
@@ -9,6 +10,7 @@ export interface HomeRecommendation {
   id: string;
   dish: string;
   spot: string;
+  mapHref: string;
   description: string;
   image: string;
 }
@@ -23,12 +25,13 @@ export function selectHomeCards(data: InitialMustEatsData, locale: 'de' | 'en'):
   const picks = HERO_PICKS.map(id => data.mustEats.find(card => card._id === id));
   for (const card of [...picks, ...data.mustEats]) {
     if (!card?.dish || !card.image || !revealed.has(card._id) || card.archived) continue;
-    const { _id, name, district } = card.restaurant;
-    if (seen.has(_id)) continue;
+    const { _id, name, district, slug } = card.restaurant;
+    if (!slug || seen.has(_id)) continue;
     seen.add(_id);
     const description = locale === 'de' ? card.description : card.descriptionEn;
     cards.push({
       id: card._id,
+      mapHref: mustEatMapHref(card),
       dish: card.dish,
       spot: [spotNameWithoutDistrict(name, district), district].filter(Boolean).join(' · '),
       description: description?.replace(/\s*\|\s*/g, '. ').trim() ?? '',

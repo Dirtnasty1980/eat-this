@@ -53,19 +53,25 @@ for (const locale of ['de', 'en'] as const) {
       await expect(images.first()).toHaveAttribute('fetchpriority', 'auto');
       await expect(images.nth(1)).toHaveAttribute('fetchpriority', 'high');
       await expect(images.last()).toHaveAttribute('fetchpriority', 'auto');
-      const spread = await cards.evaluateAll((nodes) => {
-        const boxes = nodes.map((node) => node.getBoundingClientRect());
-        return (
-          (Math.max(...boxes.map((box) => box.x)) - Math.min(...boxes.map((box) => box.x))) /
-          boxes[0].width
-        );
+      const fan = await cards.evaluateAll((nodes) => {
+        const deck = nodes[1].parentElement!.getBoundingClientRect();
+        // Rotated bounding boxes include empty corners. Measure the actual
+        // face and check that all three cards can be hit independently.
+        return nodes.map((node, index) => {
+          const transform = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+          const width = (node as HTMLElement).offsetWidth * Math.hypot(transform.a, transform.b);
+          const hit = document.elementFromPoint(deck.x + deck.width * [.13, .5, .87][index], deck.y + deck.height / 2);
+          return { width: width / deck.width, hit: hit?.closest('[data-hero-card]') === node };
+        });
       });
-      expect(spread).toBeGreaterThan(1);
+      expect(fan.every(card => card.hit && card.width >= .5)).toBe(true);
+      expect(fan[1].width).toBeGreaterThan(fan[0].width);
+      expect(fan[1].width).toBeGreaterThan(fan[2].width);
       const cta = page.locator('[data-hero-actions] .et-btn');
       await expect(cta).toBeVisible();
       await expect(cta).toHaveText(locale === 'de' ? 'Auf der Map ansehen' : 'View on the map');
-      const id = await cards.nth(1).getAttribute('data-hero-card');
-      const href = `${locale === 'en' ? '/en' : ''}/map?me=${id}`;
+      const href = (await cards.nth(1).getAttribute('href'))!;
+      expect(href).toMatch(locale === 'en' ? /^\/en\/map\?r=.+/ : /^\/map\?r=.+/);
       await expect(cta).toHaveAttribute('href', href);
       await expect(page.locator('[data-hero-actions] h2')).toHaveText(/.+/);
       await cta.click();
@@ -167,8 +173,15 @@ test('Remy and the open fan stay accessible without motion', async ({ page }) =>
     await expect(hero.getByRole('link', { name: 'View on the map' })).toBeInViewport();
     await expect(hero.locator('[data-hero-card]')).toHaveCount(3);
   }
-  const last = hero.locator('[data-hero-deck] button').nth(2);
+  const cards = hero.locator('[data-hero-deck] a');
+  await cards.nth(1).press('ArrowRight');
+  const last = cards.nth(2);
+  await expect(last).toHaveAttribute('aria-current', 'true');
+  await expect(last).toBeFocused();
+  const href = (await last.getAttribute('href'))!;
+  expect(href).toMatch(/^\/en\/map\?r=.+/);
+  await expect(hero.getByRole('link', { name: 'View on the map' })).toHaveAttribute('href', href);
   await last.press('Enter');
-  await expect(last).toHaveAttribute('aria-pressed', 'true');
-  await expect(hero.getByRole('link')).toHaveAttribute('href', '/en/map?me=' + await last.getAttribute('data-hero-card'));
+  await expect(page).toHaveURL(href);
+  await expect(page.locator('[data-detail-root="restaurant"]')).toBeVisible();
 });

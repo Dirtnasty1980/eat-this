@@ -87,55 +87,27 @@
   margin-top: clamp(12px, 2svh, 24px);
   gap: 12px;
 }
-.heroProgress {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--et-fg);
-  font: 700 12px/1 var(--et-font-body);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.025em;
-}
-.heroProgress input {
-  appearance: none;
-  width: clamp(110px, 34vw, 158px);
-  height: 32px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
-  color: color-mix(in srgb, var(--et-fg) 30%, transparent);
-  cursor: pointer;
-  touch-action: pan-y pinch-zoom;
-}
-.heroProgress input::-webkit-slider-thumb {
-  appearance: none;
-  width: 18px;
-  height: 4px;
-  background: var(--et-fg);
-}
-.heroProgress input::-moz-range-thumb {
-  width: 18px;
-  height: 4px;
-  border: none;
-  border-radius: 0;
-  background: var(--et-fg);
-}
+/* Alle Beschriftungen belegen dieselbe Zelle. Die längste bestimmt
+   die Höhe, sodass Fächer und Map-Knopf beim Wischen an Ort und Stelle bleiben. */
 .heroSummary {
+  display: grid;
+  width: 100%;
   font: 400 clamp(17px, 1.55vw, 23px)/1.2 var(--et-font-display);
   letter-spacing: -.025em;
   overflow-wrap: anywhere;
   text-wrap: balance;
   max-width: 100%;
 }
-.heroSummary h2 {
+.heroSummary > div { grid-area: 1 / 1; min-width: 0; }
+.heroSummary > [aria-hidden=true] { visibility: hidden; }
+.heroDish {
+  display: block;
   font: 700 clamp(32px, 3.75vw, 54px)/1 var(--et-font-display);
   letter-spacing: -.055em;
   margin: 0 0 .14em;
 }
 .heroSummary p { margin: 0; }
-.heroSummary h2[data-long] {
+.heroDish[data-long] {
   font-size: clamp(24px, 3vw, 40px);
   line-height: clamp(32px, 3.75vw, 54px);
 }
@@ -153,8 +125,8 @@
 }
 .heroFan {
   position: absolute;
-  width: min(100cqw, 99cqh);
-  aspect-ratio: 1;
+  width: min(85cqw, 86cqh);
+  aspect-ratio: 1 / 1.15;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -177,7 +149,7 @@
 .heroRemy > span { position: absolute; inset: 0 0 auto; }
 .heroDeck {
   position: absolute;
-  inset: 36% 0 0;
+  inset: 30.5% 0 0;
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
@@ -186,12 +158,13 @@
 .heroCard {
   --et-press-opacity: 1;
   transform: var(--pose, none);
+  transition-property: none;
   z-index: var(--layer, 0);
   position: absolute;
-  width: 46%;
+  width: 58%;
   aspect-ratio: 513 / 705;
   top: 0;
-  left: 27%;
+  left: 21%;
   padding: 0;
   border: 0;
   border-radius: 5.85% / 4.26%;
@@ -201,20 +174,13 @@
 }
 .heroCard:not([data-hero-card]) { visibility: hidden; }
 .heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; background-size: 100% 100%; }
-.heroCard:focus-visible, .heroRemy:focus-visible, .heroProgress input:focus-visible {
+.heroCard:focus-visible, .heroRemy:focus-visible {
   outline: 3px solid var(--et-fg);
   outline-offset: 3px;
 }
 .heroCard:focus-visible { z-index: 5; }
-.heroDeck:not([data-moving]) .heroCard:is(:active, [data-et-pressed]) { scale: .97; }
+.heroDeck:not([data-moving]) .heroCard:is(:active, [data-et-pressed]) { scale: .99; }
 .heroDeck[data-moving] .heroCard { will-change: transform; }
-@media (prefers-reduced-motion: no-preference) {
-  .heroSummary > [data-changed] { animation: captionIn .24s ease-out; }
-  @keyframes captionIn {
-    from { transform: translateY(4px); opacity: .6; }
-  }
-}
-
 @media (max-width: 767.98px) {
   .page { --hv-display: clamp(46px, 15vw, 72px); }
 }
@@ -227,23 +193,22 @@
     height: min(calc(95.8svh - var(--site-nav-h)), 960px);
     min-height: min-content;
   }
-  .heroBrandGroup { grid-area: 1 / 1; width: min(96%, 39svh, 390px); justify-self: center; }
+  .heroBrandGroup { grid-area: 1 / 1; width: min(91%, 35svh, 360px); justify-self: center; }
   .heroHeadline { margin-top: 1svh; width: 100%; }
-  .heroArt { grid-area: 2 / 1; margin: 1.1svh -16px 0; }
-  .heroActions { grid-area: 3 / 1; margin-top: .5svh; gap: clamp(5px, 1svh, 10px); }
+  .heroArt { grid-area: 2 / 1; margin: 1.1svh -18px 0; overflow-x: clip; }
+  .heroFan { width: min(100cqw, 86cqh); }
+  .heroActions { grid-area: 3 / 1; margin-top: 2svh; gap: clamp(5px, 1svh, 10px); }
   .heroSummary { font-size: clamp(16px, 4.8vw, 21px); }
-  .heroSummary h2 { font-size: clamp(29px, 8.6vw, 42px); }
-  .heroSummary h2[data-long] {
+  .heroDish { font-size: clamp(29px, 8.6vw, 42px); }
+  .heroDish[data-long] {
     font-size: clamp(21px, 6.4vw, 36px);
     line-height: clamp(29px, 8.6vw, 42px);
   }
   .heroSummary .heroDescription { font-size: clamp(14px, 4vw, 18px); min-height: 2.5em; }
-  .heroProgress input { height: 30px; }
 }
 @media (orientation: portrait) and (max-height: 635px) {
-  .heroBrandGroup { width: 36svh; }
+  .heroBrandGroup { width: 32svh; }
   .heroSummary .heroDescription { margin: 5px auto; }
-  .heroProgress input { height: 26px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .hero { min-height: 100dvh; }
@@ -253,10 +218,9 @@
   .heroHeadline { margin-top: 4px; }
   .heroActions { gap: 4px; margin-top: 3px; }
   .heroSummary { font-size: 15px; }
-  .heroSummary h2 { font-size: 24px; }
-  .heroSummary h2[data-long] { font-size: 20px; line-height: 24px; }
+  .heroDish { font-size: 24px; }
+  .heroDish[data-long] { font-size: 20px; line-height: 24px; }
   .heroSummary .heroDescription { margin: 5px auto; font-size: 14px; }
-  .heroProgress input { height: 26px; }
 }
 
 .paperEnd {

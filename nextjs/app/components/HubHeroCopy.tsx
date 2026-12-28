@@ -1,5 +1,6 @@
 'use client';
 
+import { Link } from '@/i18n/navigation';
 import { useHeroFan } from './useHeroFan';
 import type { HomeRecommendation } from '@/lib/map/initial-surface-data';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
@@ -8,7 +9,7 @@ import MapIntentLink from './MapIntentLink';
 import SiteImage from './SiteImage';
 import styles from './HubSection.module.css';
 
-const SIZES = '(max-width: 767px) 48vw, min(25vw, 330px)';
+const SIZES = '(max-width: 767px) 59vw, min(31vw, 400px)';
 
 type HeroCard = HomeRecommendation & { preview?: string };
 
@@ -35,7 +36,7 @@ interface Props {
 
 export default function HubHeroCopy({ locale, cards }: Props) {
   const de = locale === 'de';
-  const { current, started, changed, selectFromSlider, cardProps, deckProps } = useHeroFan(cards.length);
+  const { current, started, cardProps, deckProps } = useHeroFan(cards.length);
   const card = cards[current];
 
   return (
@@ -56,13 +57,14 @@ export default function HubHeroCopy({ locale, cards }: Props) {
                 const props = cardProps(index, item.id);
                 const front = index === current;
                 return (
-                  <button type="button" key={item.id} className={styles.heroCard} {...props}
-                    aria-pressed={front}
+                  <Link key={item.id} href={item.mapHref} prefetch={false} draggable={false}
+                    className={styles.heroCard} {...props}
+                    aria-current={front ? 'true' : undefined}
                     aria-label={`${item.dish} · ${item.spot}`}>
                     <span className={styles.heroFace} data-dish={item.preview ? undefined : item.dish}>
                       {(props['data-hero-card'] || started) && <CardImage card={item} front={front} />}
                     </span>
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -70,27 +72,22 @@ export default function HubHeroCopy({ locale, cards }: Props) {
         </div>
       </div>
       <div className={styles.heroActions} data-hero-actions="">
-        {cards.length > 1 && (
-          <div className={styles.heroProgress}>
-            <input type="range" min={1} max={cards.length} value={current + 1}
-              aria-label={de ? 'Must Eat auswählen' : 'Choose a Must Eat'}
-              aria-valuetext={`${current + 1} ${de ? 'von' : 'of'} ${cards.length} · ${card.dish}`}
-              onChange={event => selectFromSlider(event.currentTarget.valueAsNumber - 1)} />
-            <span aria-hidden="true">
-              {String(current + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
-            </span>
-          </div>
-        )}
         {card && (
           <div aria-live="polite" aria-atomic="true" className={styles.heroSummary}>
-            <div key={card.id} data-changed={changed || undefined}>
-              <h2 data-long={card.dish.length > 19 || undefined}>{card.dish}</h2>
-              <p>{card.spot}</p>
-              {card.description && <p className={styles.heroDescription}>{card.description}</p>}
-            </div>
+            {cards.map((item, index) => {
+              const active = index === current;
+              const Title = active ? 'h2' : 'span';
+              return (
+                <div key={item.id} aria-hidden={!active}>
+                  <Title className={styles.heroDish} data-long={item.dish.length > 19 || undefined}>{item.dish}</Title>
+                  <p>{item.spot}</p>
+                  {item.description && <p className={styles.heroDescription}>{item.description}</p>}
+                </div>
+              );
+            })}
           </div>
         )}
-        <MapIntentLink href={card ? `/map?me=${encodeURIComponent(card.id)}` : '/map'} className="et-btn et-btn-lg">
+        <MapIntentLink href={card?.mapHref ?? '/map'} className="et-btn et-btn-lg">
           {card ? (de ? 'Auf der Map ansehen' : 'View on the map') : (de ? 'Map öffnen' : 'Explore the map')}
         </MapIntentLink>
       </div>
