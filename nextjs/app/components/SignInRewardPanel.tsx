@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocale } from 'next-intl';
-import { Link } from '@/i18n/navigation';
+import { Link, usePathname } from '@/i18n/navigation';
+import { waitForImageSessionSync } from '@/lib/auth/AuthContext';
+import { PROFILE_PATH, shouldGoToProfile } from '@/lib/auth/afterSignIn';
 import { identityStepPrefill, saveIdentity } from '@/lib/auth/identityStep';
 import type { AvatarChoice } from '@/lib/firebase/useUserProfile';
 import { useDialogFocus } from '@/lib/useDialogFocus';
@@ -87,10 +89,14 @@ export default function SignInRewardPanel({
   preview?: Preview;
   chooseCover?: (front: number) => void;
 }) {
+  const [imageSyncFinished, setImageSyncFinished] = useState(false);
   const [identity, setIdentity] = useState<Identity | null | undefined>(preview?.identity);
   useEffect(() => {
     if (preview) return;
     let active = true;
+    void waitForImageSessionSync().then(() => {
+      if (active) setImageSyncFinished(true);
+    });
     identityStepPrefill()
       .catch(() => null)
       .then((value) => {
@@ -101,7 +107,8 @@ export default function SignInRewardPanel({
     };
   }, [preview]);
   if (identity === undefined) return <AuthSurfaceLoading layer="tour" />;
-  const faces = preview?.faces ?? cards.map(starterFace);
+  // Die Tour kann sofort starten. Die Kartenbilder brauchen die Bild-Sitzung.
+  const faces = preview?.faces ?? cards.map((id) => (imageSyncFinished ? starterFace(id) : null));
   return (
     <Welcome
       identity={identity}
@@ -121,12 +128,14 @@ function Welcome({
   chooseCover,
 }: {
   identity: Identity | null;
-  faces: string[];
+  faces: (string | null)[];
   labels: string[];
   preview?: Preview;
   chooseCover?: (front: number) => void;
 }) {
   const t = copy[useLocale() === 'en' ? 'en' : 'de'];
+  const pathname = usePathname();
+  const profileLink = !preview && shouldGoToProfile(pathname) ? PROFILE_PATH : undefined;
   const [step, setStep] = useState<'identity' | 'pack' | 'cards' | 'closed'>(
     preview?.step ?? (identity ? 'identity' : 'pack')
   );
@@ -230,7 +239,7 @@ function Welcome({
       <div className={styles.frame}>
         <WelcomeHeader
           action={step === 'identity' ? t.later : cards ? t.close : t.skip}
-          href={step === 'pack' && !preview ? '/profile' : undefined}
+          href={step === 'pack' ? profileLink : undefined}
           disabled={busy}
           onClose={step === 'identity' ? skipSetup : close}
         />
@@ -310,14 +319,14 @@ function Welcome({
                       {count === 1 ? t.spot : t.spots}
                     </p>
                   )}
-                  {preview ? (
+                  {profileLink ? (
+                    <Link className="et-btn et-btn-lg" href={profileLink} onClick={openDeck}>
+                      {t.album}
+                    </Link>
+                  ) : (
                     <button className="et-btn et-btn-lg" onClick={openDeck}>
                       {t.album}
                     </button>
-                  ) : (
-                    <Link className="et-btn et-btn-lg" href="/profile" onClick={openDeck}>
-                      {t.album}
-                    </Link>
                   )}
                   <Link
                     className="et-btn et-btn-text"

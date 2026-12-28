@@ -196,7 +196,7 @@ export function LoginForm({
                   submit();
                 }}
               >
-                <label className={editorial ? styles.srOnly : styles.address} htmlFor={emailId}>
+                <label className={styles.address} htmlFor={emailId}>
                   {t(firstPack ? 'firstPackEmail' : 'emailLabel')}
                 </label>
                 <input

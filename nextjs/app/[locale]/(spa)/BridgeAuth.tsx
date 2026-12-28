@@ -39,22 +39,17 @@ import modalStyles from '@/app/components/LoginModalOverlay.module.css';
 const LoginPanel = dynamic(() => import('@/app/components/LoginPanel'), { ssr: false });
 
 export default function BridgeAuth() {
-  const { user, loading } = useAuth();
+  const { user, loading, firebaseUid } = useAuth();
   const { t } = useTranslation();
   const { isOpen: loginOpen, close: closeLogin } = useLoginModal();
   const overlayRef = useRef<HTMLDivElement>(null);
   useDialogViewport(overlayRef, loginOpen);
 
-  // Close as soon as Firebase confirms the account. AuthContext announces
-  // successful Google sign-in independently of this modal's lifetime.
+  // Das Starter Pack kann vor der Bild-Sitzung eintreffen. Der Login muss
+  // Fokus und Scrollen schon mit der Firebase-Anmeldung freigeben.
   useEffect(() => {
-    if (loading || !user || !loginOpen) return;
-    closeLogin();
-  }, [user, loading, loginOpen, closeLogin]);
-
-  // Scroll lock + iOS bar recolor live in <LoginModalBarLock /> inside the
-  // overlay (single owner — a second snapshot-restore lock here raced with
-  // the closing burger drawer and left the page scroll-locked).
+    if (loginOpen && firebaseUid) closeLogin();
+  }, [firebaseUid, loginOpen, closeLogin]);
 
   // Sync auth state into the login button + the _authHint localStorage that
   // the pre-hydration bootstrap reads.
@@ -105,7 +100,6 @@ export default function BridgeAuth() {
             if (e.target === e.currentTarget) closeLogin();
           }}
         >
-          {/* Recolors the iOS bottom-URL-bar zone while the modal is open. */}
           <LoginModalBarLock />
           <LoginPanel firstPack onBack={closeLogin} />
         </div>,

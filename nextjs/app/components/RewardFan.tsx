@@ -111,7 +111,7 @@ export default function RewardFan({
   onOpen,
   label,
 }: {
-  faces: string[];
+  faces: (string | null)[];
   index: number;
   setIndex: (i: number) => void;
   labels: string[];
@@ -261,7 +261,7 @@ export default function RewardFan({
               <span className={styles.flip}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={src}
+                  src={src ?? BACK}
                   alt=""
                   draggable={false}
                   fetchPriority={hidden && role === 'stack' ? 'low' : 'auto'}

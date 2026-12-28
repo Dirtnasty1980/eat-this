@@ -93,7 +93,8 @@
 }
 .field {
   display: grid;
-  gap: 12px;
+  gap: 9px;
+  text-align: left;
   font: 700 16px/1.2 var(--et-font-body);
   letter-spacing: -0.02em;
 }
@@ -105,13 +106,19 @@
   padding: 0 16px;
   border: 0;
   border-radius: 2px;
-  font: 400 19px/1.2 var(--et-font-body);
+  font: 400 17px/1.2 var(--et-font-display);
+  text-align: left;
   background: color-mix(in srgb, var(--et-fg) 8%, var(--et-ground));
   color: var(--et-fg);
 }
-.field input:focus-visible {
-  outline: 2px solid var(--et-fg);
-  outline-offset: 2px;
+@media (forced-colors: none) {
+  .field input:focus {
+    background: color-mix(in srgb, var(--et-fg) 14%, var(--et-ground));
+    outline: none;
+  }
+}
+.field input:focus::placeholder {
+  opacity: 0;
 }
 .choices {
   container-type: inline-size;
@@ -293,11 +300,16 @@
     justify-self: center;
   }
 }
+.layer[data-keyboard] {
+  container: welcome-keyboard / size;
+}
 .layer[data-keyboard] .frame {
   height: auto;
   min-height: 0;
+  padding-block: 4px 12px;
 }
 .layer[data-keyboard] .header {
+  min-height: 44px;
   position: sticky;
   top: 0;
   background: var(--et-ground);
@@ -311,9 +323,49 @@
 }
 .layer[data-keyboard] .email {
   display: block;
+  padding: 8px 0 0;
 }
 .layer[data-keyboard] .email .title {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
+}
+.layer[data-keyboard] .emailCopy {
+  gap: 10px;
+}
+.layer[data-keyboard] .emailCopy :global(.et-btn) {
+  margin-top: 0;
+}
+.layer[data-keyboard] .email p {
+  font-size: 15px;
+  margin: 0;
+}
+.layer[data-keyboard] .email .field input {
+  height: var(--et-btn-h-lg);
+}
+/* Maßgeblich ist die freie Höhe über der Tastatur, auch wenn dvh gleich bleibt. */
+@container welcome-keyboard (max-height: 339px) {
+  .email form > p:not([role='alert']) {
+    display: none;
+  }
+}
+@container welcome-keyboard (max-height: 240px) {
+  .email .title,
+  .identity .title {
+    display: none;
+  }
+}
+@container welcome-keyboard (max-height: 240px) and (min-width: 600px) {
+  .identity {
+    grid-template-areas: 'choices field' 'choices next';
+    grid-template-rows: auto auto;
+    row-gap: 8px;
+  }
+}
+@container welcome-keyboard (max-height: 240px) and (min-width: 520px) {
+  .email > .emailCopy:has(form) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    max-width: none;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .identity,
@@ -363,7 +415,6 @@
 
 .email,
 .email p,
-.emailCopy input,
 .reward .title {
   text-align: center;
 }
