@@ -27,6 +27,7 @@ it.each(['de', 'en'] as const)('shows the open fan and direct link before hydrat
   expect(html).toContain(locale === 'de' ? 'Mit Remy chatten' : 'Chat with Remy');
   expect(html).toContain('data-peek="cards"');
   expect(html.match(/data-hero-card=/g)).toHaveLength(3);
+  expect(html.match(/data-grip=/g)).toHaveLength(2);
   expect(html).toContain('Tip B');
   expect(html).toContain('href="/map?r=spot-B"');
   expect(html).toContain(locale === 'de' ? 'Auf der Map ansehen' : 'View on the map');
@@ -56,7 +57,8 @@ it('centres the neighbour on the first tap and makes it the restaurant link', ()
 });
 
 it('links directly to the sole available card', () => {
-  render(<HubHeroCopy locale="de" cards={cards.slice(0, 1)} />);
+  const { container } = render(<HubHeroCopy locale="de" cards={cards.slice(0, 1)} />);
+  expect(container.querySelector('[data-grip]')).toBeNull();
   expect(screen.getByRole('link', { name: 'Auf der Map ansehen' }).getAttribute('href')).toBe('/map?r=spot-A');
 });
 

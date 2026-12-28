@@ -4,7 +4,7 @@ import { dispatchBuddyAsk } from '@/lib/buddy/homeStage';
 import BuddyAvatar from './buddy/BuddyAvatar';
 import styles from './HubSection.module.css';
 
-export default function HeroRemy({ locale }: { locale: 'de' | 'en' }) {
+export default function HeroRemy({ locale, fan }: { locale: 'de' | 'en'; fan: boolean }) {
   return (
     <button
       type="button"
@@ -14,7 +14,7 @@ export default function HeroRemy({ locale }: { locale: 'de' | 'en' }) {
       aria-haspopup="dialog"
       onClick={() => dispatchBuddyAsk()}
     >
-      <BuddyAvatar mood="greeting" peek="cards" />
+      <BuddyAvatar mood="greeting" peek="cards" glance={fan} />
     </button>
   );
 }

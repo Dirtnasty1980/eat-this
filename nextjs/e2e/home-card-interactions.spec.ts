@@ -155,6 +155,14 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     await page.mouse.move(x, y);
     await page.mouse.down();
+    const face = front.locator('span').first();
+    if (reducedMotion === 'reduce') {
+      await expect(front).not.toHaveAttribute('data-held');
+      await expect(face).toHaveCSS('transform', 'none');
+    } else {
+      await expect(front).toHaveAttribute('data-held', '');
+      await expect(face).not.toHaveCSS('box-shadow', 'none');
+    }
     await page.mouse.move(x - 70, y, { steps: 4 });
     if (reducedMotion === 'reduce') {
       expect(await center()).toBeCloseTo(x, 0);
@@ -162,10 +170,14 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     } else {
       await expect(deck).toHaveAttribute('data-moving');
       expect(await center()).toBeLessThan(x - 30);
+      const tilt = await front.evaluate(el => parseFloat((el as HTMLElement).style.getPropertyValue('--hold-y')));
+      const localX = (x - 70 - await center()) / (await front.boundingBox())!.width;
+      expect(Math.abs(tilt - localX * 14)).toBeLessThan(.35);
     }
     await page.mouse.move(x - 14, y, { steps: 3 });
     await page.mouse.up();
     await expect(deck).not.toHaveAttribute('data-moving');
+    await expect(front).not.toHaveAttribute('data-held');
     await expect(front).toHaveAttribute('data-hero-card', original!);
     expect(await center()).toBeCloseTo(x, 0);
   });

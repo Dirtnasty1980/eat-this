@@ -87,11 +87,12 @@ const takes = [
     ['startled', 275], ['surprise', 165], ['blink', 95], ['brow', 370]],
 ] as const satisfies readonly (readonly Beat[])[];
 
-export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }: {
+export default function BuddyAvatar({ mood, lazy = false, paused = false, peek, glance = false }: {
   mood: BuddyMood;
   lazy?: boolean;
   paused?: boolean;
   peek?: 'edge' | 'cards';
+  glance?: boolean;
 }) {
   const [ready, setReady] = useState(false);
   const stage = useRef<HTMLSpanElement>(null);
@@ -200,18 +201,31 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }
         else done();
       }, hold);
     };
+    // Die Augen gehen vor, der Kopf folgt und bleibt kurz über der Seitenkarte.
+    const lookAtCard = () => {
+      box.dataset.glance = take++ % 2 === 0 ? 'right' : 'left';
+      play([['eyesLeft', 940], ['quickBlink', 95]], () => {
+        delete box.dataset.glance;
+        play([['sceptical', 4200], ['blink', 100], ['sceptical', 1700]], lookAtCard);
+      });
+    };
     const nextTake = () => {
+      if (glance) {
+        play([['sceptical', 850]], lookAtCard);
+        return;
+      }
       play(takes[take], () => play([['sceptical', 550 + Math.random() * 900]], nextTake));
       take = (take + 1) % takes.length;
     };
     play(enter ? entrance : sequences[mood], nextTake);
     return () => {
       clearTimeout(timer);
+      delete box.dataset.glance;
       drawing.style.removeProperty('translate');
       layer.removeAttribute('data-gesture');
       delete layer.dataset.frame;
     };
-  }, [ready, mood, paused, peek]);
+  }, [ready, mood, paused, peek, glance]);
 
   return (
     <span ref={stage} className={styles.wrap} data-mood={mood} data-peek={peek} aria-hidden="true">

@@ -24,6 +24,7 @@ function pose(offset: number) {
   const tilt = side * 9 * (edge ** 4 - retreat);
   const scale = 1 - .09 * edge - .19 * retreat;
   return {
+    x, y, tilt, scale,
     transform: `translate3d(${x}%, ${y}%, 0) rotate(${tilt}deg) scale(${scale})`,
     zIndex: d < .5 ? '3' : d <= 1 ? '2' : '1',
   };
@@ -32,7 +33,32 @@ function pose(offset: number) {
 type Drag = {
   id: number; x: number; y: number; time: number; width: number;
   axis?: 'x' | 'y'; origin: number; reduced: boolean;
+  held?: { card: HTMLElement; cx: number; cy: number; width: number; height: number };
 };
+
+// Den Druckpunkt in Kartenkoordinaten zurückrechnen. Die Maße stammen
+// vom Aufsetzen des Fingers, die Bewegung aus derselben Pose wie im Fächer.
+function tiltPaper(held: NonNullable<Drag['held']>, e: PointerEvent, placement: ReturnType<typeof pose>) {
+  const { card, cx, cy, width, height } = held;
+  const dx = e.clientX - cx - width * placement.x / 100;
+  const dy = e.clientY - cy - height * placement.y / 100;
+  const angle = placement.tilt * Math.PI / 180;
+  const relative = (value: number) => Math.max(-1, Math.min(1, value * 2 / placement.scale));
+  const x = relative((dx * Math.cos(angle) + dy * Math.sin(angle)) / width);
+  const y = relative((dy * Math.cos(angle) - dx * Math.sin(angle)) / height);
+  card.style.setProperty('--hold-x', `${-y * 6}deg`);
+  card.style.setProperty('--hold-y', `${x * 7}deg`);
+  card.style.setProperty('--hold-shadow', `${-x * 6}px ${11 - y * 4}px`);
+  card.setAttribute('data-held', '');
+}
+
+function releasePaper(gesture: Drag) {
+  const card = gesture.held?.card;
+  if (!card) return;
+  card.removeAttribute('data-held');
+  for (const prop of ['--hold-x', '--hold-y', '--hold-shadow']) card.style.removeProperty(prop);
+  gesture.held = undefined;
+}
 
 export function useHeroFan(count: number) {
   const [selected, setSelected] = useState(count >= 3 ? 1 : 0);
@@ -54,11 +80,15 @@ export function useHeroFan(count: number) {
 
   // Nur die Bewegung überschreibt die statische, bereits vom Server gesetzte
   // Position. Weder React noch das Layout laufen für jeden Fingerpunkt mit.
-  function draw(at: number, resting = false) {
+  function draw(at: number, resting = false, pointer?: PointerEvent) {
     position.current = at;
     const root = deck.current;
     if (!root) return;
     root.toggleAttribute('data-moving', !resting);
+    // Auf halbem Weg liegt die Oberkante der beiden Karten etwas höher.
+    const fan = root.parentElement;
+    if (resting) fan?.style.removeProperty('--grip-lift');
+    else fan?.style.setProperty('--grip-lift', `${-38 * Math.abs(Math.sin(at * Math.PI))}%`);
     for (let i = 0; i < root.children.length; i++) {
       const node = root.children[i] as HTMLElement;
       const offset = distance(i - at, count);
@@ -67,7 +97,12 @@ export function useHeroFan(count: number) {
         node.style.transform = node.style.zIndex = node.style.visibility = '';
       } else {
         node.style.visibility = visible ? 'visible' : 'hidden';
-        if (visible) Object.assign(node.style, pose(offset));
+        if (!visible) continue;
+        const placement = pose(offset);
+        node.style.transform = placement.transform;
+        node.style.zIndex = placement.zIndex;
+        const held = drag.current?.held;
+        if (pointer && held?.card === node) tiltPaper(held, pointer, placement);
       }
     }
   }
@@ -103,7 +138,18 @@ export function useHeroFan(count: number) {
       width: e.currentTarget.clientWidth, origin: position.current,
       reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     };
-    if (e.target instanceof Element) e.target.setPointerCapture(e.pointerId);
+    if (e.target instanceof Element) {
+      const card = e.target.closest<HTMLElement>('[data-hero-card]');
+      if (card && !drag.current.reduced) {
+        const box = e.currentTarget.getBoundingClientRect();
+        const width = card.offsetWidth;
+        const height = card.offsetHeight;
+        const index = Array.from(e.currentTarget.children).indexOf(card);
+        drag.current.held = { card, width, height, cx: box.left + box.width / 2, cy: box.top + height / 2 };
+        tiltPaper(drag.current.held, e, pose(distance(index - position.current, count)));
+      }
+      e.target.setPointerCapture(e.pointerId);
+    }
   }
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
@@ -115,18 +161,20 @@ export function useHeroFan(count: number) {
       if (Math.hypot(dx, dy) < 7) return;
       gesture.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       if (gesture.axis === 'x') setStarted(true);
+      else releasePaper(gesture);
       e.currentTarget.setAttribute('data-dragged', '');
     }
     if (gesture.axis !== 'x' || count < 3 || gesture.reduced) return;
     // Am Ende der Geste nimmt der Widerstand zu. Auch ein langer Zug
     // bewegt den Fächer höchstens eine Empfehlung weiter.
     const delta = Math.tanh(dx / (gesture.width * .75));
-    draw(gesture.origin - delta);
+    draw(gesture.origin - delta, false, e);
   }
 
   function finish(e: PointerEvent<HTMLDivElement>) {
     const gesture = drag.current;
     if (!gesture || gesture.id !== e.pointerId) return;
+    releasePaper(gesture);
     drag.current = null;
     const dx = e.clientX - gesture.x;
     const dy = e.clientY - gesture.y;

@@ -147,6 +147,22 @@
   touch-action: manipulation;
 }
 .heroRemy > span { position: absolute; inset: 0 0 auto; }
+.heroGrip {
+  position: absolute;
+  z-index: 6;
+  width: 12.5%;
+  top: 35.8%;
+  left: 12.8%;
+  translate: -50% -47%;
+  transform: translateY(var(--grip-lift, 0%)) rotate(-9deg);
+  filter: drop-shadow(0 2px 1px #301a0c40);
+  pointer-events: none;
+}
+.heroGrip[data-grip='right'] {
+  left: 87.2%;
+  scale: -1 1;
+  rotate: -2deg;
+}
 .heroDeck {
   position: absolute;
   inset: 30.5% 0 0;
@@ -271,11 +287,18 @@
   padding: 6%;
 }
 .heroFace { display: block; position: absolute; inset: 0; border-radius: 5.85% / 4.26%; pointer-events: none; }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   .heroFace {
     transform: perspective(860px) translateY(0) rotateX(0) rotateY(0);
     transition: transform .42s cubic-bezier(.2,.8,.2,1), box-shadow .36s;
   }
+  .heroCard[data-held] .heroFace {
+    transform: perspective(860px) translateY(-2%) rotateX(var(--hold-x)) rotateY(var(--hold-y)) scale(1.02);
+    box-shadow: var(--hold-shadow) 18px -5px #27120666, 0 3px 4px #2310061a;
+    transition-duration: .11s;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .heroFace::after {
     content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
     background: radial-gradient(ellipse 52% 72% at var(--glint, 50% 30%), #fff6, transparent 80%);

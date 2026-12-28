@@ -88,6 +88,20 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .expression[data-frame] { visibility: inherit; }
+  .wrap[data-peek='cards'] .drawing {
+    transform-origin: 50% 68%;
+    transition: transform .36s ease-out;
+  }
+  .wrap[data-glance] .drawing {
+    transition-delay: .12s;
+    transform: translate(-2%, 2%) rotate(-7deg);
+  }
+  .wrap[data-glance='right'] .drawing { transform: translate(2%, 2%) rotate(7deg); }
+  /* Nur das Augenpaar spiegeln, Haar und Brauen bleiben asymmetrisch. */
+  .wrap[data-glance='right'] .expression[data-frame='eyesLeft'] {
+    clip-path: inset(34.8% 33.333% 61.6%);
+    scale: -1 1;
+  }
   .expression[data-gesture] {
     /* Keep pixels from the preceding row out of fractional WebKit crops. */
     clip-path: inset(1% 0 0);
