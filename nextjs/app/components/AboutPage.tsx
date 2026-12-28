@@ -105,6 +105,17 @@ function CodaContent({ blocks }: { blocks: PortableTextBlock[] }) {
   );
 }
 
+function Chapter({ title, blocks }: { title: string; blocks: PortableTextBlock[] }) {
+  return (
+    <section>
+      <h2 className={styles.heading}>{title}</h2>
+      <div className={styles.body}>
+        <PortableTextRenderer blocks={blocks} />
+      </div>
+    </section>
+  );
+}
+
 async function AboutCards({ locale }: { locale: Locale }) {
   const { mustEats, revealedMustEatIds } = await getPublicCards();
   // Pair the four contrasting card colors, then fill vacancies from other open cards.
@@ -152,8 +163,7 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
   const { intro, sections } = splitSections(doc.body ?? []);
   // Sanity keeps the intro, two origin chapters, Must Eats and contact in reading order.
   const [lead, quote, ...bridge] = intro;
-  const chapters = sections.slice(0, 2);
-  const [mustEats, ...closing] = sections.slice(2);
+  const [origin, selection, mustEats, ...closing] = sections;
 
   return (
     <main className={styles.page} data-page="about" id="staticPageAbout">
@@ -177,25 +187,19 @@ export default function AboutPage({ doc, locale }: { doc: StaticPageDoc; locale:
         </blockquote>
       )}
       <div className={styles.story}>
-        <div className={styles.storyText}>
-          {bridge.length > 0 && (
-            <div className={styles.bridge}>
-              <PortableTextRenderer blocks={bridge} />
-            </div>
-          )}
-          {chapters.map((chapter, index) => (
-            <section key={index}>
-              <h2 className={styles.heading}>{chapter.title}</h2>
-              <div className={styles.body}>
-                <PortableTextRenderer blocks={chapter.blocks} />
-              </div>
-            </section>
-          ))}
-        </div>
-        {chapters.length === 2 && (
-          <div className={styles.demo}>
-            <MapDemo locale={locale} />
+        {bridge.length > 0 && (
+          <div className={styles.bridge}>
+            <PortableTextRenderer blocks={bridge} />
           </div>
+        )}
+        {origin && <Chapter {...origin} />}
+        {selection && (
+          <>
+            <div className={styles.demo}>
+              <MapDemo locale={locale} />
+            </div>
+            <Chapter {...selection} />
+          </>
         )}
       </div>
 

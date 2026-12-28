@@ -129,8 +129,8 @@ test('About keeps the story in one reading column beside the map demo', async ({
     await page.setViewportSize({ width, height: 780 });
     const text = await story.locator('h2, p, blockquote').evaluateAll(nodes =>
       nodes.map(node => {
-        const { left, right, bottom } = node.getBoundingClientRect();
-        return { left, right, bottom };
+        const { left, right } = node.getBoundingClientRect();
+        return { left, right };
       })
     );
     expect(text.length).toBeGreaterThan(3);
@@ -138,7 +138,12 @@ test('About keeps the story in one reading column beside the map demo', async ({
     for (const line of text) {
       expect(line.left).toBeCloseTo(text[0].left, 0);
       if (width >= 900) expect(line.right).toBeLessThan(video.x);
-      else expect(line.bottom).toBeLessThan(video.y);
+    }
+    if (width < 900) {
+      const idea = (await story.locator('blockquote').boundingBox())!;
+      const selection = (await story.locator('h2').last().boundingBox())!;
+      expect(idea.y + idea.height).toBeLessThan(video.y);
+      expect(video.y + video.height).toBeLessThan(selection.y);
     }
   }
 });
