@@ -33,13 +33,14 @@ export default function HubSection({ initialData, recommendations, locale }: Pro
     month: formatMonth(article.date, locale),
   }));
 
-  const heroCards = recommendations.slice(0, 3).map(card => ({
+  const heroCards = recommendations.map((card, index) => ({
     ...card,
     image: HOME_CARD_ART[card.id] ?? card.image,
-    preview: previews[card.id],
+    preview: index < 3 ? previews[card.id] : undefined,
   }));
   const cards = recommendations
     .filter(card => HOME_CARD_ART[card.id])
+    .slice(0, 5)
     .map(({ id, dish }) => ({ id, dish, src: HOME_CARD_ART[id] }));
 
   return (

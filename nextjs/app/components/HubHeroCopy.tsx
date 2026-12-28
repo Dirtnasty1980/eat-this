@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type PointerEvent } from 'react';
+import { useHeroFan } from './useHeroFan';
 import type { HomeRecommendation } from '@/lib/map/initial-surface-data';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
 import HeroRemy from './HeroRemy';
@@ -17,13 +17,14 @@ function CardImage({ card, front }: { card: HeroCard; front: boolean }) {
     width: 720, height: 990, draggable: false, sizes: SIZES,
     loading: 'eager', fetchPriority: front ? 'high' : 'auto',
   } as const;
-  if (card.preview) {
-    return <SiteImage {...props} src={card.image} alt="" style={{ backgroundImage: `url("${card.preview}")` }} />;
+  const srcSet = mustEatCardSrcSet(card.image);
+  if (!srcSet) {
+    return <SiteImage {...props} src={card.image} alt="" style={card.preview ? { backgroundImage: `url("${card.preview}")` } : undefined} />;
   }
   // Die Bildroute liefert das freigegebene Motiv in der passenden Größe.
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img {...props} alt="" src={mustEatCardSrc(card.image, 440)} srcSet={mustEatCardSrcSet(card.image)} />
+    <img {...props} alt="" src={mustEatCardSrc(card.image, 440)} srcSet={srcSet} />
   );
 }
 
@@ -34,32 +35,8 @@ interface Props {
 
 export default function HubHeroCopy({ locale, cards }: Props) {
   const de = locale === 'de';
-  const [selected, setSelected] = useState(cards.length === 3 ? 1 : 0);
-  const current = cards[selected] ? selected : 0;
+  const { current, started, changed, selectFromSlider, cardProps, deckProps } = useHeroFan(cards.length);
   const card = cards[current];
-  const start = useRef<{ id: number; x: number; y: number } | null>(null);
-  const swiped = useRef(false);
-
-  function beginSwipe(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0) return;
-    swiped.current = false;
-    start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    // Auf dem getroffenen Knopf bleiben, damit ein kurzer Tipp dessen Klick auslöst.
-    if (event.target instanceof Element && event.target.hasPointerCapture(event.pointerId) === false) {
-      event.target.setPointerCapture(event.pointerId);
-    }
-  }
-
-  function finishSwipe(event: PointerEvent<HTMLDivElement>) {
-    if (start.current?.id !== event.pointerId) return;
-    const dx = event.clientX - start.current.x;
-    const dy = event.clientY - start.current.y;
-    start.current = null;
-    swiped.current = Math.hypot(dx, dy) > 10;
-    if (Math.abs(dx) >= 32 && Math.abs(dx) > Math.abs(dy)) {
-      setSelected((current + (dx < 0 ? 1 : -1) + cards.length) % cards.length);
-    }
-  }
 
   return (
     <div className={styles.heroCopy}>
@@ -74,20 +51,17 @@ export default function HubHeroCopy({ locale, cards }: Props) {
         <div className={styles.heroFan}>
           <HeroRemy locale={locale} />
           {card && (
-            <div className={styles.heroDeck} role="group" aria-label="Must Eats"
-              onPointerDown={beginSwipe} onPointerUp={finishSwipe} onPointerCancel={() => { start.current = null; }}>
+            <div className={styles.heroDeck} data-hero-deck="" role="group" aria-label="Must Eats" {...deckProps}>
               {cards.map((item, index) => {
+                const props = cardProps(index, item.id);
                 const front = index === current;
-                const position = front ? styles.heroCardFront
-                  : index === (current + 1) % cards.length ? styles.heroCardRight : styles.heroCardLeft;
                 return (
-                  <button type="button" key={item.id} className={`${styles.heroCard} ${position}`}
-                    data-hero-card={item.id} aria-pressed={front}
-                    aria-label={`${item.dish} · ${item.spot}`}
-                    onClick={event => {
-                      if (!swiped.current || event.detail === 0) setSelected(index);
-                    }}>
-                    <span className={styles.heroFace}><CardImage card={item} front={front} /></span>
+                  <button type="button" key={item.id} className={styles.heroCard} {...props}
+                    aria-pressed={front}
+                    aria-label={`${item.dish} · ${item.spot}`}>
+                    <span className={styles.heroFace} data-dish={item.preview ? undefined : item.dish}>
+                      {(props['data-hero-card'] || started) && <CardImage card={item} front={front} />}
+                    </span>
                   </button>
                 );
               })}
@@ -97,19 +71,23 @@ export default function HubHeroCopy({ locale, cards }: Props) {
       </div>
       <div className={styles.heroActions} data-hero-actions="">
         {cards.length > 1 && (
-          <div className={styles.heroDots}>
-            {cards.map((item, index) => (
-              <button type="button" key={item.id} aria-pressed={index === current}
-                aria-label={`${de ? 'Karte' : 'Card'} ${index + 1} · ${item.dish}`}
-                onClick={() => setSelected(index)} />
-            ))}
+          <div className={styles.heroProgress}>
+            <input type="range" min={1} max={cards.length} value={current + 1}
+              aria-label={de ? 'Must Eat auswählen' : 'Choose a Must Eat'}
+              aria-valuetext={`${current + 1} ${de ? 'von' : 'of'} ${cards.length} · ${card.dish}`}
+              onChange={event => selectFromSlider(event.currentTarget.valueAsNumber - 1)} />
+            <span aria-hidden="true">
+              {String(current + 1).padStart(2, '0')} / {String(cards.length).padStart(2, '0')}
+            </span>
           </div>
         )}
         {card && (
           <div aria-live="polite" aria-atomic="true" className={styles.heroSummary}>
-            <h2>{card.dish}</h2>
-            <p>{card.spot}</p>
-            {card.description && <p className={styles.heroDescription}>{card.description}</p>}
+            <div key={card.id} data-changed={changed || undefined}>
+              <h2 data-long={card.dish.length > 19 || undefined}>{card.dish}</h2>
+              <p>{card.spot}</p>
+              {card.description && <p className={styles.heroDescription}>{card.description}</p>}
+            </div>
           </div>
         )}
         <MapIntentLink href={card ? `/map?me=${encodeURIComponent(card.id)}` : '/map'} className="et-btn et-btn-lg">

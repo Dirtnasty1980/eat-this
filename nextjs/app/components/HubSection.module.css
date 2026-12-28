@@ -87,27 +87,41 @@
   margin-top: clamp(12px, 2svh, 24px);
   gap: 12px;
 }
-.heroDots { display: flex; }
-.heroDots button {
-  display: grid;
-  place-items: center;
-  width: 30px;
+.heroProgress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--et-fg);
+  font: 700 12px/1 var(--et-font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+.heroProgress input {
+  appearance: none;
+  width: clamp(110px, 34vw, 158px);
   height: 32px;
-  color: inherit;
-  background: none;
+  margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 0;
+  background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+  color: color-mix(in srgb, var(--et-fg) 30%, transparent);
   cursor: pointer;
+  touch-action: pan-y pinch-zoom;
 }
-.heroDots button::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: .46;
+.heroProgress input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 4px;
+  background: var(--et-fg);
 }
-.heroDots button[aria-pressed='true']::before { opacity: 1; scale: 1.18; }
+.heroProgress input::-moz-range-thumb {
+  width: 18px;
+  height: 4px;
+  border: none;
+  border-radius: 0;
+  background: var(--et-fg);
+}
 .heroSummary {
   font: 400 clamp(17px, 1.55vw, 23px)/1.2 var(--et-font-display);
   letter-spacing: -.025em;
@@ -121,6 +135,10 @@
   margin: 0 0 .14em;
 }
 .heroSummary p { margin: 0; }
+.heroSummary h2[data-long] {
+  font-size: clamp(24px, 3vw, 40px);
+  line-height: clamp(32px, 3.75vw, 54px);
+}
 .heroSummary .heroDescription {
   margin: .65em auto .4em;
   font: 400 clamp(15px, 1.28vw, 19px)/1.25 var(--et-font-body);
@@ -162,13 +180,18 @@
   inset: 36% 0 0;
   touch-action: pan-y pinch-zoom;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .heroCard {
   --et-press-opacity: 1;
+  transform: var(--pose, none);
+  z-index: var(--layer, 0);
   position: absolute;
-  width: 37%;
+  width: 46%;
   aspect-ratio: 513 / 705;
-  top: 12%;
+  top: 0;
+  left: 27%;
   padding: 0;
   border: 0;
   border-radius: 5.85% / 4.26%;
@@ -176,16 +199,21 @@
   cursor: pointer;
   filter: drop-shadow(1px 5px 5px #1f120d38);
 }
+.heroCard:not([data-hero-card]) { visibility: hidden; }
 .heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; background-size: 100% 100%; }
-.heroCardLeft { left: 5%; transform: rotate(-12deg); }
-.heroCardRight { left: 58%; transform: rotate(12deg); }
-.heroCardFront { left: 27%; top: 0; width: 46%; z-index: 2; }
-.heroCard:focus-visible, .heroRemy:focus-visible, .heroDots button:focus-visible {
+.heroCard:focus-visible, .heroRemy:focus-visible, .heroProgress input:focus-visible {
   outline: 3px solid var(--et-fg);
   outline-offset: 3px;
 }
-.heroCard:focus-visible { z-index: 3; }
-.heroCard:is(:active, [data-et-pressed]) { scale: .97; }
+.heroCard:focus-visible { z-index: 5; }
+.heroDeck:not([data-moving]) .heroCard:is(:active, [data-et-pressed]) { scale: .97; }
+.heroDeck[data-moving] .heroCard { will-change: transform; }
+@media (prefers-reduced-motion: no-preference) {
+  .heroSummary > [data-changed] { animation: captionIn .24s ease-out; }
+  @keyframes captionIn {
+    from { transform: translateY(4px); opacity: .6; }
+  }
+}
 
 @media (max-width: 767.98px) {
   .page { --hv-display: clamp(46px, 15vw, 72px); }
@@ -205,13 +233,17 @@
   .heroActions { grid-area: 3 / 1; margin-top: .5svh; gap: clamp(5px, 1svh, 10px); }
   .heroSummary { font-size: clamp(16px, 4.8vw, 21px); }
   .heroSummary h2 { font-size: clamp(29px, 8.6vw, 42px); }
+  .heroSummary h2[data-long] {
+    font-size: clamp(21px, 6.4vw, 36px);
+    line-height: clamp(29px, 8.6vw, 42px);
+  }
   .heroSummary .heroDescription { font-size: clamp(14px, 4vw, 18px); min-height: 2.5em; }
-  .heroDots button { width: 26px; height: 28px; }
+  .heroProgress input { height: 30px; }
 }
 @media (orientation: portrait) and (max-height: 635px) {
   .heroBrandGroup { width: 36svh; }
   .heroSummary .heroDescription { margin: 5px auto; }
-  .heroDots button { height: 24px; }
+  .heroProgress input { height: 26px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .hero { min-height: 100dvh; }
@@ -222,8 +254,9 @@
   .heroActions { gap: 4px; margin-top: 3px; }
   .heroSummary { font-size: 15px; }
   .heroSummary h2 { font-size: 24px; }
+  .heroSummary h2[data-long] { font-size: 20px; line-height: 24px; }
   .heroSummary .heroDescription { margin: 5px auto; font-size: 14px; }
-  .heroDots button { height: 24px; }
+  .heroProgress input { height: 26px; }
 }
 
 .paperEnd {
@@ -251,6 +284,21 @@
  .page { --home-gutter: max(28px, calc(max(var(--et-safe-left, 0px), var(--et-safe-right, 0px)) + 16px)); }
 }
 
+.heroFace[data-dish]::before {
+  content: attr(data-dish);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--et-quiet);
+  color: var(--et-fg);
+  border-radius: inherit;
+  font: 700 5cqw/1 var(--et-font-display);
+  letter-spacing: -.05em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  padding: 6%;
+}
 .heroFace { display: block; position: absolute; inset: 0; border-radius: 5.85% / 4.26%; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .heroFace {

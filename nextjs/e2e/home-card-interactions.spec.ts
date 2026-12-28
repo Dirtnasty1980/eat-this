@@ -24,9 +24,13 @@ for (const reduced of [false, true]) {
     if (isMobile) await left.tap({ position: { x: 40, y: 80 } });
     else await left.click({ position: { x: 40, y: 80 } });
     await expect(left).toHaveAttribute('aria-pressed', 'true');
-    const dots = page.locator('[data-hero-actions] button');
-    await expect(dots.first()).toHaveAttribute('aria-pressed', 'true');
-    await dots.last().click();
+    const slider = page.locator('[data-hero-actions] input[type=range]');
+    await expect(slider).toHaveValue('1');
+    const track = (await slider.boundingBox())!;
+    const end = { position: { x: track.width - 3, y: track.height / 2 } };
+    if (isMobile) await slider.tap(end);
+    else await slider.click(end);
+    await expect(slider).toHaveValue((await slider.getAttribute('max'))!);
     await expect(cards.last()).toHaveAttribute('aria-pressed', 'true');
     const id = await cards.last().getAttribute('data-hero-card');
     const cta = page.locator('[data-hero-actions] a');
@@ -90,7 +94,8 @@ for (const reduced of [false, true]) {
 
 test('swiping the fan changes one recommendation at a time and keeps vertical scroll native', async ({ page }) => {
   await page.goto('/');
-  const cards = page.locator('[data-hero-card]');
+  const slider = page.locator('[data-hero-actions] input[type=range]');
+  const deck = page.locator('[data-hero-deck]');
   const front = page.locator('[data-hero-card][aria-pressed=true]');
   const swipe = async (x: number, y: number) => {
     const box = (await front.boundingBox())!;
@@ -102,15 +107,60 @@ test('swiping the fan changes one recommendation at a time and keeps vertical sc
   };
   await expect(page.getByRole('group', { name: 'Must Eats', exact: true })).toHaveCSS('touch-action', /pan-y/);
   await expect.poll(() => page.locator('[data-hero-card]').evaluateAll(hasHydratedNode)).toBe(true);
+  const last = (await slider.getAttribute('max'))!;
+  expect(Number(last)).toBeGreaterThan(5);
   await swipe(-80, 5);
-  await expect(cards.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(slider).toHaveValue('3');
   await swipe(-80, 0);
-  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(slider).toHaveValue('4');
   await swipe(45, 80);
-  await expect(cards.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(slider).toHaveValue('4');
   await swipe(80, 5);
-  await expect(cards.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(slider).toHaveValue('3');
+
+  await slider.press('End');
+  await expect(slider).toHaveValue(last);
+  await expect(deck).not.toHaveAttribute('data-moving');
+  await swipe(-80, 5);
+  await expect(slider).toHaveValue('1');
+  await swipe(80, 5);
+  await expect(slider).toHaveValue(last);
+  await expect(deck).not.toHaveAttribute('data-moving');
+  await expect(front).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the fan follows a drag and returns on a short pull (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/');
+    const deck = page.locator('[data-hero-deck]');
+    const front = deck.locator('[aria-pressed=true]');
+    await expect.poll(() => front.evaluateAll(hasHydratedNode)).toBe(true);
+    const original = await front.getAttribute('data-hero-card');
+    const box = (await front.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const center = () => front.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.left + r.width / 2;
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 70, y, { steps: 4 });
+    if (reducedMotion === 'reduce') {
+      expect(await center()).toBeCloseTo(x, 0);
+      await expect(deck).not.toHaveAttribute('data-moving');
+    } else {
+      await expect(deck).toHaveAttribute('data-moving');
+      expect(await center()).toBeLessThan(x - 30);
+    }
+    await page.mouse.move(x - 14, y, { steps: 3 });
+    await page.mouse.up();
+    await expect(deck).not.toHaveAttribute('data-moving');
+    await expect(front).toHaveAttribute('data-hero-card', original!);
+    expect(await center()).toBeCloseTo(x, 0);
+  });
+}
 
 test('a finger can switch dishes or scroll from the fan to the magazine', async ({ page, context, browserName, isMobile }) => {
   test.skip(browserName !== 'chromium' || !isMobile, 'Native touch input through the Chrome protocol.');
@@ -131,9 +181,63 @@ test('a finger can switch dishes or scroll from the fan to the magazine', async 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   await swipe(-120, 10);
-  const right = page.locator('[data-hero-card]').last();
-  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  const slider = page.locator('[data-hero-actions] input[type=range]');
+  await expect(slider).toHaveValue('3');
   await swipe(8, -240);
   await expect(page.locator('[data-hub-magazine]')).toBeInViewport();
-  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await expect(slider).toHaveValue('3');
+});
+
+test('the fan delays extra images on vertical scroll and keeps each dish readable on image failure', async ({ page }) => {
+  await page.route('**/api/must-eat-image/**', route => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const deck = page.locator('[data-hero-deck]');
+  await expect.poll(() => deck.evaluateAll(hasHydratedNode)).toBe(true);
+  const front = deck.locator('[aria-pressed=true]');
+  const box = (await front.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 2, y - 70, { steps: 4 });
+  await page.mouse.up();
+  await expect(deck.locator('img')).toHaveCount(3);
+  const slider = page.locator('[data-hero-actions] input[type=range]');
+  const ids = new Set<string>();
+  const count = Number(await slider.getAttribute('max'));
+  for (let i = 1; i <= count; i++) {
+    await slider.press(i === 1 ? 'Home' : 'ArrowRight');
+    await expect(slider).toHaveValue(String(i));
+    await expect(slider).toHaveAttribute('aria-valuetext', new RegExp('^' + i + ' von '));
+    const id = (await front.getAttribute('data-hero-card'))!;
+    ids.add(id);
+    await expect(page.locator('[data-hero-actions] a')).toHaveAttribute('href', '/map?me=' + id);
+  }
+  expect(ids.size).toBe(count);
+  const dish = await page.locator('[data-hero-actions] h2').innerText();
+  const fallback = front.locator('[data-dish]');
+  await expect(fallback).toHaveAttribute('data-dish', dish);
+  await expect(fallback).toBeVisible();
+  expect(await fallback.evaluate(el => getComputedStyle(el, '::before').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('dragging the range selects a distant dish and updates the counter and map', async ({ page }) => {
+  await page.goto('/en');
+  const slider = page.getByRole('slider', { name: 'Choose a Must Eat' });
+  await expect.poll(() => slider.evaluateAll(hasHydratedNode)).toBe(true);
+  await slider.press('Home');
+  await expect(slider).toHaveValue('1');
+  const box = (await slider.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 9, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 6, y, { steps: 12 });
+  await page.mouse.up();
+  const last = (await slider.getAttribute('max'))!;
+  await expect(slider).toHaveValue(last);
+  await expect(page.locator('[data-hero-actions]')).toContainText(last + ' / ' + last);
+  await expect(page.locator('[data-hero-deck]')).not.toHaveAttribute('data-moving');
+  const id = await page.locator('[data-hero-card][aria-pressed=true]').getAttribute('data-hero-card');
+  await expect(page.locator('[data-hero-actions] a')).toHaveAttribute('href', '/en/map?me=' + id);
 });

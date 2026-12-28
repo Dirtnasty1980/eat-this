@@ -144,7 +144,7 @@ test('Remy stays behind the cards throughout the entrance and opens chat indepen
   await expect(page.locator('[data-buddy-intro] button').first()).toHaveCSS('border-radius', '2px');
 });
 
-test('Remy and all three Must Eats stay accessible without motion', async ({ page }) => {
+test('Remy and the open fan stay accessible without motion', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.goto('/en');
@@ -167,7 +167,7 @@ test('Remy and all three Must Eats stay accessible without motion', async ({ pag
     await expect(hero.getByRole('link', { name: 'View on the map' })).toBeInViewport();
     await expect(hero.locator('[data-hero-card]')).toHaveCount(3);
   }
-  const last = hero.locator('[data-hero-card]').last();
+  const last = hero.locator('[data-hero-deck] button').nth(2);
   await last.press('Enter');
   await expect(last).toHaveAttribute('aria-pressed', 'true');
   await expect(hero.getByRole('link')).toHaveAttribute('href', '/en/map?me=' + await last.getAttribute('data-hero-card'));

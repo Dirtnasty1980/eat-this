@@ -50,7 +50,7 @@ describe('initial surface data selectors', () => {
     spot.name = 'Beispiel Mitte';
     spot.district = 'Mitte';
     const cards = selectHomeCards(data, 'en');
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(7);
     expect(cards[0]).toMatchObject({ id: 'mustead-main-14', spot: 'Beispiel · Mitte', description: 'Egg' });
     expect(cards.map(card => card.id)).not.toContain('mustead-main-10');
   });

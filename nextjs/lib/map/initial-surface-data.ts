@@ -34,8 +34,6 @@ export function selectHomeCards(data: InitialMustEatsData, locale: 'de' | 'en'):
       description: description?.replace(/\s*\|\s*/g, '. ').trim() ?? '',
       image: card.image,
     });
-    // Drei Empfehlungen im Hero, fünf Motive für Remy und den Footer.
-    if (cards.length === 5) break;
   }
   return cards;
 }

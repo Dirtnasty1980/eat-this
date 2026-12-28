@@ -200,9 +200,9 @@ function armPortrait() {
 
 /** Measure the fixed card, rotate only its face so the hit area stays put. */
 function armHeroTilt() {
-  const cards = document.querySelectorAll<HTMLElement>('[data-hero-card]');
+  const cards = document.querySelectorAll<HTMLElement>('[data-hero-deck] button');
   const move = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch' || event.buttons) return;
     const card = event.currentTarget as HTMLElement;
     const rect = card.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
@@ -216,12 +216,14 @@ function armHeroTilt() {
     (event.currentTarget as HTMLElement).removeAttribute('data-tilted');
   };
   cards.forEach(card => {
+    card.addEventListener('pointerdown', reset);
     card.addEventListener('pointerenter', move);
     card.addEventListener('pointermove', move);
     card.addEventListener('pointerleave', reset);
     card.addEventListener('pointercancel', reset);
   });
   return () => cards.forEach(card => {
+    card.removeEventListener('pointerdown', reset);
     card.removeEventListener('pointerenter', move);
     card.removeEventListener('pointermove', move);
     card.removeEventListener('pointerleave', reset);
