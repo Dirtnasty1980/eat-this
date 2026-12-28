@@ -147,22 +147,6 @@
   touch-action: manipulation;
 }
 .heroRemy > span { position: absolute; inset: 0 0 auto; }
-.heroGrip {
-  position: absolute;
-  z-index: 6;
-  width: 12.5%;
-  top: 35.8%;
-  left: 12.8%;
-  translate: -50% -47%;
-  transform: translateY(var(--grip-lift, 0%)) rotate(-9deg);
-  filter: drop-shadow(0 2px 1px #301a0c40);
-  pointer-events: none;
-}
-.heroGrip[data-grip='right'] {
-  left: 87.2%;
-  scale: -1 1;
-  rotate: -2deg;
-}
 .heroDeck {
   position: absolute;
   inset: 30.5% 0 0;

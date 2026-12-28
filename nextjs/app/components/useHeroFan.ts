@@ -85,10 +85,6 @@ export function useHeroFan(count: number) {
     const root = deck.current;
     if (!root) return;
     root.toggleAttribute('data-moving', !resting);
-    // Auf halbem Weg liegt die Oberkante der beiden Karten etwas höher.
-    const fan = root.parentElement;
-    if (resting) fan?.style.removeProperty('--grip-lift');
-    else fan?.style.setProperty('--grip-lift', `${-38 * Math.abs(Math.sin(at * Math.PI))}%`);
     for (let i = 0; i < root.children.length; i++) {
       const node = root.children[i] as HTMLElement;
       const offset = distance(i - at, count);

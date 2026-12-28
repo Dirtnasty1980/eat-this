@@ -162,7 +162,6 @@ test('Remy and the open fan stay accessible without motion', async ({ page }) =>
     await page.setViewportSize({ width, height });
     await expect(remy).toBeInViewport({ ratio: .99 });
     await expect(remy.locator('[data-frame], [data-glance]')).toHaveCount(0);
-    await expect(hero.locator('[data-grip]')).toHaveCount(2);
     const placement = await remy.evaluate(button => {
       const drawing = button.querySelector('[data-peek] > span')!.getBoundingClientRect();
       const head = button.querySelector('img')!.parentElement!;
@@ -192,19 +191,14 @@ test('Remy and the open fan stay accessible without motion', async ({ page }) =>
 test('Remy glances at both neighbours while the three cards stay still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
-  const remy = page.locator('[data-hero-remy] [data-peek]');
   const deck = page.locator('[data-hero-deck]');
   const front = deck.locator('[aria-current=true]');
   const id = await front.getAttribute('data-hero-card');
-  for (const side of ['right', 'left']) {
-    const hand = page.locator(`[data-grip="${side}"]`);
-    await expect(hand).toHaveCSS('pointer-events', 'none');
-    await expect(remy).toHaveAttribute('data-glance', side);
-    const target = await hand.evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height * .68)?.closest('[data-hero-card] button');
-    });
-    expect(target).toBe(true);
+  // Check that the glances interleave with the regular reactions.
+  for (const selector of [
+    '[data-glance="right"]', '[data-frame="sour"]', '[data-frame="laughPeak"]', '[data-glance="left"]',
+  ]) {
+    await page.waitForFunction(sel => !!document.querySelector(sel), `[data-hero-remy] ${selector}`, { timeout: 18000 });
     await expect(front).toHaveAttribute('data-hero-card', id!);
     await expect(deck).not.toHaveAttribute('data-moving');
   }

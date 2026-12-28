@@ -4,7 +4,6 @@ import { Link } from '@/i18n/navigation';
 import { useHeroFan } from './useHeroFan';
 import type { HomeRecommendation } from '@/lib/map/initial-surface-data';
 import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
-import HeroGrip from './HeroGrip';
 import HeroRemy from './HeroRemy';
 import MapIntentLink from './MapIntentLink';
 import SiteImage from './SiteImage';
@@ -39,7 +38,6 @@ export default function HubHeroCopy({ locale, cards }: Props) {
   const de = locale === 'de';
   const { current, started, cardProps, deckProps } = useHeroFan(cards.length);
   const card = cards[current];
-  const hasFan = cards.length >= 3;
 
   return (
     <div className={styles.heroCopy}>
@@ -52,7 +50,7 @@ export default function HubHeroCopy({ locale, cards }: Props) {
       </div>
       <div className={styles.heroArt}>
         <div className={styles.heroFan}>
-          <HeroRemy locale={locale} fan={hasFan} />
+          <HeroRemy locale={locale} fan={cards.length >= 3} />
           {card && (
             <div className={styles.heroDeck} data-hero-deck="" role="group" aria-label="Must Eats" {...deckProps}>
               {cards.map((item, index) => {
@@ -76,12 +74,6 @@ export default function HubHeroCopy({ locale, cards }: Props) {
                 );
               })}
             </div>
-          )}
-          {hasFan && (
-            <>
-              <HeroGrip side="left" />
-              <HeroGrip side="right" />
-            </>
           )}
         </div>
       </div>

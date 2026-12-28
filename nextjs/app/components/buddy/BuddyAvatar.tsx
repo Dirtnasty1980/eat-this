@@ -201,21 +201,21 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek, 
         else done();
       }, hold);
     };
-    // Die Augen gehen vor, der Kopf folgt und bleibt kurz über der Seitenkarte.
-    const lookAtCard = () => {
-      box.dataset.glance = take++ % 2 === 0 ? 'right' : 'left';
-      play([['eyesLeft', 940], ['quickBlink', 95]], () => {
-        delete box.dataset.glance;
-        play([['sceptical', 4200], ['blink', 100], ['sceptical', 1700]], lookAtCard);
-      });
-    };
     const nextTake = () => {
-      if (glance) {
-        play([['sceptical', 850]], lookAtCard);
-        return;
-      }
-      play(takes[take], () => play([['sceptical', 550 + Math.random() * 900]], nextTake));
-      take = (take + 1) % takes.length;
+      const beats = takes[take % takes.length];
+      // Nach der ersten Reaktion, dann nach jeder dritten, wechselt die Blickseite.
+      const glanceAtCard = glance && take % 3 === 0;
+      const side = take % 2 === 0 ? 'right' : 'left';
+      take++;
+      play(beats, () => {
+        const rest = () => play([['sceptical', 550 + Math.random() * 900]], nextTake);
+        if (!glanceAtCard) return rest();
+        box.dataset.glance = side;
+        play([['eyesLeft', 940], ['quickBlink', 95]], () => {
+          delete box.dataset.glance;
+          rest();
+        });
+      });
     };
     play(enter ? entrance : sequences[mood], nextTake);
     return () => {
