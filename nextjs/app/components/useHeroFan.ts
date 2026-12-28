@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 
 // Ein Schritt entspricht einer Karte. Über die Naht hinweg ist die letzte
 // Karte die linke Nachbarin der ersten.
@@ -42,6 +42,13 @@ export function useHeroFan(count: number) {
   const drag = useRef<Drag | null>(null);
   const position = useRef(current);
   const frame = useRef(0);
+  const focusFront = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!focusFront.current) return;
+    focusFront.current = false;
+    deck.current?.querySelector('a')?.focus({ preventScroll: true });
+  }, [current]);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
@@ -139,18 +146,24 @@ export function useHeroFan(count: number) {
     const placement = visible ? pose(offset) : undefined;
     return {
       'data-hero-card': visible ? id : undefined,
-      tabIndex: visible ? 0 : -1,
       style: { '--pose': placement?.transform, '--layer': placement?.zIndex } as CSSProperties,
-      onClick: (event: React.MouseEvent) => {
-        if (event.detail !== 0 && deck.current?.hasAttribute('data-dragged')) event.preventDefault();
-      },
-      onKeyDown: (event: React.KeyboardEvent<HTMLAnchorElement>) => {
-        if (count < 2 || event.altKey || event.metaKey || event.ctrlKey) return;
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        event.preventDefault();
-        const target = (current + (event.key === 'ArrowRight' ? 1 : -1) + count) % count;
-        (deck.current?.children[target] as HTMLAnchorElement | undefined)?.focus({ preventScroll: true });
-        goTo(target);
+      events: {
+        tabIndex: visible ? 0 : -1,
+        onClick: (event: React.MouseEvent) => {
+          if (event.detail !== 0 && deck.current?.hasAttribute('data-dragged')) {
+            event.preventDefault();
+          } else if (index !== current) {
+            focusFront.current = event.detail === 0;
+            goTo(index);
+          }
+        },
+        onKeyDown: (event: React.KeyboardEvent) => {
+          if (count < 2 || event.altKey || event.metaKey || event.ctrlKey) return;
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          focusFront.current = true;
+          goTo(current + (event.key === 'ArrowRight' ? 1 : -1));
+        },
       },
     };
   }

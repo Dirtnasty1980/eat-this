@@ -200,7 +200,7 @@ function armPortrait() {
 
 /** Measure the fixed card, rotate only its face so the hit area stays put. */
 function armHeroTilt() {
-  const cards = document.querySelectorAll<HTMLElement>('[data-hero-deck] a');
+  const cards = document.querySelectorAll<HTMLElement>('[data-hero-deck] > div');
   const move = (event: PointerEvent) => {
     if (event.pointerType === 'touch' || event.buttons) return;
     const card = event.currentTarget as HTMLElement;

@@ -41,6 +41,8 @@ for (const locale of ['de', 'en'] as const) {
       const cards = page.locator('[data-hero-card]');
       const images = cards.locator('img');
       await expect(cards).toHaveCount(3);
+      await expect(cards.locator('button')).toHaveCount(2);
+      await expect(cards.locator('a')).toHaveCount(1);
       await expect(images).toHaveCount(3);
       for (const image of await images.all()) {
         await expect(image).toBeVisible();
@@ -70,7 +72,7 @@ for (const locale of ['de', 'en'] as const) {
       const cta = page.locator('[data-hero-actions] .et-btn');
       await expect(cta).toBeVisible();
       await expect(cta).toHaveText(locale === 'de' ? 'Auf der Map ansehen' : 'View on the map');
-      const href = (await cards.nth(1).getAttribute('href'))!;
+      const href = (await cards.nth(1).locator('a').getAttribute('href'))!;
       expect(href).toMatch(locale === 'en' ? /^\/en\/map\?r=.+/ : /^\/map\?r=.+/);
       await expect(cta).toHaveAttribute('href', href);
       await expect(page.locator('[data-hero-actions] h2')).toHaveText(/.+/);
@@ -173,15 +175,15 @@ test('Remy and the open fan stay accessible without motion', async ({ page }) =>
     await expect(hero.getByRole('link', { name: 'View on the map' })).toBeInViewport();
     await expect(hero.locator('[data-hero-card]')).toHaveCount(3);
   }
-  const cards = hero.locator('[data-hero-deck] a');
-  await cards.nth(1).press('ArrowRight');
+  const cards = hero.locator('[data-hero-deck] > div');
+  await cards.nth(1).locator('a').press('ArrowRight');
   const last = cards.nth(2);
   await expect(last).toHaveAttribute('aria-current', 'true');
-  await expect(last).toBeFocused();
-  const href = (await last.getAttribute('href'))!;
+  await expect(last.locator('a')).toBeFocused();
+  const href = (await last.locator('a').getAttribute('href'))!;
   expect(href).toMatch(/^\/en\/map\?r=.+/);
   await expect(hero.getByRole('link', { name: 'View on the map' })).toHaveAttribute('href', href);
-  await last.press('Enter');
+  await last.locator('a').press('Enter');
   await expect(page).toHaveURL(href);
   await expect(page.locator('[data-detail-root="restaurant"]')).toBeVisible();
 });

@@ -56,15 +56,21 @@ export default function HubHeroCopy({ locale, cards }: Props) {
               {cards.map((item, index) => {
                 const props = cardProps(index, item.id);
                 const front = index === current;
+                const name = `${item.dish} · ${item.spot}`;
                 return (
-                  <Link key={item.id} href={item.mapHref} prefetch={false} draggable={false}
-                    className={styles.heroCard} {...props}
-                    aria-current={front ? 'true' : undefined}
-                    aria-label={`${item.dish} · ${item.spot}`}>
+                  <div key={item.id} className={styles.heroCard} style={props.style}
+                    data-hero-card={props['data-hero-card']} aria-current={front ? 'true' : undefined}>
+                    {front ? (
+                      <Link href={item.mapHref} prefetch={false} draggable={false}
+                        className={styles.heroTarget} aria-label={name} {...props.events} />
+                    ) : (
+                      <button type="button" className={styles.heroTarget} {...props.events}
+                        aria-label={`${name} – ${de ? 'auswählen' : 'select'}`} />
+                    )}
                     <span className={styles.heroFace} data-dish={item.preview ? undefined : item.dish}>
                       {(props['data-hero-card'] || started) && <CardImage card={item} front={front} />}
                     </span>
-                  </Link>
+                  </div>
                 );
               })}
             </div>

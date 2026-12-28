@@ -165,21 +165,28 @@
   aspect-ratio: 513 / 705;
   top: 0;
   left: 21%;
-  padding: 0;
-  border: 0;
   border-radius: 5.85% / 4.26%;
-  background: transparent;
-  cursor: pointer;
   filter: drop-shadow(1px 5px 5px #1f120d38);
 }
 .heroCard:not([data-hero-card]) { visibility: hidden; }
 .heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: inherit; background-size: 100% 100%; }
-.heroCard:focus-visible, .heroRemy:focus-visible {
+.heroTarget {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.heroTarget:focus-visible, .heroRemy:focus-visible {
   outline: 3px solid var(--et-fg);
   outline-offset: 3px;
 }
-.heroCard:focus-visible { z-index: 5; }
-.heroDeck:not([data-moving]) .heroCard:is(:active, [data-et-pressed]) { scale: .99; }
+.heroCard:has(:focus-visible) { z-index: 5; }
+.heroDeck:not([data-moving]) .heroCard:is(:active, :has([data-et-pressed])) { scale: .99; }
 .heroDeck[data-moving] .heroCard { will-change: transform; }
 @media (max-width: 767.98px) {
   .page { --hv-display: clamp(46px, 15vw, 72px); }

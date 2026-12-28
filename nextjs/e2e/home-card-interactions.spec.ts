@@ -2,7 +2,7 @@ import { hasHydratedNode } from './hydration';
 import { expect, test } from './test';
 
 for (const reduced of [false, true]) {
-  test(`home artwork responds without blocking navigation (reduced ${reduced})`, async ({ page, isMobile }) => {
+  test(`home artwork centres a neighbour before opening its restaurant (reduced ${reduced})`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -20,14 +20,26 @@ for (const reduced of [false, true]) {
       }
     }
     const deck = page.locator('[data-hero-deck]');
-    const side = reduced ? deck.locator('a').nth(2) : deck.locator('a').first();
-    const href = (await side.getAttribute('href'))!;
-    expect(href).toMatch(/^\/map\?r=.+/);
+    const side = reduced ? deck.locator(':scope > div').nth(2) : deck.locator(':scope > div').first();
+    const label = await side.locator('button').getAttribute('aria-label');
+    const center = (await hero.boundingBox())!;
+    await expect(side.locator('a')).toHaveCount(0);
     const box = (await deck.boundingBox())!;
     const x = box.x + box.width * (reduced ? .87 : .13);
     const y = box.y + box.height / 2;
     if (isMobile) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
+    await expect(side).toHaveAttribute('aria-current', 'true');
+    await expect(deck).not.toHaveAttribute('data-moving');
+    await expect(page).toHaveURL('/');
+    const link = side.locator('a');
+    await expect(link).toHaveAccessibleName(label!.replace(' – auswählen', ''));
+    const href = (await link.getAttribute('href'))!;
+    expect(href).toMatch(/^\/map\?r=.+/);
+    await expect.poll(() => side.boundingBox()).toEqual(center);
+    await expect(page.locator('[data-hero-actions] a')).toHaveAttribute('href', href);
+    if (isMobile) await side.tap();
+    else await side.click();
     await expect(page).toHaveURL(href);
     await expect(page.locator('[data-detail-root="restaurant"]')).toBeVisible();
     expect(errors).toEqual([]);
@@ -89,7 +101,7 @@ test('the front card opens the restaurant on the map', async ({ page, isMobile }
   await page.goto('/');
   const front = page.locator('[data-hero-card][aria-current=true]');
   await expect.poll(() => front.evaluateAll(hasHydratedNode)).toBe(true);
-  const href = (await front.getAttribute('href'))!;
+  const href = (await front.locator('a').getAttribute('href'))!;
   await expect(page.locator('[data-hero-actions] a')).toHaveAttribute('href', href);
   if (isMobile) await front.tap();
   else await front.click();
@@ -111,14 +123,14 @@ test('swiping the fan changes one recommendation at a time and keeps vertical sc
   };
   await expect(page.getByRole('group', { name: 'Must Eats', exact: true })).toHaveCSS('touch-action', /pan-y/);
   await expect.poll(() => page.locator('[data-hero-card]').evaluateAll(hasHydratedNode)).toBe(true);
-  const cards = deck.locator('a');
+  const cards = deck.locator(':scope > div');
   expect(await cards.count()).toBeGreaterThan(5);
   for (const [x, y, selected] of [[-80, 5, 2], [-80, 0, 3], [45, 80, 3], [80, 5, 2], [80, 0, 1], [80, 0, 0], [80, 0, -1], [-80, 0, 0]]) {
     await swipe(x, y);
     await expect(cards.nth(selected)).toHaveAttribute('aria-current', 'true');
     await expect(deck).not.toHaveAttribute('data-moving');
   }
-  const href = (await front.getAttribute('href'))!;
+  const href = (await front.locator('a').getAttribute('href'))!;
   const cta = page.locator('[data-hero-actions] a');
   await expect(cta).toHaveAttribute('href', href);
   await cta.click();
@@ -178,10 +190,10 @@ test('a finger can switch dishes or scroll from the fan to the magazine', async 
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   await swipe(-120, 10);
-  await expect(page.locator('[data-hero-deck] a').nth(2)).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-hero-deck] > div').nth(2)).toHaveAttribute('aria-current', 'true');
   await swipe(8, -240);
   await expect(page.locator('[data-hub-magazine]')).toBeInViewport();
-  await expect(page.locator('[data-hero-deck] a').nth(2)).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('[data-hero-deck] > div').nth(2)).toHaveAttribute('aria-current', 'true');
 });
 
 test('the fan delays extra images on vertical scroll and keeps each dish readable on image failure', async ({ page }) => {
@@ -200,24 +212,24 @@ test('the fan delays extra images on vertical scroll and keeps each dish readabl
   await page.mouse.up();
   await expect(deck.locator('img')).toHaveCount(3);
   const ids = new Set<string>();
-  const cards = deck.locator('a');
+  const cards = deck.locator(':scope > div');
   const count = await cards.count();
   const cta = page.locator('[data-hero-actions] a');
   const ctaBox = await cta.boundingBox();
   for (let i = 2; i < count + 2; i++) {
     const next = cards.nth(i % count);
-    await front.press('ArrowRight');
+    await front.locator('a').press('ArrowRight');
     await expect(next).toHaveAttribute('aria-current', 'true');
     expect(await front.boundingBox()).toEqual(box);
     expect(await cta.boundingBox()).toEqual(ctaBox);
-    const href = (await front.getAttribute('href'))!;
+    const href = (await front.locator('a').getAttribute('href'))!;
     ids.add(href);
     await expect(cta).toHaveAttribute('href', href);
   }
   expect(ids.size).toBe(count);
-  await front.press('ArrowLeft');
+  await front.locator('a').press('ArrowLeft');
   await expect(cards.nth(0)).toHaveAttribute('aria-current', 'true');
-  await front.press('ArrowLeft');
+  await front.locator('a').press('ArrowLeft');
   await expect(cards.last()).toHaveAttribute('aria-current', 'true');
   const heading = page.locator('[data-hero-actions] h2');
   await expect(heading).toBeVisible();

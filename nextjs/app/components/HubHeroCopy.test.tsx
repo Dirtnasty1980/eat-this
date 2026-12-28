@@ -36,12 +36,23 @@ it('keeps dish, spot, tip and map destination together for card selections', () 
   render(<HubHeroCopy locale="de" cards={cards} />);
   const current = screen.getByRole('link', { name: 'B · Spot B' });
   expect(current.getAttribute('href')).toBe('/map?r=spot-B');
-  expect(screen.getByRole('link', { name: 'C · Spot C' }).getAttribute('href')).toBe('/map?r=spot-C');
+  expect(screen.getByRole('button', { name: 'C · Spot C – auswählen' })).toBeTruthy();
   fireEvent.keyDown(current, { key: 'ArrowLeft' });
-  expect(screen.getByRole('link', { name: 'A · Spot A' }).getAttribute('aria-current')).toBe('true');
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'A · Spot A' }));
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('A');
   expect(screen.getByRole('heading', { level: 2 }).parentElement?.textContent).toBe('ASpot ATip A');
   expect(screen.getByRole('link', { name: 'Auf der Map ansehen' }).getAttribute('href')).toBe('/map?r=spot-A');
+});
+
+it('centres the neighbour on the first tap and makes it the restaurant link', () => {
+  render(<HubHeroCopy locale="de" cards={cards} />);
+  const right = screen.getByRole('button', { name: 'C · Spot C – auswählen' });
+  fireEvent.click(right, { detail: 1 });
+  expect(screen.getByRole('link', { name: 'C · Spot C' }).getAttribute('href')).toBe('/map?r=spot-C');
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('C');
+  expect(screen.getByRole('link', { name: 'Auf der Map ansehen' }).getAttribute('href')).toBe('/map?r=spot-C');
+  fireEvent.click(screen.getByRole('button', { name: 'B · Spot B – auswählen' }));
+  expect(screen.getByRole('link', { name: 'B · Spot B' }).getAttribute('href')).toBe('/map?r=spot-B');
 });
 
 it('links directly to the sole available card', () => {
