@@ -507,18 +507,15 @@ for (const path of ['/', '/map?r=material', '/news']) {
   });
 }
 
-test('the first issue is on top of the phone stack before hydration', async ({ page }) => {
+test('featured and earlier issues are directly linked before hydration on phones', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.route('**/_next/static/**/*.js', route => route.abort());
   await page.goto('/');
-  const stack = page.locator('[data-hub-magazine] ol').first();
-  await stack.scrollIntoViewIfNeeded();
-  await expect(stack.locator('li').nth(1)).not.toHaveCSS('transform', 'none');
-  // Include the non-interactive issues in hit testing to check paint order.
-  await page.addStyleTag({ content: '[data-hub-magazine] ol li { pointer-events: auto !important }' });
-  expect(await stack.evaluate(list => {
-    const first = list.firstElementChild!;
-    const box = first.getBoundingClientRect();
-    return first.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-  })).toBe(true);
+  const magazine = page.locator('[data-hub-magazine]');
+  const links = magazine.locator('[data-home-issue]:visible');
+  await expect(links).toHaveCount(7);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('href', /^\/news\/.+/);
+    await link.click({ trial: true });
+  }
 });

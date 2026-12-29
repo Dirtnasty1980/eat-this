@@ -1,38 +1,19 @@
 import { expect, test } from './test';
 
 for (const reduced of [false, true]) {
-  test(`homepage magazine opens its selected article (${reduced})`, async ({ page }) => {
+  test(`homepage magazine opens the featured article (${reduced})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.goto('/');
     const magazine = page.locator('[data-hub-magazine]');
-    const cover = magazine.locator("ol > li[data-selected='true'] > a");
+    const cover = magazine.locator('[data-home-issue]').first();
     const mobile = await page.evaluate(() => matchMedia('(max-width: 599.98px) and (orientation: portrait)').matches);
-    const scripts = Promise.withResolvers<void>();
-    if (mobile) {
-      // Nur Nachladungen beim Scrollen blockieren. Der erste Seitenaufbau
-      // setzt die Stapelpositionen bereits außerhalb des sichtbaren Bereichs.
-      await expect(magazine.locator('ol > li').first()).not.toHaveCSS('transform', 'none');
-      await page.route('**/_next/static/chunks/**', async route => {
-        if (route.request().resourceType() === 'script') await scripts.promise;
-        await route.continue();
-      });
-    }
     await cover.scrollIntoViewIfNeeded();
     await expect(magazine.locator('[data-issue-preview]')).toHaveCount(await magazine.locator('[data-magazine-cover]').count());
     let printedTitle = '';
     if (mobile) {
-      // Am Telefon ein Stapel: das oberste Heft zur Seite wischen.
-      const next = magazine.getByRole('button', { name: /Nächste Ausgabe/ });
-      await expect(next).toHaveCount(0);
-      const first = await cover.getAttribute('href');
-      const box = (await cover.boundingBox())!;
-      await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * 0.05, box.y + box.height / 2, { steps: 8 });
-      await page.mouse.up();
-      scripts.resolve();
-      await expect(cover).not.toHaveAttribute('href', first!);
-      await expect(page).toHaveURL(/\/$/);
+      const read = magazine.getByRole('link', { name: /^Artikel lesen/ });
+      await expect(read).toHaveAttribute('href', (await cover.getAttribute('href'))!);
+      await expect(magazine.getByRole('heading', { name: 'Frühere Ausgaben' })).toBeVisible();
     } else if (reduced) {
       await cover.hover();
       await expect(cover.locator('[data-issue-preview]')).toBeHidden();
@@ -101,57 +82,43 @@ test('districts lead to their existing pages',async({page})=>{
   await expect(page.locator('h1')).toBeVisible();
 });
 
-test('magazine keeps its issue on a short drag, cancellation and vertical scroll', async ({ page, isMobile, browserName }) => {
-  test.skip(!isMobile || browserName !== 'chromium', 'Touch gestures via CDP');
+test('homepage magazine shows one feature and two columns of linked back issues on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  const cover = page.locator("[data-hub-magazine] ol > li[data-selected='true'] > a");
-  await expect(page.locator('[data-hub-magazine] ol > li').first()).not.toHaveCSS('transform', 'none');
-  await cover.scrollIntoViewIfNeeded();
-  const first = await cover.getAttribute('href');
-  const session = await page.context().newCDPSession(page);
-  const gesture = async (dx: number, dy: number, cancel = false) => {
-    const box = (await cover.boundingBox())!;
-    const x = box.x + box.width * 0.75;
-    const y = box.y + box.height / 2;
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 8; i++) {
-      await session.send('Input.dispatchTouchEvent', {
-        type: 'touchMove', touchPoints: [{ x: x + dx * i / 8, y: y + dy * i / 8 }],
-      });
-    }
-    await session.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
-  };
-  await gesture(-40, 0);
-  await expect(cover).toHaveAttribute('href', first!);
-  await gesture(-180, 0, true);
-  await expect(cover).toHaveAttribute('href', first!);
-  await gesture(-180, 8);
-  await expect(cover).not.toHaveAttribute('href', first!);
-  const second = await cover.getAttribute('href');
-  const before = await page.evaluate(() => scrollY);
-  await gesture(-5, -120);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
-  await expect(cover).toHaveAttribute('href', second!);
-  await expect(page).toHaveURL(/\/$/);
-  await session.detach();
+  const magazine = page.locator('#hub-magazine');
+  const links = magazine.locator('[data-home-issue]:visible');
+  await expect(links).toHaveCount(7);
+  const hrefs = await links.evaluateAll(items => items.map(el => el.getAttribute('href')));
+  expect(new Set(hrefs).size).toBe(7);
+  const [lead, ...covers] = await links.locator('[data-magazine-cover]').evaluateAll(items =>
+    items.map(el => el.getBoundingClientRect().toJSON())
+  );
+  expect(lead.width).toBeGreaterThan(covers[0].width * 1.4);
+  expect(lead.bottom).toBeLessThan(covers[0].top);
+  for (let i = 0; i < covers.length; i += 2) {
+    expect(covers[i].right).toBeLessThan(covers[i + 1].left);
+    expect(covers[i].top).toBeCloseTo(covers[i + 1].top, 0);
+    if (i) expect(covers[i].top).toBeGreaterThan(covers[i - 1].bottom);
+  }
+  await links.nth(2).click();
+  await expect(page).toHaveURL(new RegExp(`${hrefs[2]}$`));
+  await expect(page.locator('h1')).toBeVisible();
 });
 
 test('homepage magazine pairs older covers with their stories and ends with the archive', async ({ page }) => {
   await page.goto('/');
   const magazine = page.locator('#hub-magazine');
-  const issues = magazine.locator('ol:last-of-type [data-home-issue]:visible');
+  const issues = magazine.locator('ol [data-home-issue]:visible');
+  const mobile = await page.evaluate(() => matchMedia('(max-width: 599.98px) and (orientation: portrait)').matches);
   await expect(issues.first()).toBeVisible();
   for (const issue of await issues.all()) {
-    await expect(issue.locator('time')).toBeVisible();
-    await expect(issue.getByRole('heading', { level: 3 })).toBeVisible();
-    await expect(issue.locator('h3 + p')).toHaveText(/\S+/);
-  }
-  for (const issue of await magazine.locator('[data-home-issue]:visible').all()) {
-    const title = issue.locator('h3');
-    if (await title.count()) {
-      await expect(issue).toHaveAccessibleName(/^Issue \d+ .+/i);
+    if (mobile) {
+      await expect(issue).toHaveAccessibleName(/^\d+ .+/);
     } else {
-      await expect(issue).toHaveAccessibleName(/\S+/);
+      await expect(issue.locator('time')).toBeVisible();
+      await expect(issue.getByRole('heading', { level: 3 })).toBeVisible();
+      await expect(issue.locator('h3 + p')).toHaveText(/\S+/);
+      await expect(issue).toHaveAccessibleName(/^Issue \d+ .+/i);
     }
   }
   const archive = magazine.getByRole('link', { name: 'Alle Ausgaben', exact: true });

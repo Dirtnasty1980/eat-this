@@ -3,6 +3,7 @@ import type { CoverData } from '@/lib/magazineCover';
 export interface HubArticle {
   title: string;
   excerpt?: string;
+  restaurantName?: string;
   slug: string;
   image: string | null;
   /** ISO-Datum der Veröffentlichung — das Heft nennt seinen Monat. */
@@ -23,13 +24,14 @@ export interface HomeData {
  * Ausgaben wie auf der Startseite.
  */
 export async function latestIssues(limit: number, locale: 'de' | 'en'): Promise<HubArticle[]> {
-  const latest = await getLatestNewsArticles(limit);
+  const latest = await getLatestNewsArticles(limit, locale);
   // a.title is already the EN base (or DE fallback) via the news GROQ coalesce;
   // a.titleDe is the German override. So de → titleDe||title, en → title.
   // Newest first, so the first is the highest issue and they count down.
   return latest.articles.map((a, i) => ({
     title: locale === 'de' && a.titleDe ? a.titleDe : a.title,
     slug: a.slug,
+    restaurantName: a.restaurantName ?? undefined,
     excerpt: (locale === 'de' ? a.previewExcerptDe || a.excerptDe : undefined)
       || a.previewExcerpt || a.excerpt || undefined,
     image: a.imageUrl ?? null,
@@ -41,7 +43,6 @@ export async function latestIssues(limit: number, locale: 'de' | 'en'): Promise<
 
 /** Server: assemble the Hub's initial data. */
 export async function getHomeData(locale: 'de' | 'en'): Promise<HomeData> {
-  // Vier aktuelle Hefte im Fächer, vier weitere in der kompakten Reihe.
   const magazine = await latestIssues(8, locale);
   return {
     magazine,

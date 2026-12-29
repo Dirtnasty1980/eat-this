@@ -111,12 +111,12 @@ test('home features one large magazine above five issues directly after the hero
   await page.goto('/');
   const magazines = page.locator('[data-hub-magazine]');
   await show(magazines);
-  const covers = magazines.locator('ol > li:visible [data-magazine-cover]');
+  const covers = magazines.locator('[data-home-issue]:visible [data-magazine-cover]');
   await expect(covers).toHaveCount(6);
   const widths = await covers.evaluateAll(es => es.map(e => e.getBoundingClientRect().width));
   expect(widths[0]).toBeGreaterThan(Math.max(...widths.slice(1)));
   await expect(magazines.getByRole('heading', { level: 3 })).toHaveCount(6);
-  await expect(magazines.locator('li time:visible')).toHaveCount(6);
+  await expect(magazines.locator('time:visible')).toHaveCount(6);
   await expect(page.locator('[data-hub-hero] + [data-hub-magazine]')).toHaveCount(1);
 });
 
@@ -163,7 +163,7 @@ test('iPad Mini keeps five issues below the feature in both orientations', async
   await page.goto('/');
   for (const viewport of [{ width: 744, height: 996 }, { width: 1133, height: 628 }]) {
     await page.setViewportSize(viewport);
-    const covers = page.locator('[data-hub-magazine] ol > li:visible [data-magazine-cover]');
+    const covers = page.locator('[data-hub-magazine] [data-home-issue]:visible [data-magazine-cover]');
     await expect(covers).toHaveCount(6);
     await expect.poll(async () => {
       const widths = await covers.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().width));

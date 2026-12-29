@@ -129,7 +129,7 @@ for (const route of ['/bezirk/neukoelln', '/bezirk/schoeneberg', '/kategorie/swe
 }
 
 for (const { route, location, selector } of [
-  { route: '/', location: 'home stack', selector: '[data-hub-magazine] ol > li > a' },
+  { route: '/', location: 'home feature', selector: '[data-hub-magazine] [data-home-issue]' },
   { route: '/news', location: 'current issue', selector: '[data-current-issue]' },
   { route: '/en/news', location: 'current issue', selector: '[data-current-issue]' },
   { route: '/news', location: 'archive', selector: 'section[aria-labelledby="news-archive"] a' },

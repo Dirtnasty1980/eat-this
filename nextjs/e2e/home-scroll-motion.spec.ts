@@ -36,12 +36,12 @@ test('touch scrolling leaves the hero without reflections', async ({ page, isMob
   }
 });
 
-test('the mobile homepage keeps the selected magazine closed on scroll', async ({ page, isMobile }) => {
+test('the mobile homepage keeps the featured magazine closed on scroll', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch only');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   const section = page.locator('[data-hub-magazine]');
-  const cover = section.locator('li[data-selected="true"] > a');
+  const cover = section.locator('[data-home-issue]').first();
   const href = await cover.getAttribute('href');
   await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(cover).toBeInViewport();

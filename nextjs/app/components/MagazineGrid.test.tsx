@@ -20,7 +20,7 @@ const articles = [
     issue: 27,
     cover: null,
   },
-  { title: 'Neukölln Guide', slug: 'nk-guide', image: '/b.webp', month: '', issue: 26, cover: null },
+  { title: 'Neukölln Guide', slug: 'nk-guide', restaurantName: 'Café Test', image: '/b.webp', month: '', issue: 26, cover: null },
 ];
 
 describe('MagazineGrid', () => {
@@ -36,11 +36,22 @@ describe('MagazineGrid', () => {
   });
   it('prints issue number and month like a magazine, never the full date', () => {
     const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);
-    // The issue counts from the oldest article, not the stack position.
     expect(html).toContain('data-cover-issue="27"');
     expect(html).toContain('data-cover-issue="26"');
     expect(html).toContain('September 2026');
     expect(html).not.toContain('25. September 2026');
+  });
+  it('keeps the latest issue separate from the archive and localizes the headings', () => {
+    const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="en" />);
+    expect(html).toContain('Read article');
+    const list = html.split('<ol')[1];
+    expect(list).toContain('Earlier issues');
+    expect(list).toContain('/news/nk-guide');
+    expect(list).toContain('Café Test');
+    expect(list).not.toContain('/news/beste-pizza');
+    const single = renderToStaticMarkup(<MagazineGrid articles={articles.slice(0, 1)} locale="de" />);
+    expect(single).toContain('Artikel lesen');
+    expect(single).not.toContain('Frühere Ausgaben');
   });
   it('loads the masthead lazily, so it never competes with the hero', () => {
     const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);

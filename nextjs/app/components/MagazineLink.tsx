@@ -10,7 +10,7 @@ import './MagazineSheet.module.css';
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onClick' | 'prefetch'> & {
   /** `/news/<slug>` — the article the magazine opens on. */
   href: string;
-  /** For a link without its own cover („Lesen"): selector of the link that
+  /** For a link without its own cover („Artikel lesen"): selector of the link that
    *  holds the cover to open. */
   coverFrom?: string;
   /** Only selected issues peek automatically on phones. */
@@ -71,8 +71,7 @@ function useMagazinePeek(slug: string, scrollPeek: boolean, requested: boolean) 
  * Der Link um ein Heft (MagazineCover): ein Tipp schlägt das Heft auf und
  * landet im Artikel (lib/magazineOpen.ts). Was der Klick sonst bedeutet,
  * bleibt: neuer Tab mit Modifier, Mittelklick, und ein Klick, den schon jemand
- * abgefangen hat — der Fächer der Startseite blättert damit zu einem hinteren
- * Heft, statt es zu öffnen. Ohne Bewegung navigiert der Link wie jeder andere.
+ * abgefangen hat. Ohne Bewegung navigiert der Link wie jeder andere.
  *
  * Article data starts loading on pointer or keyboard intent, while the opening
  * animation runs. Merely displaying a shelf must not fetch all its articles.

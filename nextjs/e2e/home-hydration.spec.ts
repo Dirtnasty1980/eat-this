@@ -81,8 +81,8 @@ test('magazine dates survive hydration without formatting them again on the phon
     };
   });
   await page.goto('/');
-  const stack = page.locator('[data-hub-magazine] ol').first();
-  await expect.poll(() => stack.evaluateAll(hasHydratedNode)).toBe(true);
-  await expect(stack.locator('time').first()).toHaveText(/\S+ \d{4}/);
+  const magazine = page.locator('[data-hub-magazine]');
+  await expect.poll(() => magazine.evaluateAll(hasHydratedNode)).toBe(true);
+  await expect(magazine.locator('time:visible').first()).toHaveText(/\S+ \d{4}/);
   expect(await page.evaluate(() => performance.getEntriesByName('client-issue-month').length)).toBe(0);
 });
