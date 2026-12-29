@@ -34,7 +34,7 @@ describe('MagazineGrid', () => {
     expect(html).not.toContain('Alle Artikel');
     expect(html).not.toContain('href="/news" class="hv-link"');
   });
-  it('prints issue number and month like a magazine, never the full date', () => {
+  it('prints the issue number and month on the featured magazine', () => {
     const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);
     expect(html).toContain('data-cover-issue="27"');
     expect(html).toContain('data-cover-issue="26"');
@@ -52,6 +52,16 @@ describe('MagazineGrid', () => {
     const single = renderToStaticMarkup(<MagazineGrid articles={articles.slice(0, 1)} locale="de" />);
     expect(single).toContain('Artikel lesen');
     expect(single).not.toContain('Frühere Ausgaben');
+  });
+  it('gives older issues a local publication date and teaser when available', () => {
+    const dated = { ...articles[1], date: '2026-12-08', month: 'Dezember 2026', excerpt: 'Ein kurzer Vorgeschmack.' };
+    const de = renderToStaticMarkup(<MagazineGrid articles={[articles[0], dated]} locale="de" />);
+    expect(de).toContain('8. Dezember 2026');
+    expect(de).toContain('Ein kurzer Vorgeschmack.');
+    const en = renderToStaticMarkup(<MagazineGrid articles={[articles[0], dated]} locale="en" />);
+    expect(en).toContain('December 8, 2026');
+    const undated = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);
+    expect(undated.split('<ol')[1]).not.toContain('<time');
   });
   it('loads the masthead lazily, so it never competes with the hero', () => {
     const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);

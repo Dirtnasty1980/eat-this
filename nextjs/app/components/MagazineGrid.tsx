@@ -18,13 +18,26 @@ function Folio({ article, label, plain = false }: { article: DatedIssue; label: 
   );
 }
 
+function Excerpt({ text, compact = false }: { text?: string; compact?: boolean }) {
+  if (!text) return null;
+  const [intro, ...rest] = text.split(sentenceBreak);
+  const showRest = rest.length > 0 && (!compact || text.length <= 140);
+  return (
+    <p className={styles.excerpt}>
+      {intro}{showRest && <span> {rest.join(' ')}</span>}
+    </p>
+  );
+}
+
 function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale; index: number }) {
   const title = magazineTitle(article.title);
   const { excerpt } = article;
   const caption = article.restaurantName || title;
-  const teaser = excerpt && excerpt.length > 140
-    ? excerpt.split(sentenceBreak, 1)[0]
-    : excerpt;
+  const published = index > 0 && article.date && article.month
+    ? new Date(article.date).toLocaleDateString(locale === 'de' ? 'de-DE' : 'en-US', {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+      })
+    : null;
   const sizes = index === 0
     ? '(max-width: 599px) min(65vw, 320px), min(38vw, 440px)'
     : index <= 3
@@ -48,16 +61,17 @@ function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale
         />
       </span>
       {index > 0 && (
-        <>
-          <div className={styles.caption}>
-            <p className={styles.metadata}><Folio article={article} label="Issue" /></p>
-            <h3 className={styles.title}>{title}</h3>
-            {teaser && <p className={styles.excerpt}>{teaser}</p>}
-          </div>
+        <div className={styles.caption}>
           <div className={styles.short}>
-            {caption}<sup>&nbsp;<span>{locale === 'en' ? 'Issue' : 'Ausgabe'} </span>{String(article.issue).padStart(2, '0')}</sup>
+            <h4>
+              {caption}<sup>&nbsp;<span>{locale === 'en' ? 'Issue' : 'Ausgabe'} </span>{String(article.issue).padStart(2, '0')}</sup>
+            </h4>
+            {published && <time dateTime={article.date ?? undefined}>{published}</time>}
           </div>
-        </>
+          <p className={styles.metadata}><Folio article={article} label="Issue" /></p>
+          <h3 className={styles.title}>{title}</h3>
+          <Excerpt text={excerpt} compact />
+        </div>
       )}
     </MagazineLink>
   );
@@ -70,7 +84,6 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
   const read = en ? 'Read article' : 'Artikel lesen';
   const heading = en ? 'Earlier issues' : 'Frühere Ausgaben';
   const title = magazineTitle(current.title);
-  const [intro, ...rest] = current.excerpt?.split(sentenceBreak) ?? [];
   return (
     <section className={styles.section} id="hub-magazine" data-hub-magazine="" aria-labelledby="home-magazine-title">
       <div className={styles.inner}>
@@ -83,7 +96,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
           <div className={styles.lead}>
             <p className={styles.metadata}><Folio article={current} label="Issue" /></p>
             <h3 className={styles.title}>{title}</h3>
-            {intro && <p className={styles.excerpt}>{intro}{rest.length > 0 && <span> {rest.join(' ')}</span>}</p>}
+            <Excerpt text={current.excerpt} />
             <MagazineLink
               href={`/news/${current.slug}`}
               coverFrom={`[data-home-issue="${current.issue}"]`}

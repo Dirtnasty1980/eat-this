@@ -131,7 +131,7 @@
   .feature { display: block; padding: 0; text-align: center; }
   .feature > .cover { width: min(65vw, 320px); margin: 7.5vw auto 6.7vw; rotate: -2.6deg; }
   .feature .art { box-shadow: 1px 3px 6px #24170d24, 0 8px 18px #24170d12; }
-  .caption, .lead .metadata, .lead .title, .lead .excerpt span { display: none; }
+  .metadata, .title, .excerpt span { display: none; }
   .lead .excerpt {
     margin: 0 auto;
     font-size: clamp(16px, 4.5vw, 20px);
@@ -147,14 +147,29 @@
     font: 700 min(7.6vw, 36px)/1 var(--et-font-display);
     letter-spacing: -.055em;
   }
-  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5vw 4.2vw; margin: 0; }
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7vw 4.2vw; margin: 0; }
   .shelf li:nth-child(n+7) { display: none; }
-  .short {
-    display: block;
-    margin-top: 3vw;
+  .caption { padding-top: 3vw; }
+  .short { display: block; }
+  .short h4 {
+    margin: 0;
     font: 700 clamp(16px, 5.25vw, 25px)/1.04 var(--et-font-display);
     letter-spacing: -.055em;
     text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  .short time {
+    display: block;
+    margin-top: 5px;
+    color: var(--et-muted);
+    font: 700 clamp(11px, 2.95vw, 14px)/1.25 var(--et-font-body);
+  }
+  .caption .excerpt {
+    margin-top: 8px;
+    font-size: clamp(13px, 3.6vw, 16px);
+    line-height: 1.32;
+    letter-spacing: -.01em;
+    hyphens: manual;
     overflow-wrap: anywhere;
   }
   .short sup {
