@@ -32,7 +32,9 @@ function Excerpt({ text, compact = false }: { text?: string; compact?: boolean }
 function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale; index: number }) {
   const title = magazineTitle(article.title);
   const { excerpt } = article;
-  const caption = article.restaurantName || title;
+  const caption = article.restaurantName === 'Frühstück 3000 Kreuzberg'
+    ? 'Frühstück 3000'
+    : article.restaurantName || title;
   const published = index > 0 && article.date && article.month
     ? new Date(article.date).toLocaleDateString(locale === 'de' ? 'de-DE' : 'en-US', {
         day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',

@@ -63,6 +63,11 @@ describe('MagazineGrid', () => {
     const undated = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);
     expect(undated.split('<ol')[1]).not.toContain('<time');
   });
+  it('uses the short name for Frühstück 3000 in the mobile shelf', () => {
+    const spot = { ...articles[1], restaurantName: 'Frühstück 3000 Kreuzberg' };
+    const html = renderToStaticMarkup(<MagazineGrid articles={[articles[0], spot]} locale="de" />);
+    expect(html).toContain('<h4>Frühstück 3000</h4>');
+  });
   it('loads the masthead lazily, so it never competes with the hero', () => {
     const html = renderToStaticMarkup(<MagazineGrid articles={articles} locale="de" />);
     expect(html).not.toContain('rel="preload"');
