@@ -150,15 +150,27 @@
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5vw 4.2vw; margin: 0; }
   .shelf li:nth-child(n+7) { display: none; }
   .short {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 2vw;
-    align-items: baseline;
-    margin-top: 3.1vw;
-    font: 700 clamp(14px, 4vw, 19px)/1.1 var(--et-font-display);
-    letter-spacing: -.035em;
+    display: block;
+    margin-top: 3vw;
+    font: 700 clamp(16px, 5.25vw, 25px)/1.04 var(--et-font-display);
+    letter-spacing: -.055em;
+    text-wrap: pretty;
     overflow-wrap: anywhere;
   }
-  .short > span:first-child { font-size: .88em; color: var(--et-link); letter-spacing: 0; }
+  .short sup {
+    color: var(--et-link);
+    font-size: .59em;
+    line-height: 1.15;
+    letter-spacing: -.025em;
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  .short sup span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
   .archive { display: flex; width: fit-content; margin: 10vw auto 0; }
 }

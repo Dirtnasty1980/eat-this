@@ -55,8 +55,7 @@ function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale
             {teaser && <p className={styles.excerpt}>{teaser}</p>}
           </div>
           <div className={styles.short}>
-            <span>{String(article.issue).padStart(2, '0')}</span>
-            <span>{caption}</span>
+            {caption}<sup>&nbsp;<span>{locale === 'en' ? 'Issue' : 'Ausgabe'} </span>{String(article.issue).padStart(2, '0')}</sup>
           </div>
         </>
       )}

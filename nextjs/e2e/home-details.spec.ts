@@ -113,7 +113,9 @@ test('homepage magazine pairs older covers with their stories and ends with the 
   await expect(issues.first()).toBeVisible();
   for (const issue of await issues.all()) {
     if (mobile) {
-      await expect(issue).toHaveAccessibleName(/^\d+ .+/);
+      const number = await issue.getAttribute('data-home-issue');
+      await expect(issue).toHaveAccessibleName(new RegExp(`.+ Ausgabe 0?${number}$`));
+      await expect(issue.locator('sup')).toHaveCSS('vertical-align', 'top');
     } else {
       await expect(issue.locator('time')).toBeVisible();
       await expect(issue.getByRole('heading', { level: 3 })).toBeVisible();
