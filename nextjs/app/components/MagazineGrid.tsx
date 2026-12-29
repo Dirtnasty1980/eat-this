@@ -63,9 +63,7 @@ function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale
       {index > 0 && (
         <div className={styles.caption}>
           <div className={styles.short}>
-            <h4>
-              {caption}<sup>&nbsp;<span>{locale === 'en' ? 'Issue' : 'Ausgabe'} </span>{String(article.issue).padStart(2, '0')}</sup>
-            </h4>
+            <h4>{caption}</h4>
             {published && <time dateTime={article.date ?? undefined}>{published}</time>}
           </div>
           <p className={styles.metadata}><Folio article={article} label="Issue" /></p>

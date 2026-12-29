@@ -172,20 +172,5 @@
     hyphens: manual;
     overflow-wrap: anywhere;
   }
-  .short sup {
-    color: var(--et-link);
-    font-size: .59em;
-    line-height: 1.15;
-    letter-spacing: -.025em;
-    vertical-align: top;
-    white-space: nowrap;
-  }
-  .short sup span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
   .archive { display: flex; width: fit-content; margin: 10vw auto 0; }
 }
