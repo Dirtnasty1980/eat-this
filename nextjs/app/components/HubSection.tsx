@@ -11,14 +11,10 @@ import HomeDistricts from './HomeDistricts';
 import { formatMonth } from './MagazineCover';
 import MagazineGrid from './MagazineGrid';
 import StarterPackSignup from './StarterPackSignup';
-import heroPreviews from './heroPreviews.generated.json';
 import { HOME_CARD_ART } from './homeCardArt';
-import FooterCards from './FooterCards';
 import SiteFooter from './SiteFooter';
 import PaperPhoto from './PaperPhoto';
 import styles from './HubSection.module.css';
-
-const previews: Record<string, string> = heroPreviews;
 
 interface Props {
   initialData: HomeData;
@@ -33,11 +29,6 @@ export default function HubSection({ initialData, recommendations, locale }: Pro
     month: formatMonth(article.date, locale),
   }));
 
-  const heroCards = recommendations.map((card, index) => ({
-    ...card,
-    image: HOME_CARD_ART[card.id] ?? card.image,
-    preview: index < 3 ? previews[card.id] : undefined,
-  }));
   const cards = recommendations
     .filter(card => HOME_CARD_ART[card.id])
     .slice(0, 5)
@@ -60,9 +51,7 @@ export default function HubSection({ initialData, recommendations, locale }: Pro
         }
         data-hub-hero=""
       >
-        <div className={styles.heroInner}>
-          <HubHeroCopy locale={locale} cards={heroCards} />
-        </div>
+        <HubHeroCopy locale={locale} cards={recommendations} />
       </section>
       <HeroHeaderLogo />
       <HubMotion />
@@ -74,7 +63,7 @@ export default function HubSection({ initialData, recommendations, locale }: Pro
         <StarterPackSignup />
       </div>
       <HubFaq locale={locale} />
-      <SiteFooter artwork={<FooterCards cards={cards} />} />
+      <SiteFooter home />
     </main>
   );
 }

@@ -31,12 +31,6 @@ const wink = [
   ['smirk', 325], ['smile', 240],
 ] as const satisfies readonly Beat[];
 
-const cardReactions = [
-  [['eyesDown', 150], ['nod', 140], ['pleased', 410], ['smile', 210]],
-  [['eyesDown', 160], ['raised', 160], ['smirk', 410], ['smile', 240]],
-  [['eyesDown', 165], ...wink],
-] as const satisfies readonly (readonly Beat[])[];
-
 // Two bursts with a short intake of breath, then a smaller chuckle on the way down.
 const laugh = [
   ['bright', 125], ['chuckle', 95], ['laughLift', 75], ['laughOpen', 100],
@@ -93,39 +87,16 @@ const takes = [
     ['startled', 275], ['surprise', 165], ['blink', 95], ['brow', 370]],
 ] as const satisfies readonly (readonly Beat[])[];
 
-export default function BuddyAvatar({ mood, lazy = false, paused = false, peek, cardIndex }: {
+export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }: {
   mood: BuddyMood;
   lazy?: boolean;
   paused?: boolean;
-  peek?: 'edge' | 'cards';
-  cardIndex?: number;
+  peek?: 'edge';
 }) {
   const [ready, setReady] = useState(false);
   const stage = useRef<HTMLSpanElement>(null);
   const face = useRef<HTMLImageElement>(null);
   const expression = useRef<HTMLSpanElement>(null);
-  const glance = cardIndex !== undefined;
-  const lastCard = useRef(cardIndex);
-  const reactToCard = useRef<((index: number) => void) | null>(null);
-
-  // Erst auf die ruhende Karte reagieren. Schnelle Wechsel ersetzen einander.
-  useEffect(() => {
-    const react = reactToCard.current;
-    if (!ready || paused || !react || cardIndex === undefined || cardIndex === lastCard.current) return;
-    const acknowledge = () => {
-      if (reactToCard.current !== react) return;
-      // Warten, bis Remy beim Auftauchen die Kartenkante erreicht.
-      const drawing = stage.current?.firstElementChild as HTMLElement | null;
-      if (drawing?.style.translate) timer = setTimeout(acknowledge, 90);
-      else {
-        lastCard.current = cardIndex;
-        react(cardIndex);
-      }
-    };
-    let timer = setTimeout(acknowledge, 380);
-    return () => clearTimeout(timer);
-  }, [cardIndex, ready, paused]);
-
   useEffect(() => {
     const portrait = face.current;
     const layer = expression.current;
@@ -208,10 +179,7 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek, 
     const play = (beats: readonly Beat[], done: () => void, index = 0) => {
       const [frame, hold, x = 0, y = 0] = beats[index];
       if (enter && beats === entrance) {
-        // The middle card covers the lower third of the enlarged portrait.
-        const offset = peek === 'cards' ? Math.max(-1, Math.min(6, x)) : x;
-        const depth = peek === 'cards' ? Math.max(0, y - 34) : y;
-        drawing.style.translate = offset || depth ? `${offset}% ${depth}%` : '';
+        drawing.style.translate = x || y ? `${x}% ${y}%` : '';
       }
       const position = frames.indexOf(frame);
       const gesture = position >= expressions.length;
@@ -230,37 +198,17 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek, 
     };
     const nextTake = () => {
       const beats = takes[take % takes.length];
-      // Nach der ersten Reaktion, dann nach jeder dritten, wechselt die Blickseite.
-      const glanceAtCard = glance && take % 3 === 0;
-      const side = take % 2 === 0 ? 'right' : 'left';
       take++;
-      play(beats, () => {
-        const rest = () => play([['sceptical', 550 + Math.random() * 900]], nextTake);
-        if (!glanceAtCard) return rest();
-        box.dataset.glance = side;
-        play([['eyesLeft', 940], ['quickBlink', 95]], () => {
-          delete box.dataset.glance;
-          rest();
-        });
-      });
+      play(beats, () => play([['sceptical', 550 + Math.random() * 900]], nextTake));
     };
-    if (glance) {
-      reactToCard.current = index => {
-        clearTimeout(timer);
-        delete box.dataset.glance;
-        play(cardReactions[index % cardReactions.length], nextTake);
-      };
-    }
     play(enter ? entrance : sequences[mood], nextTake);
     return () => {
-      reactToCard.current = null;
       clearTimeout(timer);
-      delete box.dataset.glance;
       drawing.style.removeProperty('translate');
       layer.removeAttribute('data-gesture');
       delete layer.dataset.frame;
     };
-  }, [ready, mood, paused, peek, glance]);
+  }, [ready, mood, paused, peek]);
 
   return (
     <span ref={stage} className={styles.wrap} data-mood={mood} data-peek={peek} aria-hidden="true">

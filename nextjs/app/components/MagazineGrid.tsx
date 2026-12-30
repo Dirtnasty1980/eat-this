@@ -41,10 +41,8 @@ function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale
       })
     : null;
   const sizes = index === 0
-    ? '(max-width: 599px) min(65vw, 320px), min(38vw, 440px)'
-    : index <= 3
-      ? '(max-width: 599px) 42vw, min(25vw, 365px)'
-      : '(max-width: 599px) 42vw, (max-width: 899px) 22vw, min(15vw, 218px)';
+    ? '(max-width: 599px) min(65vw, 320px), (max-width: 1023px) 38vw, min(32vw, 468px)'
+    : '(max-width: 599px) 42vw, (max-width: 1023px) 29vw, min(22vw, 337px)';
   return (
     <MagazineLink
       href={`/news/${article.slug}`}
@@ -64,12 +62,8 @@ function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale
       </span>
       {index > 0 && (
         <div className={styles.caption}>
-          <div className={styles.short}>
-            <h4>{caption}</h4>
-            {published && <time dateTime={article.date ?? undefined}>{published}</time>}
-          </div>
-          <p className={styles.metadata}><Folio article={article} label="Issue" /></p>
-          <h3 className={styles.title}>{title}</h3>
+          <h4>{caption}</h4>
+          {published && <time dateTime={article.date ?? undefined}>{published}</time>}
           <Excerpt text={excerpt} compact />
         </div>
       )}
@@ -78,7 +72,7 @@ function Issue({ article, locale, index }: { article: DatedIssue; locale: Locale
 }
 
 export default function MagazineGrid({ articles, locale }: { articles: DatedIssue[]; locale: Locale }) {
-  const [current, ...earlier] = articles.slice(0, 8);
+  const [current, ...earlier] = articles;
   if (!current) return null;
   const en = locale === 'en';
   const read = en ? 'Read article' : 'Artikel lesen';
@@ -94,7 +88,7 @@ export default function MagazineGrid({ articles, locale }: { articles: DatedIssu
         <div className={styles.feature}>
           <Issue article={current} locale={locale} index={0} />
           <div className={styles.lead}>
-            <p className={styles.metadata}><Folio article={current} label="Issue" /></p>
+            <p className={styles.metadata}><Folio article={current} label={en ? 'Issue' : 'Ausgabe'} /></p>
             <h3 className={styles.title}>{title}</h3>
             <Excerpt text={current.excerpt} />
             <MagazineLink

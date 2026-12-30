@@ -92,7 +92,6 @@ export default function HomeHeatTracker() {
     const onClick = (event: MouseEvent) => {
       if (!isContentVisible() || !(event.target instanceof Element)) return;
       if (event.detail === 0 && event.clientX === 0 && event.clientY === 0) return;
-      if (event.target.closest('[data-hero-deck][data-dragged]')) return;
       const section = sectionOf(event.target);
       if (!section) return;
       const box = section.box.getBoundingClientRect();

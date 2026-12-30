@@ -54,15 +54,10 @@ it('misst nach Tabwechseln weiter und erhöht den Nenner nicht erneut', () => {
   expect(count).toHaveBeenCalledWith(expect.objectContaining({ target: '/deck' }));
 
   const deck = document.createElement('div');
-  deck.setAttribute('data-hero-deck', '');
-  deck.setAttribute('data-dragged', '');
   deck.innerHTML = '<a href="/map?r=spot">Spot</a>';
   document.querySelector('[data-hub-hero]')!.append(deck);
   const click = () => fireEvent.click(deck.querySelector('a')!, { detail: 1, clientX: 100, clientY: 100 });
   count.mockClear();
-  click();
-  expect(count).not.toHaveBeenCalled();
-  deck.removeAttribute('data-dragged');
   click();
   expect(count).toHaveBeenCalledWith(expect.objectContaining({ target: '/map' }));
 });

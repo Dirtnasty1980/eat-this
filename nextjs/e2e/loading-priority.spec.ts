@@ -93,7 +93,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/');
-    await expect(page.locator('[data-hero-card]')).toHaveCount(3);
+    await expect(page.locator('[data-hero-card]:visible')).toHaveCount(6);
     await expect(async () => {
       if (await page.locator('#burgerBtn').getAttribute('aria-expanded') !== 'true') await page.locator('#burgerBtn').click();
       await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible({ timeout: 1000 });

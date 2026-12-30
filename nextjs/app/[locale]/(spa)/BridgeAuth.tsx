@@ -61,7 +61,7 @@ export default function BridgeAuth() {
 
     if (user) {
       /* Ein Magic-Link-Konto hat bis zur Namensseite der Tour keinen Namen —
-         dann der Teil vor dem @, nie die ganze Adresse (wie HubHeroCopy). */
+         dann der Teil vor dem @, nie die ganze Adresse. */
       const firstName =
         (user.displayName ?? '').trim().split(/\s+/)[0] ||
         (user.email ?? '').split('@')[0] ||

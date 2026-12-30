@@ -1,6 +1,6 @@
 'use client';
 
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { optimizedImageSrc } from '@/lib/optimizedImage';
 import { useLocale, useTranslations } from 'next-intl';
 import LoginBoard from './LoginBoard';
@@ -46,6 +46,25 @@ const BACKS = FLIGHTS.map(([wait, x, rise, duration, spin, bank], index) => ({
   '--bank': `${bank}deg`,
 }) as CSSProperties);
 
+// Bei einem Direkteinstieg über #hub-starter kann der erste Tipp vor React ankommen.
+// Nur dieser Button übernimmt ihn. Nach dem Einhängen übernimmt React alle Klicks.
+const EARLY_PREVIEW = `(() => {
+  const button = document.currentScript.parentElement;
+  let tapped = false;
+  function remember(event) {
+    if (!button.isConnected) window.removeEventListener('click', remember, true);
+    if (event.target !== button) return;
+    event.stopPropagation();
+    tapped = true;
+  }
+  window.addEventListener('click', remember, true);
+  button.takeEarlyPreview = () => {
+    window.removeEventListener('click', remember, true);
+    delete button.takeEarlyPreview;
+    return tapped;
+  };
+})();`;
+
 /** Only the homepage preview opens. The tour and email panels keep the 3D pack. */
 function PackPreview() {
   const en = useLocale() === 'en';
@@ -53,6 +72,12 @@ function PackPreview() {
   const [open, setOpen] = useState(false);
   const [unsealed, setUnsealed] = useState(false);
   const manual = useRef(false);
+  const toggle = useRef<HTMLButtonElement & { takeEarlyPreview?: () => boolean }>(null);
+
+  useLayoutEffect(() => {
+    const button = toggle.current;
+    if (button?.takeEarlyPreview?.()) button.click();
+  }, []);
 
   // Let the floating WebGL pack turn face-on before switching to the split foil.
   useEffect(() => {
@@ -119,6 +144,7 @@ function PackPreview() {
         </div>
       )}
       <button
+        ref={toggle}
         type="button"
         className={styles.packToggle}
         aria-label={en ? 'Preview starter pack' : 'Starter Pack ansehen'}
@@ -128,7 +154,9 @@ function PackPreview() {
           setUnsealed(false);
           setOpen(!open);
         }}
-      />
+      >
+        <script dangerouslySetInnerHTML={{ __html: EARLY_PREVIEW }} />
+      </button>
     </div>
   );
 }

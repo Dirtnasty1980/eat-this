@@ -346,7 +346,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 }
 
 for (const { route, selector } of [
-  { route: '/', selector: '[data-hero-card][aria-current="true"]' },
+  { route: '/', selector: '[data-hero-card="lamb"]' },
   { route: '/news/essen-trinken-schoeneberg', selector: 'a:has([data-article-card-state])' },
 ]) {
   test(`must-eat press stays opaque and moves: ${route}`, async ({ page, isMobile }) => {

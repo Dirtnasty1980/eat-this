@@ -100,18 +100,19 @@ describe('HubSection home', () => {
   });
 });
 
-it('embeds only the three selected public previews in the hero', async () => {
+it('embeds the static artwork and only the available local dish previews', async () => {
   const { default: previews } = await import('./heroPreviews.generated.json');
-  const ids = Object.keys(previews);
+  const ids = ['mustead-main-13'];
   const recommendations = ids.map(id => ({
-    id, dish: id, spot: 'Spot', mapHref: '/map?r=' + id, image: '/card.webp', description: 'Tip',
+    id, dish: id, spot: 'Spot', mapHref: '/map?r=' + id, image: '/card.webp',
   }));
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="de" messages={getCatalogMessages('de', 100)} timeZone="Europe/Berlin">
       <HubSection initialData={data} recommendations={recommendations} locale="de" />
     </NextIntlClientProvider>
   );
-  for (const [index, preview] of Object.values(previews).entries()) {
-    expect(html.includes(preview)).toBe(index < 3);
-  }
+  expect(html).toContain(previews['mustead-main-13']);
+  expect(html).not.toContain(previews['mustead-main-14']);
+  expect(html).toContain(previews.back);
+  expect(html).toContain(previews.fish);
 });

@@ -78,7 +78,10 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
   );
 
   return (
-    <section ref={sectionRef} className={styles.section} data-hub-districts="" aria-label={locale === 'de' ? 'Berlin entdecken' : 'Explore Berlin'}>
+    <section ref={sectionRef} id="hub-districts" className={styles.section} data-hub-districts="" aria-label={locale === 'de' ? 'Berlin entdecken' : 'Explore Berlin'}>
+      <h2 className={styles.title}>
+        {locale === 'de' ? 'Berlin entdecken.' : 'Explore Berlin.'}
+      </h2>
       <div className={styles.map} data-districts-map="">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/pics/home/berlin.svg?v=2" width={640} height={550} alt={locale === 'de' ? 'Die Berliner Bezirke' : 'Berlin districts'} loading="lazy" />
@@ -101,8 +104,7 @@ export default function HomeDistricts({ locale }: { locale: 'de' | 'en' }) {
         </svg>
       </div>
       <div className={styles.content}>
-        <div className={styles.large} data-districts-large="">{districts.slice(0,4).map(link)}</div>
-        <div className={styles.small} data-districts-small="">{districts.slice(4).map((district, index) => link(district, index + 4))}</div>
+        <div className={styles.names} data-district-names="">{districts.map(link)}</div>
         <MapIntentLink href="/map" className="et-btn">{locale === 'de' ? 'Map öffnen' : 'Explore the map'}</MapIntentLink>
       </div>
     </section>

@@ -23,19 +23,6 @@ for (const reduced of [false, true]) {
   });
 }
 
-test('touch scrolling leaves the hero without reflections', async ({ page, isMobile }) => {
-  test.skip(!isMobile, 'Touch only');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
-  const hero = page.locator('[data-hero-card]');
-  await expect(hero).toHaveCount(3);
-  for (const card of await hero.all()) {
-    await card.dispatchEvent('pointerenter', { pointerType: 'touch' });
-    await card.dispatchEvent('pointermove', { pointerType: 'touch' });
-    await expect(card).not.toHaveAttribute('data-tilted');
-  }
-});
-
 test('the mobile homepage keeps the featured magazine closed on scroll', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch only');
   await page.emulateMedia({ reducedMotion: 'no-preference' });

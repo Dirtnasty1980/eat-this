@@ -1,4 +1,20 @@
-.section { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: 'content map'; align-items: center; padding: 80px var(--home-gutter); gap: 50px; background: var(--et-ground); color: var(--et-fg); }
+.section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'title title' 'content map';
+  align-items: center;
+  gap: min(3vw, 48px) min(4vw, 64px);
+  padding: clamp(40px, 4vw, 64px) var(--home-gutter);
+  background: var(--et-ground);
+  color: var(--et-fg);
+}
+.title {
+  grid-area: title;
+  margin: 0 0 0 -.046em;
+  font: 700 var(--hv-display)/.92 var(--et-font-display);
+  letter-spacing: -.065em;
+  text-align: left;
+}
 .content { grid-area: content; min-width: 0; }
 .map { grid-area: map; position: relative; min-width: 0; }
 .map img { display: block; width: 100%; height: auto; }
@@ -29,39 +45,52 @@
   .map:has([data-raised]) .marks a:has([data-active]) { fill-opacity: .22; }
   :global(html[data-district-entering]) .pieces { visibility: hidden; }
 }
-.large { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 32px; }
-.large a { font-size: clamp(64px, 7.5vw, 108px); font-weight: 700; line-height: .96; letter-spacing: -.07em; color: inherit; }
-.large a:first-child { font-size: clamp(84px, 9.3vw, 134px); }
-.large a:nth-child(2) { font-size: clamp(56px, 6.1vw, 88px); }
-.small { display: grid; grid-template-columns: max-content max-content; gap: 14px 20px; max-width: 440px; margin-bottom: 32px; }
-.small a { font-size: 16px; font-weight: 700; color: inherit; }
-.section a:focus-visible { outline: 3px solid #d9382a; outline-offset: 4px; }
-.large a, .small a { transition: color 300ms ease; }
-.large a[data-active], .small a[data-active] { color: #d9382a; }
-@media (hover: hover) { .large a:hover, .small a:hover { color: #d9382a; } }
-@media (prefers-reduced-motion: reduce) { .marks a, .large a, .small a { transition: none; } }
-@media(max-width:599.98px) {
-  .section { grid-template-columns: 1fr; grid-template-areas: 'map' 'content'; padding-block: 40px; gap: 32px; }
-  /* Geht zur Hälfte in den Seitenrand: die Karte trägt die Sektion. */
-  .map { width: calc(100% + var(--home-gutter)); justify-self: center; }
-  .large a { font-size: 62px; }
-  .large a:first-child { font-size: 82px; }
-  .large a:nth-child(2) { font-size: 55px; }
-  .small { gap: 12px 20px; }
-  .small a { font-size: 14px; }
+
+.content, .names { display: flex; flex-direction: column; align-items: center; }
+.names a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font: 700 min(4.25vw, 68px)/1.01 var(--et-font-display);
+  letter-spacing: -.065em;
+  color: inherit;
+  transition: color 300ms ease;
 }
+.content > a { margin-top: min(2.4vw, 36px); }
+.section a:focus-visible { outline: 3px solid #d9382a; outline-offset: 4px; }
+.names a[data-active] { color: #d9382a; }
+@media (hover: hover) { .names a:hover { color: #d9382a; } }
+@media (prefers-reduced-motion: reduce) { .marks a, .names a { transition: none; } }
 
 @media (min-width: 600px) and (max-width: 1023.98px) {
- .section { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px; padding-block: 48px; }
- .large a { font-size: clamp(42px, 7vw, 64px); }
- .large a:first-child { font-size: clamp(52px, 8.6vw, 80px); }
- .large a:nth-child(2) { font-size: clamp(38px, 6.2vw, 56px); }
- .small { gap: 12px; }
- .small a { font-size: 14px; }
+  .title { margin: 0; text-align: center; }
 }
 
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
- .section { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-areas: 'content map'; gap: 24px; }
- .map { width: calc(100% + 16px); max-width: none; justify-self: end; }
- .large a, .large a:first-child, .large a:nth-child(2) { max-width: 100%; overflow-wrap: normal; }
+@media (max-width: 599.98px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'map' 'content';
+    gap: 0;
+    padding: 8vw 6vw 10vw;
+  }
+  .title {
+    max-width: 5em;
+    font-size: min(16vw, 78px);
+  }
+  .map {
+    width: 94vw;
+    justify-self: center;
+    margin-block: 2vw 5vw;
+  }
+  .names a {
+    min-height: max(44px, 11.85vw);
+    font-size: min(11.25vw, 55px);
+    line-height: 1;
+  }
+  .content > a { margin-top: 5vw; }
+}
+
+@media (min-width: 1024px) {
+  .content, .names { align-items: flex-start; }
+  .names a { margin-left: -.046em; }
 }

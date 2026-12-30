@@ -51,17 +51,8 @@
   background: url('/buddy/remy.webp') center / 100% auto no-repeat;
   clip-path: polygon(0 63%, 40% 63%, 46% 69%, 54% 69%, 60% 63%, 100% 63%, 100% 100%, 0 100%);
 }
-/* Keep the stage and its intersection target fixed while framing the head closer. */
-.wrap[data-peek='cards'] .drawing {
-  position: absolute;
-  width: 115%;
-  height: 115%;
-  left: -7.5%;
-  top: -7%;
-}
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .wrap[data-peek='edge']:not([data-arrived]) .drawing { translate: 9% 53%; }
-  .wrap[data-peek='cards']:not([data-arrived]) .drawing { translate: 6% 19%; }
 }
 /* 360 × 450 at (360, 243) on the 1080 × 1080 portrait. */
 .expression {
@@ -88,20 +79,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .expression[data-frame] { visibility: inherit; }
-  .wrap[data-peek='cards'] .drawing {
-    transform-origin: 50% 68%;
-    transition: transform .36s ease-out;
-  }
-  .wrap[data-glance] .drawing {
-    transition-delay: .12s;
-    transform: translate(-2%, 2%) rotate(-7deg);
-  }
-  .wrap[data-glance='right'] .drawing { transform: translate(2%, 2%) rotate(7deg); }
-  /* Nur das Augenpaar spiegeln, Haar und Brauen bleiben asymmetrisch. */
-  .wrap[data-glance='right'] .expression[data-frame='eyesLeft'] {
-    clip-path: inset(34.8% 33.333% 61.6%);
-    scale: -1 1;
-  }
   .expression[data-gesture] {
     /* Keep pixels from the preceding row out of fractional WebKit crops. */
     clip-path: inset(1% 0 0);

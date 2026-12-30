@@ -316,7 +316,7 @@ const en = {
       resendBtn: 'Resend link',
       packTitle: 'Your Starter Pack.',
       homePackTitle: 'Make Berlin your collection.',
-      homePackLead: `Discover new favourite dishes and build your own Must Eats collection. To start, ${STARTER_PACK_CARDS} more Must Eats are waiting for you.`,
+      homePackLead: `Sign up to get ${STARTER_PACK_CARDS} more Must Eats in your starter pack.`,
       packAlt: `${STARTER_PACK_CARDS} Must Eat cards`,
       cardTitle: 'Discover your Starter Pack.',
       cardLead:
@@ -682,7 +682,7 @@ const deOverrides: DeepPartial<TranslationsShape> = {
       resendBtn: 'Link erneut senden',
       packTitle: 'Dein Starter Pack.',
       homePackTitle: 'Mach Berlin zu deiner Sammlung.',
-      homePackLead: `Entdecke neue Lieblingsgerichte und baue deine persönliche Must Eats Sammlung auf. Zum Start erwarten dich ${STARTER_PACK_CARDS} weitere Must Eats.`,
+      homePackLead: `Melde dich an und hol dir dein Starterpack mit ${STARTER_PACK_CARDS} weiteren Must Eats.`,
       packAlt: `${STARTER_PACK_CARDS} Must‑Eat‑Karten`,
       cardTitle: 'Entdecke dein Starter Pack.',
       cardLead:

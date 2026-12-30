@@ -7,12 +7,14 @@ vi.mock('@/lib/sanity.server', () => ({
 }));
 
 describe('HubFaq', () => {
-  it('renders the FAQ heading and at least one question/answer in a details element', async () => {
+  it('renders the FAQ heading and closed questions with the current catalog size', async () => {
     const html = renderToStaticMarkup(await HubFaq({ locale: 'de' }));
     expect(html).toContain('Noch Fragen?');
-    expect(html).toContain('<details');
+    expect(html.match(/<details\b/g)).toHaveLength(10);
     expect(html).not.toMatch(/<details[^>]*\sopen/);
     expect(html).toContain('<summary');
+    expect(html).toContain('Wie decke ich eine Karte auf?');
+    expect(html).toContain('50 Meter');
     expect(html).toContain('Was kostet Eat This?');
     expect(html).toContain('Was ist ein Must Eat?');
     expect(html).toContain('Von aktuell 137 Must Eats');

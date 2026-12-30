@@ -29,7 +29,7 @@ function useMagazinePeek(slug: string, scrollPeek: boolean, requested: boolean) 
     if (!frame || !page) return;
 
     const touch = window.matchMedia(TOUCH);
-    const hover = window.matchMedia(HOVER);
+    const hover = window.matchMedia(frame.closest('[data-home-issue]') ? HOVER + ' and (width < 1024px)' : HOVER);
     let observer: IntersectionObserver | undefined;
     let controller: AbortController | undefined;
     const prepare = (onScroll: boolean) => {
@@ -116,6 +116,8 @@ export default function MagazineLink({ href, coverFrom, scrollPeek = false, chil
     const link = coverFrom ? document.querySelector<HTMLElement>(coverFrom) : anchor;
     const cover = link?.querySelector<HTMLElement>('[data-magazine-cover]');
     if (!link || !cover) return;
+    // Auf dem Desktop führt das geschlossene Startseitenheft direkt zum Artikel.
+    if (link.hasAttribute('data-home-issue') && window.matchMedia('(min-width: 1024px)').matches) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     event.preventDefault();
     if (opening.current) return;

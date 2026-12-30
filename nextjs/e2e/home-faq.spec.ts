@@ -1,21 +1,28 @@
 import { expect, test } from './test';
 
-test('English FAQ heading fits above its portrait', async ({ page, isMobile }) => {
-  await page.goto('/en');
-  const heading = page.locator('[data-hub-faq] h2');
-  await expect(heading).toHaveText('Any questions?');
-  await page.evaluate(() => document.fonts.ready);
-  for (const width of isMobile ? [320, 390] : [768, 1024, 1440, 1800]) {
-    await page.setViewportSize({ width, height: 900 });
-    const right = await heading.evaluate(el => {
-      const text = document.createRange();
-      text.selectNodeContents(el);
-      return text.getBoundingClientRect().right;
-    });
-    const frame = (await page.locator('[data-faq-portrait]').boundingBox())!;
-    expect(right).toBeLessThanOrEqual(frame.x + frame.width + 1);
-  }
-});
+for (const [path, title] of [['/', 'Noch Fragen?'], ['/en', 'Any questions?']]) {
+  test(`FAQ portrait sits beside the phone heading and below the desktop heading on ${path}`, async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path);
+    const heading = page.locator('[data-hub-faq] h2');
+    const portrait = page.locator('[data-faq-portrait]');
+    await expect(heading).toHaveText(title);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of isMobile ? [320, 390] : [768, 1024, 1440, 1800]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => heading.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const frame = document.querySelector('[data-faq-portrait]')!.getBoundingClientRect();
+        return innerWidth < 768
+          ? text.right <= frame.left && text.bottom > frame.top && text.top < frame.bottom
+          : text.right <= el.parentElement!.getBoundingClientRect().right + 1 && text.bottom <= frame.top;
+      })).toBe(true);
+      await expect(portrait).toHaveCSS('rotate', isMobile ? '5deg' : '4deg');
+    }
+  });
+}
 
 for (const reduced of [false, true]) {
   test(`FAQ opens quietly and keeps keyboard focus visible (${reduced})`, async ({ page, isMobile }) => {
@@ -42,6 +49,18 @@ for (const reduced of [false, true]) {
       const frame = (await portrait.boundingBox())!;
       const last = (await questions.last().boundingBox())!;
       expect(Math.abs(frame.y + frame.height - last.y - last.height)).toBeLessThan(2);
+      const later = questions.nth(7);
+      const offset = () => later.evaluate(q =>
+        q.getBoundingClientRect().top - q.closest('[data-hub-faq]')!.getBoundingClientRect().top
+      );
+      const before = await offset();
+      await later.click();
+      const answer = later.locator('..').locator('p');
+      await expect(answer).toBeVisible();
+      await expect.poll(() => answer.evaluate(p => p.parentElement!.getBoundingClientRect().bottom >= p.getBoundingClientRect().bottom - 1)).toBe(true);
+      expect(Math.abs(await offset() - before)).toBeLessThan(1);
+      await later.click();
+      await expect(answer).toBeHidden();
     }
     const question = questions.nth(1);
     await question.scrollIntoViewIfNeeded();

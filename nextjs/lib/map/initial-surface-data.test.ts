@@ -35,15 +35,15 @@ describe('initial surface data selectors', () => {
     data.mustEats[2].image = undefined;
     data.mustEats[3].archived = true;
     data.mustEats[4].dish = undefined;
-    const cards = selectHomeCards(data, 'de');
+    const cards = selectHomeCards(data);
     expect(cards.map(card => card.id)).toEqual(['must-eat-1', 'must-eat-6', 'must-eat-8']);
-    expect(cards[0]).toMatchObject({ description: 'Ei', mapHref: '/map?r=spot-2' });
+    expect(cards[0]).toMatchObject({ mapHref: '/map?r=spot-2' });
     data.mustEats[0].restaurant.slug = '';
-    expect(selectHomeCards(data, 'de').map(card => card.id)).toEqual(['must-eat-6', 'must-eat-8']);
-    expect(selectHomeCards({ ...data, revealedMustEatIds: [] }, 'de')).toEqual([]);
+    expect(selectHomeCards(data).map(card => card.id)).toEqual(['must-eat-6', 'must-eat-8']);
+    expect(selectHomeCards({ ...data, revealedMustEatIds: [] })).toEqual([]);
   });
 
-  it('checks editorial picks against the public set and localises the caption', () => {
+  it('checks editorial picks against the public set and avoids repeating the district', () => {
     const data = mapData();
     data.mustEats[5]._id = 'mustead-main-14';
     data.mustEats[6]._id = 'mustead-main-10';
@@ -51,9 +51,9 @@ describe('initial surface data selectors', () => {
     const spot = data.mustEats[5].restaurant;
     spot.name = 'Beispiel Mitte';
     spot.district = 'Mitte';
-    const cards = selectHomeCards(data, 'en');
+    const cards = selectHomeCards(data);
     expect(cards).toHaveLength(7);
-    expect(cards[0]).toMatchObject({ id: 'mustead-main-14', spot: 'Beispiel · Mitte', description: 'Egg' });
+    expect(cards[0]).toMatchObject({ id: 'mustead-main-14', spot: 'Beispiel · Mitte' });
     expect(cards.map(card => card.id)).not.toContain('mustead-main-10');
   });
 

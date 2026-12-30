@@ -43,7 +43,7 @@ export async function latestIssues(limit: number, locale: 'de' | 'en'): Promise<
 
 /** Server: assemble the Hub's initial data. */
 export async function getHomeData(locale: 'de' | 'en'): Promise<HomeData> {
-  const magazine = await latestIssues(8, locale);
+  const magazine = await latestIssues(7, locale);
   return {
     magazine,
   };

@@ -14,7 +14,7 @@ for (const reduced of [false, true]) {
       const read = magazine.getByRole('link', { name: /^Artikel lesen/ });
       await expect(read).toHaveAttribute('href', (await cover.getAttribute('href'))!);
       await expect(magazine.getByRole('heading', { name: 'Frühere Ausgaben' })).toBeVisible();
-    } else if (reduced) {
+    } else if (reduced || await page.evaluate(() => innerWidth >= 1024)) {
       await cover.hover();
       await expect(cover.locator('[data-issue-preview]')).toBeHidden();
     } else {
@@ -50,7 +50,7 @@ for (const reduced of [false, true]) {
     const portrait = page.getByRole('button', { name: 'Remys nächste Pose zeigen' });
     const figure = portrait.locator('[data-mood]');
     const stage = page.locator('[data-hub-fragremy]');
-    await portrait.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    await stage.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect(portrait).toBeInViewport();
     await expect.poll(() => figure.locator('img').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(portrait).toHaveAttribute('data-in-view', '');
@@ -58,8 +58,10 @@ for (const reduced of [false, true]) {
       await Promise.all(el.getAnimations().map(animation => animation.finished));
     });
     const origin = (await figure.boundingBox())!;
+    const mobile = await page.evaluate(() => matchMedia('(max-width: 599.98px) and (orientation: portrait)').matches);
     const section = (await stage.boundingBox())!;
-    expect(Math.abs(origin.y + origin.height - section.y - section.height)).toBeLessThan(1);
+    const baseline = mobile ? (await stage.locator('form').boundingBox())!.y : section.y + section.height;
+    expect(Math.abs(origin.y + origin.height - baseline)).toBeLessThan(1);
     await page.locator('[data-fragremy-chips] button').first().focus();
     await expect(figure).toHaveAttribute('data-mood', 'pizza');
     if (reduced) await expect(figure.locator('[data-frame]')).toHaveCount(0);
@@ -109,19 +111,30 @@ test('homepage magazine pairs older covers with their stories and ends with the 
   await page.goto('/');
   const magazine = page.locator('#hub-magazine');
   const issues = magazine.locator('ol [data-home-issue]:visible');
-  const mobile = await page.evaluate(() => matchMedia('(max-width: 599.98px) and (orientation: portrait)').matches);
-  await expect(issues.first()).toBeVisible();
+  await expect(issues).toHaveCount(6);
   for (const issue of await issues.all()) {
-    if (mobile) {
-      await expect(issue.getByRole('heading', { level: 4 })).toHaveAccessibleName(/\S+/);
-      await expect(issue.locator('time:visible')).toHaveText(/^\d{1,2}\. \S+ \d{4}$/);
-      await expect(issue.locator('p:visible')).toHaveText(/\S+/);
-    } else {
-      await expect(issue.locator('time:visible')).toHaveCount(1);
-      await expect(issue.getByRole('heading', { level: 3 })).toBeVisible();
-      await expect(issue.locator('h3 + p')).toHaveText(/\S+/);
-      await expect(issue).toHaveAccessibleName(/^Issue \d+ .+/i);
+    await expect(issue.getByRole('heading', { level: 4 })).toHaveAccessibleName(/\S+/);
+    await expect(issue.locator('time:visible')).toHaveText(/^\d{1,2}\. \S+ \d{4}$/);
+    await expect(issue.locator('p:visible')).toHaveText(/\S+/);
+  }
+  if (await page.evaluate(() => matchMedia('(min-width: 1024px)').matches)) {
+    const tops = await issues.evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(2);
+    const covers = magazine.locator('[data-magazine-cover]');
+    await expect(covers).toHaveCount(7);
+    for (const cover of await covers.all()) {
+      const { ratio, tilt } = await cover.evaluate(el => {
+        const art = el.parentElement!;
+        const angle = getComputedStyle(art).rotate === 'none' ? getComputedStyle(art.parentElement!).rotate : getComputedStyle(art).rotate;
+        return { ratio: el.clientWidth / el.clientHeight, tilt: Math.abs(parseFloat(angle)) };
+      });
+      expect(ratio).toBeCloseTo(.75, 2);
+      expect(tilt).toBeGreaterThanOrEqual(7);
+      await cover.scrollIntoViewIfNeeded();
+      const art = cover.locator('[data-cover-look] img').first();
+      await expect.poll(() => art.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
+    await expect(magazine.locator('[data-sheet], [data-print]')).toHaveCount(0);
   }
   const archive = magazine.getByRole('link', { name: 'Alle Ausgaben', exact: true });
   await expect(archive).toHaveAttribute('href', '/news');

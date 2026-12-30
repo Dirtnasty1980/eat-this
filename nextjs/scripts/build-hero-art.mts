@@ -12,7 +12,7 @@ await writeFile('app/components/Wordmark.generated.css',
 
 const assets = [
   ['slogan', `${dir}/slogan-desktop.webp`, 1086, 80],
-  ['paper', `${dir}/hero-paper.webp`, 400, 70],
+  ['paper', 'public/pics/paper/folded-white.webp', 400, 70],
 ] as const;
 
 const variables = await Promise.all(assets.map(async ([name, path, width, quality]) => {
@@ -20,12 +20,18 @@ const variables = await Promise.all(assets.map(async ([name, path, width, qualit
   return `  --hero-${name}: url("data:image/webp;base64,${image.toString('base64')}");`;
 }));
 
-const previews = await Promise.all(Object.entries(HOME_CARD_ART).map(async ([id, url]) => {
+const heroArt = {
+  'mustead-main-13': HOME_CARD_ART['mustead-main-13'],
+  'mustead-main-14': HOME_CARD_ART['mustead-main-14'],
+  back: '/pics/card-back.webp',
+  fish: '/pics/home/silver-hero/fish.webp',
+};
+const previews = await Promise.all(Object.entries(heroArt).map(async ([id, url]) => {
   const image = await sharp('public' + url.split('?')[0]).resize(96).webp({ quality: 55, effort: 6 }).toBuffer();
   return [id, `data:image/webp;base64,${image.toString('base64')}`];
 }));
 
-// Der Server gibt nur die Vorschaubilder der gewählten offenen Karten weiter.
+// Nur die lokalen, öffentlich sichtbaren Motive bekommen eingebettete Vorschauen.
 await writeFile('app/components/heroPreviews.generated.json',
   JSON.stringify(Object.fromEntries(previews), null, 2) + '\n');
 

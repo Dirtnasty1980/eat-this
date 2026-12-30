@@ -88,15 +88,7 @@ export default async function HomePage({ params }: PageProps) {
       <link
         rel="preload"
         as="image"
-        href="/pics/home/silver-hero/hero-paper.webp?v=20261103"
-        media="not all and (max-width: 767px) and (orientation: portrait)"
-        fetchPriority="high"
-      />
-      <link
-        rel="preload"
-        as="image"
-        href="/pics/home/silver-hero/hero-paper-480.webp"
-        media="(max-width: 767px) and (orientation: portrait)"
+        href="/pics/paper/folded-white.webp?v=20261028-hq"
         fetchPriority="low"
       />
       {jsonLd && (
@@ -108,7 +100,7 @@ export default async function HomePage({ params }: PageProps) {
       )}
       <HubSection
         initialData={initialData}
-        recommendations={selectHomeCards(cards, locale as 'de' | 'en')}
+        recommendations={selectHomeCards(cards)}
         locale={locale as 'de' | 'en'}
       />
     </>

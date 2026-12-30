@@ -17,7 +17,7 @@ const card = async (name: string, width: number, angle: number) => {
   return sharp(rounded).rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
 };
 
-// The fan as in `.heroFan` (728:470): left and right turned by 8°, the front card raised in the middle.
+// The brand card fan (728:470): left and right turned by 8°, the front card raised in the middle.
 const fan = async (fanWidth: number, left: number, top: number) => {
   const fanHeight = fanWidth * 470 / 728;
   const cardWidth = Math.round(fanWidth * 0.35);
