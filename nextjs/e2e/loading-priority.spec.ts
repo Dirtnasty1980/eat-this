@@ -138,7 +138,11 @@ for (const path of ['/', '/news']) {
     await page.setViewportSize({width: 390, height: 844});
     const requests: string[] = [];
     page.on('request', request => {
-      if (/\/(hero|magazine)-paper[^/]*\.webp/.test(request.url())) requests.push(request.url());
+      const url = request.url();
+      if (/\/(hero|magazine)-paper[^/]*\.webp/.test(url) ||
+          (path === '/' && new URL(url).pathname === '/pics/paper/folded-white.webp')) {
+        requests.push(url);
+      }
     });
     await page.goto(path);
     if (path === '/news') {

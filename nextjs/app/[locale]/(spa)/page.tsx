@@ -88,6 +88,14 @@ export default async function HomePage({ params }: PageProps) {
       <link
         rel="preload"
         as="image"
+        href="/pics/home/hero-paper-768.webp"
+        media="(max-width: 767.98px)"
+        fetchPriority="low"
+      />
+      <link
+        rel="preload"
+        as="image"
+        media="not all and (max-width: 767.98px)"
         href="/pics/paper/folded-white.webp?v=20261028-hq"
         fetchPriority="low"
       />

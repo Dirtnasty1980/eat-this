@@ -10,9 +10,13 @@ const mark = await sharp('public/pics/eat-this-crumpled-wordmark.webp')
 await writeFile('app/components/Wordmark.generated.css',
   `/* npx tsx scripts/build-hero-art.mts */\n[data-nav-logo], [data-hero-mark], [data-cover-look] {\n  --et-wordmark-ratio: 2600 / 645;\n  --et-wordmark: url("data:image/webp;base64,${mark.toString('base64')}");\n  --et-wordmark-background: var(--et-wordmark) center / contain no-repeat;\n}\n`);
 
+const paper = 'public/pics/paper/folded-white.webp';
+await sharp(paper).resize(768).webp({ quality: 80, effort: 6 })
+  .toFile('public/pics/home/hero-paper-768.webp');
+
 const assets = [
   ['slogan', `${dir}/slogan-desktop.webp`, 1086, 80],
-  ['paper', 'public/pics/paper/folded-white.webp', 400, 70],
+  ['paper', paper, 400, 70],
 ] as const;
 
 const variables = await Promise.all(assets.map(async ([name, path, width, quality]) => {
