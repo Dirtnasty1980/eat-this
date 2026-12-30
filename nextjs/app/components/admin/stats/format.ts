@@ -81,7 +81,6 @@ const EVENT_LABELS: Record<string, string> = {
   login_methods: 'Google oder E-Mail gestartet',
   login_start_google: 'Anmeldung: Google',
   login_start_email_link: 'Anmeldung: Magic Link',
-  login_start_home_covered_card: 'Historisch: Anmeldung von Startseiten-Karte',
   login_start_starter_pack_banner: 'Anmeldung von Starter-Pack-Tafel',
   login_link_sent: 'Magic Link verschickt',
   login: 'Angemeldet (bestehendes Konto)',

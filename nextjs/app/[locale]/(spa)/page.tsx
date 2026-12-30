@@ -8,7 +8,7 @@ import { localeUrl } from '@/lib/locale-url';
 import { buildHreflangAlternates } from '@/lib/seo/metadata';
 import HubSection from '@/app/components/HubSection';
 import { getHomeData } from '@/lib/home/getHomeData';
-import { selectHomeInitialMapData } from '@/lib/map/initial-surface-data';
+import { selectHomeCards } from '@/lib/map/initial-surface-data';
 import { getMustEatsCatalogData } from '@/lib/map/server-initial-map-data';
 import { buildHomeJsonLd } from '@/lib/json-ld';
 import { getLandingFaqs } from '@/lib/landing/faqs';
@@ -72,17 +72,11 @@ export default async function HomePage({ params }: PageProps) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  // Render the magazine and the public card teaser from Sanity in parallel.
-  // The teaser receives five open cards and one covered card, with their
-  // embedded spot details; map-only collections stay on the server.
   const [initialData, cards, { allBerlin }] = await Promise.all([
     getHomeData(locale as 'de' | 'en'),
     getMustEatsCatalogData(),
     getPackContents(),
   ]);
-
-  // Pack counts and the map use the same liveRestaurant filter.
-  const initialMapData = selectHomeInitialMapData({ ...cards, totalCount: allBerlin.spots });
 
   // WebPage (representative image) + FAQPage graph — the FAQ entries mirror what
   // the hub renders (HubFaq uses the same getLandingFaqs source). Organization/
@@ -94,15 +88,15 @@ export default async function HomePage({ params }: PageProps) {
       <link
         rel="preload"
         as="image"
-        href="/pics/home/silver-hero/hero-paper.webp?v=20261103"
-        media="not all and (max-width: 767px) and (orientation: portrait)"
-        fetchPriority="high"
+        href="/pics/home/hero-paper-768.webp"
+        media="(max-width: 767.98px)"
+        fetchPriority="low"
       />
       <link
         rel="preload"
         as="image"
-        href="/pics/home/silver-hero/hero-paper-480.webp"
-        media="(max-width: 767px) and (orientation: portrait)"
+        media="not all and (max-width: 767.98px)"
+        href="/pics/paper/folded-white.webp?v=20261028-hq"
         fetchPriority="low"
       />
       {jsonLd && (
@@ -114,7 +108,7 @@ export default async function HomePage({ params }: PageProps) {
       )}
       <HubSection
         initialData={initialData}
-        initialMapData={initialMapData}
+        recommendations={selectHomeCards(cards)}
         locale={locale as 'de' | 'en'}
       />
     </>

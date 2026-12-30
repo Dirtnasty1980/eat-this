@@ -15,9 +15,12 @@
 }
 @media (hover: hover) { .question:hover { color: #111; background: #fff; } }
 .form { position: relative; display: flex; gap: 8px; padding: 7px; background: #fff; border: 0; }
-.input { min-width: 0; flex: 1; width: 100%; min-height: 48px; padding: 12px 8px; background: #fff; color: #111; border: 0; border-radius: 0; font: 400 16px/1.4 var(--et-font-body); }
+.field { display: grid; flex: 1; min-width: 0; }
+.invitation, .hint { display: none; }
+.input { min-width: 0; width: 100%; min-height: 48px; padding: 12px 8px; background: #fff; color: #111; border: 0; border-radius: 0; font: 400 16px/1.4 var(--et-font-body); }
 .input::placeholder { color: #666; }
 .input:focus-visible { outline: 2px solid #111; outline-offset: -2px; }
+.input[data-pointer]:focus { outline: none; }
 /* Der Knopf ist `et-btn` (globals.css); das Feld daneben bleibt eckig — wie auf der Starter-Tafel. */
 .send {
   flex-shrink: 0;
@@ -28,6 +31,20 @@
   right: max(1%, (44% - 540px) / 2);
   width: min(42%, 540px);
   aspect-ratio: 1;
+}
+@media (min-width: 1024px) {
+  .section:not(.compact) .body {
+    display: flex;
+    align-items: center;
+    max-width: 1540px;
+    margin-inline: auto;
+    padding-inline: min(4.45vw, 70px);
+    min-height: clamp(510px, 44vw, 600px);
+  }
+  .section:not(.compact) .content { width: 56%; }
+  .section:not(.compact) .questions { display: grid; grid-template-columns: 1.4fr 1.22fr 1fr; gap: 8px; }
+  .section:not(.compact) .question { padding: 7px 10px; text-wrap: balance; }
+  .section:not(.compact) .portrait { right: 3%; width: min(41%, 550px); }
 }
 .tap {
   display: block;
@@ -119,6 +136,56 @@
 @media (min-width: 360px) and (max-width: 599.98px) and (min-height: 501px) {
   .pick { left: 69%; width: 33%; }
 }
+/* Auf dem Handy stehen Titel und Porträt zusammen auf dem Eingabefeld. */
+@media (max-width: 599.98px) and (orientation: portrait) {
+  .section:not(.compact) .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    reading-flow: grid-rows;
+    padding: 4vw 6vw 9vw;
+  }
+  .section:not(.compact) .content { display: contents; }
+  .section:not(.compact) :is(.hello, .intro, .prompt) { display: none; }
+  .section:not(.compact) .title {
+    grid-area: 1 / 1;
+    align-self: center;
+    margin: 0 0 0 -.046em;
+    font: 700 16vw/.9 var(--et-font-display);
+    letter-spacing: -.065em;
+  }
+  .invitation { display: block; }
+  .section:not(.compact) .name { font: inherit; letter-spacing: inherit; }
+  .section:not(.compact) .portrait {
+    position: relative;
+    grid-area: 1 / 1;
+    place-self: end;
+    width: 54vw;
+    right: auto;
+    margin-right: -1.5vw;
+    transform: none;
+  }
+  .section:not(.compact) .tap { overflow: clip; }
+  .section:not(.compact) .pick { left: 62%; bottom: 6%; width: 35%; }
+  .section:not(.compact) .form { grid-area: 2 / 1; padding: 5px; gap: 0; }
+  .section:not(.compact) .input, .hint { grid-area: 1 / 1; }
+  .section:not(.compact) .input::placeholder { color: transparent; }
+  .input:placeholder-shown + .hint {
+    display: block;
+    align-self: center;
+    padding-inline: 8px;
+    color: #666;
+    font: 400 16px/1.2 var(--et-font-body);
+    pointer-events: none;
+  }
+  .section:not(.compact) .questions {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2vw;
+    margin: 5vw 0 0;
+  }
+  .section:not(.compact) .question { font-size: clamp(16px, 4.35vw, 22px); letter-spacing: -.02em; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .pick { animation: drawCard .72s cubic-bezier(.22,.74,.3,1) both; }
   @keyframes drawCard {

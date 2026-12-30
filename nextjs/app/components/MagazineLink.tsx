@@ -10,7 +10,7 @@ import './MagazineSheet.module.css';
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onClick' | 'prefetch'> & {
   /** `/news/<slug>` — the article the magazine opens on. */
   href: string;
-  /** For a link without its own cover („Lesen"): selector of the link that
+  /** For a link without its own cover („Artikel lesen"): selector of the link that
    *  holds the cover to open. */
   coverFrom?: string;
   /** Only selected issues peek automatically on phones. */
@@ -29,7 +29,7 @@ function useMagazinePeek(slug: string, scrollPeek: boolean, requested: boolean) 
     if (!frame || !page) return;
 
     const touch = window.matchMedia(TOUCH);
-    const hover = window.matchMedia(HOVER);
+    const hover = window.matchMedia(frame.closest('[data-home-issue]') ? HOVER + ' and (width < 1024px)' : HOVER);
     let observer: IntersectionObserver | undefined;
     let controller: AbortController | undefined;
     const prepare = (onScroll: boolean) => {
@@ -71,8 +71,7 @@ function useMagazinePeek(slug: string, scrollPeek: boolean, requested: boolean) 
  * Der Link um ein Heft (MagazineCover): ein Tipp schlägt das Heft auf und
  * landet im Artikel (lib/magazineOpen.ts). Was der Klick sonst bedeutet,
  * bleibt: neuer Tab mit Modifier, Mittelklick, und ein Klick, den schon jemand
- * abgefangen hat — der Fächer der Startseite blättert damit zu einem hinteren
- * Heft, statt es zu öffnen. Ohne Bewegung navigiert der Link wie jeder andere.
+ * abgefangen hat. Ohne Bewegung navigiert der Link wie jeder andere.
  *
  * Article data starts loading on pointer or keyboard intent, while the opening
  * animation runs. Merely displaying a shelf must not fetch all its articles.
@@ -117,6 +116,8 @@ export default function MagazineLink({ href, coverFrom, scrollPeek = false, chil
     const link = coverFrom ? document.querySelector<HTMLElement>(coverFrom) : anchor;
     const cover = link?.querySelector<HTMLElement>('[data-magazine-cover]');
     if (!link || !cover) return;
+    // Auf dem Desktop führt das geschlossene Startseitenheft direkt zum Artikel.
+    if (link.hasAttribute('data-home-issue') && window.matchMedia('(min-width: 1024px)').matches) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     event.preventDefault();
     if (opening.current) return;

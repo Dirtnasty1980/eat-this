@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { MapMustEat, MapRestaurant } from '@/lib/types';
+import type { MapMustEat } from '@/lib/types';
 import type { InitialMapData } from './server-initial-map-data';
-import { selectHomeInitialMapData, selectMustEatsCatalog } from './initial-surface-data';
+import { selectHomeCards, selectMustEatsCatalog } from './initial-surface-data';
 
 /** Nine must-eats, each at its own restaurant unless `restaurantId` says so. */
 function mapData(): InitialMapData {
   const mustEats = Array.from({ length: 9 }, (_, index) => ({
     _id: `must-eat-${index + 1}`,
-    restaurant: { _id: `restaurant-${index + 1}`, name: `Spot ${index + 1}` },
+    dish: 'Sabich', image: '/card.webp', description: 'Ei', descriptionEn: 'Egg',
+    restaurant: { _id: `restaurant-${index + 1}`, name: `Spot ${index + 1}`, slug: `spot-${index + 1}` },
   })) as MapMustEat[];
 
   return {
@@ -28,44 +29,32 @@ function mapData(): InitialMapData {
 }
 
 describe('initial surface data selectors', () => {
-  it('provides five open Must Eats for the home teaser', () => {
+  it('selects only complete public recommendations from distinct open restaurants', () => {
     const data = mapData();
-    data.categories = [{ slug: 'pizza', name: 'Pizza', topSpots: ['gazzo'] }];
-    data.restaurants = [{ _id: 'map-only-spot', name: 'Map only' }] as MapRestaurant[];
-
-    const selected = selectHomeInitialMapData(data);
-
-    expect(selected.mustEats.map(({ _id }) => _id)).toEqual([
-      'must-eat-1', 'must-eat-2', 'must-eat-3', 'must-eat-4', 'must-eat-5', 'must-eat-7',
-    ]);
-    expect(selected.categories).toEqual([]);
-    expect(selected.restaurants).toEqual([]);
-    expect(selected.totalCount).toBe(data.totalCount);
-    expect(selected.revealedMustEatIds).toBe(data.revealedMustEatIds);
-    expect(data.mustEats).toHaveLength(9);
+    data.mustEats[0].restaurant = data.mustEats[1].restaurant;
+    data.mustEats[2].image = undefined;
+    data.mustEats[3].archived = true;
+    data.mustEats[4].dish = undefined;
+    const cards = selectHomeCards(data);
+    expect(cards.map(card => card.id)).toEqual(['must-eat-1', 'must-eat-6', 'must-eat-8']);
+    expect(cards[0]).toMatchObject({ mapHref: '/map?r=spot-2' });
+    data.mustEats[0].restaurant.slug = '';
+    expect(selectHomeCards(data).map(card => card.id)).toEqual(['must-eat-6', 'must-eat-8']);
+    expect(selectHomeCards({ ...data, revealedMustEatIds: [] })).toEqual([]);
   });
 
-  it('adds only one covered preview when fewer public cards exist', () => {
+  it('checks editorial picks against the public set and avoids repeating the district', () => {
     const data = mapData();
-    data.revealedMustEatIds = ['must-eat-1', 'must-eat-2'];
-
-    const selected = selectHomeInitialMapData(data);
-
-    expect(selected.mustEats.map(({ _id }) => _id)).toEqual(['must-eat-1', 'must-eat-2', 'must-eat-3']);
-  });
-
-  it('takes at most one open card per restaurant', () => {
-    const data = mapData();
-    // Every tile shows its restaurant's name, so a second card from the same
-    // place reads as a duplicate row entry.
-    data.mustEats = data.mustEats.map((mustEat) => ({
-      ...mustEat,
-      restaurant: { ...mustEat.restaurant, _id: 'restaurant-1' },
-    }));
-
-    const selected = selectHomeInitialMapData(data);
-
-    expect(selected.mustEats.map(({ _id }) => _id)).toEqual(['must-eat-1', 'must-eat-7']);
+    data.mustEats[5]._id = 'mustead-main-14';
+    data.mustEats[6]._id = 'mustead-main-10';
+    data.revealedMustEatIds.push('mustead-main-14');
+    const spot = data.mustEats[5].restaurant;
+    spot.name = 'Beispiel Mitte';
+    spot.district = 'Mitte';
+    const cards = selectHomeCards(data);
+    expect(cards).toHaveLength(7);
+    expect(cards[0]).toMatchObject({ id: 'mustead-main-14', spot: 'Beispiel · Mitte' });
+    expect(cards.map(card => card.id)).not.toContain('mustead-main-10');
   });
 
   it('keeps only catalog fields for the Must-Eats page', () => {

@@ -56,8 +56,8 @@ test('map video keeps the map visible while the first frame is loading', async (
     await movie.promise;
     await route.continue();
   });
-  await page.goto('/');
-  const video = page.locator('[data-hub-map-intro] video');
+  await page.goto('/about');
+  const video = page.locator('video');
   try {
     await video.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect(video).toHaveAttribute('src', /\.mp4$/);
@@ -76,18 +76,16 @@ test('map video keeps the map visible while the first frame is loading', async (
     movie.resolve();
   }
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
-  await expect(page.locator('[data-hub-map-intro] video + img')).toBeHidden();
+  await expect(page.locator('video + img')).toBeHidden();
 });
 
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
-  test(`map video waits for its section and respects reduced motion (${reducedMotion})`, async ({ page }) => {
+  test(`home loads magazine covers on approach (${reducedMotion})`, async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 823 });
     await page.emulateMedia({ reducedMotion });
-    const requests: string[] = [];
     const fullImages = new Set<string>();
     const errors: string[] = [];
     page.on('request', request => {
-      if (/home-map\/[^/]+-de\.mp4/.test(request.url())) requests.push(request.url());
       const url = new URL(request.url());
       const photo = url.origin === 'https://cdn.sanity.io' && url.pathname.startsWith('/images/') && Number(url.searchParams.get('w')) > 320;
       const illustration = /^\/pics\/magazine\/gouache-.*-(480|840)\.webp$/.test(url.pathname);
@@ -95,24 +93,12 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('/');
-    await expect(page.locator('[data-hero-card]')).toHaveCount(3);
+    await expect(page.locator('[data-hero-card]:visible')).toHaveCount(6);
     await expect(async () => {
       if (await page.locator('#burgerBtn').getAttribute('aria-expanded') !== 'true') await page.locator('#burgerBtn').click();
       await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible({ timeout: 1000 });
     }).toPass();
     await page.keyboard.press('Escape');
-    expect(requests).toEqual([]);
-    expect(fullImages.size).toBe(0);
-    const section = page.locator('[data-hub-map-intro]');
-    const video = section.locator('video');
-    await video.scrollIntoViewIfNeeded();
-    await expect(video).toBeInViewport();
-    if (reducedMotion === 'reduce') {
-      expect(requests).toEqual([]);
-      await section.getByRole('button', { name: 'Video abspielen' }).click();
-    }
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
-    expect(new Set(requests).size).toBe(1);
     const cover = page.locator('[data-hub-magazine] [data-progressive-image]').first();
     await cover.scrollIntoViewIfNeeded();
     await expect(cover).not.toHaveAttribute('data-preview-image');
@@ -152,7 +138,11 @@ for (const path of ['/', '/news']) {
     await page.setViewportSize({width: 390, height: 844});
     const requests: string[] = [];
     page.on('request', request => {
-      if (/\/(hero|magazine)-paper[^/]*\.webp/.test(request.url())) requests.push(request.url());
+      const url = request.url();
+      if (/\/(hero|magazine)-paper[^/]*\.webp/.test(url) ||
+          (path === '/' && new URL(url).pathname === '/pics/paper/folded-white.webp')) {
+        requests.push(url);
+      }
     });
     await page.goto(path);
     if (path === '/news') {
@@ -521,18 +511,15 @@ for (const path of ['/', '/map?r=material', '/news']) {
   });
 }
 
-test('the first issue is on top of the phone stack before hydration', async ({ page }) => {
+test('featured and earlier issues are directly linked before hydration on phones', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.route('**/_next/static/**/*.js', route => route.abort());
   await page.goto('/');
-  const stack = page.locator('[data-hub-magazine] ol').first();
-  await stack.scrollIntoViewIfNeeded();
-  await expect(stack.locator('li').nth(1)).not.toHaveCSS('transform', 'none');
-  // Include the non-interactive issues in hit testing to check paint order.
-  await page.addStyleTag({ content: '[data-hub-magazine] ol li { pointer-events: auto !important }' });
-  expect(await stack.evaluate(list => {
-    const first = list.firstElementChild!;
-    const box = first.getBoundingClientRect();
-    return first.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-  })).toBe(true);
+  const magazine = page.locator('[data-hub-magazine]');
+  const links = magazine.locator('[data-home-issue]:visible');
+  await expect(links).toHaveCount(7);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('href', /^\/news\/.+/);
+    await link.click({ trial: true });
+  }
 });

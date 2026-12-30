@@ -91,13 +91,12 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }
   mood: BuddyMood;
   lazy?: boolean;
   paused?: boolean;
-  peek?: 'edge' | 'cards';
+  peek?: 'edge';
 }) {
   const [ready, setReady] = useState(false);
   const stage = useRef<HTMLSpanElement>(null);
   const face = useRef<HTMLImageElement>(null);
   const expression = useRef<HTMLSpanElement>(null);
-
   useEffect(() => {
     const portrait = face.current;
     const layer = expression.current;
@@ -180,10 +179,7 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }
     const play = (beats: readonly Beat[], done: () => void, index = 0) => {
       const [frame, hold, x = 0, y = 0] = beats[index];
       if (enter && beats === entrance) {
-        // The middle card covers the lower third of the enlarged portrait.
-        const offset = peek === 'cards' ? Math.max(-1, Math.min(6, x)) : x;
-        const depth = peek === 'cards' ? Math.max(0, y - 34) : y;
-        drawing.style.translate = offset || depth ? `${offset}% ${depth}%` : '';
+        drawing.style.translate = x || y ? `${x}% ${y}%` : '';
       }
       const position = frames.indexOf(frame);
       const gesture = position >= expressions.length;
@@ -201,8 +197,9 @@ export default function BuddyAvatar({ mood, lazy = false, paused = false, peek }
       }, hold);
     };
     const nextTake = () => {
-      play(takes[take], () => play([['sceptical', 550 + Math.random() * 900]], nextTake));
-      take = (take + 1) % takes.length;
+      const beats = takes[take % takes.length];
+      take++;
+      play(beats, () => play([['sceptical', 550 + Math.random() * 900]], nextTake));
     };
     play(enter ? entrance : sequences[mood], nextTake);
     return () => {

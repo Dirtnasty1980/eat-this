@@ -14,7 +14,7 @@ gsap.registerPlugin(useGSAP);
 
 /**
  * The hero cards and the magazine are immediately visible. This controller
- * handles the entrance of the districts map (lib/home/dealIn.ts) and the signup
+ * handles the hero scroll offset, the entrance of the districts map (lib/home/dealIn.ts) and the signup
  * demonstration (the FAQ opens in CSS,
  * HubFaq). Reduced motion always leaves the content in its resting state.
  */
@@ -117,17 +117,13 @@ function armDistrictsDeal(): () => void {
   const section = document.querySelector<HTMLElement>('[data-hub-districts]');
   const map = section?.querySelector<HTMLElement>('[data-districts-map]');
   if (!section || !map) return () => {};
-  const large = () =>
-    Array.from(section.querySelectorAll<HTMLElement>('[data-districts-large] > a'));
-  const small = () =>
-    Array.from(section.querySelectorAll<HTMLElement>('[data-districts-small] > a'));
+  const names = () => Array.from(section.querySelectorAll<HTMLElement>('[data-district-names] > a'));
   let timeline: gsap.core.Timeline | null = null;
   const stop = onFirstView(
     section,
     () => {
       gsap.set(map, { y: 90, rotation: 8, scale: 0.88 });
-      gsap.set(large(), { yPercent: 70, rotation: -4 });
-      gsap.set(small(), { y: 26 });
+      gsap.set(names(), { yPercent: 55 });
     },
     () => {
       timeline = gsap
@@ -145,17 +141,16 @@ function armDistrictsDeal(): () => void {
           0
         )
         .to(
-          large(),
-          { yPercent: 0, rotation: 0, duration: 0.8, stagger: 0.08, clearProps: 'transform' },
+          names(),
+          { yPercent: 0, duration: 0.65, stagger: 0.06, clearProps: 'transform' },
           0.1
-        )
-        .to(small(), { y: 0, duration: 0.5, stagger: 0.04, clearProps: 'transform' }, 0.45);
+        );
     }
   );
   return () => {
     stop();
     timeline?.kill();
-    gsap.set([map, ...large(), ...small()], { clearProps: 'transform' });
+    gsap.set([map, ...names()], { clearProps: 'transform' });
   };
 }
 
@@ -175,7 +170,7 @@ function armPreload(): () => void {
     { root: appScroller(), rootMargin: '300px 0px' }
   );
   document
-    .querySelectorAll(':is([data-hub-magazine], [data-hub-musteats], [data-hub-districts]) img[loading="lazy"]')
+    .querySelectorAll(':is([data-hub-magazine], [data-hub-districts]) img[loading="lazy"]')
     .forEach((img) => io.observe(img));
   return () => io.disconnect();
 }
@@ -198,37 +193,18 @@ function armPortrait() {
   };
 }
 
-/** Measure the fixed card, rotate only its face so the hit area stays put. */
-function armHeroTilt() {
-  const cards = document.querySelectorAll<HTMLElement>('[data-hero-card]');
-  const move = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') return;
-    const card = event.currentTarget as HTMLElement;
-    const rect = card.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    card.style.setProperty('--tilt-x', `${(0.5 - y) * 18}deg`);
-    card.style.setProperty('--tilt-y', `${(x - 0.5) * 22}deg`);
-    card.style.setProperty('--glint', `${15 + x * 70}% ${y * 100}%`);
-    card.setAttribute('data-tilted', '');
-  };
-  const reset = (event: PointerEvent) => {
-    (event.currentTarget as HTMLElement).removeAttribute('data-tilted');
-  };
-  cards.forEach(card => {
-    card.addEventListener('pointerenter', move);
-    card.addEventListener('pointermove', move);
-    card.addEventListener('pointerleave', reset);
-    card.addEventListener('pointercancel', reset);
+function armHeroScroll() {
+  const wall = document.querySelector<HTMLElement>('[data-hero-wall]');
+  const frame = wall?.parentElement;
+  if (!wall || !frame || typeof IntersectionObserver === 'undefined') return () => {};
+  const stop = whileVisible(frame, () => {
+    const y = appScroller()?.scrollTop ?? window.scrollY;
+    wall.style.setProperty('--shift', String(Math.min(1, Math.max(0, y / frame.clientHeight))));
   });
-  return () => cards.forEach(card => {
-    card.removeEventListener('pointerenter', move);
-    card.removeEventListener('pointermove', move);
-    card.removeEventListener('pointerleave', reset);
-    card.removeEventListener('pointercancel', reset);
-    card.removeAttribute('data-tilted');
-    for (const key of ['--tilt-x', '--tilt-y', '--glint']) card.style.removeProperty(key);
-  });
+  return () => {
+    stop();
+    wall.style.removeProperty('--shift');
+  };
 }
 
 export default function HubMotion() {
@@ -236,10 +212,9 @@ export default function HubMotion() {
     const stopPreload = armPreload();
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const stops = [armPortrait(), armDistrictsDeal(), armSignupDemo()];
+      const stops = [armHeroScroll(), armPortrait(), armDistrictsDeal(), armSignupDemo()];
       return () => stops.forEach((stop) => stop());
     });
-    mm.add('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)', armHeroTilt);
     return () => {
       stopPreload();
       mm.revert();

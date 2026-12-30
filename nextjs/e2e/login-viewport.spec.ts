@@ -127,6 +127,30 @@ for (const locale of ['de', 'en']) {
   });
 }
 
+test('starter pack centers the phone intro and only makes room for feedback when needed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const section = page.locator('[data-hub-starter]');
+  const heading = section.getByRole('heading');
+  const email = section.getByRole('textbox');
+  const submit = section.locator('button[type="submit"]');
+  await expect(heading).toHaveCSS('text-align', 'center');
+  await expect(section.locator('h2 + p')).toHaveCSS('text-align', 'center');
+  await page.evaluate(() => document.fonts.ready);
+  const gap = () => section.evaluate(el => {
+    const field = el.querySelector('input')!.getBoundingClientRect();
+    return el.querySelector('button[type="submit"]')!.getBoundingClientRect().top - field.bottom;
+  });
+  await expect.poll(gap).toBeCloseTo(12, 0);
+  await email.fill('ungültig');
+  await submit.click();
+  await expect(section.getByRole('alert')).toBeVisible();
+  expect(await gap()).toBeGreaterThan(12);
+  await email.fill('');
+  await expect.poll(gap).toBeCloseTo(12, 0);
+});
+
 test('starter pack keeps a visible email label while typing', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const form = page.locator('[data-hub-starter] form');

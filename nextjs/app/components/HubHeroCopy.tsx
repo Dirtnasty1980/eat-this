@@ -1,73 +1,69 @@
-import HeroRemy from './HeroRemy';
+import { Link } from '@/i18n/navigation';
+import type { HomeRecommendation } from '@/lib/map/initial-surface-data';
+import { mustEatCardSrc, mustEatCardSrcSet } from '@/lib/must-eat/cardImage';
+import { HOME_CARD_ART } from './homeCardArt';
+import previews from './heroPreviews.generated.json';
 import MapIntentLink from './MapIntentLink';
-import SiteImage from './SiteImage';
 import styles from './HubSection.module.css';
 
-interface Props {
-  locale: 'de' | 'en';
-}
-const ART = '/pics/home/silver-hero';
+const picks = [
+  ['beef', 'mustead-main-13'],
+  ['lamb', 'mustead-main-2'],
+  ['sabich', 'mustead-main-14'],
+  ['tokoroten', 'must-eat-oukan-tokoroten'],
+  ['croissant', '80307ebe-5142-4421-b615-93200a5cfb55'],
+] as const;
 
-/** One server-rendered hero for guests and members, independent of auth hydration. */
-export default function HubHeroCopy({ locale }: Props) {
+const sizes = '(max-aspect-ratio: 6/5) min(45.75vw, 23.4svh), min(17.3vw, 30.5svh)';
+const thumbnails: Record<string, string> = previews;
+
+interface Tile {
+  position: string;
+  href: string;
+  label: string;
+  src: string;
+  preview?: string;
+}
+
+function Card({ position, href, label, src, preview }: Tile) {
   return (
-    <div className={styles.heroCopy}>
-      <div className={styles.heroBrandGroup}>
-        <div className={styles.heroBrand}>
-          <span className={styles.heroMark} data-hero-mark="" role="img" aria-label="Eat This" />
-        </div>
+    <Link href={href} prefetch={false} draggable={false} aria-label={label}
+      className={styles.heroCard} data-hero-card={position}>
+      {/* Die Bildroute der Must Eats liefert die passenden Breiten selbst. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={mustEatCardSrc(src, 440)} srcSet={mustEatCardSrcSet(src)} sizes={sizes}
+        width={720} height={989} draggable={false} alt=""
+        loading={position === 'croissant' ? 'lazy' : 'eager'}
+        fetchPriority={position === 'lamb' ? 'high' : 'auto'}
+        style={preview ? { backgroundImage: `url("${preview}")` } : undefined} />
+    </Link>
+  );
+}
+
+export default function HubHeroCopy({ locale, cards }: { locale: 'de' | 'en'; cards: HomeRecommendation[] }) {
+  return (
+    <div className={styles.heroInner}>
+      <div className={styles.heroActions} data-hero-actions="">
+        <span className={styles.heroMark} data-hero-mark="" role="img" aria-label="Eat This" />
         <h1 className={styles.heroHeadline}>
           <span className={styles.heroAccessible}>We tell you what to eat</span>
           <span className={styles.heroSlogan} aria-hidden="true" />
         </h1>
-      </div>
-      <div className={styles.heroActions} data-hero-actions="">
-        <p className={styles.heroSummary}>
-          <strong className={styles.heroSummaryLead}>
-            {locale === 'de' ? 'Berlins' : 'Berlin’s'}{' '}
-            <em className={styles.heroSummaryAccent}>Must Eats.</em>
-          </strong>{' '}
-          <span>
-            {locale === 'de'
-              ? 'Auf der Map entdecken, vor Ort probieren und als Sammelkarten verewigen.'
-              : 'Discover them on the map, try them in person and collect the cards.'}
-          </span>
-        </p>
-        <MapIntentLink href="/map" className="et-btn et-btn-lg">
+        <MapIntentLink href="/map" className="et-btn">
           {locale === 'de' ? 'Map öffnen' : 'Explore the map'}
         </MapIntentLink>
       </div>
-      <div className={styles.heroArt}>
-        <div className={styles.heroFan}>
-          <HeroRemy locale={locale} />
-          <MapIntentLink
-            href="/must-eats"
-            className={styles.heroDeck}
-            aria-label={locale === 'de' ? 'Must Eats entdecken' : 'Discover Must Eats'}
-          >
-            {[
-              [styles.heroCardLeft, 'sausage.webp?v=20261028', 'Spicy Thai Sausage · Bar Basta'],
-              [styles.heroCardRight, 'sabich.webp?v=20261028', 'Sabich · Kitten Deli'],
-              [styles.heroCardFront, 'fish.webp?v=20261028', 'Kinmedai Sashimi · November Brasserie'],
-            ].map(([position, file, alt]) => (
-              <span key={file} className={`${styles.heroCard} ${position}`} data-hero-card="">
-                <span className={styles.heroFace}>
-                  <SiteImage
-                    src={`${ART}/${file}`}
-                    width={1026}
-                    height={1410}
-                    sizes="(max-width: 767px) 137px, 17vw"
-                    alt={alt}
-                    quality={75}
-                    {...(position === styles.heroCardFront || position === styles.heroCardRight
-                      ? { priority: true, fetchPriority: 'high' as const }
-                      : { loading: 'eager' as const, fetchPriority: 'auto' as const })}
-                  />
-                </span>
-              </span>
-            ))}
-          </MapIntentLink>
-        </div>
+      <div className={styles.heroWall} data-hero-wall="" role="group" aria-label="Must Eats">
+        {picks.map(([position, id]) => {
+          const card = cards.find(item => item.id === id);
+          return card && (
+            <Card key={id} position={position} href={card.mapHref} label={`${card.dish} · ${card.spot}`}
+              src={HOME_CARD_ART[id] ?? card.image} preview={thumbnails[id]} />
+          );
+        })}
+        <Card position="back" href="/must-eats" label="Must Eats" src="/pics/card-back.webp" preview={previews.back} />
+        <Card position="fish" href="/map?r=november-brasserie" label="Kinmedai Sashimi · NOVEMBER Brasserie"
+          src="/pics/home/silver-hero/fish.webp" preview={previews.fish} />
       </div>
     </div>
   );

@@ -28,7 +28,7 @@ export default async function HubFaq({ locale }: Props) {
               alt={HOME_PREVIEW_IMAGE_ALT[locale]}
               width={HOME_PREVIEW_IMAGE.width}
               height={HOME_PREVIEW_IMAGE.height}
-              sizes="(max-width: 767.98px) calc(100vw - 48px), (max-width: 1536px) 32vw, 465px"
+              sizes="(max-width: 767.98px) 31vw, (max-width: 1536px) 32vw, 465px"
             />
           </div>
         </div>

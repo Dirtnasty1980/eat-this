@@ -51,17 +51,8 @@
   background: url('/buddy/remy.webp') center / 100% auto no-repeat;
   clip-path: polygon(0 63%, 40% 63%, 46% 69%, 54% 69%, 60% 63%, 100% 63%, 100% 100%, 0 100%);
 }
-/* Keep the stage and its intersection target fixed while framing the head closer. */
-.wrap[data-peek='cards'] .drawing {
-  position: absolute;
-  width: 115%;
-  height: 115%;
-  left: -7.5%;
-  top: -7%;
-}
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .wrap[data-peek='edge']:not([data-arrived]) .drawing { translate: 9% 53%; }
-  .wrap[data-peek='cards']:not([data-arrived]) .drawing { translate: 6% 19%; }
 }
 /* 360 × 450 at (360, 243) on the 1080 × 1080 portrait. */
 .expression {

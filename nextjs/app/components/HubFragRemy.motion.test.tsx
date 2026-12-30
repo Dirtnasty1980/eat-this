@@ -81,7 +81,7 @@ it('waits for decoding, leads with the eyes, and cancels on reduced motion and e
   Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
 });
 
-it.each(['edge', 'cards'] as const)('peeks, ducks, pops up and laughs at the %s without moving the hit area', async peek => {
+it('peeks, ducks, pops up and laughs at the edge without moving the hit area', async () => {
   vi.useFakeTimers();
   let notify!: IntersectionObserverCallback;
   vi.stubGlobal('IntersectionObserver', class {
@@ -93,18 +93,18 @@ it.each(['edge', 'cards'] as const)('peeks, ducks, pops up and laughs at the %s 
   vi.stubGlobal('matchMedia', () => media);
   Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: () => Promise.resolve() });
   try {
-    const { container, rerender } = render(<BuddyAvatar mood="greeting" peek={peek} />);
+    const { container, rerender } = render(<BuddyAvatar mood="greeting" peek="edge" />);
     const stage = container.querySelector<HTMLElement>('[data-peek]')!;
     const drawing = stage.firstElementChild as HTMLElement;
     const frame = () => stage.querySelector('[data-frame]')?.getAttribute('data-frame');
     const show = () => notify([{ isIntersecting: true, intersectionRatio: 1 } as IntersectionObserverEntry], {} as IntersectionObserver);
     await act(async () => show());
-    expect(drawing.style.translate).toBe(peek === 'edge' ? '9% 53%' : '6% 19%');
+    expect(drawing.style.translate).toBe('9% 53%');
     const frames: string[] = [];
     for (let t = 0; t < 3400; t += 20) {
       const current = frame();
       if (current && current !== frames.at(-1)) frames.push(current);
-      if (current === 'peek') expect(drawing.style.translate).toContain(peek === 'edge' ? '-5%' : '-1%');
+      if (current === 'peek') expect(drawing.style.translate).toContain('-5%');
       vi.advanceTimersByTime(20);
     }
     expect(frames.join(' ')).toMatch(/eyesLeft side raised caught blink dip .*peek .*gasp .*laughPeak/);
@@ -112,10 +112,10 @@ it.each(['edge', 'cards'] as const)('peeks, ducks, pops up and laughs at the %s 
     expect(stage.style.translate).toBe('');
     await act(async () => notify([{ isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver));
     await act(async () => show());
-    expect(drawing.style.translate).toBe(peek === 'edge' ? '9% 53%' : '6% 19%');
-    rerender(<BuddyAvatar mood="greeting" peek={peek} paused />);
+    expect(drawing.style.translate).toBe('9% 53%');
+    rerender(<BuddyAvatar mood="greeting" peek="edge" paused />);
     expect(drawing.style.translate).toBe('');
-    rerender(<BuddyAvatar mood="greeting" peek={peek} />);
+    rerender(<BuddyAvatar mood="greeting" peek="edge" />);
     expect(drawing.style.translate).toBe('');
   } finally {
     Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');

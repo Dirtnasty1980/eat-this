@@ -1,90 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import type { AnchorHTMLAttributes } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactNode } from 'react';
-
-const authState = vi.hoisted(() => ({
-  user: null as { displayName?: string | null; email?: string | null } | null,
-  loading: false,
-}));
-
-vi.mock('@/lib/auth', () => ({ useAuth: () => authState }));
-vi.mock('@/i18n/navigation', () => ({
-  Link: ({
-    children,
-    href,
-    className,
-  }: {
-    children: ReactNode;
-    href: string;
-    className?: string;
-  }) => (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ),
-}));
-vi.mock('./MapIntentLink', () => ({
-  default: ({
-    children,
-    href,
-    className,
-  }: {
-    children: ReactNode;
-    href: string;
-    className?: string;
-  }) => (
-    <a href={href} className={className}>
-      {children}
-    </a>
-  ),
-}));
-
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import HubHeroCopy from './HubHeroCopy';
 
-function render(locale: 'de' | 'en' = 'de') {
-  return renderToStaticMarkup(<HubHeroCopy locale={locale} />);
-}
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ prefetch: _prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean }) => <a {...props} />,
+}));
 
-describe('HubHeroCopy', () => {
-  beforeEach(() => { authState.user = null; authState.loading = false; });
+vi.mock('./MapIntentLink', () => ({
+  default: (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} />,
+}));
 
-  it('renders one accessible headline and the three selected Must Eats', () => {
-    const html = render();
-    expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain('We tell you what to eat');
-    expect(html).toContain('data-hero-mark');
-    expect(html).toContain('aria-label="Mit Remy chatten"');
-    expect(html).toContain('data-peek="cards"');
-    expect(html).toContain('src="/buddy/remy.webp"');
-    expect(html.indexOf('data-hero-remy')).toBeLessThan(html.indexOf('data-hero-card'));
-    const cards = html.match(/<img [^>]*alt="[^"]+ · [^"]+"[^>]*>/g)!;
-    expect(cards).toHaveLength(3);
-    expect(cards[0]).toMatch(/fetchpriority="auto"/i);
-    expect(cards[0]).toMatch(/loading="eager"/i);
-    expect(cards[1]).toMatch(/fetchpriority="high"/i);
-    expect(cards[2]).toMatch(/fetchpriority="high"/i);
-    expect(html).toContain('Spicy Thai Sausage · Bar Basta');
-    expect(html).toContain('Kinmedai Sashimi · November Brasserie');
-    expect(html).toContain('Sabich · Kitten Deli');
-    expect(html).toContain('href="/must-eats"');
-    expect(html).toContain('href="/map"');
-    expect(html).toContain('Auf der Map entdecken, vor Ort probieren und als Sammelkarten verewigen.');
-    expect(html).toContain('Map öffnen');
-    const english = render('en');
-    expect(english).toContain('Discover them on the map, try them in person and collect the cards.');
-    expect(english).toContain('Explore the map');
-    expect(english).toContain('aria-label="Chat with Remy"');
-  });
+afterEach(cleanup);
 
-  it('keeps exactly the same hero before and after sign-in, including hydration', () => {
-    const guest = render();
-    authState.loading = true;
-    expect(render()).toBe(guest);
-    authState.loading = false;
-    authState.user = { displayName: 'Alex Tester', email: 'alex@example.com' };
-    expect(render()).toBe(guest);
-    expect(guest).not.toContain('data-auth-only');
-    expect(guest).not.toContain('data-guest-only');
-    expect(guest).not.toContain('href="/profile"');
-  });
+const cards = [
+  'mustead-main-13', 'mustead-main-2', 'mustead-main-14', 'must-eat-oukan-tokoroten',
+  '80307ebe-5142-4421-b615-93200a5cfb55',
+].map((id, i) => ({
+  id, dish: 'Dish ' + i, mapHref: '/map?r=spot-' + i, spot: 'Spot ' + i,
+  image: '/api/must-eat-image/' + id,
+}));
+
+it.each(['de', 'en'] as const)('shows the map CTA and direct dish links before hydration (%s)', locale => {
+  const html = renderToStaticMarkup(<HubHeroCopy locale={locale} cards={cards} />);
+  expect(html.match(/<h1/g)).toHaveLength(1);
+  expect(html).toContain('We tell you what to eat');
+  expect(html).toContain(locale === 'de' ? 'Map öffnen' : 'Explore the map');
+  expect(html).toContain('href="/map"');
+  expect(html).toContain('href="/must-eats"');
+  expect(html).toContain('href="/map?r=november-brasserie"');
+  for (const card of cards) {
+    expect(html.split('href="' + card.mapHref + '"')).toHaveLength(2);
+    expect(html).toContain(card.dish + ' · ' + card.spot);
+  }
+});
+
+it('keeps the approved positions if a dish drops out of the public catalog', () => {
+  render(<HubHeroCopy locale="de" cards={[cards[2], cards[0]]} />);
+  expect(screen.queryByRole('link', { name: /Dish 1/ })).toBeNull();
+  const dish = screen.getByRole('link', { name: /Dish 2/ });
+  expect(dish.getAttribute('data-hero-card')).toBe('sabich');
+  expect(dish.getAttribute('href')).toBe(cards[2].mapHref);
+  expect(screen.getByRole('link', { name: 'Map öffnen' }).getAttribute('href')).toBe('/map');
 });

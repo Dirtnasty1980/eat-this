@@ -2,13 +2,13 @@ import { expect, test } from './test';
 
 for (const locale of ['de', 'en'] as const) {
   for (const reduced of [false, true]) {
-    test(`home map demo playback and map link (${locale}, reduced ${reduced})`, async ({ page }) => {
+    test(`About map demo playback and map link (${locale}, reduced ${reduced})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
       const prefix = locale === 'en' ? '/en' : '';
-      await page.goto(prefix || '/');
-      const section = page.locator('[data-hub-map-intro]');
+      await page.goto(`${prefix}/about`);
+      const section = page.locator('#staticPageAbout');
       const video = section.locator('video');
-      const toggle = section.getByRole('button');
+      const toggle = section.getByRole('button', { name: /Video|video/ });
       const phone = section.getByRole('link', { name: locale === 'de' ? 'Food Map öffnen' : 'Open the food map', exact: true });
       await video.scrollIntoViewIfNeeded();
       const poster = phone.locator('img');
@@ -27,7 +27,7 @@ for (const locale of ['de', 'en'] as const) {
       await expect(poster).toBeHidden();
       await toggle.click();
       await expect(video).toHaveJSProperty('paused', false);
-      await page.locator('[data-hub-magazine]').scrollIntoViewIfNeeded();
+      await page.locator('[data-site-footer]').scrollIntoViewIfNeeded();
       await expect(video).toHaveJSProperty('paused', true);
       await phone.click();
       await expect(page).toHaveURL(`${prefix}/map`);

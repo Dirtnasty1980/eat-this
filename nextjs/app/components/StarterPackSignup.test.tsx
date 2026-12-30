@@ -54,7 +54,7 @@ describe('StarterPackSignup', () => {
     const html = renderToStaticMarkup(tafel());
     expect(html).toContain('starter-pack-front.webp');
     expect(html).toContain('>Mach Berlin zu deiner Sammlung.</h2>');
-    expect(html).toContain('Zum Start erwarten dich 20 weitere Must Eats.');
+    expect(html).toContain('Melde dich an und hol dir dein Starterpack mit 20 weiteren Must Eats.');
     expect(html).toContain('type="email"');
     expect(html).toContain('Mit Google anmelden');
     expect(html).not.toContain('>oder<');
@@ -65,7 +65,7 @@ describe('StarterPackSignup', () => {
     const html = renderToStaticMarkup(tafel('en'));
     expect(html).toContain('Sign in with Google');
     expect(html).toContain('>Make Berlin your collection.</h2>');
-    expect(html).toContain('To start, 20 more Must Eats are waiting for you.');
+    expect(html).toContain('Sign up to get 20 more Must Eats in your starter pack.');
     expect(html).not.toContain('Sign in with an email link or Google.');
   });
 

@@ -1,3 +1,5 @@
+import { REVEALED_TARGET } from '@/lib/map/revealed-must-eats';
+import { MAX_REFERRALS_PER_INVITER } from '@/lib/referral/constants';
 import { STARTER_PACK_CARDS } from '@/lib/starter-pack';
 
 export interface LandingFaqEntry {
@@ -9,77 +11,85 @@ const FAQS: { de: LandingFaqEntry[]; en: LandingFaqEntry[] } = {
   de: [
     {
       q: 'Was ist ein Must Eat?',
-      a: 'Unsere Empfehlung für einen Spot: das Gericht, das du dort bestellen solltest. Jedes Must Eat ist eine Karte, die du sammeln kannst.',
+      a: 'Ein Must Eat ist meine Antwort auf die Frage „Was soll ich hier bestellen?“ Für jedes Gericht gibt es eine Karte, die du sammeln kannst.',
     },
     {
-      q: 'Wer entscheidet, was ein Must Eat ist?',
-      a: 'Eat This ist keine Bewertungsplattform. Alle Spots und Gerichte werden persönlich ausgewählt. Es geht nicht um Sterne, Rankings oder Instagram-Hypes, sondern um die Frage: Was solltest du hier unbedingt bestellen?',
+      q: 'Wer sucht die Spots und Gerichte aus?',
+      a: 'Ich suche die Spots und Gerichte selbst aus. Auf die Map kommen Orte, von denen ich meinen Freunden noch auf dem Heimweg erzähle.',
     },
     {
-      q: 'Warum sind die meisten Karten verdeckt?',
-      a: `Weil Entdecken mehr Spaß macht als Scrollen. Von aktuell {mustEatCount} Must Eats liegen 10 für alle offen. Mit deinem Starter Pack bekommst du einmalig ${STARTER_PACK_CARDS} weitere. Die restlichen Karten kannst du vor Ort sammeln oder mit Booster Packs aufdecken. Auch bei verdeckten Karten siehst du immer den Spot und den Bezirk.`,
+      q: 'Warum sind manche Karten verdeckt?',
+      a: `Den Spot und den Bezirk siehst du sofort. Das Gericht entdeckst du vor Ort, wenn du die Karte aufdeckst. Von aktuell {mustEatCount} Must Eats sind ${REVEALED_TARGET} für alle offen. Mit dem Starterpack bekommst du einmalig ${STARTER_PACK_CARDS} weitere.`,
     },
     {
-      q: 'Muss ich das Gericht bestellen, um die Karte aufzudecken?',
-      a: 'Nein. Es reicht, wenn du vor Ort bist. Was du am Ende bestellst, entscheidest natürlich du. Aber wir hätten da eine Empfehlung.',
+      q: 'Wie decke ich eine Karte auf?',
+      a: 'Melde dich an und erlaube den Zugriff auf deinen Standort. Wenn du höchstens 50 Meter vom Spot entfernt bist, tippe auf die verdeckte Karte. Damit gehört sie zu deiner Sammlung.',
+    },
+    {
+      q: 'Muss ich vor Ort etwas bestellen?',
+      a: 'Nein. Du kannst die Karte schon vor der Tür aufdecken und dann in Ruhe entscheiden, was du bestellen möchtest.',
     },
     {
       q: 'Was kostet Eat This?',
-      a: 'Zahlen musst du nur, wenn du Karten direkt aufdecken möchtest. Dafür gibt es Booster Packs: Ein Kategorie-Pack kostet 2,99 €, All Berlin kostet 9,99 € und enthält auch alle zukünftigen Must Eats. Einmal zahlen, kein Abo.',
+      a: 'Die Map und das Sammeln vor Ort kosten nichts. Mit einem Booster Pack kannst du Karten auch von zu Hause aus aufdecken. Eine Kategorie kostet 2,99 €, All Berlin einmalig 9,99 €. Es gibt kein Abo.',
     },
     {
-      q: 'Muss ich mich anmelden?',
-      a: 'Zum Entdecken nicht. Zum Sammeln schon. Dein Konto speichert deine Karten geräteübergreifend. Melde dich einfach per E-Mail-Link oder mit deinem Google-Konto an. Ein Passwort brauchst du nicht.',
+      q: 'Brauche ich ein Konto?',
+      a: 'Die Map kannst du ohne Konto nutzen. Zum Sammeln meldest du dich per E-Mail-Link oder mit Google an. So hast du deine Karten auf allen Geräten dabei.',
     },
     {
-      q: 'Was bringt’s, Freunde einzuladen?',
-      a: 'Gutes Essen teilt man. Teil deinen Einladungslink und ihr bekommt beide ein zusätzliches Must Eat, sobald sich dein Freund neu anmeldet. Du kannst so bis zu 15 weitere Karten sammeln. Danach bekommen neu eingeladene Freunde weiterhin ihre Karte.',
+      q: 'Was bringt es, Freunde einzuladen?',
+      a: `Wenn sich jemand über deinen Link neu anmeldet, bekommt ihr beide je eine zusätzliche Karte. Du kannst so bis zu ${MAX_REFERRALS_PER_INVITER} Karten sammeln. Danach bekommen neu eingeladene Freunde weiterhin ihre Karte.`,
     },
     {
       q: 'Kommen neue Must Eats dazu?',
-      a: 'Ja. Berlin steht kulinarisch nie still und Eat This auch nicht. Die Sammlung wächst mit neuen Entdeckungen. Wenn du All Berlin besitzt, bekommst du zukünftige Must Eats ohne zusätzliche Kosten dazu.',
+      a: 'Ja, die Sammlung wächst. Mit All Berlin bekommst du auch alle künftigen Must Eats in Berlin ohne Aufpreis.',
     },
     {
-      q: 'Kommt ihr auch in meine Stadt?',
-      a: 'Berlin ist erst der Anfang. Aber eine Stadt muss man kennen, bevor man Empfehlungen ausspricht. Deshalb machen wir erst Berlin richtig. Weitere Städte sind geplant.',
+      q: 'Kommt Eat This auch in meine Stadt?',
+      a: 'Weitere Städte sind geplant. Im Moment konzentriere ich mich auf Berlin.',
     },
   ],
   en: [
     {
       q: 'What’s a Must Eat?',
-      a: 'Our pick for a spot: the dish you should order there. Every Must Eat is a card you can collect.',
+      a: 'A Must Eat is my answer to “What should I order here?” Each dish has a card you can collect.',
     },
     {
-      q: 'Who decides what a Must Eat is?',
-      a: 'Eat This isn’t a review platform. Every spot and every dish is picked personally. It’s not about stars, rankings or Instagram hype. It’s about one question: what should you really order here?',
+      q: 'Who picks the spots and dishes?',
+      a: 'I pick the spots and dishes myself. The places that make it onto the map are the ones I’m already telling my friends about on the way home.',
     },
     {
-      q: 'Why are most cards face down?',
-      a: `Because discovering beats scrolling. Of the {mustEatCount} Must Eats right now, 10 are open to everyone. Your Starter Pack gives you ${STARTER_PACK_CARDS} more, once per account. The rest you can collect when you visit or reveal with Booster Packs. Even face down, a card always shows you the spot and the district.`,
+      q: 'Why are some cards face down?',
+      a: `You can see the spot and district right away. Reveal the card when you visit to discover the dish. Of the {mustEatCount} Must Eats, ${REVEALED_TARGET} are visible to everyone. Your Starter Pack gives you ${STARTER_PACK_CARDS} more, once per account.`,
     },
     {
-      q: 'Do I have to order the dish to reveal the card?',
-      a: 'No. Being there is enough. What you end up ordering is your call, of course. But we do have a recommendation.',
+      q: 'How do I reveal a card?',
+      a: 'Sign in and allow location access. Once you’re within 50 metres of the spot, tap the face-down card to add it to your collection.',
+    },
+    {
+      q: 'Do I have to order anything?',
+      a: 'No. You can reveal the card right outside the door and take your time deciding what to order.',
     },
     {
       q: 'How much does Eat This cost?',
-      a: 'You only pay if you want to reveal cards right away. That’s what Booster Packs are for: a category pack is €2.99, All Berlin is €9.99 and includes every future Must Eat too. Pay once, no subscription.',
+      a: 'Exploring the map and collecting cards on the spot are free. You can also reveal cards from home with a Booster Pack. One category costs €2.99 and All Berlin costs €9.99. Both are one-time purchases.',
     },
     {
-      q: 'Do I have to sign up?',
-      a: 'Not to explore. To collect, yes. Your account keeps your cards across devices. Just sign in with an email link or your Google account. No password needed.',
+      q: 'Do I need an account?',
+      a: 'You can explore the map without an account. To collect cards, sign in with an email link or Google. Your collection syncs across your devices.',
     },
     {
       q: 'What do I get for inviting friends?',
-      a: 'Good food is for sharing. Share your invite link and you both get an extra Must Eat as soon as your friend signs up. You can collect up to 15 extra cards this way. After that, newly invited friends still get their card.',
+      a: `When someone creates an account through your invite link, you each get an extra card. You can earn up to ${MAX_REFERRALS_PER_INVITER} cards this way. After that, new friends who sign up through your link still get theirs.`,
     },
     {
-      q: 'Are new Must Eats being added?',
-      a: 'Yes. Berlin’s food scene never stands still, and neither does Eat This. The collection grows with every new find. If you own All Berlin, future Must Eats come at no extra cost.',
+      q: 'Will there be more Must Eats?',
+      a: 'Yes, the collection keeps growing. All Berlin includes every new Must Eat in Berlin at no extra cost.',
     },
     {
-      q: 'Are you coming to my city?',
-      a: 'Berlin is just the beginning. But you have to know a city before you start recommending things. That’s why we’re getting Berlin right first. More cities are planned.',
+      q: 'Is Eat This coming to my city?',
+      a: 'More cities are planned. For now, I’m focusing on Berlin.',
     },
   ],
 };

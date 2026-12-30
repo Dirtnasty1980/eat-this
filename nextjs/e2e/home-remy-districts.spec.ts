@@ -8,7 +8,7 @@ for (const reduced of [false, true]) {
     const area = page.locator('[data-hub-districts]');
     await area.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect(area.locator('[data-raised]')).toHaveCount(0);
-    const name = area.locator('[data-districts-large] a').nth(1);
+    const name = area.locator('[data-district-names] a').nth(1);
     const path = area.locator('svg a path').nth(1);
     await name.focus();
     await expect(path).toHaveAttribute('data-active', 'true');
@@ -43,7 +43,10 @@ for (const reduced of [false, true]) {
         const head = drawing.querySelector('img')!.getBoundingClientRect();
         const body = drawing.getBoundingClientRect();
         const offset = (head.top - body.top) / body.height;
-        return Math.abs(node.getBoundingClientRect().bottom - node.closest('section')!.getBoundingClientRect().bottom) < 1
+        const section = node.closest('section')!;
+        const mobileHome = section.closest('[data-hub]') && matchMedia('(max-width: 599.98px) and (orientation: portrait)').matches;
+        const baseline = mobileHome ? section.querySelector('form')!.getBoundingClientRect().top : section.getBoundingClientRect().bottom;
+        return Math.abs(node.getBoundingClientRect().bottom - baseline) < 1
           && getComputedStyle(drawing, '::before').backgroundImage.includes('/buddy/remy.webp')
           && offset >= 0.019 && offset <= 0.121;
       })).toBe(true);
@@ -61,20 +64,20 @@ for (const reduced of [false, true]) {
   }
 }
 
-for (const { slug, group, prefix, reduced } of [
-  { slug: 'kreuzberg', group: 'large', prefix: '', reduced: false },
-  { slug: 'friedrichshain', group: 'small', prefix: '/en', reduced: false },
-  { slug: 'wedding', group: 'large', prefix: '', reduced: true },
+for (const { slug, last, prefix, reduced } of [
+  { slug: 'kreuzberg', prefix: '', reduced: false },
+  { slug: 'friedrichshain', last: true, prefix: '/en', reduced: false },
+  { slug: 'wedding', prefix: '', reduced: true },
 ]) {
   test(`home district name travels to its heading without moving the map (${slug})`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.goto(prefix || '/');
     const href = `${prefix}/bezirk/${slug}`;
     const area = page.locator('[data-hub-districts]');
-    const link = area.locator(`[data-districts-${group}] a[href="${href}"]`);
+    const link = area.locator(`[data-district-names] a[href="${href}"]`);
     const region = area.locator(`[data-districts-map] a[href="${href}"] path`);
     await area.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    if (isMobile && group === 'small') {
+    if (isMobile && last) {
       await link.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await expect(region).not.toBeInViewport();
     }
@@ -88,7 +91,7 @@ for (const { slug, group, prefix, reduced } of [
       }, { once: true });
     });
     if (isMobile) await link.tap();
-    else if (group === 'small') await link.press('Enter');
+    else if (last) await link.press('Enter');
     else await link.click();
     await expect(page).toHaveURL(href);
     await expect(page.locator(`[data-district-outline="${slug}"]`)).toBeVisible();

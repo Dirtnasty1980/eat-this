@@ -13,7 +13,7 @@ function promo(locale: 'de' | 'en', count: number) {
 
 function explanations(locale: 'de' | 'en', count: number) {
   const question =
-    locale === 'de' ? 'Warum sind die meisten Karten verdeckt?' : 'Why are most cards face down?';
+    locale === 'de' ? 'Warum sind manche Karten verdeckt?' : 'Why are some cards face down?';
   const faq = getLandingFaqs(locale, count).find(({ q }) => q === question);
   return [getCatalogMessages(locale, count).mustEats.onbStarterBody, faq?.a ?? ''];
 }

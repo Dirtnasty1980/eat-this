@@ -1,6 +1,6 @@
 /* Die Titelseite des Hefts (MagazineCover.tsx) mit redaktionellem Satz. Alles in `cqw` der Titelseite, damit sie am Telefon und am
    Desktop gleich gesetzt ist; wo was liegt und welcher Look, rechnet
-   lib/magazineCover.ts. Stapel, Neigung und Wurf legt die Seite außen herum. */
+   lib/magazineCover.ts. Die Neigung legt die Seite fest. */
 .cover {
   composes: edges from './MagazineEdges.generated.module.css';
   --ground: #fff;

@@ -37,8 +37,8 @@ const NO_STORE = 'private, no-store';
 //
 // Die Breite rastet auf eine feste Leiter ein: ein beliebiges `?w=` wäre ein
 // CPU-Verstärker, jede neue Zahl ein sharp-Lauf und ein Eintrag im
-// Prozess-Cache (lib/must-eat/private-image). 440 ist die 2x-Sprosse des
-// Startseiten-Teasers, 540 die 3x-Sprosse der 170–180-px-Rasterkarten; ohne sie
+// Prozess-Cache (lib/must-eat/private-image). 440 ist die 2x-Sprosse für
+// 220 px breite Karten, 540 die 3x-Sprosse der 170–180-px-Rasterkarten; ohne sie
 // fielen beide auf 720. Neue Sprossen nur mit Vorsatz.
 const ALLOWED_WIDTHS = [90, 180, 360, 440, 540, 720, 1200] as const;
 
@@ -63,7 +63,7 @@ function pickQuality(raw: string | null): number {
 }
 
 // Der Server-Riegel vor bezahlten Bytes: ein Treffer kostet einen GCS-Download
-// plus einen sharp-Lauf. Großzügig, weil eine Startseite sechs Karten auf
+// plus einen sharp-Lauf. Großzügig, weil die Galerie mehrere Karten auf
 // einmal holt und hinter einer NAT mehrere Leute sitzen.
 //
 // Er steht nur vor dieser Arbeit, nicht vor jeder Anfrage: was aus dem

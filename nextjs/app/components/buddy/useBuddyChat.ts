@@ -64,7 +64,8 @@ function getSessionId(): string {
   const KEY = 'buddySessionId';
   let id = window.localStorage.getItem(KEY);
   if (!id) {
-    id = crypto.randomUUID();
+    // Auch beim Handytest über HTTP im WLAN verfügbar.
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
     window.localStorage.setItem(KEY, id);
   }
   return id;
