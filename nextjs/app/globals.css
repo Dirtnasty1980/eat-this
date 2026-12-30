@@ -302,13 +302,8 @@ html[data-vintage][data-spot-paper-later] [data-page='restaurant'] .et-district-
   color: var(--et-fg);
   border-top: 1px solid var(--et-line);
 }
-/* Getrennt wird über die Farbe der Blätter, ohne weisse Fuge (Ansage
-   21.10.2026: „mit verschiedenen Farben für die Sections, damit man diese
-   weisse Ebene nicht braucht"). Die Startseite trennt Map und Must Eats
-   mit zwei Ink-Tönen und Magazin und Bezirke mit zwei Papier-Tönen.
-   Den Abstand gibt das Innenpolster der Sections. Ink- und Rot-Blätter setzen
-   ihre Rollen-Farben selbst, damit Schrift, Knöpfe und Felder darin stimmen. */
-html[data-vintage] :is(.homeV2 > [data-hub-musteats], [data-must-eats-onboarding][data-step='0']) {
+/* Die Onboarding-Blätter setzen ihre Druckfarben selbst. */
+html[data-vintage] [data-must-eats-onboarding][data-step='0'] {
   color-scheme: dark;
   --et-ground: var(--et-ink-raised);
   --et-fg: #fff;
@@ -326,7 +321,7 @@ html[data-vintage] .homeV2 > [data-hub-districts] {
   --et-ground: var(--et-quiet);
 }
 /* Schwarzes Kartenpapier und weisse Druckfarbe für die Map. */
-html[data-vintage] :is(.homeV2 > [data-hub-map-intro], [data-must-eats-onboarding][data-step='1']) {
+html[data-vintage] [data-must-eats-onboarding][data-step='1'] {
   color-scheme: dark;
   --et-ground: #15120e;
   --et-fg: #fff;

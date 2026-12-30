@@ -35,11 +35,6 @@ const en = {
     onbStart: "Let's go",
     onbPacksCta: 'Packs',
     onbClose: 'Close',
-    teaserTitle: 'Must Eats',
-    teaserSub: 'What should you order, and where? That’s exactly what our cards tell you.',
-    teaserCta: 'More about Must Eats',
-    teaserMystery: 'What’s inside?',
-    teaserTap: 'Tap the card.',
   },
   map: {
     openNow: 'Open',
@@ -321,7 +316,7 @@ const en = {
       resendBtn: 'Resend link',
       packTitle: 'Your Starter Pack.',
       homePackTitle: 'Make Berlin your collection.',
-      homePackLead: `Discover new favourite dishes and build your own Must Eats collection. To start, ${STARTER_PACK_CARDS} more Must Eats are waiting for you.`,
+      homePackLead: `Sign up to get ${STARTER_PACK_CARDS} more Must Eats in your starter pack.`,
       packAlt: `${STARTER_PACK_CARDS} Must Eat cards`,
       cardTitle: 'Discover your Starter Pack.',
       cardLead:
@@ -406,11 +401,6 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     onbStart: "Los geht's",
     onbPacksCta: 'Packs',
     onbClose: 'Schließen',
-    teaserTitle: 'Must Eats',
-    teaserSub: 'Was solltest du wo unbedingt bestellen? Genau das verraten dir unsere Karten.',
-    teaserCta: 'Mehr zu den Must Eats',
-    teaserMystery: 'Was steckt drin?',
-    teaserTap: 'Tipp auf die Karte.',
   },
   map: {
     filterAll: 'Alle',
@@ -692,7 +682,7 @@ const deOverrides: DeepPartial<TranslationsShape> = {
       resendBtn: 'Link erneut senden',
       packTitle: 'Dein Starter Pack.',
       homePackTitle: 'Mach Berlin zu deiner Sammlung.',
-      homePackLead: `Entdecke neue Lieblingsgerichte und baue deine persönliche Must Eats Sammlung auf. Zum Start erwarten dich ${STARTER_PACK_CARDS} weitere Must Eats.`,
+      homePackLead: `Melde dich an und hol dir dein Starterpack mit ${STARTER_PACK_CARDS} weiteren Must Eats.`,
       packAlt: `${STARTER_PACK_CARDS} Must‑Eat‑Karten`,
       cardTitle: 'Entdecke dein Starter Pack.',
       cardLead:

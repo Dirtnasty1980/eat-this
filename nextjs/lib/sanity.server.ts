@@ -268,13 +268,11 @@ export async function getCategoryBySlug(slug: string): Promise<CategoryDef | nul
 }
 
 /** The newest `limit` articles, newest first, and how many there are in all. */
-export async function getLatestNewsArticles(
-  limit: number
-): Promise<{ total: number; articles: NewsArticle[] }> {
-  return readSanity<{ total: number; articles: NewsArticle[] }>(
+export async function getLatestNewsArticles(limit: number, locale: 'de' | 'en') {
+  return readSanity<{ total: number; articles: (NewsArticle & { restaurantName?: string | null })[] }>(
     latestNewsArticlesQuery,
-    { limit },
-    { next: { revalidate: SANITY_REVALIDATE_SECONDS, tags: ['news'] } }
+    { limit, locale },
+    { next: { revalidate: SANITY_REVALIDATE_SECONDS, tags: ['news', 'restaurant'] } }
   );
 }
 

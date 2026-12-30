@@ -5,33 +5,43 @@ import Image from '@/app/components/SiteImage';
 import { useTranslation } from '@/lib/i18n';
 import { Link } from '@/i18n/navigation';
 import styles from './SiteFooter.module.css';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { prefersReducedMotion } from '@/lib/guestCardShake';
 import BrandSlogan from './BrandSlogan';
 import PaperPhoto from './PaperPhoto';
 import { ThemeSwitch } from './ThemeSwitch';
 
-export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
+export default function SiteFooter({ home = false }: { home?: boolean }) {
   const { t, lang, setLang } = useTranslation();
   const de = lang === 'de';
   const logoAnimation = useRef<Animation | null>(null);
   useEffect(() => () => logoAnimation.current?.cancel(), []);
+  const aboutLink = (
+    <Link href="/about" className={styles.legalLink}>
+      {t('footer.about')}
+    </Link>
+  );
+  const contactLink = (
+    <Link href="/contact" className={styles.legalLink}>
+      {t('footer.contact')}
+    </Link>
+  );
   return (
     <footer
-      className={styles.footer}
-      id={artwork ? 'hub-footer' : undefined}
+      className={home ? `${styles.footer} ${styles.home}` : styles.footer}
+      id={home ? 'hub-footer' : undefined}
       data-site-footer
       role="contentinfo"
       aria-label="Site footer"
     >
-      <PaperPhoto />
-      <div className={styles.top} data-artwork={artwork ? '' : undefined}>
+      {!home && <PaperPhoto />}
+      <div className={styles.top}>
         <div className={styles.brand}>
           <h2 className={styles.mega} aria-label="Eat This">
             <Link
               href="/"
               className={styles.homeLink}
-              draggable={artwork ? false : undefined}
+              draggable={home ? false : undefined}
               aria-label={de ? 'Eat This — Zur Startseite' : 'Eat This — Back to home'}
               onClick={(event) => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -42,7 +52,7 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
                 if (logoAnimation.current?.playState === 'running') return;
                 const link = event.currentTarget;
                 const href = link.href;
-                if (prefersReducedMotion() || !link.animate) {
+                if (home || prefersReducedMotion() || !link.animate) {
                   window.location.assign(href);
                   return;
                 }
@@ -58,14 +68,13 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
               <Image
                 {...BRAND_WORDMARK}
                 alt="Eat This"
-                sizes={artwork ? '(min-width: 1800px) 1640px, 92vw' : '(min-width: 768px) 420px, 238px'}
+                sizes={home ? '(min-width: 900px) min(34vw, 460px), min(88vw, 360px)' : '(min-width: 768px) 420px, 238px'}
                 loading="lazy"
                 decoding="async"
                 className={styles.megaImg}
               />
             </Link>
           </h2>
-          {artwork}
           <p className={styles.tagline}>
             <span className={styles.accessible}>We tell you what to eat</span>
             <BrandSlogan />
@@ -74,6 +83,7 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
       </div>
 
       <div className={styles.links}>
+        {home && aboutLink}
         <a
           href="https://www.instagram.com/eatthisdotcom/"
           target="_blank"
@@ -87,17 +97,12 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
             <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
           </svg>
         </a>
+        {home && contactLink}
       </div>
 
-      {/* About and Contact live here too, so the footer does not send everyone
-          who wants to know who we are into a legal filing. */}
-      <nav className={styles.legal} aria-label="Footer legal">
-        <Link href="/about" className={styles.legalLink}>
-          {t('footer.about')}
-        </Link>
-        <Link href="/contact" className={styles.legalLink}>
-          {t('footer.contact')}
-        </Link>
+      <nav className={styles.legal} aria-label={de ? 'Rechtliches' : 'Legal'}>
+        {!home && aboutLink}
+        {!home && contactLink}
         <Link href="/impressum" className={styles.legalLink}>
           {t('footer.impressum')}
         </Link>
@@ -110,7 +115,6 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
         <Link href="/agb" className={styles.legalLink}>
           {t('footer.agb')}
         </Link>
-
       </nav>
 
       {/* Sprache und Hell/Dunkel in einer Zeile, wie im Menü. */}
@@ -136,7 +140,7 @@ export default function SiteFooter({ artwork }: { artwork?: ReactNode }) {
             EN
           </button>
         </div>
-        <span className={styles.prefsSep} aria-hidden="true" />
+        {!home && <span className={styles.prefsSep} aria-hidden="true" />}
         <div className={styles.lang} role="group" aria-label={de ? 'Darstellung' : 'Appearance'}>
           <ThemeSwitch de={de} className={styles.themeBtn} />
         </div>

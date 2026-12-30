@@ -98,7 +98,8 @@
 .preview .art { z-index: 1; width: 100%; overflow: clip; }
 @media (max-width: 599.98px) and (orientation: portrait) {
   .preview { margin-inline: -12px; width: calc(100% + 24px); }
-  .preview .art { height: clamp(400px, 105vw, 480px); }
+  .scene:global(.hv-wrap) { padding: 8vw 6vw; }
+  .preview .art { height: clamp(266px, 80vw, 420px); }
 }
 .preview .packRig { width: min(60cqw, 55cqh); }
 .preview[data-pack-open] .gl { display: none; }
@@ -174,10 +175,11 @@
 }
 @keyframes flyAway {
   from { transform: translate(-50%, -50%) translate(0, 0) perspective(850px) rotate(0deg) rotateY(0deg); }
+  /* Außerhalb des Bilds bleibt die Rückseite auch bei gerundeter Endzeit verborgen. */
+  99%, 100% { visibility: hidden; }
   to {
     transform: translate(-50%, -50%) translate(var(--travel), var(--lift)) perspective(850px)
       rotate(var(--spin)) rotateY(var(--bank));
-    visibility: hidden;
   }
 }
 /* Bend the flight independently of the spin. The flatter throws crest

@@ -9,17 +9,24 @@
   font: 700 min(var(--hv-display), 18vw)/.92 var(--et-font-display);
   letter-spacing: -.055em;
 }
-.archive { margin-top: clamp(32px, 4vw, 60px); }
+.archive { display: flex; width: fit-content; margin: clamp(32px, 4vw, 60px) auto 0; }
+.earlier {
+  margin: clamp(40px, 4.5vw, 72px) 0 clamp(20px, 2vw, 32px);
+  font: 700 clamp(30px, 3.2vw, 50px)/1 var(--et-font-display);
+  letter-spacing: -.055em;
+}
+.folio { display: none; }
 .shelf {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(36px, 4vw, 60px) clamp(20px, 2.4vw, 40px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(36px, 4vw, 60px) clamp(18px, 1.65vw, 26px);
   align-items: start;
 }
-.covers, .more { display: contents; list-style: none; margin: 0; padding: 0; }
-.shelf li { min-width: 0; grid-column: span 2; }
-.covers > li:first-child {
-  grid-column: 1 / -1;
+.shelf li { min-width: 0; }
+.feature {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
@@ -36,12 +43,12 @@
   box-shadow: 1px 3px 6px #24170d24, 0 8px 18px #24170d12;
 }
 .cover:focus-visible { outline: 3px solid var(--et-link); outline-offset: 5px; }
-.covers > li:first-child > .cover {
-  width: min(84%, 440px);
+.feature > .cover {
+  width: min(84%, clamp(300px, 45svh, 440px));
   justify-self: center;
   rotate: -5deg;
 }
-.covers > li:first-child .art {
+.feature .art {
   box-shadow: 2px 6px 9px #24170d30, 0 20px 34px #24170d1f;
 }
 .metadata {
@@ -72,79 +79,107 @@
   line-height: 1.4;
   text-wrap: pretty;
 }
-.lead > a, .selected a { margin-top: clamp(20px, 2vw, 32px); }
-.selected { display: none; }
-.caption { min-width: 0; padding-top: clamp(20px, 2vw, 32px); }
-.caption .title {
-  max-width: none;
-  font-size: clamp(23px, 2.15vw, 34px);
-  letter-spacing: -.038em;
-  line-height: 1.08;
+.lead > a { margin-top: clamp(20px, 2vw, 32px); }
+.caption { min-width: 0; padding-top: clamp(14px, 1.25vw, 20px); }
+.caption h4 {
+  margin: 0;
+  font: 700 clamp(20px, 1.65vw, 26px)/1.04 var(--et-font-display);
+  letter-spacing: -.055em;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
-.caption .metadata {
-  gap: 6px;
-  margin-bottom: 10px;
-  font-size: 12px;
+.caption time {
+  display: block;
+  margin-top: 5px;
+  color: var(--et-muted);
+  font: 700 13px/1.25 var(--et-font-body);
 }
-.caption .excerpt { margin-top: 12px; font-size: clamp(16px, 1.15vw, 18px); }
+.caption .excerpt {
+  margin-top: 8px;
+  font-size: clamp(15px, 1.05vw, 16px);
+  line-height: 1.32;
+  letter-spacing: -.01em;
+  hyphens: manual;
+  overflow-wrap: anywhere;
+}
 @media (hover: hover) {
-  .cover:hover .title { color: var(--et-link); }
+  .cover:hover h4 { color: var(--et-link); }
 }
-.more > li { grid-column: span 3; }
-.more .cover {
-  display: grid;
-  align-items: start;
-  grid-template-columns: 32% minmax(0, 1fr);
-  gap: clamp(18px, 1.8vw, 30px);
-}
-.more .caption { padding: 0; }
-.more .title { font-size: clamp(21px, 1.85vw, 29px); }
-@media (min-width: 600px), (orientation: landscape) {
-  .covers > li:not(:first-child) .art { width: 82%; margin-inline: auto; }
-}
-@media (min-width: 600px) and (max-width: 1199.98px), (max-width: 599.98px) and (orientation: landscape) {
-  .more > li:nth-child(n+3) { display: none; }
-}
-@media (max-width: 899.98px) {
-  .more > li { grid-column: span 6; }
-  .more .cover { grid-template-columns: minmax(0, 24%) minmax(0, 1fr); }
-  .caption .metadata { font-size: 11px; }
+@media (min-width: 1024px) {
+  .section { padding-block: clamp(56px, 5vw, 84px); }
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 43fr) minmax(0, 53fr);
+    column-gap: 4%;
+  }
+  .header { grid-area: 1 / 1; align-self: end; }
+  .heading { font-size: min(7.5vw, 112px); letter-spacing: -.065em; }
+  .feature { display: contents; }
+  .feature > .cover {
+    grid-area: 1 / 2 / 3;
+    width: min(66%, 48svh, 468px);
+    min-width: min(66%, 320px);
+    align-self: center;
+    rotate: 12deg;
+  }
+  .lead { grid-area: 2 / 1; align-self: start; padding-top: min(2.4vw, 38px); }
+  .metadata { margin-bottom: min(1.2vw, 18px); }
+  .title { font-size: clamp(36px, 3.65vw, 56px); letter-spacing: -.055em; }
+  .lead .excerpt { font-size: clamp(17px, 1.4vw, 21px); margin-top: 1em; }
+  .earlier, .shelf, .archive { grid-column: 1 / -1; }
+  .earlier { margin-block: min(6vw, 96px) min(4vw, 64px); }
+  .shelf { gap: min(5vw, 80px) 2%; }
+  .shelf .art { width: 74%; margin-inline: auto; }
+  .caption { width: 90%; margin-inline: auto; padding-top: min(3.5vw, 54px); }
+  .caption h4 { font-size: clamp(24px, 2.15vw, 34px); }
+  .caption time { font-size: 14px; }
+  .caption .excerpt { font-size: clamp(16px, 1.16vw, 18px); }
+  .shelf li:nth-child(1) .art { rotate: -12deg; }
+  .shelf li:nth-child(2) .art { rotate: 8deg; }
+  .shelf li:nth-child(3) .art { rotate: -9deg; }
+  .shelf li:nth-child(4) .art { rotate: 10deg; }
+  .shelf li:nth-child(5) .art { rotate: -7deg; }
+  .shelf li:nth-child(6) .art { rotate: 13deg; }
+  .art { box-shadow: 0 2px 3px #24170d30, 0 9px 16px #24170d24; }
+  .feature .art { box-shadow: 0 3px 6px #24170d30, 0 16px 27px #24170d30; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .art { transition: translate .24s ease; }
+    .cover:is(:hover, :focus-visible) .art { translate: 0 -5px; }
+  }
 }
 @media (max-width: 599.98px) and (orientation: portrait) {
-  .shelf { display: block; }
-  .lead, .covers .caption { display: none; }
-  .covers {
+  .section { padding: 8vw 6vw 11vw; }
+  .header { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
+  .heading { font-size: min(14.4vw, 72px); letter-spacing: -.065em; }
+  .heading:lang(en) { font-size: min(12.9vw, 72px); }
+  .folio {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    width: min(78%, 320px);
-    margin: 36px auto;
-    touch-action: pan-y pinch-zoom;
-    -webkit-user-select: none;
-    user-select: none;
+    margin: 0 0 1vw;
+    font-size: clamp(10px, 2.85vw, 14px);
+    line-height: 1.28;
+    font-weight: 700;
+    text-align: right;
+    letter-spacing: .025em;
+    text-transform: uppercase;
   }
-  .covers > li, .covers > li:first-child {
-    display: block;
-    grid-area: 1 / 1;
-    padding: 0;
-    z-index: var(--stack-order);
-    transform: var(--stack-pose);
-    transform-origin: 50% 80%;
+  .feature { display: block; padding: 0; text-align: center; }
+  .feature > .cover { width: min(65vw, 320px); margin: 7.5vw auto 6.7vw; rotate: -2.6deg; }
+  .feature .art { box-shadow: 1px 3px 6px #24170d24, 0 8px 18px #24170d12; }
+  .metadata, .title, .excerpt span { display: none; }
+  .lead .excerpt {
+    margin: 0 auto;
+    font-size: clamp(16px, 4.5vw, 20px);
+    line-height: 1.27;
+    letter-spacing: -.015em;
+    text-wrap: balance;
+    color: var(--et-fg);
   }
-  .covers > li:first-child > .cover { width: 100%; rotate: none; }
-  .covers li:not([data-selected='true']) { pointer-events: none; }
-  .covers img { -webkit-user-drag: none; }
-  .selected { display: grid; }
-  /* A swipe changes the story without moving the next row. */
-  .selected > div { grid-area: 1 / 1; visibility: hidden; min-width: 0; }
-  .selected > div[data-active='true'] { visibility: visible; }
-  .title { font-size: clamp(30px, 8.8vw, 42px); }
-  .metadata { margin-bottom: 12px; }
-  .excerpt { margin-top: 12px; }
-  .more { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 44px; gap: 40px; }
-  .more > li { grid-column: 1; }
-  .more .cover { grid-template-columns: 38% minmax(0, 1fr); }
-  .more .title { font-size: clamp(20px, 5.25vw, 25px); }
-  .more .excerpt { font-size: 15px; margin-top: 8px; line-height: 1.35; }
-  .more time { text-transform: none; letter-spacing: 0; }
+  .lead > a { margin-top: 4.3vw; }
+  .earlier { margin: 8.4vw 0 4vw; font-size: min(7.6vw, 36px); }
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7vw 4.2vw; }
+  .caption { padding-top: 3vw; }
+  .caption h4 { font-size: clamp(16px, 5.25vw, 25px); }
+  .caption time { font-size: clamp(11px, 2.95vw, 14px); }
+  .caption .excerpt { font-size: clamp(13px, 3.6vw, 16px); }
+  .archive { margin-top: 10vw; }
 }

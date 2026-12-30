@@ -53,18 +53,41 @@
 
 .footer :is(.legalLink,.socialLink,.langBtn,.themeBtn):not(:disabled,[aria-disabled='true']):is(:active,[data-et-pressed]) { color: var(--et-fg); background-color: color-mix(in srgb, var(--et-fg) 18%, transparent); opacity: 1; }
 
-/* The home wordmark and the loose cards share the same sheet of paper. */
-.top[data-artwork] { max-width: 1640px; }
-.top[data-artwork] .brand { isolation: isolate; }
-.top[data-artwork] .mega { grid-area: 1/1; width: 100%; padding-top: 11.5%; align-self: end; }
-.top[data-artwork] .homeLink { overflow: clip; }
-/* The ink sits over the cards. The link underneath still receives clicks on the exposed logo. */
-.top[data-artwork] .megaImg { position: relative; z-index: 1; pointer-events: none; }
-.top[data-artwork] .tagline { margin-top: clamp(16px, 2.4vw, 40px); }
-@media (max-width: 767.98px) {
-  .top[data-artwork] .mega { padding-top: 18%; }
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 6px;
+  padding: clamp(36px, 4vw, 60px) var(--home-gutter) max(36px, env(safe-area-inset-bottom, 0px));
 }
-@media (prefers-reduced-motion: no-preference) {
-  .top[data-artwork] .megaImg { transform: translateY(var(--logo-lift, 0%)); }
-  .top[data-artwork] .homeLink:focus-visible .megaImg { transform: none; }
+.footer.home { --et-ground: #ecebe9; }
+:global(html[data-theme='dark']) .footer.home { --et-ground: var(--et-ink); }
+.home .top { margin: 0 0 18px; width: min(100%, 34vw, 460px); }
+.home .mega { width: 100%; }
+.home .tagline { width: 74%; margin-top: 4%; }
+.home .links {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 15px;
+}
+.home .links .legalLink:first-child { justify-self: end; }
+.home .links .legalLink:last-child { justify-self: start; }
+.home .prefs { gap: 28px; }
+.home :is(.links, .legal, .prefs) { margin: 0; }
+.home .meta { margin: 6px 0 0; font-size: 13px; }
+.home :is(.legalLink, .langBtn) { font-size: 16px; }
+.home .links .legalLink { font-weight: 700; }
+.home .socialLink { width: 44px; }
+.home .socialLink svg { width: 26px; height: 26px; }
+@media (max-width: 899.98px) {
+  .home { padding: clamp(32px, 9vw, 48px) 6vw max(28px, env(safe-area-inset-bottom, 0px)); }
+  .home .top { width: min(100%, 360px); margin-bottom: 14px; }
+  .home :is(.legalLink, .langBtn) { font-size: 14px; }
+  .home .legal { gap: 0 24px; }
+  .home .meta { font-size: 12px; }
+}
+@media (max-width: 539.98px) {
+  .home .legal { max-width: 260px; }
+  .home .legal:lang(en) { max-width: 240px; }
 }

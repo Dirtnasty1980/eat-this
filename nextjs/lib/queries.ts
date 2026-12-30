@@ -405,6 +405,9 @@ export const allNewsArticlesQuery = `
 
 // Teilt Filter und Reihenfolge mit allNewsArticlesQuery, damit die Heftnummer
 // dieselben Artikel sieht wie die Liste.
+// Bei mehreren Spots beschreibt der Titel die ganze Geschichte.
+const issueSpots = 'select($locale == "de" && count(contentDe) > 0 => contentDe, content)[defined(restaurantRef)]';
+
 export const latestNewsArticlesQuery = `{
   "total": count(*[${publishedNews}]),
   "articles": *[${publishedNews}] | order(${newsOrder})[0...$limit] {
@@ -413,6 +416,7 @@ export const latestNewsArticlesQuery = `{
     titleDe,
     "slug": slug.current,
     date,
+    "restaurantName": select(count(${issueSpots}) == 1 => ${issueSpots}[0].restaurantRef->name),
     excerpt, excerptDe, previewExcerpt, previewExcerptDe,
     "imageUrl": ${groqImageUrl('image', 'card')},
     ${newsCoverProjection}

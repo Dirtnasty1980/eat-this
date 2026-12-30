@@ -16,8 +16,6 @@
 export const HOME_SECTIONS = [
   { key: 'nav', label: 'Kopfleiste', selector: '#navbar' },
   { key: 'hero', label: 'Einstieg', selector: '[data-hub-hero]' },
-  { key: 'map', label: 'Map', selector: '[data-hub-map-intro]' },
-  { key: 'musteats', label: 'Must Eats', selector: '[data-hub-musteats]' },
   { key: 'magazine', label: 'Magazin', selector: '[data-hub-magazine]' },
   { key: 'remy', label: 'Frag Remy', selector: '[data-hub-fragremy]' },
   { key: 'districts', label: 'Bezirke', selector: '[data-hub-districts]' },

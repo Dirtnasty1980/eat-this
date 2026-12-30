@@ -7,7 +7,3 @@
 export function optimizedImageSrc(src: string, width: number): string {
   return `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=80`;
 }
-
-export function optimizedImageSrcSet(src: string, widths: readonly number[]): string {
-  return widths.map((width) => `${optimizedImageSrc(src, width)} ${width}w`).join(', ');
-}

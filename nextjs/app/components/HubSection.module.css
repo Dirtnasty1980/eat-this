@@ -1,7 +1,8 @@
 .page {
-  --home-gutter: clamp(24px, 4.45vw, 80px);
+  --home-paper: var(--et-window-paper);
+  --home-gutter: max(24px, 4.45vw, (100% - 1400px) / 2);
   /* Die Section-Überschriften so groß und eng wie „Remy.", eine Größe für alle:
-     Magazin, Must Eats, Fragen, Starter Pack. Am Telefon so, dass ein Wort mit
+     Magazin, Fragen, Starter Pack. Am Telefon so, dass ein Wort mit
      sieben Zeichen („Teller.", „Fragen?") noch in die Spalte passt. */
   --hv-display: clamp(60px, 7.8vw, 124px);
   width: 100%; min-height: 100svh; overflow-x: clip;
@@ -23,173 +24,133 @@
    stays fixed while Safari expands or collapses its browser controls. */
 .hero {
   composes: artwork from './HeroArtwork.generated.module.css';
-  --hero-background: url('/pics/home/silver-hero/hero-paper.webp?v=20261103'), var(--hero-paper);
   position: relative; overflow: hidden; box-sizing: border-box;
-  --hero-brand-gap: 28px;
   isolation: isolate;
-  padding-top: var(--site-nav-h); height: 100svh;
-  --et-solid: #1b1f1f; --et-on-solid: #f0f2f0;
-  background-color: #f1f1ef;
-  color: var(--et-ink);
+  padding-top: var(--site-nav-h); min-height: 100svh;
+  background-color: var(--et-ground);
+  color: var(--et-fg);
 }
-:global(html[data-theme='dark']) .hero {
-  --et-solid: var(--et-white);
-  --et-on-solid: var(--et-ink);
-  color: var(--et-white);
-}
-:global(html[data-theme='dark']) .hero::before {
+:global(html[data-theme='dark']) .hero .heroMark { filter: invert(1); }
+
+/* Dasselbe Plakatpapier rahmt die Startseite ein. Nur das Papier wird
+   abgetönt, damit Logo und Karten ihre eigenen Farben behalten. */
+:global(html[data-vintage] .homeV2) > .hero { background-image: none; }
+.page > :is(.hero, [data-site-footer])::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  filter: invert(1) brightness(0.65);
+  background: var(--home-paper) center 79% / cover no-repeat;
+  filter: grayscale(1) brightness(.57) contrast(1.45) brightness(1.76);
   pointer-events: none;
 }
-:global(html[data-theme='dark']) .hero .heroMark { filter: invert(1); }
-/* Die Papierblätter der Startseite (globals.css, `.homeV2 > section`) setzen
-   Größe, Wiederholung und Lage mit höherer Spezifität. Nur das Bild zu tauschen
-   ließe das 1536 × 1024 px große Papier in Originalgröße oben links liegen: Ab
-   1537 px Breite oder 1025 px Höhe bliebe rechts bzw. unten ein Streifen ohne
-   Papier. */
-.hero,
-:global(html[data-theme='dark']) .hero::before,
-:global(html[data-vintage] .homeV2) > .hero {
-  background-image: var(--hero-background);
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
+.page > .hero::before {
+  top: var(--site-nav-h);
+  background-image: var(--home-paper), var(--hero-paper);
+  background-position: center 64%;
 }
-/* Hochformat-Telefone zeigen wegen `cover` nur die Mitte des Papiers. Diese
-   Variante behält den Ausschnitt bei und reduziert die Textur auf 480 px. */
-@media (max-width: 767.98px) and (orientation: portrait) {
-  .hero {
-    --hero-background: url('/pics/home/silver-hero/hero-paper-480.webp'), var(--hero-paper);
-  }
+.page > [data-site-footer]::before {
+  mask-image: linear-gradient(90deg, black 15%, #0009 42% 58%, black 85%);
 }
-.heroInner { position: relative; padding: clamp(20px, 4svh, 48px) 56px; height: 100%; max-width: 1440px; margin: auto; box-sizing: border-box; }
-.heroCopy {
-  display: grid; grid-template-columns: minmax(0, 560fr) minmax(0, 728fr);
-  grid-template-rows: 1fr auto auto auto 1fr; column-gap: 40px;
-  align-items: center; height: 100%; min-height: 0;
+:global(html[data-theme='dark']) .page > :is(.hero, [data-site-footer])::before {
+  filter: grayscale(1) brightness(.56) contrast(4.5) brightness(.16);
 }
-.heroBrandGroup { display: contents; }
-.heroBrand { grid-column: 1; grid-row: 2; width: 100%; min-height: 0; }
-.heroMark {
-  display: block; width: 100%; aspect-ratio: var(--et-wordmark-ratio); max-height: 24svh; background: var(--et-wordmark-background);
+.heroInner {
+  position: relative;
+  height: calc(100svh - var(--site-nav-h));
+  min-height: 320px;
+  overflow: clip;
 }
-.heroHeadline { grid-column: 1; grid-row: 3; translate: 0 clamp(-14px, -1.5svh, -8px); margin: var(--hero-brand-gap) auto 0; width: 97%; }
-.heroAccessible { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.heroSlogan { display: block; width: 100%; aspect-ratio: 1235 / 140; background: var(--hero-slogan) center / contain no-repeat; }
-:global(html[data-theme='dark']) .hero .heroSlogan { filter: brightness(0) invert(1); }
 .heroActions {
-  grid-column: 1; grid-row: 4;
-  display: flex; flex-direction: column; align-items: center;
-  gap: 20px; margin-top: 24px;
-  text-align: center;
-}
-.heroSummary {
-  display: grid;
-  gap: 0.32em;
-  max-width: 100%;
-  margin: 0;
-  font-family: var(--et-font-display);
-  font-size: clamp(15px, 1.42vw, 21px);
-  line-height: 1.3;
-  letter-spacing: -0.018em;
-  text-wrap: balance;
-}
-.heroSummaryLead {
-  font-size: clamp(1.12em, 4.65vw, 1.28em);
-  font-weight: 700;
-  letter-spacing: -0.05em;
-}
-.heroSummaryAccent {
-  display: inline-block;
-  padding: 0.06em 0.35em 0.1em;
-  background: var(--et-accent);
-  color: var(--et-on-accent);
-  font-style: italic;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-.heroArt { grid-column: 2; grid-row: 1 / -1; display: block; position: relative; width: 100%; height: 100%; min-height: 0; container-type: size; }
-.heroFan {
   position: absolute;
-  width: min(100cqw, 99cqh);
-  aspect-ratio: 1;
-  left: 50%;
+  top: 48.6%;
+  left: 3.82%;
+  width: 39.86%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.heroMark { width: 100%; aspect-ratio: var(--et-wordmark-ratio); background: var(--et-wordmark-background); }
+.heroHeadline { width: 98.6%; margin: 2% auto clamp(16px, 2.4svh, 26px); }
+.heroAccessible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.heroSlogan { display: block; width: 100%; aspect-ratio: 1235 / 140; background: var(--hero-slogan) center / contain no-repeat; }
+:global(html[data-theme='dark']) .heroSlogan { filter: invert(1); }
+
+/* Drei versetzte Spalten um einen gemeinsamen Drehpunkt. Alle Motive
+   bewegen sich mit der Wand und behalten dabei ihren Abstand. */
+.heroWall {
+  --card: min(17.3vw, 30.5svh);
+  --step: calc((989 / 720 + .068) * var(--card));
+  --left: calc(-1.568 * var(--card));
+  --middle: calc(-.5 * var(--card));
+  --right: calc(.568 * var(--card));
+  --angle: -13deg;
+  --drift: min(2.6svh, 2.1vw);
+  --distance: calc(-.36 * var(--card));
+  position: absolute;
   top: 50%;
-  transform: translate(-50%, -50%);
-  isolation: isolate;
+  left: 75%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--angle)) translateY(calc(var(--distance) * var(--shift, 0)));
 }
-/* The fixed crop ends inside the overlap of all three cards. Only the
-   drawing inside it moves, so neither the shirt nor the hit area can escape. */
-.heroRemy {
-  position: absolute;
-  z-index: 0;
-  top: -1.6%;
-  left: 14%;
-  width: 72%;
-  height: 63%;
-  display: block;
-  overflow: hidden;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.heroRemy:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
-.heroRemy > span { position: absolute; inset: 0 0 auto; }
-.heroDeck { position: absolute; z-index: 1; inset: 50% 0 0; }
 .heroCard {
+  --et-press-opacity: 1;
   position: absolute;
-  display: block;
-  width: 31%;
-  aspect-ratio: 513 / 705;
-  filter: drop-shadow(1px 3px 3px #1f120d2b);
+  left: var(--column);
+  top: calc(var(--row) * var(--step));
+  width: var(--card);
+  filter: drop-shadow(1px 5px 7px #1e0f0329) drop-shadow(0 1px 1px #201d1833);
 }
-.heroCard img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 5.85% / 4.26%; background-size: 100% 100%; }
-.heroCardLeft img { background-image: var(--hero-sausage); }
-.heroCardRight img { background-image: var(--hero-sabich); }
-.heroCardFront img { background-image: var(--hero-fish); }
-.heroCardLeft { left: 8%; top: 4%; transform: rotate(-15deg); }
-.heroCardRight { left: 61%; top: 4%; transform: rotate(15deg); }
-.heroCardFront { left: 34.5%; top: 12%; transform: rotate(-2deg); }
+.heroCard img { display: block; width: 100%; height: auto; aspect-ratio: 720 / 989; background-size: 100% 100%; }
+:global(html[data-theme='dark']) .heroCard { filter: drop-shadow(1px 5px 8px #0005) drop-shadow(0 1px 2px #0004); }
+.heroCard:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 3px; }
+.heroCard:is(:active, [data-et-pressed]) { scale: .99; }
+.heroCard[data-hero-card='tokoroten'] { --column: var(--left); --row: -1.29; }
+.heroCard[data-hero-card='beef'] { --column: var(--left); --row: -.29; }
+.heroCard[data-hero-card='croissant'] { --column: var(--middle); --row: -1.62; }
+.heroCard[data-hero-card='lamb'] { --column: var(--middle); --row: -.62; }
+.heroCard[data-hero-card='sabich'] { --column: var(--middle); --row: .38; }
+.heroCard[data-hero-card='fish'] { --column: var(--right); --row: -.94; }
+.heroCard[data-hero-card='back'] { --column: var(--right); --row: .06; }
+@media (max-aspect-ratio: 6/5) {
+  .heroInner { --brand: min(93vw, 51svh); }
+  .heroActions {
+    top: auto;
+    left: 50%;
+    bottom: clamp(14px, 3.8svh, 32px);
+    transform: translateX(-50%);
+    width: var(--brand);
+  }
+  .heroWall {
+    --card: min(45.75vw, 23.4svh);
+    --angle: -9deg;
+    --drift: min(2.1svh, 4.7vw);
+    --distance: calc(-.26 * var(--card));
+    top: calc(100% - var(--brand) * .39 - 9svh - var(--et-btn-h) - 16px);
+    left: 60%;
+  }
+  .heroCard[data-hero-card='fish'] { --column: var(--left); --row: -2.21; }
+  .heroCard[data-hero-card='beef'] { --row: -1.21; }
+  .heroCard[data-hero-card='croissant'] { display: none; }
+  .heroCard[data-hero-card='lamb'] { --row: -2; }
+  .heroCard[data-hero-card='sabich'] { --row: -1; }
+  .heroCard[data-hero-card='tokoroten'] { --column: var(--right); --row: -2.14; }
+  .heroCard[data-hero-card='back'] { --row: -1.14; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heroWall { animation: drift 6.5s cubic-bezier(.37, 0, .63, 1) -3.25s infinite alternate; }
+}
+@keyframes drift {
+  from { translate: 0 calc(-1 * var(--drift)); }
+  to { translate: 0 var(--drift); }
+}
 @media (max-width: 767.98px) {
-  .heroInner { padding: 1.75svh 20px 3.25svh; }
-  .heroCopy { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 100fr) minmax(0, 36fr) minmax(0, 398fr) auto; gap: clamp(7px, 1.35svh, 14px); justify-items: center; }
-  .heroBrand { grid-column: 1; grid-row: 1; max-width: 342px; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
-  .heroMark { width: auto; max-width: 100%; height: 100%; max-height: 112px; aspect-ratio: 342 / 112; }
-  .heroHeadline { grid-row: 2; width: 100%; height: 100%; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 0; }
-  .heroSlogan { width: auto; max-width: 100%; height: min(100%, 39px, (100vw - 40px) * 140 / 1235); }
-  .heroArt { grid-column: 1; grid-row: 3; width: 100%; height: 100%; margin: 0; }
-  .heroActions { grid-row: 4; gap: 14px; margin-top: 0; }
-  .heroSummaryLead { font-size: clamp(19px, 5.7vw, 25px); }
-  .page { --hv-display: clamp(46px, 15vw, 72px); }
-}
-
-@media (max-width: 599.98px) and (orientation: portrait) {
-  .heroFan { width: min(107cqw, 100cqh); }
-  .heroSummary { font-size: clamp(15px, 4.2vw, 18px); }
-  .heroSummaryLead { font-size: clamp(22px, 7.3vw, 32px); }
-}
-
-/* The signup uses the shared backdrop; the footer owns its themed paper. */
-@media (min-width: 600px) and (max-width: 1023.98px) and (orientation: portrait) {
-  .hero { height: min(100svh, 820px); }
-  .heroInner { padding: 32px var(--home-gutter); }
-  .heroCopy { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 24px; justify-items: center; }
-  .heroBrand { grid-column: 1; grid-row: 1; width: 360px; max-width: 100%; height: auto; }
-  .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); }
-  .heroHeadline { grid-column: 1; grid-row: 2; width: 320px; max-width: 100%; height: auto; margin: 0; }
-  .heroSlogan { width: 100%; height: auto; }
-  .heroArt { grid-column: 1; grid-row: 3; }
-  .heroActions { grid-column: 1; grid-row: 4; margin-top: 0; }
+  .page {
+    --home-paper: url('/pics/home/hero-paper-768.webp');
+    --hv-display: clamp(46px, 15vw, 72px);
+  }
 }
 
 .paperEnd {
@@ -214,41 +175,5 @@
 
 
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
- .hero { --hero-brand-width: min(100%, 240px, 30vw); height: 100dvh; min-height: 0; }
- .heroInner { padding: 8px max(32px, calc(var(--et-safe-right, 0px) + 20px)) max(8px, env(safe-area-inset-bottom, 0px)) max(32px, calc(var(--et-safe-left, 0px) + 20px)); }
- .heroCopy { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 28px; row-gap: 0; justify-items: stretch; }
- .heroBrandGroup { display: flex; flex-direction: column; gap: var(--hero-brand-gap); grid-column: 1; grid-row: 2; width: var(--hero-brand-width); }
- .heroBrand { grid-column: 1; grid-row: 2; display: block; height: auto; width: 100%; max-width: none; justify-self: start; }
- .heroMark { width: 100%; height: auto; max-height: none; aspect-ratio: var(--et-wordmark-ratio); background-position: left center; }
- .heroHeadline { grid-column: 1; grid-row: 3; display: block; height: auto; width: 100%; max-width: none; margin: 0; text-align: center; }
- .heroSlogan { width: 100%; height: auto; }
- .heroActions { grid-column: 1; grid-row: 3; align-items: flex-start; gap: 8px; margin-top: 14px; text-align: left; }
- .heroSummary { font-size: clamp(12px, 4dvh, 15px); }
- .heroArt { grid-column: 2; grid-row: 1 / -1; height: 100%; }
-}
-
-
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
  .page { --home-gutter: max(28px, calc(max(var(--et-safe-left, 0px), var(--et-safe-right, 0px)) + 16px)); }
-}
-
-.heroFace { display: block; position: absolute; inset: 0; border-radius: 5.85% / 4.26%; pointer-events: none; }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .heroFace {
-    transform: perspective(860px) translateY(0) rotateX(0) rotateY(0);
-    transition: transform .42s cubic-bezier(.2,.8,.2,1), box-shadow .36s;
-  }
-  .heroFace::after {
-    content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
-    background: radial-gradient(ellipse 52% 72% at var(--glint, 50% 30%), #fff6, transparent 80%);
-    box-shadow: inset 0 0 0 1px #fff5;
-    transition: opacity .25s;
-  }
-  .heroCard[data-tilted] { z-index: 1; }
-  .heroCard[data-tilted] .heroFace {
-    transition-duration: .16s, .25s;
-    transform: perspective(860px) translateY(-4%) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.055);
-    box-shadow: 0 20px 34px -10px #24140866, 0 5px 8px #2310061a;
-  }
-  .heroCard[data-tilted] .heroFace::after { opacity: 1; }
 }

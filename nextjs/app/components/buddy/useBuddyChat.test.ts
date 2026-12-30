@@ -49,6 +49,18 @@ describe('limitNotice', () => {
 });
 
 
+it('sends and reuses a session ID over local HTTP without randomUUID', async () => {
+  vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+  const request = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"type":"done"}\n'));
+  vi.stubGlobal('fetch', request);
+  const { result } = renderHook(useBuddyChat);
+  await act(() => result.current.send('Pizza?'));
+  await act(() => result.current.send('Und danach?'));
+  const ids = request.mock.calls.map(([, init]) => JSON.parse(String(init.body)).sessionId);
+  expect(ids[0]).toMatch(/^[a-f0-9]{32}$/);
+  expect(ids[1]).toBe(ids[0]);
+});
+
 it('keeps cards from every search within one answer, once per slug and in first-seen order', async () => {
   const response = (...lists: string[][]) => new Response(
     lists.map((slugs) => JSON.stringify({

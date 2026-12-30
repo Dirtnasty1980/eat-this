@@ -328,7 +328,8 @@ test('hover keeps the printed cover until every folding strip is ready', async (
       }
     };
   });
-  for (const [url, selector] of [['/', '[data-home-issue]'], ['/news', '[data-current-issue]']]) {
+  for (const [url, selector, width] of [['/', '[data-home-issue]', 1023], ['/news', '[data-current-issue]', 1440]] as const) {
+    await page.setViewportSize({ width, height: 900 });
     await page.goto(url);
     const link = page.locator(selector).first();
     const art = link.locator('[data-magazine-cover] > [data-cover-look]');
@@ -347,6 +348,15 @@ test('hover keeps the printed cover until every folding strip is ready', async (
       await expect(sheet).toBeVisible({ timeout: 250 });
     }).toPass({ timeout: 4000 });
     await expect(link.locator('[data-issue-preview]')).toBeVisible();
+    if (url === '/') {
+      // Desktop home issues lift as closed covers, including after a resize.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await link.hover();
+      await expect(link.locator(':scope > [aria-hidden="true"]')).toHaveCSS('translate', '0px -5px');
+      await expect(sheet).toHaveCount(0);
+      await expect(art).toHaveCSS('opacity', '1');
+      await expect(link.locator('[data-issue-preview]')).toBeHidden();
+    }
     await page.mouse.move(1, 1);
     await expect(sheet).toHaveCount(0);
     await expect(art).toHaveCSS('opacity', '1');

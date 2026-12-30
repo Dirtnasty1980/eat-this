@@ -216,7 +216,6 @@ export function LoginForm({
                   aria-invalid={Boolean(feedback) && !quiet}
                   aria-describedby={feedback ? feedbackId : undefined}
                 />
-                {/* Kompakte Querformate reservieren nur bei einer Meldung Platz. */}
                 <p
                   id={feedbackId}
                   className={[styles.feedback, quiet ? styles.feedbackQuiet : '']

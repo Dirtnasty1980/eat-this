@@ -1,40 +1,41 @@
+import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import type { MapMustEat } from '@/lib/types';
 import type { InitialMapData } from './server-initial-map-data';
+import { mustEatMapHref } from './mustEatMapHref';
 import { compareCardNumber } from './cardOrder';
-
-// The homepage shows five already-public cards.
-const HOME_FACE_UP_COUNT = 5;
 
 export type InitialMustEatsData = Pick<InitialMapData, 'mustEats' | 'revealedMustEatIds'>;
 
-/**
- * The home teaser shares useMapData but renders only its cards and their
- * embedded spot details. Map-only collections stay out of the HTML/RSC payload.
- */
-export function selectHomeInitialMapData(
-  data: InitialMustEatsData & Pick<InitialMapData, 'totalCount'>
-): InitialMapData {
-  const revealedIds = new Set(data.revealedMustEatIds);
-  const seenRestaurants = new Set<string>();
-  const faceUp: MapMustEat[] = [];
+export interface HomeRecommendation {
+  id: string;
+  dish: string;
+  spot: string;
+  mapHref: string;
+  image: string;
+}
 
-  // One card per restaurant: every tile carries its restaurant's name, so a
-  // second card from the same place reads as a duplicate entry rather than as
-  // a second recommendation.
-  for (const mustEat of data.mustEats) {
-    if (!revealedIds.has(mustEat._id)) continue;
-    if (faceUp.length >= HOME_FACE_UP_COUNT) break;
-    if (seenRestaurants.has(mustEat.restaurant._id)) continue;
-    seenRestaurants.add(mustEat.restaurant._id);
-    faceUp.push(mustEat);
+// Remys erste Empfehlungen, soweit sie öffentlich freigegeben sind.
+const REMY_PICKS = ['mustead-main-10', 'mustead-main-14', 'mustead-main-9'];
+
+export function selectHomeCards(data: InitialMustEatsData): HomeRecommendation[] {
+  const revealed = new Set(data.revealedMustEatIds);
+  const seen = new Set<string>();
+  const cards: HomeRecommendation[] = [];
+  const picks = REMY_PICKS.map(id => data.mustEats.find(card => card._id === id));
+  for (const card of [...picks, ...data.mustEats]) {
+    if (!card?.dish || !card.image || !revealed.has(card._id) || card.archived) continue;
+    const { _id, name, district, slug } = card.restaurant;
+    if (!slug || seen.has(_id)) continue;
+    seen.add(_id);
+    cards.push({
+      id: card._id,
+      mapHref: mustEatMapHref(card),
+      dish: card.dish,
+      spot: [spotNameWithoutDistrict(name, district), district].filter(Boolean).join(' · '),
+      image: card.image,
+    });
   }
-
-  return {
-    ...data,
-    restaurants: [],
-    categories: [],
-    mustEats: [...faceUp, ...data.mustEats.filter((card) => !revealedIds.has(card._id)).slice(0, 1)],
-  };
+  return cards;
 }
 
 /**

@@ -1,55 +1,7 @@
+import { hasHydratedNode } from './hydration';
 import { expect, test } from './test';
 
 for (const reduced of [false, true]) {
-  test(`home artwork responds without blocking navigation (reduced ${reduced})`, async ({ page, isMobile }) => {
-    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    const errors: string[] = [];
-    page.on('pageerror', error => errors.push(error.message));
-    const photos: string[] = [];
-    page.on('request', request => {
-      if (request.url().includes('/pics/home/dish-')) photos.push(request.url());
-    });
-    await page.goto('/');
-    const hero = page.locator('[data-hero-card]').last();
-    if (!isMobile) {
-      await hero.hover();
-      if (reduced) {
-        await expect(hero).not.toHaveAttribute('data-tilted');
-      } else {
-        await expect(hero).toHaveAttribute('data-tilted');
-        await page.mouse.move(5, 5);
-        await expect(hero).not.toHaveAttribute('data-tilted');
-      }
-    }
-    expect(photos).toEqual([]);
-
-    const deck = page.locator('[data-hub-musteats] ul');
-    const first = deck.locator('li').first();
-    const card = first.locator('[data-stack-photo="open"]');
-    await card.scrollIntoViewIfNeeded();
-    await expect.poll(() => deck.evaluate(el => el.style.getPropertyValue('--deal-back-display'))).toBe('');
-    if (!isMobile) {
-      for (const face of [card, deck.locator('[data-stack-photo="covered"]').first()]) {
-        const image = face.locator('img').first();
-        await face.hover({ position: { x: 28, y: 30 } });
-        if (reduced) await expect(image).toHaveCSS('transform', 'none');
-        else {
-          await expect(image).not.toHaveCSS('transform', 'none');
-          await expect.poll(() => face.evaluate(el => Number(getComputedStyle(el, '::after').opacity))).toBeGreaterThan(.5);
-        }
-        await page.mouse.move(2, 2);
-        await expect(image).toHaveCSS('transform', 'none');
-      }
-    }
-    await first.locator('a').first().focus();
-    await expect(deck.locator('[data-dish-toggle], img[src*="/pics/home/dish-"]')).toHaveCount(0);
-    await expect(card).toBeVisible();
-    expect(photos).toEqual([]);
-    await first.locator('a').first().click();
-    await expect(page).toHaveURL(/\/map\?me=/);
-    expect(errors).toEqual([]);
-  });
-
   test(`starter preview sends seventeen backs away and keeps three fronts, reversible without signup (reduced ${reduced})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await page.goto('/');
@@ -100,3 +52,43 @@ for (const reduced of [false, true]) {
     await expect(page).toHaveURL('/');
   });
 }
+
+test('starter pack remembers the first tap before hydration', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let release!: () => void;
+  const scripts = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/_next/static/chunks/*.js*', async route => {
+    await scripts;
+    await route.continue();
+  });
+  const scene = page.locator('[data-pack-preview]');
+  const toggle = scene.getByRole('button');
+  try {
+    await page.goto('/#hub-starter', { waitUntil: 'commit' });
+    await scene.scrollIntoViewIfNeeded();
+    expect(await toggle.evaluateAll(hasHydratedNode)).toBe(false);
+    if (isMobile) await toggle.tap();
+    else await toggle.click();
+  } finally {
+    release();
+  }
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(scene.locator('img[src*="must-eat-"]:visible')).toHaveCount(3);
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#hub-starter input[type="email"]')).toHaveValue('');
+});
+
+test('a dish opens its own spot and the map button points to the overview', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const dish = page.locator('[data-hero-card="lamb"]');
+  await expect(dish).toHaveAttribute('href', /^\/map\?r=.+/);
+  const href = await dish.getAttribute('href');
+  await expect(page.locator('[data-hero-actions] a')).toHaveAttribute('href', '/map');
+  if (isMobile) await dish.tap();
+  else await dish.click();
+  await expect(page).toHaveURL(href!);
+});

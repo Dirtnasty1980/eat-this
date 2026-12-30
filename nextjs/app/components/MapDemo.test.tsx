@@ -3,14 +3,14 @@ import type { AnchorHTMLAttributes } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
-import HubMapIntro from './HubMapIntro';
+import MapDemo from './MapDemo';
 
 vi.mock('./MapIntentLink', () => ({ default: (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} /> }));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it.each(['de', 'en'] as const)('ships only the %s poster before hydration', locale => {
-  const html = renderToString(<HubMapIntro locale={locale} />);
+  const html = renderToString(<MapDemo locale={locale} />);
   expect(html).toContain(`map-demo-kitten-deli-bar-basta-${locale}.webp&amp;w=128`);
   expect(html).not.toContain('.mp4');
   expect(html).toContain('preload="none"');
@@ -26,7 +26,7 @@ function setup(reduce = false) {
     observe() {}
     disconnect() {}
   });
-  const result = render(<HubMapIntro locale="de" />);
+  const result = render(<MapDemo locale="de" />);
   const show = (intersectionRatio: number) => act(() => {
     notify([{ intersectionRatio } as IntersectionObserverEntry], {} as IntersectionObserver);
   });

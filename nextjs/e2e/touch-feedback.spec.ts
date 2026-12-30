@@ -1,3 +1,4 @@
+import { hasHydratedNode } from './hydration';
 import { expect, test, type Locator } from './test';
 
 function nativeTapHighlights(controls: Locator) {
@@ -128,7 +129,7 @@ for (const route of ['/bezirk/neukoelln', '/bezirk/schoeneberg', '/kategorie/swe
 }
 
 for (const { route, location, selector } of [
-  { route: '/', location: 'home stack', selector: '[data-hub-magazine] ol > li > a' },
+  { route: '/', location: 'home feature', selector: '[data-hub-magazine] [data-home-issue]' },
   { route: '/news', location: 'current issue', selector: '[data-current-issue]' },
   { route: '/en/news', location: 'current issue', selector: '[data-current-issue]' },
   { route: '/news', location: 'archive', selector: 'section[aria-labelledby="news-archive"] a' },
@@ -345,13 +346,14 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 }
 
 for (const { route, selector } of [
-  { route: '/', selector: '[data-hub-musteats] a:has([data-stack-photo="open"])' },
+  { route: '/', selector: '[data-hero-card="lamb"]' },
   { route: '/news/essen-trinken-schoeneberg', selector: 'a:has([data-article-card-state])' },
 ]) {
   test(`must-eat press stays opaque and moves: ${route}`, async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(route);
     const card = page.locator(selector).first();
+    if (route === '/') await expect.poll(() => card.evaluateAll(hasHydratedNode)).toBe(true);
     await card.scrollIntoViewIfNeeded();
     await card.evaluate(element => {
       element.addEventListener('pointerdown', () => {

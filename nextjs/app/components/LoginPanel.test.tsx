@@ -61,7 +61,6 @@ describe('LoginPanel — Starter Pack mit Texten zum Anlass', () => {
     expect(container.textContent).toContain('Schon dabei?');
   });
 
-  /* Kein Spot-Name: im Startseiten-Teaser ist er Teil der Überraschung. */
   it.each([
     [
       'de',

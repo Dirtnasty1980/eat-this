@@ -24,6 +24,7 @@ const portraitCount = 24;
 
 export default function HubFragRemy({ compact = false, cards = [] }: { compact?: boolean; cards?: HomeCard[] }) {
   const en = useLocale() === 'en';
+  const prompt = en ? 'What are you craving?' : 'Worauf hast du Lust?';
   const [draft, setDraft] = useState('');
   const [mood, setMood] = useState<BuddyMood>('greeting');
   const [pick, setPick] = useState<HomeCard | null>(null);
@@ -104,14 +105,13 @@ export default function HubFragRemy({ compact = false, cards = [] }: { compact?:
     <section className={`homeV2 hv-section hv-wrap ${styles.section}${compact ? ` ${styles.compact}` : ''}`} id="hub-fragremy" data-hub-fragremy="">
       <div className={styles.body} ref={stage}>
         <div className={styles.content}>
-          {/* Auf einen Blick, wer da spricht: der Name groß, darunter in einem
-              Satz, was er kann. */}
           <h2 className={styles.title}>
             <span className={styles.hello}>{en ? 'Hey, I’m' : 'Hey, ich bin'}</span>{' '}
+            {!compact && <span className={styles.invitation}>{en ? 'Ask' : 'Frag'} </span>}
             <span className={styles.name}>Remy.</span>
           </h2>
           <p className={styles.intro}>{en ? 'I’ll show you what to eat in Berlin.' : 'Ich zeig dir, was du in Berlin essen musst.'}</p>
-          <p className={styles.prompt}>{en ? 'What are you craving?' : 'Worauf hast du Lust?'}</p>
+          <p className={styles.prompt}>{prompt}</p>
           <div className={styles.questions} data-fragremy-chips="">
             {questions.map((question, index) => (
               <button
@@ -129,8 +129,25 @@ export default function HubFragRemy({ compact = false, cards = [] }: { compact?:
             ))}
           </div>
           <form className={styles.form} onSubmit={(event) => { event.preventDefault(); ask(draft); }} aria-label={en ? 'Ask Remy' : 'Frag Remy'}>
-            <input className={styles.input} data-fragremy-input="" value={draft} onChange={(event) => setDraft(event.target.value)} onFocus={() => reactTo('listening')} onBlur={() => reactTo('idle')} placeholder={en ? 'Or ask me yourself …' : 'Oder frag mich selbst …'} aria-label={en ? 'Your question for Remy' : 'Deine Frage an Remy'} />
-            <button className={`et-btn ${styles.send}`} type="submit" disabled={!draft.trim()}>{en ? 'Ask' : 'Fragen'}</button>
+            <div className={styles.field}>
+              <input
+                className={styles.input}
+                data-fragremy-input=""
+                value={draft}
+                onChange={event => setDraft(event.target.value)}
+                onPointerDown={event => { event.currentTarget.dataset.pointer = ''; }}
+                onPointerCancel={event => { delete event.currentTarget.dataset.pointer; }}
+                onFocus={() => reactTo('listening')}
+                onBlur={event => {
+                  delete event.currentTarget.dataset.pointer;
+                  reactTo('idle');
+                }}
+                placeholder={en ? 'Or ask me yourself …' : 'Oder frag mich selbst …'}
+                aria-label={en ? 'Your question for Remy' : 'Deine Frage an Remy'}
+              />
+              {!compact && <span className={styles.hint} aria-hidden="true">{prompt}</span>}
+            </div>
+            <button className={`et-btn${compact ? '' : ' et-btn-fit et-btn-ink'} ${styles.send}`} type="submit" disabled={!draft.trim()}>{en ? 'Ask' : 'Fragen'}</button>
           </form>
         </div>
         <div className={styles.portrait}>

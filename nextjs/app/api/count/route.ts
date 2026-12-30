@@ -69,9 +69,7 @@ const EVENTS = new Set([
   // qualifiedCountName): die beiden echten Anmeldewege …
   'login_start_google',
   'login_start_email_link',
-  // … und die Anlaesse, die das Anmeldeformular oeffnen — eine verdeckte
-  // Karte im Startseiten-Teaser, die Starter-Pack-Tafel im Karten-Sheet.
-  'login_start_home_covered_card',
+  // … und die Starter-Pack-Tafel im Karten-Sheet.
   'login_start_starter_pack_banner',
   'login_view',
   // `login_view`, aufgefaechert nach dem Anlass, den das Formular zeigt

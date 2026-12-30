@@ -40,15 +40,11 @@ if (matchMedia('(max-width: 767px)').matches && !location.hash &&
   // The phone browser starts lazy images several screens ahead. Only defer
   // groups with fixed photo frames. Scrolling or approaching any member
   // releases its group without waiting for React or the application scripts.
-  if ('IntersectionObserver' in window) {
-    const groups = page === 'start'
-      ? [['data-later-deck', '[data-hub-musteats]']]
-      : page === 'kategorie' || page === 'restaurant'
-        ? [
-            ['data-later-photos', '[data-issue-spots="featured"] article + article [data-spot-photo], #kategorien [data-spot-photo]'],
-            ['data-later-backs', '[data-spot-backs]'],
-          ]
-        : [];
+  if ('IntersectionObserver' in window && (page === 'kategorie' || page === 'restaurant')) {
+    const groups = [
+      ['data-later-photos', '[data-issue-spots="featured"] article + article [data-spot-photo], #kategorien [data-spot-photo]'],
+      ['data-later-backs', '[data-spot-backs]'],
+    ];
     for (const [attribute, selector] of groups) {
       root.setAttribute(attribute, '');
       const release = () => {

@@ -8,7 +8,7 @@
  *
  *   BurgerDrawer, MustEatsOnboarding,
  *   RestaurantDetail (starter-pack banner)   no reason → the Starter Pack
- *   MustEatDetail, HubMustEatsTeaser,
+ *   MustEatDetail,
  *   MustEatsOnboarding (map must-eat detail) { kind: 'card' } → the tapped card
  *   useFavorites                             { kind: 'heart' } → the spot
  *
@@ -61,7 +61,7 @@ export default function BridgeAuth() {
 
     if (user) {
       /* Ein Magic-Link-Konto hat bis zur Namensseite der Tour keinen Namen —
-         dann der Teil vor dem @, nie die ganze Adresse (wie HubHeroCopy). */
+         dann der Teil vor dem @, nie die ganze Adresse. */
       const firstName =
         (user.displayName ?? '').trim().split(/\s+/)[0] ||
         (user.email ?? '').split('@')[0] ||

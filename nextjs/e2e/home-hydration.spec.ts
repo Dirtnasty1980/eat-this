@@ -1,3 +1,4 @@
+import { hasHydratedNode } from './hydration';
 import { expect, test } from './test';
 
 test('removes extension attributes from individual nodes and large batches before hydration', async ({ page }) => {
@@ -35,10 +36,6 @@ const WATCH_HERO = () => {
     if (log.first && heroes.length === 0) log.gone = true;
   }).observe(document, { childList: true, subtree: true });
 };
-
-// React hängt seinen Fiber an den Knoten, sobald es ihn übernommen hat.
-const hasHydratedNode = (nodes: Element[]) =>
-  nodes.some(el => Object.keys(el).some(key => key.startsWith('__reactFiber')));
 
 test('the server-rendered home page survives hydration on a slow phone', async ({
   page,
@@ -84,8 +81,8 @@ test('magazine dates survive hydration without formatting them again on the phon
     };
   });
   await page.goto('/');
-  const stack = page.locator('[data-hub-magazine] ol').first();
-  await expect.poll(() => stack.evaluateAll(hasHydratedNode)).toBe(true);
-  await expect(stack.locator('time').first()).toHaveText(/\S+ \d{4}/);
+  const magazine = page.locator('[data-hub-magazine]');
+  await expect.poll(() => magazine.evaluateAll(hasHydratedNode)).toBe(true);
+  await expect(magazine.locator('time:visible').first()).toHaveText(/\S+ \d{4}/);
   expect(await page.evaluate(() => performance.getEntriesByName('client-issue-month').length)).toBe(0);
 });

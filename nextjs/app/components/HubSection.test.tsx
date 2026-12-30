@@ -4,10 +4,8 @@ import type { ReactNode } from 'react';
 import { getCatalogMessages } from '@/lib/i18n/translations';
 import { NextIntlClientProvider } from 'next-intl';
 import type { HomeData } from '@/lib/home/getHomeData';
-import type { InitialMapData } from '@/lib/map/server-initial-map-data';
 
 vi.mock('./HomeDistricts', () => ({ default: () => <section data-hub-districts="" /> }));
-vi.mock('./HubMustEatsTeaser', () => ({ default: () => <section data-hub-musteats="" /> }));
 vi.mock('./HubFragRemy', () => ({ default: () => <section data-hub-fragremy="" /> }));
 vi.mock('./HubFaq', () => ({ default: () => <section data-hub-faq="" /> }));
 vi.mock('./SiteFooter', () => ({ default: () => '<footer data-testid="footer"></footer>' }));
@@ -24,10 +22,6 @@ vi.mock('@/lib/auth/AuthContext', async (importOriginal) => ({
     prepareGoogleSignIn: () => {},
   }),
 }));
-vi.mock('./HomeMapDataContext', () => ({
-  HomeMapDataProvider: ({ children }: { children: ReactNode }) => children,
-}));
-
 // MapIntentLink uses useRouter from next-intl — stub it to render a plain anchor
 vi.mock('./MapIntentLink', () => ({
   default: ({
@@ -56,12 +50,11 @@ const data: HomeData = {
   // below need it on the page.
   magazine: [{ title: 'Zehn Teller', slug: 'zehn-teller', image: null, issue: 1, cover: null }],
 };
-const map = { restaurants: [], mustEats: [], revealedMustEatIds: [] } as unknown as InitialMapData;
 
 function renderHome(locale: 'de' | 'en' = 'de') {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={getCatalogMessages(locale, 100)} timeZone="Europe/Berlin">
-      <HubSection initialData={data} initialMapData={map} locale={locale} />
+      <HubSection initialData={data} recommendations={[]} locale={locale} />
     </NextIntlClientProvider>
   );
 }
@@ -83,8 +76,6 @@ describe('HubSection home', () => {
   it.each(['de', 'en'] as const)('renders each home section once in order (%s)', (locale) => {
     expect(renderHome(locale).match(/data-hub-[a-z-]+/g)).toEqual([
       'data-hub-hero',
-      'data-hub-map-intro',
-      'data-hub-musteats',
       'data-hub-magazine',
       'data-hub-fragremy',
       'data-hub-districts',
@@ -98,7 +89,7 @@ describe('HubSection home', () => {
     expect(html).not.toContain('/pack/');
   });
 
-  it('hero links to the map', () => {
+  it('hero links to the map when no public cards are available', () => {
     const hero = renderHome().split('</section>')[0];
     expect(hero).toMatch(/<a href="\/map"[^>]*>Map öffnen<\/a>/);
   });
@@ -107,4 +98,21 @@ describe('HubSection home', () => {
     const html = renderHome();
     expect(html).toContain('homeV2');
   });
+});
+
+it('embeds the static artwork and only the available local dish previews', async () => {
+  const { default: previews } = await import('./heroPreviews.generated.json');
+  const ids = ['mustead-main-13'];
+  const recommendations = ids.map(id => ({
+    id, dish: id, spot: 'Spot', mapHref: '/map?r=' + id, image: '/card.webp',
+  }));
+  const html = renderToStaticMarkup(
+    <NextIntlClientProvider locale="de" messages={getCatalogMessages('de', 100)} timeZone="Europe/Berlin">
+      <HubSection initialData={data} recommendations={recommendations} locale="de" />
+    </NextIntlClientProvider>
+  );
+  expect(html).toContain(previews['mustead-main-13']);
+  expect(html).not.toContain(previews['mustead-main-14']);
+  expect(html).toContain(previews.back);
+  expect(html).toContain(previews.fish);
 });
