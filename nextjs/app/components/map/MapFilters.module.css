@@ -413,7 +413,8 @@ dialog.firstPicker::backdrop { background: var(--et-scrim); }
   fill: var(--et-red);
 }
 [data-filter-grid="bezirk"] .pickerItem[data-illustrated] .pickerItemLabel {
-  font-size: clamp(11px, 3.55cqi, 16px);
+  /* Die zweistellige Trefferzahl bleibt auch im schmalsten Dreierspalt 10px groß. */
+  font-size: clamp(10px, 4cqi - 2px, 16px);
   letter-spacing: -.04em;
   padding-inline: 1px;
   white-space: nowrap;

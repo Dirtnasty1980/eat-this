@@ -68,6 +68,12 @@
   isolation: isolate;
 }
 
+/* A rotation must apply the fixed top gap and the canvas overlap together,
+   even when the global reduced-motion rule sets a transition duration. */
+.mapWrap, .liveMapLayer {
+  transition-property: none;
+}
+
 .liveMapLayer {
   position: absolute;
   inset: 0;

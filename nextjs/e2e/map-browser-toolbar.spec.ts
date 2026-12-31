@@ -61,7 +61,9 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     // Fractional device pixel ratios leave a sub-pixel remainder.
     await expect.poll(async () => Math.round((await geometry(page)).canvas.height)).toBe(390);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => Math.round((await geometry(page)).canvas.width)).toBe(390);
+    await expect.poll(async () => (await geometry(page)).canvas).toMatchObject({
+      width: 390, y: initial.canvas.y,
+    });
     await page.waitForTimeout(250);
     const rotated = await geometry(page);
     await page.setViewportSize({ width: 390, height: 760 });
