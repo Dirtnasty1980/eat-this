@@ -9,7 +9,6 @@ import { SPOT_MARKER, SPOT_MARKER_SIZES, SPOT_MARKER_SOURCES } from '@/lib/map/s
 
 interface RestaurantMarkerProps {
   restaurant: MapRestaurant;
-  savedLabel?: string;
   isSelected: boolean;
   tabStop?: boolean;
   onClick: (restaurant: MapRestaurant) => void;
@@ -17,7 +16,6 @@ interface RestaurantMarkerProps {
 
 function RestaurantMarker({
   restaurant,
-  savedLabel,
   isSelected,
   tabStop,
   onClick,
@@ -41,14 +39,13 @@ function RestaurantMarker({
         .filter(Boolean)
         .join(' ')}
       spotId={restaurant._id}
-      label={savedLabel ? `${restaurant.name}, ${savedLabel}` : restaurant.name}
+      label={restaurant.name}
       pressed={isSelected}
       tabStop={tabStop}
       onIntent={loadMapSheetDetail}
       onActivate={() => onClick(restaurant)}
     >
       <img className={styles.pinLogoArt} src={SPOT_MARKER} srcSet={SPOT_MARKER_SOURCES} sizes={isSelected ? '67px' : SPOT_MARKER_SIZES} alt="" width={228} height={254} draggable={false} />
-      {savedLabel && <span data-pin-heart="" aria-hidden="true">♥</span>}
     </MarkerButton>
   );
 }

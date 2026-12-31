@@ -23,36 +23,33 @@ async function mountOverview(reducedMotion = false, spots: MapRestaurant[] = [])
   const mapRef = { current: null };
   const onUserMoveStart = vi.fn();
   const onMoveEnd = vi.fn();
-  function Overview({ ids }: { ids?: Set<string> }) {
+  function Overview({ restaurants }: { restaurants: MapRestaurant[] }) {
     return <MapOverview detailMap={useDetailMap(mapRef)} mapRef={mapRef}
-      getInitialCamera={() => null} displayedRestaurants={spots} selectedRestaurant={null}
-      favoriteIds={ids} savedLabel="Gespeichert"
+      getInitialCamera={() => null} displayedRestaurants={restaurants} selectedRestaurant={null}
       location={null} focusedRestaurantId={null} locale="de" fallback={false}
       zoomGroupRef={{ current: null }} onUserMoveStart={onUserMoveStart}
       onTilesReady={vi.fn()} onMapClick={vi.fn()} onMoveEnd={onMoveEnd} onRestaurantClick={vi.fn()} />;
   }
-  const view = render(<Overview />);
-  const favorites = (ids: string[]) => view.rerender(<Overview ids={new Set(ids)} />);
-  return { host: view.getByRole('region'), unmount: view.unmount, onUserMoveStart, onMoveEnd, favorites };
+  const view = render(<Overview restaurants={spots} />);
+  const update = (restaurants: MapRestaurant[]) => view.rerender(<Overview restaurants={restaurants} />);
+  return { host: view.getByRole('region'), unmount: view.unmount, onUserMoveStart, onMoveEnd, update };
 }
 
-it('refreshes the heart on an existing overview pin without changing its identity', async () => {
+it('updates the accessible name of an existing overview pin in place', async () => {
   const hit = document.elementFromPoint;
   document.elementFromPoint = () => document.querySelector('[data-spot-pin]');
   const size = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(640);
   const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
   try {
-    const { host, favorites, unmount } = await mountOverview(false, [{
+    const spot: MapRestaurant = {
       _id: 'one', name: 'Cafe', lat: 52.52, lng: 13.405, mustEatCount: 1, slug: 'cafe', _createdAt: '',
-    }]);
+    };
+    const { host, update, unmount } = await mountOverview(false, [spot]);
     const pin = host.querySelector('[data-spot-pin="one"]');
     expect(pin?.getAttribute('aria-label')).toBe('Cafe');
-    favorites(['one']);
-    expect(pin?.querySelector('[data-pin-heart]')).toBeTruthy();
-    expect(pin?.getAttribute('aria-label')).toBe('Cafe, Gespeichert');
-    favorites([]);
-    expect(pin?.querySelector('[data-pin-heart]')).toBeNull();
-    expect(pin?.getAttribute('aria-label')).toBe('Cafe');
+    update([{ ...spot, name: 'Bar' }]);
+    expect(host.querySelector('[data-spot-pin="one"]')).toBe(pin);
+    expect(pin?.getAttribute('aria-label')).toBe('Bar');
     unmount();
   } finally {
     document.elementFromPoint = hit;

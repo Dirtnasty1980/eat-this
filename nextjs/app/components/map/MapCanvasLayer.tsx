@@ -38,8 +38,6 @@ const VIEWPORT_MARGIN = 0.6;
    ~800 KB maplibre-gl bundle + its CSS then load only after /map mounts on
    the client, instead of blocking hydration of the SSR'd list/sheet. */
 interface MapCanvasLayerProps {
-  favoriteIds?: ReadonlySet<string>;
-  savedLabel?: string;
   district?: DistrictArea | null;
   mapRef: RefObject<MapRef | null>;
   onReady?: () => void;
@@ -63,8 +61,6 @@ interface MapCanvasLayerProps {
 
 export default function MapCanvasLayer({
   district,
-  favoriteIds,
-  savedLabel,
   mapRef,
   onReady,
   behindOverview,
@@ -194,7 +190,6 @@ export default function MapCanvasLayer({
           <RestaurantMarker
             key={restaurant._id}
             restaurant={restaurant}
-            savedLabel={favoriteIds?.has(restaurant._id) ? savedLabel : undefined}
             isSelected={false}
             tabStop={!focusedRestaurant && i === 0}
             onClick={onRestaurantClick}
@@ -204,7 +199,6 @@ export default function MapCanvasLayer({
           <RestaurantMarker
             key={focusedRestaurant._id}
             restaurant={focusedRestaurant}
-            savedLabel={favoriteIds?.has(focusedRestaurant._id) ? savedLabel : undefined}
             isSelected
             tabStop
             onClick={onRestaurantClick}
@@ -212,7 +206,7 @@ export default function MapCanvasLayer({
         )}
       </MapPinPlane>
     );
-  }, [painted, focusedRestaurant, pins, pinLimit, mapRef, onRestaurantClick, favoriteIds, savedLabel]);
+  }, [painted, focusedRestaurant, pins, pinLimit, mapRef, onRestaurantClick]);
 
   return (
     <MapCanvas
