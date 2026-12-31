@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { mustEatDetailSrc } from '@/lib/must-eat/cardImage';
 import type { MapMustEat } from '@/lib/types';
@@ -23,6 +23,7 @@ import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import MustEatsOnboarding from '../MustEatsOnboarding';
 import styles from './MustEatDetail.module.css';
 import { type MustEatDetailState } from './useMustEatDetailState';
+import { MustEatHeading, MustEatRestaurant, TakeCardPreviewTap } from './MustEatDetailParts';
 import { useSwipePager } from './useSwipePager';
 import { CloseIcon, PinIcon } from './icons';
 
@@ -146,11 +147,9 @@ export default function MustEatDetailMobile({
     handleCardClick,
     handleCardZoom,
   } = state;
-  const { name: restaurantName, address, district } = mustEat.restaurant;
+  const { name: restaurantName, district } = mustEat.restaurant;
   const returnLabel = returnSpot && returnSpot !== restaurantName
     ? tMap('backToSpot', { name: returnSpot }) : null;
-  const locationLine = [address?.split(',')[0], district].filter(Boolean).join(' · ');
-  const restaurantPhoto = mustEat.restaurant.photo;
   const open = isUnlocked && !revealOrigin;
   /* Der Text wechselt, sobald die Bühne ihn verdeckt, nicht erst nach der
      Landung; die Karte selbst bleibt bis zur Landung verborgen. */
@@ -179,10 +178,12 @@ export default function MustEatDetailMobile({
   const rootRef = useRef<HTMLDivElement>(null);
   const topCardRef = useRef<HTMLDivElement>(null);
   const underCardRef = useRef<HTMLImageElement>(null);
+  const takePreviewTap = useContext(TakeCardPreviewTap);
   useLayoutEffect(() => {
     const button = topCardRef.current?.querySelector<HTMLButtonElement & { takeEarlyZoom?: () => boolean }>('button');
-    if (button?.takeEarlyZoom?.()) button.click();
-  }, []);
+    const earlyZoom = button?.takeEarlyZoom?.();
+    if (takePreviewTap?.() || earlyZoom) button?.click();
+  }, [takePreviewTap]);
   /* Zwei Karten zugleich (lib/cardDeal): Die abfahrende ist ein kurzlebiges
      Element mit dem alten Bild, die einfahrende ist schon die echte Top-Karte.
      So steht das neue Must Eat sofort da. */
@@ -347,26 +348,7 @@ export default function MustEatDetailMobile({
           : tMap(showPackLink ? 'proximityAtSpot' : 'proximityHint');
   const showLocationChip = !guest && needsLocation && !locationDenied && !unlocking && !unlockError;
   const guestPitch = guest && !textOpen;
-  const kicker = mustEat.restaurant.district
-    ? `Must Eat · ${mustEat.restaurant.district}`
-    : 'Must Eat';
   const slotText = textOpen ? dishName : coverHead;
-  const slotWeight = slotText.replace(/\s+/g, '').length;
-  /* Die Stufe hängt auch am längsten Wort: Ein Wort bricht nicht, und lange
-     Versalwörter wären in der Grundgröße breiter als der Rail. */
-  const longestWord = Math.max(...slotText.split(/\s+/).map((word) => word.length));
-  const slotSizeClass =
-    slotWeight > 22 || longestWord > 13
-      ? styles.fdNameCompact
-      : slotWeight > 12 || longestWord > 10
-        ? styles.fdNameLong
-        : '';
-
-  /* Der Restaurantname staffelt sich nach Länge, nicht pro Lokal. */
-  const restNameWeight = restaurantName.replace(/\s+/g, '').length;
-  const restNameSizeClass =
-    restNameWeight > 22 ? styles.fdVCompact : restNameWeight > 16 ? styles.fdVLong : '';
-
   return (
     <div
       ref={rootRef}
@@ -523,29 +505,10 @@ export default function MustEatDetailMobile({
               )}
             </div>
           </div>
-          {/* Textfassung des Hinweises, nur bei prefers-reduced-motion. */}
-          {swipeHint && (
-            <p className={styles.fdSwipeHint} aria-hidden="true">
-              {t('map.swipeHint')}
-            </p>
-          )}
         </div>
 
         <div className={styles.fdMid}>
-          {/* Kicker und Gerichtsname als ein Kopf. Der Kicker nennt den Bezirk:
-              die Angabe, die verdeckt wie aufgedeckt gilt. */}
-          <div className={styles.fdKickerRow} data-detail-pager>
-            <p className={`et-label ${styles.fdKicker}`}>{kicker}</p>
-            {position && position.count > 1 && (
-              <p className={styles.fdKickerCount}>
-                {position.index} / {position.count}
-              </p>
-            )}
-          </div>
-          {/* h2: Die H1 gehört der Kartenseite. */}
-          <h2 className={`${styles.fdName}${slotSizeClass ? ` ${slotSizeClass}` : ''}`}>
-            {slotText}
-          </h2>
+          <MustEatHeading district={district} position={position} slotText={slotText} />
 
           {textOpen && localizedDescription && (
             <p className={styles.fdText}>{localizedDescription}</p>
@@ -591,49 +554,7 @@ export default function MustEatDetailMobile({
           )}
         </div>
 
-        {/* Die ganze Zeile führt zum Spot. Ab 320 px bleibt der Name einzeilig
-            und der Kartenstapel beim Blättern stabil. Darunter darf der Name
-            umbrechen. */}
-        {(() => {
-          const rowContent = (
-            <>
-              {restaurantPhoto && (
-                <img
-                  className={styles.fdRestPhoto}
-                  src={restaurantPhoto}
-                  alt=""
-                  aria-hidden="true"
-                />
-              )}
-              <span className={styles.fdRestName}>
-                <span className={styles.fdSr}>{t('map.inRestaurant')}</span>
-                <span
-                  className={`${styles.fdV}${restNameSizeClass ? ` ${restNameSizeClass}` : ''}`}
-                >
-                  {normalizeName(restaurantName)}
-                </span>
-                {locationLine && <span className={styles.fdK} aria-hidden="true">{locationLine}</span>}
-              </span>
-            </>
-          );
-          const rowClass = styles.fdRest;
-          return onViewRestaurant ? (
-            <button
-              type="button"
-              className={rowClass}
-              onClick={onViewRestaurant}
-            >
-              {rowContent}
-            </button>
-          ) : (
-            <Link
-              href={`/restaurant/${mustEat.restaurant.slug}`}
-              className={rowClass}
-            >
-              {rowContent}
-            </Link>
-          );
-        })()}
+        <MustEatRestaurant restaurant={mustEat.restaurant} onViewRestaurant={onViewRestaurant} />
       </div>
     </div>
   );

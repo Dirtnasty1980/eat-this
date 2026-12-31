@@ -16,7 +16,6 @@ const SEARCH_REFIT_DELAY_MS = 300;
 type Camera = ReturnType<typeof useMapCamera>;
 
 interface Args {
-  radiusPoints?: { lat: number; lng: number }[];
   district: DistrictArea | null | undefined;
   narrowedDistrict: boolean;
   run: DetailMap['run'];
@@ -40,7 +39,6 @@ interface Args {
 export function useMapCameraRefit({
   district,
   narrowedDistrict,
-  radiusPoints,
   run,
   navigationRef,
   manual,
@@ -54,9 +52,6 @@ export function useMapCameraRefit({
   searchTermsLoaded,
   detailOpen,
 }: Args) {
-  // A new GPS fix updates membership without pulling the map away mid-pan.
-  const radiusRef = useRef(radiusPoints);
-  radiusRef.current = radiusPoints;
   const displayedRestaurantsRef = useRef(displayedRestaurants);
   displayedRestaurantsRef.current = displayedRestaurants;
 
@@ -65,8 +60,7 @@ export function useMapCameraRefit({
   const fitCameraToSpots = useCallback(
     (list: MapRestaurant[], resizing = false) => {
       // A late district deep link must never take the camera from a spot.
-      const circle = radiusRef.current;
-      if (detailOpen || district === undefined || (!district && !circle && !list.length)) return;
+      if (detailOpen || district === undefined || (!district && !list.length)) return;
       // Reframe the visible layer immediately during rotation, including
       // while streets load. Saved spots need the closer street zoom.
       const allowOverview = !savedOnly && (resizing || (!!search.trim() && !isSheetViewport()));
@@ -89,8 +83,8 @@ export function useMapCameraRefit({
         // A district link supplies every spot in the district. For a short
         // filtered list frame only the actual matches, keeping the outline.
         const matches = displayedRestaurantsRef.current;
-        const closeUp = !circle && district && narrowedDistrict && matches.length > 0 && matches.length <= 6;
-        const points = circle ?? (closeUp ? matches : district ? [...district.points, ...list] : list);
+        const closeUp = district && narrowedDistrict && matches.length > 0 && matches.length <= 6;
+        const points = closeUp ? matches : district ? [...district.points, ...list] : list;
         let frame = padding;
         if (closeUp && phone && !savedOnly && !isLandscapePanelViewport()) {
           // Keep the last logo above the credits. Short screens can borrow

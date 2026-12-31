@@ -329,7 +329,6 @@
   0%, 40%, 100% { transform: translateX(0); }
   18% { transform: translateX(-10px); }
 }
-.fdSwipeHint { display: none; position: absolute; inset: auto 0 6px; text-align: center; margin: 0; font-size: 12px; }
 @media (max-width: 767.98px) {
   .fdTopCardHint { animation: fdSwipeNudge 2s ease-in-out 1s 1; }
 }
@@ -434,6 +433,15 @@
 @media (prefers-reduced-motion: reduce) {
   .fdHeroLocked, .fdHeroLocked[data-covered-hint], .fdHeroLocked.mustEatCardTapping,
   .fdHeroLocked.mustEatCardCanUnlock, .fdTopCardHint { animation: none; }
-  .fdHeroWrap:has(.fdSwipeHint) { padding-bottom: 60px; }
-  .fdSwipeHint { display: block; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 767.98px) and (orientation: portrait) {
+  .fdHeroWrap { padding-bottom: 70px; }
+  .fdPagerPrev, .fdPagerNext {
+    position: absolute;
+    top: calc(100% + 24px);
+    display: grid;
+    height: 44px;
+  }
+  .fdPagerPrev { right: 50%; }
+  .fdPagerNext { left: calc(50% + 24px); }
 }

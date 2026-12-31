@@ -50,7 +50,7 @@
 .esBlock[data-alternatives] {
   margin-bottom: 14px;
 }
-.esBlock[data-alternatives]:not([data-recovery], :has([data-expand-radius])) {
+.esBlock[data-alternatives]:not([data-recovery]) {
   display: flex;
   align-items: center;
   justify-content: space-between;

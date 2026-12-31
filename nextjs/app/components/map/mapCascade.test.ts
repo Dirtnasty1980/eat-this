@@ -138,10 +138,10 @@ describe('MapControls cascade', () => {
 });
 
 describe('MapFilters cascade', () => {
-  it('keeps filter controls on one scrollable line', () => {
+  it('keeps filter controls on one line without horizontal scrolling', () => {
     expect(effective(FILTERS, 'filterChipRow', 'flex-wrap')).toBe('nowrap');
-    expect(effective(FILTERS, 'filterChipRow', 'overflow-x')).toBe('auto');
-    expect(effective(FILTERS, 'filterChipLabel', 'white-space')).toBe('nowrap');
+    expect(effective(FILTERS, 'filterChipRow', 'overflow-x')).not.toBe('auto');
+    expect(effective(FILTERS, 'filterChipLabel', 'white-space')).toBe('normal');
     expect(effective(FILTERS, 'filterChipLabel', 'text-overflow')).toBe('clip');
     expect(effective(FILTERS, 'filterChipLabel', 'overflow')).toBe('visible');
   });

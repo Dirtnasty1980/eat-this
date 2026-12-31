@@ -18,7 +18,7 @@ export interface PickerItem {
 }
 
 interface Options {
-  grid?: 'category' | 'bezirk' | 'price' | 'radius';
+  grid?: 'category' | 'bezirk' | 'price';
   items: PickerItem[];
   /** Currently selected value. `null` means the "Alle …" reset row is active. */
   selectedValue: string | null;
@@ -241,7 +241,7 @@ function PickerOptions({
           <button
             key={item.value}
             data-option={item.value}
-            data-illustrated={grid && grid !== 'radius' && !mustEats ? true : undefined}
+            data-illustrated={grid && !mustEats ? true : undefined}
             type="button"
             disabled={dead}
             aria-label={item.count == null ? undefined : filterOptionName(item.label, item.count)}

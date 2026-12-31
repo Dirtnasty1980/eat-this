@@ -5,7 +5,7 @@ import { isPhoneViewport } from './viewport';
  * Keeps the phone map's viewport CSS variables on <html> in step with the
  * browser chrome and the keyboard: `--map-canvas-height`,
  * `--map-runtime-bar-overhang` and `--map-visual-offset-top`. Removes them
- * again above phone width and when the map is left.
+ * when the map is left.
  */
 export function useMapViewportVars(isActive: boolean): void {
   useEffect(() => {
@@ -25,7 +25,8 @@ export function useMapViewportVars(isActive: boolean): void {
       if (!isPhoneViewport()) {
         canvasWidth = null;
         written.clear();
-        root.style.removeProperty('--map-canvas-height');
+        // Only phone CSS reads the height. Keep the last measurement while
+        // wide so WebKit can paint portrait before its next resize event.
         root.style.removeProperty('--map-runtime-bar-overhang');
         root.style.removeProperty('--map-visual-offset-top');
         return;

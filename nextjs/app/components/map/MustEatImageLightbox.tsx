@@ -25,9 +25,7 @@ import ZoomCurtain from './ZoomCurtain';
 export interface MustEatImageLightboxProps {
   imageUrl: string | null;
   alt: string;
-  /* Was die Karte im Raster gerade zeigt (`currentSrc` des Slot-Bilds): der
-     Daumennagel fliegt heraus, das grosse Bild loest ihn ab, sobald es
-     dekodiert ist. Nur fuer die erste Karte, nicht beim Blaettern. */
+  /** Bereits sichtbares Motiv, bis das große Bild dekodiert ist. */
   placeholderUrl?: string | null;
   // null = closed; setting it to a DOMRect opens the lightbox and the
   // card flies out from that rect. Reverting to null triggers exit which
@@ -50,6 +48,8 @@ export interface MustEatImageLightboxProps {
      zurückfliegt. */
   onPrev?: () => void;
   onNext?: () => void;
+  prevFace?: string;
+  nextFace?: string;
   hasPrev?: boolean;
   hasNext?: boolean;
   /** Zählstand für die Leiste, 1-basiert. */
@@ -71,6 +71,8 @@ interface InnerProps {
   onClosed: () => void;
   onPrev?: () => void;
   onNext?: () => void;
+  prevFace?: string;
+  nextFace?: string;
   hasPrev?: boolean;
   hasNext?: boolean;
   position?: { index: number; count: number };
@@ -82,7 +84,7 @@ interface InnerProps {
 
 const SWIPE_PX = 60;
 /** Neigung der Karte unter dem Finger, Grad je Pixel. */
-const DRAG_TILT = 0.04;
+const DRAG_TILT = 0.022;
 
 // Open from origin, settle in centre with ease-out, pointer-driven 3D tilt,
 // body scroll/touch locked. Click anywhere closes. Kein Glanz-Overlay: ein
@@ -97,14 +99,17 @@ const Inner = memo(function Inner({
   onClosed,
   onPrev,
   onNext,
+  prevFace,
+  nextFace,
   hasPrev = false,
   hasNext = false,
   position,
   pageIndex,
   action,
 }: InnerProps) {
+  const reducedMotion = useReducedMotion();
   const english = useLocale() === 'en';
-  const canPage = Boolean(onPrev || onNext);
+  const canPage = Boolean((onPrev || onNext) && position && position.count > 1);
   const cardAspect = originRect.width / originRect.height;
   const [viewport, setViewport] = useState(() => ({
     width: window.innerWidth,
@@ -140,7 +145,11 @@ const Inner = memo(function Inner({
       const reserve = sideControls
         ? Math.max(parseFloat(css.paddingTop), parseFloat(css.paddingBottom))
         : Math.max(24, ...Array.from(controls, el => rect.bottom - el.getBoundingClientRect().top + 16));
-      const next = { width: rect.width, height: rect.height, reserve, sideControls, side: Math.max(parseFloat(css.paddingLeft), parseFloat(css.paddingRight)) };
+      const side = Math.max(
+        parseFloat(css.paddingLeft), parseFloat(css.paddingRight),
+        ...Array.from(controls, el => sideControls ? rect.right - el.getBoundingClientRect().left + 14 : 0)
+      );
+      const next = { width: rect.width, height: rect.height, reserve, sideControls, side };
       setViewport(current => current.width === next.width && current.height === next.height &&
         current.reserve === next.reserve && current.sideControls === next.sideControls && current.side === next.side ? current : next);
     };
@@ -164,7 +173,7 @@ const Inner = memo(function Inner({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = cardRef.current;
-    if (!el || draggingRef.current) return;
+    if (!el || reducedMotion || draggingRef.current) return;
     /* Ein Finger, der eher waagerecht zieht, blättert — er kippt nicht. Sonst
        stand die Karte schon schief, bevor der Wisch als Wisch erkannt war. */
     const down = downRef.current;
@@ -198,39 +207,57 @@ const Inner = memo(function Inner({
   /* Waagerecht gezogen folgt die Karte dem Finger und neigt sich mit. Solange
      gezogen wird, ruht das 3D-Kippen, sonst flöge die Karte schief hinaus. */
   const draggingRef = useRef(false);
+  const underCard = useRef<HTMLImageElement>(null);
   const dealX = useMotionValue(0);
+  const dealScale = useMotionValue(1);
+  const underScale = useTransform(dealX, value => .95 + Math.min(.05, Math.abs(value) / overlayW * .1));
   const dealRotate = useMotionValue(0);
-  const reducedMotion = useReducedMotion();
   const springBack = () => {
     const back = { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const };
-    void animate(dealX, 0, back);
+    void animate(dealX, 0, { ...back, onComplete: () => {
+      if (underCard.current) underCard.current.hidden = true;
+    } });
     void animate(dealRotate, 0, back);
+    void animate(dealScale, 1, back);
   };
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.isPrimary === false || e.button !== 0) return;
     downRef.current = { x: e.clientX, y: e.clientY };
     swipedRef.current = false;
     draggingRef.current = false;
   };
   const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const down = downRef.current;
-    if (!canPage || !down || reducedMotion) return;
+    if (!canPage || !down || e.isPrimary === false) return;
     const dx = e.clientX - down.x;
     const dy = e.clientY - down.y;
     if (!draggingRef.current) {
       if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
       draggingRef.current = true;
+      swipedRef.current = true;
+      if (e.pointerType === 'mouse' && e.buttons) e.currentTarget.setPointerCapture(e.pointerId);
       pointerX.set(0);
       pointerY.set(0);
       rotateXSpring.jump(0);
       rotateYSpring.jump(0);
     }
+    if (reducedMotion) return;
+    const available = dx < 0 ? hasNext : hasPrev;
+    const face = dx < 0 ? nextFace : prevFace;
+    const under = underCard.current;
+    if (under) {
+      if (available && face && under.getAttribute('src') !== face) under.src = face;
+      under.hidden = !available || !face;
+    }
+    const offset = available ? dx : dx * .16;
     dealX.stop();
     dealRotate.stop();
-    dealX.set(dx);
-    dealRotate.set(dx * DRAG_TILT);
+    dealX.set(offset);
+    dealRotate.set(offset * DRAG_TILT);
   };
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const down = downRef.current;
+    if (e.isPrimary === false) return;
     const dragged = draggingRef.current;
     downRef.current = null;
     draggingRef.current = false;
@@ -243,13 +270,15 @@ const Inner = memo(function Inner({
        trotzdem ein Wisch und schliesst nichts, die Karte federt zurueck. */
     if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
       swipedRef.current = true;
-      if (page(dx < 0 ? 1 : -1)) return;
+      page(dx < 0 ? 1 : -1);
     }
-    if (dragged) springBack();
+    // Bis das neue Bild dekodiert ist, gleitet die sichtbare Karte zurück.
+    // Der Wechsel übernimmt die aktuelle Position und stoppt die Rückfahrt.
+    if (dragged && !reducedMotion) springBack();
   };
   const handlePointerCancel = () => {
     downRef.current = null;
-    if (draggingRef.current) springBack();
+    if (draggingRef.current && !reducedMotion) springBack();
     draggingRef.current = false;
   };
   const handleWrapperClick = () => {
@@ -285,14 +314,16 @@ const Inner = memo(function Inner({
     pointerY.set(0);
     setClosing(true);
     onClose();
-  }, [closing, onClose, pointerX, pointerY]);
+  }, [closing, onClose, pointerX, pointerY, setClosing]);
 
   // Calibrating gyroscope tilt on mobile — first event sets neutral so
   // the phone's resting orientation reads as 0,0. Same pointer values
   // feed the same springs so pointer + gyro compose without conflict.
   const gyroBaseRef = useRef<{ beta: number; gamma: number } | null>(null);
   useEffect(() => {
+    if (reducedMotion) return;
     const onOrientation = (e: DeviceOrientationEvent) => {
+      if (draggingRef.current) return;
       if (e.beta === null || e.gamma === null) return;
       if (!gyroBaseRef.current) {
         gyroBaseRef.current = { beta: e.beta, gamma: e.gamma };
@@ -308,7 +339,7 @@ const Inner = memo(function Inner({
       window.removeEventListener('deviceorientation', onOrientation, true);
       gyroBaseRef.current = null;
     };
-  }, [pointerX, pointerY]);
+  }, [pointerX, pointerY, reducedMotion]);
 
   // Lock body scroll + touch so finger-drag tilts the card instead of
   // scrolling the page underneath. iOS Safari otherwise pans the map.
@@ -323,26 +354,9 @@ const Inner = memo(function Inner({
     };
   }, []);
 
-  /* ── Der Wurf ───────────────────────────────────────────────────────────────
-     Geblättert wird wie in einem Deck: Die liegende Karte fliegt schräg zur
-     Seite aus dem Bild, und während sie fliegt, kommt die nächste aus der
-     Gegenrichtung herein und landet gerade (lib/cardDeal). Der Vorhang steht
-     dazwischen nie leer.
-
-     Die abfahrende Karte ist ein eigener Clip (`leaving`) mit dem Bild, das
-     eben noch zu sehen war; der feste Clip trägt sofort das neue Bild und
-     wartet draußen, bis es zeichenbar ist. Er kommt nie leer und nie mit dem
-     alten Bild herein (lib/dom/imageReady).
-
-     Der Wurf sitzt auf den Clips, nicht auf der Karte: Die Karte trägt die
-     Fly-In/Fly-Back-Geometrie und die beiden Kipp-Federn, und zwei Animationen
-     auf einem `transform` schlagen sich. Der Clip hat kein eigenes Overflow
-     über sich, die Karte darf also aus ihrem Kasten herausfliegen. */
-  /* Der Wurf haengt am PLATZ im Stapel, nicht am Bild: alle verdeckten Karten
-     tragen dieselbe Rueckseite, zwei davon hintereinander haetten sonst
-     denselben `src` — und die Karte blieb einfach stehen. */
+  // Auch zwei verdeckte Karten mit derselben Rückseite sind zwei Seiten.
   const pageKey = pageIndex !== undefined ? String(pageIndex) : imageUrl;
-  const [shown, setShown] = useState({ imageUrl, alt, key: pageKey });
+  const [shown, setShown] = useState({ imageUrl, alt, key: pageKey, pageIndex });
   const [leaving, setLeaving] = useState<{
     id: number;
     imageUrl: string;
@@ -351,12 +365,7 @@ const Inner = memo(function Inner({
     toX: number;
     toRotate: number;
   } | null>(null);
-  /* Zählt die Würfe; ein Bild, das erst nach dem nächsten Wurf oder nach dem
-     Zumachen fertig wird, startet keine Einfahrt mehr. */
-  const dealTokenRef = useRef(0);
-  /* Der Platzhalter haelt nur fuer das Bild, mit dem der Zoom aufging. Der
-     Deckel ist grosszuegig: laeuft er ab, stuende sonst ein leeres <img> da,
-     wo eben noch der Daumennagel lag. */
+  // Die schon dekodierte Detailansicht trägt den Wechsel, bis das Original bereit ist.
   const [preview, setPreview] = useState(() => placeholderUrl ? { imageUrl, placeholderUrl } : null);
   useEffect(() => {
     if (!preview) return;
@@ -372,59 +381,62 @@ const Inner = memo(function Inner({
   const displayImageUrl = showPlaceholder ? preview.placeholderUrl : shown.imageUrl;
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   useLayoutEffect(() => {
-    if (pageKey === shown.key) return;
-    const token = ++dealTokenRef.current;
-    /* Der Reduced-Motion-Reset in globals.css stoppt nur CSS; framer-motion
-       läuft weiter. Ohne Bewegung tauscht die Karte darum ohne Flug, sobald das
-       neue Bild zeichenbar ist. */
-    if (reducedMotion) {
-      void whenImageReady(imageUrl).then(() => {
-        if (token !== dealTokenRef.current) return;
-        setLeaving(null);
-        setShown({ imageUrl, alt, key: pageKey });
-        dealX.set(0);
-        dealRotate.set(0);
-      });
+    if (!open) return;
+    if (pageKey === shown.key) {
+      // Zurück zur sichtbaren Karte, während die andere noch lädt.
+      if (!draggingRef.current && dealX.get() !== 0) {
+        dealX.jump(0);
+        dealRotate.jump(0);
+        if (underCard.current) underCard.current.hidden = true;
+      }
       return;
     }
-    const sign = dirRef.current >= 0 ? 1 : -1;
-    // Ganz aus dem Bild, samt Neigung — auch am breiten Desktop.
-    const out = (window.innerWidth + overlayW) / 2 + 48;
-    setLeaving({
-      id: token,
-      imageUrl: displayImageUrl,
-      fromX: dealX.get(),
-      fromRotate: dealRotate.get(),
-      toX: -sign * out,
-      toRotate: -sign * DEAL_TILT_DEG,
+    const sign = dirRef.current;
+    let cancelled = false;
+    const src = placeholderUrl || imageUrl;
+    // Bei langsamen Bildern bleibt die vorige Karte sichtbar. Ein weiterer
+    // Wisch oder Schließen verwirft den ausstehenden Wechsel.
+    void whenImageReady(src, 20_000).then(() => {
+      if (cancelled) return;
+      if (underCard.current) underCard.current.hidden = true;
+      dealX.stop();
+      dealRotate.stop();
+      dealScale.stop();
+      setPreview(placeholderUrl ? { imageUrl, placeholderUrl } : null);
+      setShown({ imageUrl, alt, key: pageKey, pageIndex });
+      if (reducedMotion) {
+        setLeaving(null);
+        dealX.set(0);
+        dealRotate.set(0);
+        dealScale.set(1);
+        return;
+      }
+      const out = (window.innerWidth + overlayW) / 2 + 48;
+      const progress = Math.min(1, Math.abs(dealX.get()) / (overlayW * .5));
+      setLeaving({
+        id: performance.now(), imageUrl: displayImageUrl,
+        fromX: dealX.get(), fromRotate: dealRotate.get(),
+        toX: -sign * out, toRotate: -sign * DEAL_TILT_DEG,
+      });
+      dealX.set(0);
+      dealRotate.set(0);
+      dealScale.set(.95 + .05 * progress);
+      void animate(dealScale, 1, {
+        duration: DEAL_IN_MS / 1000, delay: DEAL_IN_DELAY_MS / 1000, ease: DEAL_IN_EASE,
+      });
     });
-    setShown({ imageUrl, alt, key: pageKey });
-    dealX.stop();
-    dealRotate.stop();
-    dealX.set(sign * out);
-    dealRotate.set(sign * DEAL_TILT_DEG);
-    void whenImageReady(imageUrl).then(() => {
-      if (token !== dealTokenRef.current) return;
-      const land = {
-        duration: DEAL_IN_MS / 1000,
-        delay: DEAL_IN_DELAY_MS / 1000,
-        ease: DEAL_IN_EASE,
-      };
-      void animate(dealX, 0, land);
-      void animate(dealRotate, 0, land);
-    });
-  }, [pageKey, imageUrl, alt, shown.key, displayImageUrl, overlayW, dealX, dealRotate, reducedMotion]);
-  /* Beim Zumachen fliegt die KARTE zurück in ihren Slot — ein Wurf, der genau
-     dann noch unterwegs ist, würde sie schräg und versetzt landen lassen. */
-  useEffect(() => {
+    return () => { cancelled = true; };
+  }, [open, pageKey, pageIndex, imageUrl, placeholderUrl, alt, shown.key, displayImageUrl, overlayW,
+    dealX, dealRotate, dealScale, reducedMotion]);
+
+  useLayoutEffect(() => {
     if (open) return;
-    dealTokenRef.current += 1;
-    dealX.stop();
-    dealRotate.stop();
-    dealX.set(0);
-    dealRotate.set(0);
+    dealX.jump(0);
+    dealRotate.jump(0);
+    dealScale.jump(1);
+    if (underCard.current) underCard.current.hidden = true;
     setLeaving(null);
-  }, [open, dealX, dealRotate]);
+  }, [open, dealX, dealRotate, dealScale]);
 
   // Escape closes; die Pfeiltasten blättern, wenn es etwas zu blättern gibt.
   useEffect(() => {
@@ -448,7 +460,7 @@ const Inner = memo(function Inner({
       onPointerCancel={handlePointerCancel}
       role="dialog"
       aria-modal="true"
-      aria-label={alt || 'Must Eat'}
+      aria-label={shown.alt || 'Must Eat'}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
@@ -499,14 +511,14 @@ const Inner = memo(function Inner({
                 y: 0,
                 scale: 1,
                 rotateZ: 0,
-                transition: { duration: 0.46, ease: [0.22, 1, 0.36, 1] },
+                transition: { duration: reducedMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] },
               }
             : {
                 x: fromX,
                 y: fromY,
                 scale: fromScale,
                 rotateZ: 0,
-                transition: { duration: 0.34, ease: [0.4, 0, 0.2, 1] },
+                transition: { duration: reducedMotion ? 0 : 0.34, ease: [0.4, 0, 0.2, 1] },
               }
         }
         // No opacity fade on the way back — the card stays fully visible
@@ -523,8 +535,10 @@ const Inner = memo(function Inner({
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
       >
-        {/* Die abfahrende Karte steht VOR dem festen Clip im DOM: unter
-            `preserve-3d` zählt die Reihenfolge, die einfahrende liegt oben. */}
+        {canPage && (
+          <motion.img ref={underCard} className={styles.underCard} alt="" hidden
+            draggable={false} style={{ scale: underScale }} />
+        )}
         {leaving && (
           <motion.div
             key={leaving.id}
@@ -546,7 +560,7 @@ const Inner = memo(function Inner({
           className={styles.clip}
           // Reserve the card's full size while the next image loads: otherwise
           // the centred parent collapses and takes the leaving card down with it.
-          style={{ width: overlayW, aspectRatio: cardAspect, x: dealX, rotateZ: dealRotate }}
+          style={{ width: overlayW, aspectRatio: cardAspect, x: dealX, rotateZ: dealRotate, scale: dealScale }}
         >
           {/* Ein eigenes <img> pro Karte — ein wiederverwendetes zeigt nach dem
               `src`-Wechsel weiter das alte Bild. */}
@@ -618,8 +632,8 @@ const Inner = memo(function Inner({
               <path d="M19 12H5m6-6-6 6 6 6" />
             </svg>
           </button>
-          <span className={styles.counter}>
-            {position.index} / {position.count}
+          <span className={styles.counter} aria-live="polite">
+            {shown.pageIndex ?? position.index} / {position.count}
           </span>
           <button
             type="button"
@@ -652,6 +666,8 @@ export default function MustEatImageLightbox({
   restoreFocusTo,
   onPrev,
   onNext,
+  prevFace,
+  nextFace,
   hasPrev,
   hasNext,
   position,
@@ -715,6 +731,8 @@ export default function MustEatImageLightbox({
         open={rendered.open}
         onPrev={onPrev}
         onNext={onNext}
+        prevFace={prevFace}
+        nextFace={nextFace}
         hasPrev={hasPrev}
         hasNext={hasNext}
         position={position}

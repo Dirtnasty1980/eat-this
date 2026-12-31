@@ -54,23 +54,6 @@
   /* Bis das Foto da ist, steht die Fläche als Fläche da, nicht als Loch. */
   background: var(--et-quiet);
 }
-/* Leave 285px for the map, 94px for the filters and space for a
-   two-line name and facts, even while the opening search is interactive. */
-@media (max-width: 767.98px) and (orientation: portrait) {
-  :global([data-map-sheet]):has(:global([data-search-count][data-narrowed]:not(:empty))) .rcardSlot:first-child {
-    --photo-limit: max(92px, calc(100svh - 562px - env(safe-area-inset-top, 0px)));
-  }
-  .rcardImg { max-height: var(--photo-limit, none); }
-}
-@media (max-height: 635px) and (orientation: portrait) {
-  :global([data-map-sheet]):has(:global([data-search-count][data-narrowed]:not(:empty))) .rcardSlot:first-child {
-    --caption-gap: 5px;
-    --caption-padding: 7px 14px 8px;
-    /* Auch bei 92px Bildhöhe unterhalb des 44px-Herzens bleiben. */
-    --peek-width: 24px;
-    --peek-bottom: 6px;
-  }
-}
 .listHeart {
   position: absolute;
   top: 4px;
@@ -120,6 +103,8 @@
   scrollbar-width: none;
   touch-action: pan-y pinch-zoom;
 }
+/* Der Spot ist das Fokusziel, der dekorative Fotostreifen bleibt rahmenlos. */
+.rcardPhotos:focus { outline: none; }
 .rcardPhotos::-webkit-scrollbar {
   display: none;
 }
@@ -195,12 +180,12 @@
   place-self: end;
   position: relative;
   z-index: 4;
-  margin: 0 clamp(17px, 5cqi, 22px) var(--peek-bottom, 10px) 0;
+  margin: 0 clamp(17px, 5cqi, 22px) 10px 0;
   display: flex;
   pointer-events: none;
 }
 .mustPeek img {
-  width: var(--peek-width, clamp(36px, 12cqi, 52px));
+  width: clamp(36px, 12cqi, 52px);
   rotate: 8deg;
   height: auto;
   aspect-ratio: 8 / 11;
@@ -212,8 +197,8 @@
   grid-area: 2 / 1;
   display: grid;
   min-width: 0;
-  gap: var(--caption-gap, 9px);
-  padding: var(--caption-padding, 12px 14px 17px);
+  gap: 9px;
+  padding: 12px 14px 17px;
 }
 .categoryTip {
   margin: 2px 0 0;

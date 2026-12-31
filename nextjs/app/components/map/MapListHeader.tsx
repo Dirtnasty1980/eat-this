@@ -15,7 +15,6 @@ import { useTranslation } from '@/lib/i18n';
 import { localizedCategoryName, type CategoryDef } from '@/lib/categories';
 import { type FilterDimension, type MapOptionCounts } from '@/lib/map';
 import { priceBucketLabelKey, priceBucketChipLabel } from '@/lib/map/priceBuckets';
-import { MAP_RADII, radiusLabel, type MapRadius, type RadiusCounts } from '@/lib/map/distance';
 import { searchCountLabel } from '@/lib/map/searchPresentation';
 import { MUST_EATS_CATEGORY } from '@/lib/map/mapFilterParams';
 import type { MapCategory } from '@/lib/types';
@@ -27,14 +26,7 @@ import { dateKey } from '@/lib/map/openingHours';
 import { visitDayLabel, type OpenFilter } from '@/lib/map/visitTime';
 import { CloseIcon } from './icons';
 
-export interface NearbyFilter {
-  radius: MapRadius | null;
-  counts: RadiusCounts;
-  select: (radius: MapRadius | null) => void;
-}
-
 interface Props {
-  nearby?: NearbyFilter;
   areaActive?: boolean;
   clearSaved?: () => void;
   headerRef: Ref<HTMLDivElement | null>;
@@ -43,7 +35,6 @@ interface Props {
    *  so it must never scroll away. */
   grabber: ReactNode;
   searchCount: number;
-  narrowed?: boolean;
   onResetFilters?: () => void;
 
   categories: CategoryDef[];
@@ -68,7 +59,7 @@ interface Props {
   optionCounts: MapOptionCounts;
 }
 
-type ChipKind = 'category' | 'bezirk' | 'price' | 'radius';
+type ChipKind = 'category' | 'bezirk' | 'price';
 
 interface FirstFilterForm extends HTMLFormElement {
   hasController?: boolean;
@@ -79,11 +70,9 @@ interface FirstFilterForm extends HTMLFormElement {
 export default function MapListHeader({
   headerRef,
   areaActive,
-  nearby,
   clearSaved,
   grabber,
   searchCount,
-  narrowed,
   onResetFilters,
   categories,
   category,
@@ -113,12 +102,6 @@ export default function MapListHeader({
   const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const bezirkBtnRef = useRef<HTMLButtonElement>(null);
   const priceBtnRef = useRef<HTMLButtonElement>(null);
-  const radiusBtnRef = useRef<HTMLButtonElement>(null);
-  const radius = nearby?.radius;
-  useEffect(() => {
-    if (!nearby && openChip === 'radius') setOpenChip(null);
-  }, [nearby, openChip]);
-
   /* Desktop und flache Telefone öffnen Filter in der rechten Ergebnisleiste. */
   const [inlinePicker, setInlinePicker] = useState(false);
   useEffect(() => {
@@ -169,15 +152,6 @@ export default function MapListHeader({
   }, [category, categories, loc, t]);
 
   const pickers = {
-    radius: {
-      title: t('map.nearbyTitle'),
-      items: MAP_RADII.map(limit => ({
-        value: String(limit), label: radiusLabel(limit), count: nearby?.counts[limit],
-      })),
-      selectedValue: radius ? String(radius) : null,
-      anchorEl: radiusBtnRef.current, allCount: nearby?.counts.all,
-      onSelect: (v: string | null) => nearby?.select(MAP_RADII.find(limit => String(limit) === v) ?? null),
-    },
     category: {
       title: t('map.pickerCategoryTitle'), items: categoryItems, allCount: optionCounts.all.category,
       selectedValue: category === 'All' ? null : category, anchorEl: categoryBtnRef.current,
@@ -233,8 +207,19 @@ export default function MapListHeader({
     <div ref={headerRef} className={styles.listHeader} data-sheet-grab-zone="">
       <div className={styles.filterTools}>
         {grabber}
-        <span className={styles.searchCount} data-search-count="" data-narrowed={narrowed || undefined} aria-live="polite" suppressHydrationWarning>
-          {searchCountLabel(searchCount, loc) || (areaActive || radius ? (loc === 'de' ? '0 Treffer' : '0 results') : '')}
+        {clearSaved && (
+          <button
+            type="button"
+            className={`et-btn et-btn-sm et-btn-text ${styles.savedChip}`} data-clear-saved=""
+            aria-label={`${t('map.filterChipClear')}: ${t('profile.spotsTitle')}`}
+            onClick={clearSaved}
+          >
+            {t('profile.spotsTitle')}
+            <CloseIcon />
+          </button>
+        )}
+        <span className={styles.searchCount} data-search-count="" aria-live="polite" suppressHydrationWarning>
+          {searchCountLabel(searchCount, loc) || (areaActive ? (loc === 'de' ? '0 Treffer' : '0 results') : '')}
         </span>
         <button type="button" className={`et-btn et-btn-sm et-btn-text ${styles.resetFilters}`}
           data-reset-filters="" hidden={!onResetFilters} suppressHydrationWarning
@@ -253,23 +238,12 @@ export default function MapListHeader({
         action={fields => {
           // React replays a native submit made during the controller download.
           const chip = fields.get('chip');
-          if (chip === 'open' || chip === 'category' || chip === 'bezirk' || chip === 'price' || chip === 'radius') {
+          if (chip === 'open' || chip === 'category' || chip === 'bezirk' || chip === 'price') {
             initialScroll.current = undefined;
             setOpenChip(previous => previous === chip ? null : chip);
           }
         }}
       >
-        {clearSaved && (
-          <button
-            type="button"
-            className={`${styles.filterChip} ${styles.filterChipSelected} ${styles.savedChip}`}
-            aria-label={`${t('map.filterChipClear')}: ${t('profile.spotsTitle')}`}
-            onClick={clearSaved}
-          >
-            <span className={styles.filterChipLabel}>{t('profile.spotsTitle')}</span>
-            <CloseIcon />
-          </button>
-        )}
         <FilterChip
           ref={categoryBtnRef}
           label={activeCategoryLabel ?? t('map.filterChipCategory')}
@@ -298,18 +272,6 @@ export default function MapListHeader({
             chip="price"
             clearLabel={`${t('map.filterChipClear')}: ${t('map.filterChipPrice')}`}
             onClear={() => onPrice(null)}
-          />
-        )}
-        {nearby && (
-          <FilterChip
-            ref={radiusBtnRef}
-            label={radius ? radiusLabel(radius) : t('map.nearbyChip')}
-            ariaLabel={radius ? `${t('map.nearbyTitle')}, ${radiusLabel(radius)}` : t('map.nearbyTitle')}
-            active={!!radius}
-            expanded={openChip === 'radius'}
-            chip="radius"
-            clearLabel={`${t('map.filterChipClear')}: ${t('map.nearbyChip')}`}
-            onClear={() => nearby.select(null)}
           />
         )}
         <FilterChip
@@ -360,23 +322,8 @@ const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(function Filte
   ref
 ) {
   const name = ariaLabel ?? label;
-  const wrap = useRef<HTMLSpanElement>(null);
-  const wasExpanded = useRef(false);
-  useLayoutEffect(() => {
-    const closed = wasExpanded.current && !expanded;
-    wasExpanded.current = expanded;
-    const chip = wrap.current;
-    const row = chip?.parentElement;
-    // A longer value can push its reset control out of the row. Move only
-    // the horizontal rail, leaving the sheet and document at their stops.
-    if (!closed || !chip || !row || row.scrollWidth <= row.clientWidth) return;
-    const bounds = row.getBoundingClientRect();
-    const box = chip.getBoundingClientRect();
-    if (box.right > bounds.right) row.scrollLeft += Math.ceil(box.right - bounds.right);
-    else if (box.left < bounds.left) row.scrollLeft -= Math.ceil(bounds.left - box.left);
-  }, [expanded]);
   return (
-    <span ref={wrap} data-open-filter={chip === 'open' ? '' : undefined} suppressHydrationWarning className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
+    <span data-open-filter={chip === 'open' ? '' : undefined} suppressHydrationWarning className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
       <button
         ref={ref}
         type="submit" name="chip" value={chip}

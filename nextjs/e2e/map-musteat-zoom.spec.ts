@@ -2,6 +2,41 @@ import { expect, test } from './test';
 import AxeBuilder from '@axe-core/playwright';
 import { resolve } from 'node:path';
 
+test('a cold Must Eat tap shows the same card and heading while the detail loads', async ({ page }) => {
+  await page.goto('/map?r=knoedelwirtschaft-sued');
+  const mini = page.locator('[data-spot-cards] button').first();
+  await expect(mini).toBeVisible();
+  const src = await mini.locator('img').getAttribute('src');
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/_next/static/**/*.js*', async route => {
+    await gate;
+    await route.continue();
+  });
+  const preview = page.locator('[data-card-preview]');
+  const heading = preview.getByRole('heading');
+  let top: number;
+  try {
+    await mini.click();
+    const card = preview.getByRole('button', { name: 'Anmelden', exact: true });
+    const thumbnail = card.locator('img').first();
+    await expect(thumbnail).toHaveAttribute('src', src!);
+    await expect(thumbnail).toBeInViewport({ ratio: .85 });
+    await expect(preview.getByRole('button', { name: 'Zum Spot', exact: true })).toBeVisible();
+    await expect(heading).toHaveText('Was bestellst du hier?');
+    await page.evaluate(() => document.fonts.ready);
+    top = (await heading.boundingBox())!.y;
+    await card.click();
+  } finally {
+    release();
+  }
+  const live = page.locator('[data-detail-root=must-eat]');
+  await expect(live).toBeVisible();
+  await expect(preview).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await live.locator('h2').boundingBox())!.y - top)).toBeLessThan(3);
+  await expect(page.locator('[data-login-panel]')).toBeVisible();
+});
+
 for (const english of [false, true]) {
   test(`Must Eat zoom preserves paging and opens no explainer by itself (${english ? 'EN' : 'DE'})`, async ({ page, isMobile }, info) => {
     await page.emulateMedia({ reducedMotion: english ? 'reduce' : 'no-preference' });
@@ -10,7 +45,7 @@ for (const english of [false, true]) {
     await page.goto(`${english ? '/en' : ''}/map?me=mustead-main-6`);
     const detail = page.locator('[data-detail-root="must-eat"]');
     const nextDetail = detail.getByRole('button', { name: new RegExp(`^${english ? 'Next Must Eat' : 'Nächstes Must Eat'}`) });
-    if (isMobile) {
+    if (isMobile && !english) {
       await expect(nextDetail).toBeHidden();
     } else {
       await expect(nextDetail.locator('svg')).toBeVisible();
@@ -33,12 +68,22 @@ for (const english of [false, true]) {
     expect(a11y.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
     const next = zoom.getByRole('button', { name: english ? 'Next card' : 'Nächste Karte', exact: true });
     if (isMobile) {
-      await expect(next).toBeHidden();
+      await expect(next).toBeInViewport({ ratio: 1 });
+      await expect(zoom.locator('[aria-live="polite"]')).toHaveCSS('font-size', '13px');
       const session = await page.context().newCDPSession(page);
       const { width, height } = page.viewportSize()!;
       const point = { x: width * .75, y: height * .5 };
       await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 35 }] });
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(next).toBeVisible();
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: width * .25 }] });
+      if (!english) {
+        const under = zoom.locator('img[alt=""]').first();
+        await expect(under).toBeVisible();
+        await expect(under).toHaveAttribute('src', /card-back/);
+      }
       await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await session.detach();
     } else {
@@ -91,8 +136,11 @@ test('Must Eat zoom keeps its height while the next image loads', async ({ page,
     const zoom = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Großansicht schließen' }) });
     await expect.poll(() => zoom.getByRole('img').last().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await page.waitForTimeout(600); // Let the opening flight settle.
-    const card = zoom.locator('[class*="_card_"]');
+    const card = zoom.locator('[class*="_clip_"]:not([aria-hidden])');
     const before = await card.boundingBox();
+    const counter = zoom.locator('[aria-live="polite"]');
+    const firstNumber = await counter.innerText();
+    const firstLabel = await zoom.getAttribute('aria-label');
     if (isMobile) {
       const session = await page.context().newCDPSession(page);
       const { width, height } = page.viewportSize()!;
@@ -103,10 +151,15 @@ test('Must Eat zoom keeps its height while the next image loads', async ({ page,
     } else {
       await zoom.getByRole('button', { name: 'Nächste Karte', exact: true }).click();
     }
-    await expect(zoom).toHaveAttribute('aria-label', 'Verdeckt');
+    await expect(page).not.toHaveURL(/me=mustead-main-6(?:&|$)/);
+    await expect.poll(async () => Math.abs((await card.boundingBox())!.x - before!.x)).toBeLessThan(2);
+    await expect(counter).toHaveText(firstNumber);
+    await expect(zoom).toHaveAttribute('aria-label', firstLabel!);
     await expect.poll(async () => Math.abs((await card.boundingBox())!.y - before!.y)).toBeLessThan(2);
     expect((await card.boundingBox())!.height).toBeCloseTo(before!.height, 0);
     releaseImage();
+    await expect(zoom).toHaveAttribute('aria-label', 'Verdeckt');
+    await expect(counter).not.toHaveText(firstNumber);
     await expect.poll(() => zoom.getByRole('img').last().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect.poll(() => zoom.getByRole('img').last().evaluate(img => img.parentElement!.style.transform)).toBe('none');
     await page.screenshot({ path: `/tmp/eat-this-zoom-stable-${isMobile ? 'mobile' : 'desktop'}.png` });

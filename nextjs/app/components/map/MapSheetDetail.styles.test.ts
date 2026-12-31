@@ -122,14 +122,13 @@ describe('Map sheet detail CSS contracts', () => {
     expect(hasAnimationNone(restaurant, '.medish[data-card-hint][data-covered] img')).toBe(true);
     expect(hasAnimationNone(restaurant, '.rdBodySkel span')).toBe(true);
     // Der einmalige Wisch-Nudge ersetzt auf dem Phone die Pager-Tasten. Bei
-    // reduzierter Bewegung darf er nicht laufen — dort tritt die Textfassung
-    // (.fdSwipeHint) an seine Stelle.
+    // reduzierter Bewegung bleiben stattdessen die Tasten sichtbar.
     expect(hasAnimationNone(mustEat, '.fdTopCardHint')).toBe(true);
   });
 
   /* Die Blätter-Winkel stehen ab 768px an den Kartenkanten (absolut im Stapel),
-     auf dem Telefon gibt es sie nicht. */
-  it('pins the Must Eat pager arrows to the card edges from tablet up, hides them on phones', () => {
+     auf dem Telefon erscheinen sie bei reduzierter Bewegung. */
+  it('pins the Must Eat pager arrows to the card edges from tablet up, hides them on phones with motion', () => {
     for (const arrow of ['fdPagerPrev', 'fdPagerNext']) {
       let absolute = false;
       let hiddenOnPhone = false;

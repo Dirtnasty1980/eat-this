@@ -60,8 +60,16 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.setViewportSize({ width: 844, height: 390 });
     // Fractional device pixel ratios leave a sub-pixel remainder.
     await expect.poll(async () => Math.round((await geometry(page)).canvas.height)).toBe(390);
+    // The first portrait frame can precede WebKit's resize event. The phone
+    // height must still be available after the landscape resize handler ran.
+    await expect.poll(() => page.evaluate(() => {
+      const style = document.documentElement.style;
+      return [style.getPropertyValue('--map-runtime-bar-overhang'), style.getPropertyValue('--map-canvas-height')];
+    })).toEqual(['', '844px']);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => Math.round((await geometry(page)).canvas.width)).toBe(390);
+    await expect.poll(async () => (await geometry(page)).canvas).toMatchObject({
+      width: 390, y: initial.canvas.y,
+    });
     await page.waitForTimeout(250);
     const rotated = await geometry(page);
     await page.setViewportSize({ width: 390, height: 760 });
@@ -165,7 +173,13 @@ async function expectSearchPanel(page: Page, count: string | RegExp) {
   await expect(label).toHaveCSS('clip-path', 'inset(50%)');
   await expect(label).toHaveText(count);
   if (test.info().project.name === 'desktop') return;
-  await expect(page.locator('[data-list-row]').first()).toBeInViewport({ ratio: 1 });
+  const first = page.locator('[data-list-row]').first();
+  // On short phones the full 2:1 photo and the pins take priority over the caption.
+  await expect(first.locator('button > div:first-child')).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => first.evaluate(row => {
+    const sheetTop = row.closest('[data-map-sheet]')!.getBoundingClientRect().top;
+    return row.getBoundingClientRect().bottom <= innerHeight + 1 || sheetTop <= 286;
+  })).toBe(true);
   await expect.poll(() => page.locator('[data-map-sheet]').evaluate(
     el => el.getBoundingClientRect().top / window.innerHeight
   )).toBeGreaterThan(0.33);
@@ -1228,57 +1242,11 @@ test('pin preview closes with Escape and keeps the original map URL', async ({ p
   await pin.press('Enter');
   await expect(page.locator('[data-preview-open]')).toBeFocused();
   await expect(page.locator('[data-preview-route]')).toBeVisible();
-  await expect(page.locator('button[value=radius], [data-spot-preview] [data-spot-distance]')).toHaveCount(0);
+  await expect(page.locator('[data-spot-preview] [data-spot-distance]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-spot-preview]')).toHaveCount(0);
   await expect(page.locator(`[data-spot-pin="${id}"]:not([inert] *)`)).toBeFocused();
   await expect(page).toHaveURL(/\/map\?cat=dinner$/);
-});
-
-test('nearby radius and area replace each other while keeping other filters', async ({ page, context, isMobile }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await context.setGeolocation({ latitude: 52.5282, longitude: 13.4024 });
-  await context.grantPermissions(['geolocation']);
-  await page.addInitScript(() => localStorage.setItem('eatthis:map-location-welcome', '1'));
-  await page.goto('/map?cat=dinner&bezirk=mitte');
-  const radius = page.locator('button[value=radius]');
-  const grid = page.locator('[data-filter-grid=radius]');
-  const option = (meters: number) => grid.locator('[data-option="' + meters + '"]');
-  const count = page.locator('[data-search-count]');
-  await expect(page.locator('[data-pin-pane] [data-spot-pin]').first()).toBeVisible();
-  await radius.click();
-  const counts = [];
-  for (const limit of [500, 1000, 2000]) {
-    counts.push(Number(await option(limit).locator('[data-option-count]').textContent()));
-  }
-  expect(counts[0]).toBeGreaterThan(0);
-  expect(counts).toEqual([...counts].sort((a, b) => a - b));
-  await option(1000).click();
-  await expect(radius).toHaveText('1 km');
-  await expect(count).toHaveText(counts[1] + ' Treffer');
-  const x = isMobile ? 40 : 140;
-  await page.mouse.move(x, 215);
-  await page.mouse.down();
-  await page.mouse.move(x + (isMobile ? 210 : 520), 260, { steps: 23 });
-  await page.mouse.up();
-  const search = page.locator('[data-area-action=search]');
-  await expect(search).toBeVisible();
-  await expect(count).toHaveText(counts[1] + ' Treffer');
-  expect((await search.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await search.click();
-  await expect(page.locator('[data-area-action=clear]')).toHaveText('Alle anzeigen');
-  await expect(page.locator('[data-filter-chip-row] > button')).toHaveCount(0);
-  await expect(radius).toHaveText('Nähe');
-  await radius.click();
-  await option(500).click();
-  await expect(page.locator('[data-area-action=clear]')).toHaveCount(0);
-  await expect(count).toHaveText(counts[0] + ' Treffer');
-  await expect(page).toHaveURL(/\/map\?cat=dinner&bezirk=mitte$/);
-  await page.reload();
-  const visit = await page.evaluate(() => JSON.parse(sessionStorage.getItem('eat-this:map:1:/map')!));
-  expect(visit).toMatchObject({ area: null, camera: null, query: 'cat=dinner&bezirk=mitte' });
-  expect(visit.visible).toBeUndefined();
-  await expect(page.locator('button[value=radius]')).toHaveText('Nähe');
 });
 
 test('preview actions show distance, link only the destination and request login for a guest heart', async ({ page, context }) => {
@@ -1286,7 +1254,7 @@ test('preview actions show distance, link only the destination and request login
   await context.grantPermissions(['geolocation']);
   await page.addInitScript(() => localStorage.setItem('eatthis:map-location-welcome', '1'));
   await page.goto('/en/map?cat=dinner&bezirk=mitte');
-  await expect(page.locator('button[value=radius]')).toBeVisible();
+  await expect(page.locator('[data-list-row] [data-spot-distance]').first()).toBeVisible();
   await expect(page.locator('[data-overview-map]')).toHaveCount(0);
   const pin = page.locator('[data-pin-pane] [data-spot-pin]').first();
   await expect(pin).toBeVisible();
@@ -1306,30 +1274,6 @@ test('preview actions show distance, link only the destination and request login
   await expect(page.locator('[data-detail-root]')).toHaveCount(0);
 });
 
-test('empty radius offers the first larger range with results and preserves category and district', async ({ page, context, isMobile }) => {
-  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
-  await context.setGeolocation({ latitude: 52.5399, longitude: 13.4024 });
-  await context.grantPermissions(['geolocation']);
-  await page.addInitScript(() => localStorage.setItem('eatthis:map-location-welcome', '1'));
-  await page.goto('/map?cat=dinner&bezirk=mitte');
-  const radius = page.locator('button[value=radius]');
-  await radius.click();
-  const grid = page.locator('[data-filter-grid=radius]');
-  const hits = Number(await grid.locator('[data-option="1000"] [data-option-count]').textContent());
-  expect(hits).toBeGreaterThan(0);
-  await grid.locator('[data-option="500"]').click();
-  await expect(page.locator('[data-search-count]')).toHaveText('0 Treffer');
-  await expect(page.locator('[data-recommendation=outside]').first()).toBeVisible();
-  const expand = page.locator('[data-expand-radius="1000"]');
-  await expect(expand).toHaveText('Auf 1 km erweitern · ' + hits + ' Treffer');
-  await expect(expand).toBeInViewport();
-  await expand.click();
-  await expect(radius).toHaveText('1 km');
-  await expect(page.locator('[data-search-count]')).toHaveText(hits + ' Treffer');
-  await expect(page.locator('[data-recommendation], [data-expand-radius]')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/map\?cat=dinner&bezirk=mitte$/);
-});
-
 test('preview paging follows the filtered list and keeps the selected logo clear of the card', async ({ page, context, isMobile, browserName }) => {
   if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1337,7 +1281,7 @@ test('preview paging follows the filtered list and keeps the selected logo clear
   await context.grantPermissions(['geolocation']);
   await page.addInitScript(() => localStorage.setItem('eatthis:map-location-welcome', '1'));
   await page.goto('/map?cat=dinner&bezirk=mitte');
-  await expect(page.locator('button[value=radius]')).toBeVisible();
+  await expect(page.locator('[data-list-row] [data-spot-distance]').first()).toBeVisible();
   await expect(page.locator('[data-overview-map]')).toHaveCount(0);
   const rows = page.locator('[data-list-row]');
   const first = (await rows.first().getAttribute('data-list-row'))!;
@@ -1479,6 +1423,24 @@ test('a search draft leaves only the grip or tab, then restores the previous lis
   await expect(form).toHaveCSS('outline-width', '2px');
   await expect(choices).toHaveCount(0);
   await expect.poll(position).toBe(150);
+});
+
+test('active filters keep the first two list photos at the same 2:1 size', async ({ page, isMobile }) => {
+  await page.goto('/map?cat=must-eats&bezirk=prenzlauer-berg');
+  const photos = page.locator('[data-list-row] button > div:first-child');
+  await expect(photos.nth(1)).toBeVisible();
+  for (const [width, height] of isMobile ? [[320, 568], [393, 711], [417, 804]] : [[1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => photos.evaluateAll(elements => {
+      const [first, second] = elements.slice(0, 2).map(el => el.getBoundingClientRect());
+      return first.width > 0 && first.width === second.width && first.height === second.height &&
+        Math.abs(first.height * 2 - first.width) < 1;
+    })).toBe(true);
+  }
+  await page.locator('[data-reset-filters]').click();
+  await expect(page.locator('[data-reset-filters]')).toBeHidden();
+  const first = (await photos.first().boundingBox())!;
+  expect(first.height).toBeCloseTo(first.width / 2, 0);
 });
 
 test('photo hearts have a fine outline and spots without photos show a short notice', async ({ page, isMobile }) => {
