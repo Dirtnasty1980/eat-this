@@ -67,6 +67,8 @@ for (const english of [false, true]) {
     const a11y = await new AxeBuilder({ page }).include('[role="dialog"][aria-modal="true"]').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(a11y.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
     const next = zoom.getByRole('button', { name: english ? 'Next card' : 'Nächste Karte', exact: true });
+    const under = zoom.locator('img[alt=""]').first();
+    await expect(under).toBeHidden();
     if (isMobile) {
       await expect(next).toBeInViewport({ ratio: 1 });
       await expect(zoom.locator('[aria-live="polite"]')).toHaveCSS('font-size', '13px');
@@ -77,10 +79,10 @@ for (const english of [false, true]) {
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x - 35 }] });
       await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await expect(next).toBeVisible();
+      await expect(under).toBeHidden();
       await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: width * .25 }] });
       if (!english) {
-        const under = zoom.locator('img[alt=""]').first();
         await expect(under).toBeVisible();
         await expect(under).toHaveAttribute('src', /card-back/);
       }
@@ -93,6 +95,7 @@ for (const english of [false, true]) {
     }
     await expect(zoom).toHaveAttribute('aria-label', english ? 'Covered' : 'Verdeckt');
     await expect(zoom.getByRole('img')).toHaveAttribute('alt', english ? 'Covered' : 'Verdeckt');
+    await expect(under).toBeHidden();
     await expect(page.getByRole('button', { name: english ? 'Skip' : 'Überspringen', exact: true })).toHaveCount(0);
     if (!isMobile) await expect(next).toBeFocused();
     await page.screenshot({ path: `/tmp/eat-this-must-eat-arrows/zoom-${info.project.name}-${english ? 'en' : 'de'}.png` });
@@ -118,6 +121,37 @@ test('Must Eat zoom recovers from an unavailable image service', async ({ page }
   await expect.poll(() => zoom.getByRole('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await zoom.getByRole('button', { name: 'Großansicht schließen', exact: true }).click();
   await expect(zoom).toHaveCount(0);
+});
+
+test('paging back in the detail shows the outgoing dish only once during the flight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/map?me=mustead-main-6');
+  const stack = page.locator('[data-detail-hero] [role=group]');
+  await stack.getByRole('button', { name: 'Karte vergrößern' }).click();
+  const close = page.getByRole('button', { name: 'Großansicht schließen' });
+  await close.click();
+  await expect(close).toHaveCount(0);
+  const during = await stack.evaluate(el => {
+    const face = el.querySelector<HTMLImageElement>('button img')!.src;
+    const pointer = (type: string, x: number) => {
+      el.dispatchEvent(new PointerEvent(type, {
+        pointerType: 'touch', isPrimary: true, clientX: x, clientY: 210, bubbles: true,
+      }));
+    };
+    const copies = () => Array.from(el.querySelectorAll('img')).filter(img => img.src === face).length;
+    pointer('pointerdown', 80);
+    pointer('pointermove', 200);
+    pointer('pointerup', 240);
+    const leaving = !!el.querySelector('div[aria-hidden=true] img');
+    const flight = copies();
+    pointer('pointerdown', 240);
+    pointer('pointermove', 205);
+    const reverse = copies();
+    pointer('pointercancel', 205);
+    return { leaving, flight, reverse, cancelled: copies() };
+  });
+  expect(during).toEqual({ leaving: true, flight: 1, reverse: 1, cancelled: 1 });
+  await expect(stack.locator('div[aria-hidden=true] img')).toHaveCount(0);
 });
 
 test('Must Eat zoom keeps its height while the next image loads', async ({ page, isMobile }) => {

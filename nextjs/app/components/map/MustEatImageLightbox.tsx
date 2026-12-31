@@ -233,6 +233,8 @@ const Inner = memo(function Inner({
     const dy = e.clientY - down.y;
     if (!draggingRef.current) {
       if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+      // Ein Gegenwisch zeigt den Nachbarn bereits unter dem Finger.
+      if (leaving) setLeaving(null);
       draggingRef.current = true;
       swipedRef.current = true;
       if (e.pointerType === 'mouse' && e.buttons) e.currentTarget.setPointerCapture(e.pointerId);

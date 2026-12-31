@@ -87,6 +87,8 @@
   object-fit: contain;
   pointer-events: none;
 }
+/* The global img display rule also applies to the drag preview. */
+.underCard[hidden] { display: none; }
 .clipLeaving {
   z-index: 1;
   position: absolute;
