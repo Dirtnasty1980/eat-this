@@ -1,5 +1,7 @@
 /* MapLibre translates the shared plane. Pins are anchored at bottom centre. */
 .markerRoot {
+  /* The unscaled positioning box must never cover another pin. */
+  pointer-events: none;
   transition-property: none;
   position: absolute;
   top: 0;
@@ -19,6 +21,7 @@
 /* Spot-Marker: Filterfolie mit eat this ------------------------------- */
 
 .pinLogo {
+  pointer-events: auto;
   cursor: pointer;
   transform-origin: center bottom;
   position: relative;
@@ -40,15 +43,21 @@
      dem Zoom Frame für Frame, statt hinterherzuziehen. Außerhalb der großen
      Map (Startseite) fehlt die Variable, dort bleibt es bei 1. */
   scale: var(--map-pin-zoom, 1);
-  /* Transform only: animating width/height would run a layout animation
-     on every mounted marker at once. */
-  transition: transform 0.16s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 
 .pinLogo:focus-visible {
   border-radius: 0;
   outline: 3px solid var(--et-accent);
   outline-offset: 4px;
+}
+
+.pinLogo[data-pin-side='left'] { --pin-shift: -13px; }
+.pinLogo[data-pin-side='right'] { --pin-shift: 13px; }
+.pinLogo[data-pin-side]:not(.pinLogoActive) > .pinLogoArt,
+.pinLogoHasMust[data-pin-side]:not(.pinLogoActive)::after {
+  translate: var(--pin-shift) var(--pin-rise);
+  pointer-events: auto;
 }
 
 /* Die Karte überlappt die obere rechte Ecke; beide gehören zum selben
@@ -128,6 +137,8 @@
   justify-content: center;
 }
 
+[data-preview-overlap] .userLoc { opacity: .25; }
+
 .userLocAvatar {
   position: relative;
   width: 100%;
@@ -140,14 +151,13 @@
 }
 
 @media (min-width: 1024px) {
-  /* Kompakte Sprechblasen mit Platz für zwei Zeilen und einer kurzen Spitze. */
   .pinLogo { width: 44px; height: 53px; }
   .pinLogoActive { width: 56px; height: 67px; }
   .userLoc { width: clamp(58px, 3.5vw, 84px); height: clamp(88px, 5.3vw, 128px); }
 }
 
 /* Keep the small painted surfaces reusable during a pinch. Promoting the
-   entire control also rasterizes its text and transparent hit area. */
+   entire control also rasterizes its transparent hit area. */
 @media (pointer: coarse) {
   /* Keep each moving control on its own transform layer during fractional zoom. */
   .markerRoot,
@@ -168,55 +178,59 @@
 }
 
 .markerRoot:focus-within { z-index: 1000001; }
-
-.spotName {
-  /* Hidden labels need no font metrics or layout on each zoom step. */
-  display: none;
-  position: absolute;
-  top: calc(100% + 4px / var(--map-pin-zoom, 1));
-  left: 50%;
-  translate: -50% 0;
-  pointer-events: none;
-  width: max-content;
-  max-width: 11em;
-  box-sizing: border-box;
-  padding: calc(2px / var(--map-pin-zoom, 1)) calc(3px / var(--map-pin-zoom, 1));
-  color: var(--et-fg);
-  -webkit-text-stroke: calc(2px / var(--map-pin-zoom, 1)) var(--et-ground);
-  paint-order: stroke fill;
-  font: 700 calc(13px / var(--map-pin-zoom, 1)) / 1.08 var(--et-font-display);
-  letter-spacing: -0.025em;
-  text-align: center;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+.markerRootFree:has([data-list-preview]) { z-index: 999999; }
+@media (max-width: 1023.98px) {
+  .pinLogo[data-list-preview] > .pinLogoArt { scale: 1.24; transform-origin: center bottom; }
 }
-:global([data-saved-only]) .spotName {
-  max-width: calc(130px / var(--map-pin-zoom, 1));
-  display: block;
-  pointer-events: auto;
-  background: var(--et-ground);
-  box-shadow: 0 1px 5px #15120e26;
-  border-radius: 2px;
+@media (min-width: 1024px) {
+  .pinLogo[data-list-preview]:not(.pinLogoActive) { transform: scale(1.45); }
 }
-.pinLogoActive > .spotName,
-.pinLogo:focus-visible > .spotName {
-  display: block;
-  pointer-events: auto;
+/* The preview follows the selected pin through both renderers. Only the
+   artwork grows for sparse results, so neighbouring hit targets stay put. */
+[data-few-spots] .pinLogo:not(.pinLogoActive) { --map-art-scale: .86; }
+[data-pin-preview] .pinLogo:not([data-list-preview]) { opacity: .63; }
+[data-pin-preview] .pinLogo[data-list-preview]:not(.pinLogoActive) {
+  --map-art-scale: 1;
+  transform: scale(1.16);
 }
-/* Bridge the gap under the pin while the pointer moves down to its name. */
-.spotName::before {
+[data-pin-preview] .pinLogo[data-list-preview] > .pinLogoArt { scale: 1; }
+/* Follow the paper silhouette without a WebKit alpha-image drop shadow. */
+[data-pin-preview] .pinLogo[data-list-preview]::before {
   content: '';
   position: absolute;
-  inset: calc(-4px / var(--map-pin-zoom, 1)) 0 100%;
+  width: 130%;
+  height: 128%;
+  left: -15%;
+  bottom: -16%;
+  translate: var(--pin-shift, 0px) var(--pin-rise, 0px);
+  pointer-events: none;
+  background: var(--et-white);
+  clip-path: polygon(8% 14%, 87% 8%, 92% 74%, 59% 76%, 50% 89%, 41% 77%, 11% 80%);
 }
+.pinLogo[data-pin-side] { --pin-rise: -5px; }
+@media (prefers-reduced-motion: reduce) {
+  .pinLogo { transition: none; }
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .pinLogo:hover > .spotName { display: block; pointer-events: auto; }
   .markerRoot:hover { z-index: 1000002; }
 }
-.pinLogoActive > .spotName {
-  max-width: 9em;
-  -webkit-text-stroke: 0;
+
+.pinLogo > [data-pin-heart] {
+  position: absolute;
+  pointer-events: none;
+  left: calc(50% - 46% * var(--map-art-scale, 1) - 6px);
+  bottom: calc(86% * var(--map-art-scale, 1) - 6px);
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   background: var(--et-accent);
-  padding-inline: 5px;
   color: var(--et-white);
+  border: 1.5px solid var(--et-white);
+  border-radius: 50%;
+  font: 700 11px/1 var(--et-font-body);
+}
+.pinLogo[data-pin-side]:not(.pinLogoActive) > [data-pin-heart] {
+  translate: var(--pin-shift) var(--pin-rise);
 }

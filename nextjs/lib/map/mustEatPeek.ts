@@ -1,3 +1,5 @@
+import { mustEatCardSrc } from '@/lib/must-eat/cardImage';
+import sanityImageLoader from '@/lib/sanityImageLoader';
 import type { MapMustEat } from '@/lib/types';
 
 /** Restaurant-list badge card. Prefer a face-up must-eat for the viewer; if
@@ -44,4 +46,11 @@ export function resolvePeek(
     return primary.image ? { kind: 'open', image: primary.image } : { kind: 'covered' };
   }
   return { kind: 'covered' };
+}
+
+export function mapCardThumbnail(image?: string) {
+  if (!image) return '/pics/card-back-sm.webp?v=20261028';
+  return image.startsWith('https://cdn.sanity.io/')
+    ? sanityImageLoader({ src: image, width: 180 })
+    : mustEatCardSrc(image, 180);
 }

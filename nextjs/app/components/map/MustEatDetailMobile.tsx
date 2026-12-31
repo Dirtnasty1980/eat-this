@@ -82,6 +82,7 @@ interface Props {
    */
   revealCovered?: boolean;
   onClose: () => void;
+  returnSpot?: string;
   onViewRestaurant?: () => void;
   prevMustEat?: MapMustEat | null;
   nextMustEat?: MapMustEat | null;
@@ -112,6 +113,7 @@ export default function MustEatDetailMobile({
   isUnlocked,
   revealCovered = false,
   onClose,
+  returnSpot,
   onViewRestaurant,
   prevMustEat,
   nextMustEat,
@@ -144,7 +146,10 @@ export default function MustEatDetailMobile({
     handleCardClick,
     handleCardZoom,
   } = state;
-  const { name: restaurantName } = mustEat.restaurant;
+  const { name: restaurantName, address, district } = mustEat.restaurant;
+  const returnLabel = returnSpot && returnSpot !== restaurantName
+    ? tMap('backToSpot', { name: returnSpot }) : null;
+  const locationLine = [address?.split(',')[0], district].filter(Boolean).join(' · ');
   const restaurantPhoto = mustEat.restaurant.photo;
   const open = isUnlocked && !revealOrigin;
   /* Der Text wechselt, sobald die Bühne ihn verdeckt, nicht erst nach der
@@ -161,8 +166,19 @@ export default function MustEatDetailMobile({
   const previousName = neighbourName(prevMustEat, prevUnlocked);
   const nextName = neighbourName(nextMustEat, nextUnlocked);
 
+  const neighbourFace = (dir: 'prev' | 'next') => {
+    const neighbour = dir === 'prev' ? prevMustEat : nextMustEat;
+    const unlocked = dir === 'prev' ? prevUnlocked : nextUnlocked;
+    return unlocked && neighbour?.image ? mustEatDetailSrc(neighbour.image) : CARD_BACK;
+  };
+
+  /* Vorgeladen ist noch nicht dekodiert; vorab dekodiert kommt die einfahrende
+     Karte ohne Zögern. */
+  const prevFace = prevMustEat ? neighbourFace('prev') : null;
+  const nextFace = nextMustEat ? neighbourFace('next') : null;
   const rootRef = useRef<HTMLDivElement>(null);
   const topCardRef = useRef<HTMLDivElement>(null);
+  const underCardRef = useRef<HTMLImageElement>(null);
   useLayoutEffect(() => {
     const button = topCardRef.current?.querySelector<HTMLButtonElement & { takeEarlyZoom?: () => boolean }>('button');
     if (button?.takeEarlyZoom?.()) button.click();
@@ -182,19 +198,22 @@ export default function MustEatDetailMobile({
     const target = topCardRef.current;
     const enter = cardEnterRef.current;
     cardEnterRef.current = null;
+    if (underCardRef.current) {
+      underCardRef.current.src = nextFace ?? CARD_BACK;
+      underCardRef.current.style.removeProperty('--fan');
+    }
     if (!target) return;
 
     target.style.removeProperty('transition');
     target.style.removeProperty('transform');
     if (!enter) return;
 
-    const width = rootRef.current?.clientWidth ?? window.innerWidth;
     const sign = enter.dir === 'next' ? 1 : -1;
     /* Bis das neue Bild zeichenbar ist, wartet die Karte draußen (`fill:
        backwards`); sie kommt nie leer herein. */
     const enterAnim = target.animate(
       [
-        { transform: `translateX(${sign * width}px) rotate(${sign * DEAL_TILT_DEG}deg)` },
+        { transform: `translate(${sign * 18}px, 9px) rotate(${sign * 4}deg) scale(.97)` },
         { transform: 'none' },
       ],
       {
@@ -213,7 +232,7 @@ export default function MustEatDetailMobile({
       cancelled = true;
       enterAnim.cancel();
     };
-  }, [mustEat._id]);
+  }, [mustEat._id, nextFace]);
   useLayoutEffect(() => {
     const el = leavingRef.current;
     if (!leaving || !el) return;
@@ -230,11 +249,7 @@ export default function MustEatDetailMobile({
       setLeaving((current) => (current?.id === leaving.id ? null : current));
     return () => leaveAnim.cancel();
   }, [leaving]);
-  /* Auf dem Phone gibt es keine Pager-Tasten; die oberste Karte ruckt deshalb
-     im Takt zur Seite und federt zurück, bis in dieser Sitzung einmal gewischt
-     wurde. Nicht in Reichweite (dort zittert die Karte schon fürs Aufdecken)
-     und nicht ohne Nachbarn. Der Merker wird im Effekt gelesen, weil es beim
-     Server-Render keinen Storage gibt. */
+  // Ein einmaliger Wischhinweis für die erste offene Karte der Sitzung.
   const [hasSwiped, setHasSwiped] = useState(false);
   useEffect(() => {
     try {
@@ -250,18 +265,8 @@ export default function MustEatDetailMobile({
       /* ignore */
     }
   };
-  const swipeHint = (!!prevMustEat || !!nextMustEat) && !canUnlock && !hasSwiped;
+  const swipeHint = open && (!!prevMustEat || !!nextMustEat) && !hasSwiped;
 
-  const neighbourFace = (dir: 'prev' | 'next') => {
-    const neighbour = dir === 'prev' ? prevMustEat : nextMustEat;
-    const unlocked = dir === 'prev' ? prevUnlocked : nextUnlocked;
-    return unlocked && neighbour?.image ? mustEatDetailSrc(neighbour.image) : CARD_BACK;
-  };
-
-  /* Vorgeladen ist noch nicht dekodiert; vorab dekodiert kommt die einfahrende
-     Karte ohne Zögern. */
-  const prevFace = prevMustEat ? neighbourFace('prev') : null;
-  const nextFace = nextMustEat ? neighbourFace('next') : null;
   const decodedFacesRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
     decodedFacesRef.current = [prevFace, nextFace]
@@ -282,6 +287,13 @@ export default function MustEatDetailMobile({
     hasPrev: !!prevMustEat,
     hasNext: !!nextMustEat,
     transformRef: topCardRef,
+    onDrag: (dir, progress) => {
+      const under = underCardRef.current;
+      if (!under) return;
+      const src = dir === 'prev' ? prevFace : nextFace;
+      if (src && under.getAttribute('src') !== src) under.src = src;
+      under.style.setProperty('--fan', String(1 - progress));
+    },
   });
 
   const pageWithCard = (dir: 'prev' | 'next', fromX = 0) => {
@@ -338,8 +350,7 @@ export default function MustEatDetailMobile({
   const kicker = mustEat.restaurant.district
     ? `Must Eat · ${mustEat.restaurant.district}`
     : 'Must Eat';
-  const headInNameSlot = !textOpen;
-  const slotText = headInNameSlot ? coverHead : dishName;
+  const slotText = textOpen ? dishName : coverHead;
   const slotWeight = slotText.replace(/\s+/g, '').length;
   /* Die Stufe hängt auch am längsten Wort: Ein Wort bricht nicht, und lange
      Versalwörter wären in der Grundgröße breiter als der Rail. */
@@ -377,13 +388,13 @@ export default function MustEatDetailMobile({
       <button
         type="button"
         className={styles.fdClose}
-        aria-label={onViewRestaurant ? t('map.toSpot') : t('map.searchClose')}
+        aria-label={returnLabel ?? t('map.toSpot')}
         onClick={onClose}
       >
+        {returnLabel && <span>{returnLabel}</span>}
         <CloseIcon />
       </button>
       <div className={styles.scroll} data-detail-scroll>
-        {/* Locked bleibt flach: Die Karte ist der Startpunkt des Aufdeck-Flugs. */}
         <div className={styles.fdHeroWrap} data-detail-hero>
           {/* Der Stapel ist die Gruppe fürs Screenreader-Ohr; die Namen der
               Nachbarn tragen die aria-Labels. */}
@@ -429,8 +440,9 @@ export default function MustEatDetailMobile({
               aria-hidden="true"
             />
             <img
+              ref={underCardRef}
               className={`${styles.fdStackCard} ${styles.fdStackCardThree}`}
-              src={CARD_BACK}
+              src={nextFace ?? CARD_BACK}
               alt=""
               aria-hidden="true"
             />
@@ -477,6 +489,7 @@ export default function MustEatDetailMobile({
               ) : (
                 <button
                   type="button"
+                  data-covered-hint={!canUnlock && !tapping && !unlocking && !revealOrigin || undefined}
                   className={`${styles.fdHero} ${styles.fdHeroLocked} ${canUnlock && !unlocking ? styles.mustEatCardCanUnlock : ''} ${tapping ? styles.mustEatCardTapping : ''}`}
                   onClick={handleCardClick}
                   disabled={unlocking}
@@ -518,28 +531,21 @@ export default function MustEatDetailMobile({
           )}
         </div>
 
-        <div className={`${styles.fdMid}${!textOpen ? ` ${styles.fdMidLocked}` : ''}`}>
+        <div className={styles.fdMid}>
           {/* Kicker und Gerichtsname als ein Kopf. Der Kicker nennt den Bezirk:
               die Angabe, die verdeckt wie aufgedeckt gilt. */}
-          <div className={styles.fdHead}>
+          <div className={styles.fdKickerRow} data-detail-pager>
+            <p className={`et-label ${styles.fdKicker}`}>{kicker}</p>
             {position && position.count > 1 && (
               <p className={styles.fdKickerCount}>
                 {position.index} / {position.count}
               </p>
             )}
-            {/* `data-detail-pager` misst useMapSheet. */}
-            <div className={styles.fdKickerRow} data-detail-pager>
-              <p className={`et-label ${styles.fdKicker}`}>{kicker}</p>
-            </div>
-            {/* h2: Die H1 gehört der Kartenseite. */}
-            <h2 className={`${styles.fdName}${slotSizeClass ? ` ${slotSizeClass}` : ''}`}>
-              {headInNameSlot ? (
-                <span className={styles.fdNameText}>{slotText}</span>
-              ) : (
-                <span className={styles.fdNameText}>{dishName}</span>
-              )}
-            </h2>
           </div>
+          {/* h2: Die H1 gehört der Kartenseite. */}
+          <h2 className={`${styles.fdName}${slotSizeClass ? ` ${slotSizeClass}` : ''}`}>
+            {slotText}
+          </h2>
 
           {textOpen && localizedDescription && (
             <p className={styles.fdText}>{localizedDescription}</p>
@@ -600,16 +606,17 @@ export default function MustEatDetailMobile({
                 />
               )}
               <span className={styles.fdRestName}>
-                <span className={styles.fdK}>{t('map.inRestaurant')}</span>
+                <span className={styles.fdSr}>{t('map.inRestaurant')}</span>
                 <span
                   className={`${styles.fdV}${restNameSizeClass ? ` ${restNameSizeClass}` : ''}`}
                 >
                   {normalizeName(restaurantName)}
                 </span>
+                {locationLine && <span className={styles.fdK} aria-hidden="true">{locationLine}</span>}
               </span>
             </>
           );
-          const rowClass = `${styles.fdRest} ${styles.fdRestInline}`;
+          const rowClass = styles.fdRest;
           return onViewRestaurant ? (
             <button
               type="button"

@@ -1,13 +1,14 @@
 'use client';
+import RelatedSpots, { type RelatedNavigation } from './RelatedSpots';
 import {
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react';
 import { preload } from 'react-dom';
 import { useRestaurantDetail, type RestaurantGalleryImage } from '@/lib/map/useRestaurantDetail';
+import { distanceLabel } from '@/lib/map/distance';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import {
   formatWalkingTime,
@@ -21,46 +22,79 @@ import { pickLocale } from '@/lib/i18n/pickLocale';
 import { useLocale } from 'next-intl';
 import { routing } from '@/i18n/routing';
 import styles from './RestaurantDetail.module.css';
-import type { DetailOrigin } from '@/lib/map/phoneSheetSnaps';
-import { HeartIcon, BackIcon } from './icons';
-import { pendingStreetLayer } from './loadStreetLayer';
-import { useHeartCount } from '@/lib/map/useHeartCount';
-import { heartCountShort } from '@/lib/map/heartLabel';
+import { VisitIcon } from './icons';
 import {
   addressLines,
   classifyWebsite,
 } from './restaurantDetail.helpers';
+import RouteChooser from './RouteChooser';
 import { normalizeName } from '@/lib/normalizeName';
 import { useLoginModal } from '@/lib/auth';
 import ShareButton from '../ShareButton';
-import heroStyles from './RestaurantHero.module.css';
 import RestaurantHero from './RestaurantHero';
+import MapStory from './MapStory';
 import RestaurantGallery from './RestaurantGallery';
 import { spotGallery } from '@/lib/map/spotGallery';
 import RestaurantDetailArticles from './RestaurantDetailArticles';
 import PackPoster from '../PackPoster';
 import { trackEvent } from '@/lib/analytics';
+import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
+import { useSpotStatus } from './useSpotStatus';
+import { dateKey, visitWindow } from '@/lib/map/openingHours';
+import { visitDayLabel, visitTime } from '@/lib/map/visitTime';
 import VisitHours from '../VisitHours';
-import { mustEatCardSrc, mustEatDetailSrc } from '@/lib/must-eat/cardImage';
+import { mapCardThumbnail } from '@/lib/map/mustEatPeek';
+import { mustEatDetailSrc } from '@/lib/must-eat/cardImage';
 import { UNLOCK_RADIUS_METERS } from './useMustEatDetailState';
+
+// Erst im sichtbaren Bereich starten. Eine Karte gibt den Hinweis nach
+// ihrem letzten Ausschlag an die nächste verdeckte Karte weiter.
+function hintWhenVisible(grid: HTMLOListElement, inReach: boolean) {
+  if (typeof IntersectionObserver === 'undefined') return;
+  const cards = grid.querySelectorAll<HTMLButtonElement>('[data-covered]');
+  if (!cards.length) return;
+  let index = 0;
+  function advance(event: AnimationEvent) {
+    if (event.target !== cards[index]?.querySelector('img')) return;
+    if (inReach && cards.length === 1) return;
+    delete cards[index].dataset.cardHint;
+    index = inReach ? (index + 1) % cards.length : index + 1;
+    if (cards[index]) cards[index].dataset.cardHint = '';
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < 0.75) return;
+    observer.disconnect();
+    cards[0].dataset.cardHint = '';
+  }, { threshold: 0.75 });
+  const event = inReach ? 'animationiteration' : 'animationend';
+  grid.addEventListener(event, advance);
+  observer.observe(grid);
+  return () => {
+    observer.disconnect();
+    grid.removeEventListener(event, advance);
+    if (cards[index]) delete cards[index].dataset.cardHint;
+  };
+}
 
 function MustEatMiniCard({
   mustEat,
+  number,
   unlocked,
   inReach,
   onClick,
 }: {
   mustEat: MapMustEat;
+  number?: number;
   unlocked: boolean;
-  /** Innerhalb des Aufdeck-Radius. Eine verdeckte Karte zittert dann schon
-   *  hier, wie im Must-Eat-Detail — wer im Lokal steht, sieht, dass es etwas
-   *  aufzudecken gibt, bevor er die Karte antippt (Betreiber, 24.09.2026). */
+  /** Im Aufdeck-Radius wiederholen die verdeckten Karten den Hinweis. */
   inReach: boolean;
   onClick: () => void;
 }) {
   const { t } = useTranslation();
   const dish = mustEat.dish ?? 'Must Eat';
   const ready = !unlocked && inReach;
+  const action = t('map.revealMustEat');
+  const label = unlocked ? dish : ready ? `${action} · ${t('map.revealHere')}` : action;
   function prepareDetail() {
     void import('./MustEatDetail').catch(() => {});
     if (unlocked && mustEat.image) {
@@ -71,29 +105,27 @@ function MustEatMiniCard({
   return (
     <li>
       <button
+        data-covered={unlocked ? undefined : ''}
         type="button"
-        className={`${styles.medish}${ready ? ` ${styles.medishReady}` : ''}`}
+        className={styles.medish}
         onPointerEnter={prepareDetail}
         onPointerDown={prepareDetail}
         onFocus={prepareDetail}
         onClick={onClick}
-        aria-label={unlocked ? dish : ready ? t('map.revealHere') : t('map.hiddenMustEatAria')}
+        aria-label={number ? `Must Eat ${number} · ${label}` : label}
         data-reveal-ready={ready ? '' : undefined}
       >
-        <div className={styles.medishPh}>
-          <img
-            src={unlocked && mustEat.image ? mustEatCardSrc(mustEat.image, 360) : '/pics/card-back-360.webp?v=20261104'}
-            alt={unlocked ? dish : ''}
-            width="360"
-            height="495"
-          />
-        </div>
+        <img src={mapCardThumbnail(unlocked ? mustEat.image : undefined)}
+          alt="" width="180" height="248" draggable={false} />
       </button>
     </li>
   );
 }
 
 interface RestaurantDetailProps {
+  initialBerlinTime?: Date;
+  plannedTime?: string;
+  related: RelatedNavigation;
   restaurant: MapRestaurant;
   mustEats: MapMustEat[];
   unlockedIds: Set<string>;
@@ -101,16 +133,13 @@ interface RestaurantDetailProps {
   userLocation: UserLocation | null;
   uid: string | null;
   userTier: UserTier;
-  onClose: () => void;
-  /** Where the X lands: the list row the spot was opened from, or the map
-   *  the marker was tapped on. Only the accessible name changes. */
-  closeTarget?: DetailOrigin;
   onMustEatClick: (m: MapMustEat) => void;
-  isFavorite?: boolean;
-  onToggleFavorite?: () => void;
 }
 
 export default function RestaurantDetail({
+  initialBerlinTime,
+  plannedTime,
+  related,
   restaurant,
   mustEats,
   unlockedIds,
@@ -118,25 +147,11 @@ export default function RestaurantDetail({
   userLocation,
   uid,
   userTier,
-  onClose,
-  closeTarget = 'list',
   onMustEatClick,
-  isFavorite,
-  onToggleFavorite,
 }: RestaurantDetailProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { open: openLoginModal } = useLoginModal();
-  const { count: heartCount } = useHeartCount(restaurant._id, pendingStreetLayer);
-
-  const heartCountText = heartCountShort(heartCount, locale);
-  const heartAction = isFavorite
-    ? (locale === 'en' ? 'Remove heart' : 'Herz entfernen')
-    : (locale === 'en' ? 'Heart this spot' : 'Spot herzen');
-  const heartUnit = locale === 'en'
-    ? (heartCount === 1 ? 'heart' : 'hearts')
-    : (heartCount === 1 ? 'Herz' : 'Herzen');
-
   // The map list payload carries hero/list fields only; editorial and contact
   // fields load on demand when the sheet opens and merge over the list object,
   // cached per slug. `r` is the merged view used for rendering.
@@ -146,6 +161,14 @@ export default function RestaurantDetail({
     [restaurant, detail]
   );
 
+  const now = useBerlinMinute();
+  const callLabel = locale === 'en' ? 'Call' : 'Anrufen';
+  // Render the status with the initial map clock until the live minute takes over.
+  const clock = now ?? initialBerlinTime ?? null;
+  const status = useSpotStatus(r, clock);
+  const at = plannedTime && clock ? visitTime(plannedTime, clock) : null;
+  const hours = at && visitWindow(r, at);
+
   /* Ein anderer Spot beginnt oben. Das Detail bleibt beim Wechsel gemountet
      (Pager, Pin-Klick auf der Karte, Suche) und damit auch sein Scroller — auf
      Desktop stand der neue Spot sonst dort, wo man im alten hingescrollt hatte
@@ -154,37 +177,6 @@ export default function RestaurantDetail({
   const scrollRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [restaurant._id]);
-
-  /* Das Foto scrollt mit seinen Knöpfen weg. Sobald der Pfeil darin verdeckt
-     ist (am Telefon unter Kartenstreifen und Griff), übernimmt die feste
-     Leiste Zurück, Name und Herz, wie bei Airbnb. */
-  const backRef = useRef<HTMLButtonElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-  const [barShown, setBarShown] = useState(false);
-  useEffect(() => {
-    const back = backRef.current;
-    const bar = barRef.current;
-    if (!back || !bar || typeof IntersectionObserver === 'undefined') return;
-    let observer: IntersectionObserver | undefined;
-    const observe = () => {
-      observer?.disconnect();
-      setBarShown(false);
-      const top = parseFloat(getComputedStyle(bar).top);
-      const line = Number.isFinite(top) ? Math.max(0, Math.round(top)) : 0;
-      observer = new IntersectionObserver(
-        ([entry]) => setBarShown(entry.intersectionRatio < 1 && entry.boundingClientRect.top < line),
-        { rootMargin: `-${line}px 0px 0px 0px`, threshold: [0, 1] }
-      );
-      observer.observe(back);
-    };
-    observe();
-    window.addEventListener('resize', observe);
-    return () => {
-      window.removeEventListener('resize', observe);
-      observer?.disconnect();
-      setBarShown(false);
-    };
   }, [restaurant._id]);
 
   const displayName = normalizeName(r.name);
@@ -208,9 +200,8 @@ export default function RestaurantDetail({
   const meters = userLocation
     ? haversineDistance(userLocation.lat, userLocation.lng, r.lat, r.lng)
     : null;
-  const walkingTime = meters !== null ? formatWalkingTime(meters) : null;
-
   const loc = locale === 'en' ? 'en' : 'de';
+  const walkingTime = meters !== null ? formatWalkingTime(meters, loc) : null;
 
   const websiteInfo = classifyWebsite(r.website);
   const igHandle = r.instagramHandle || (websiteInfo?.kind === 'instagram' ? websiteInfo.handle : null);
@@ -218,22 +209,17 @@ export default function RestaurantDetail({
     ? `https://instagram.com/${r.instagramHandle}`
     : websiteInfo?.kind === 'instagram' ? websiteInfo.url : null;
 
-  // One Maps button. A name+address Google search always resolves, unlike a
-  // possibly stale curated mapsUrl.
   const mapsHref = r.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name}, ${r.address}`)}`
-    : (r.mapsUrl ?? null);
+    : undefined;
+  const trackMaps = () => trackEvent('restaurant_maps_clicked', {
+    restaurant_id: r._id,
+    restaurant_slug: r.slug,
+  });
 
   const addressParts = addressLines(r.address);
 
-  // Editorial prose is DE-base with an optional EN override, same convention as
-  // the public /restaurant/[slug] page (pickLocale).
-  const storyText =
-    pickLocale(r.description, r.descriptionEn, loc) ??
-    pickLocale(r.shortDescription, r.shortDescriptionEn, loc) ??
-    '';
   const tipText = pickLocale(r.tip, r.tipEn, loc);
-  const hasStory = !!storyText;
   const hasTipp = !!tipText;
 
   let reservationProvider: string | null = null;
@@ -251,13 +237,12 @@ export default function RestaurantDetail({
   }
 
   const isCardOpen = (m: MapMustEat) => unlockedIds.has(m._id) || revealedMustEatIds.has(m._id);
-  const cards = mustEats.slice(0, 4);
-  // Im Fächer soll die erste sichtbare Vorderseite frei liegen.
-  const front = cards.findIndex(isCardOpen);
-  if (cards.length >= 3 && front >= 0 && !isCardOpen(cards[1])) {
-    const [card] = cards.splice(front, 1);
-    cards.splice(1, 0, card);
-  }
+  const gridRef = useRef<HTMLOListElement>(null);
+  const inReach = meters !== null && meters <= UNLOCK_RADIUS_METERS;
+  const coveredIds = mustEats.filter(m => !isCardOpen(m)).map(m => m._id).join(',');
+  useEffect(() => {
+    if (gridRef.current && coveredIds) return hintWhenVisible(gridRef.current, inReach);
+  }, [coveredIds, inReach]);
 
   const showBooster = showsPackPromos(userTier);
   const isAnon = !uid;
@@ -268,188 +253,146 @@ export default function RestaurantDetail({
   };
 
   return (
-    <div className={styles.detail} data-detail-root="restaurant" role="dialog" aria-label={r.name}>
+    <div className={styles.detail} data-detail-root="restaurant">
       <div ref={scrollRef} className={styles.scroll} data-detail-scroll>
-        {/* Sie doppelt die Knöpfe im Foto und bleibt deshalb aus Vorlesern und
-            Tab-Folge heraus. */}
-        <div
-          ref={barRef}
-          className={styles.rdBar}
-          data-shown={barShown ? '' : undefined}
-          aria-hidden="true"
-        >
-          <div className={styles.rdBarInner}>
-            <button type="button" tabIndex={-1} className={styles.rdBarBtn} onClick={onClose}>
-              <BackIcon />
-            </button>
-            <span className={styles.rdBarName}>{displayName}</span>
-            {onToggleFavorite && (
-              <button
-                type="button"
-                tabIndex={-1}
-                className={styles.rdBarBtn}
-                aria-pressed={!!isFavorite}
-                onClick={onToggleFavorite}
-              >
-                <HeartIcon filled={!!isFavorite} />
-              </button>
-            )}
-          </div>
-        </div>
         <div className={styles.paper}>
           <RestaurantHero
             restaurant={r}
+            status={status}
             locale={locale}
-            closeTarget={closeTarget}
-            onClose={onClose}
-            backRef={backRef}
-            cards={cards.length > 0 && (
-              <section className={styles.rdMustSection} aria-label={t('map.mustEatsExplainer')}>
-                <ol className={styles.rdMustGrid}>
-                  {cards.map((m) => (
-                    <MustEatMiniCard
-                      key={m._id}
-                      mustEat={m}
-                      unlocked={isCardOpen(m)}
-                      inReach={meters !== null && meters <= UNLOCK_RADIUS_METERS}
-                      onClick={() => onMustEatClick(m)}
-                    />
-                  ))}
-                </ol>
-                <h3 className={styles.rdMustTitle}>
-                  <em className="et-label-must-eat">{cards.length === 1 ? 'Must Eat.' : 'Must Eats.'}</em>
-                </h3>
-              </section>
-            )}
+            pendingGallery={detailLoading && restaurant.hasGallery}
             previewPhoto={!detail ? restaurant.photo : null}
-            gallery={galleryImages.length > 0 && <RestaurantGallery key={r._id} images={galleryImages} restaurantName={displayName} slug={r.slug} />}>
-            {/* Free heart icon and public count; tapping toggles the favorite. */}
-            {onToggleFavorite && (
-              <button
-                type="button"
-                className={heroStyles.rdHeartToggle}
-                aria-label={heartCountText ? `${heartAction} · ${heartCountText} ${heartUnit}` : heartAction}
-                aria-pressed={!!isFavorite}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleFavorite();
-                }}
-              >
-                <HeartIcon filled={!!isFavorite} />
-                {heartCountText && <span>{heartCountText}</span>}
-              </button>
-            )}
-          </RestaurantHero>
+            gallery={galleryImages.length > 0 && <RestaurantGallery key={r._id} images={galleryImages} restaurantName={displayName} slug={r.slug} />}
+          />
           <div className={styles.visit}>
-            {addressParts.length > 0 && (
-              <div>
-                <a
-                  className={styles.rdAddress}
-                  aria-label={`${t('map.address')}: ${addressParts.join(', ')}`}
-                  href={mapsHref ?? undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => trackEvent('restaurant_maps_clicked', {
-                    restaurant_id: r._id,
-                    restaurant_slug: r.slug,
-                  })}
-                >
-                  {addressParts.join(', ')}
-                </a>
-                {walkingTime && (
-                  <p className={styles.rdVMeta}>
-                    {walkingTime} {t('map.walkMinutes')}
-                  </p>
-                )}
+            <div
+              className={styles.arrival}
+              data-beside={(mustEats.length > 0 && mustEats.length <= 3 && addressParts.length > 0) || undefined}
+            >
+              {mustEats.length > 0 && (
+                <section className={styles.rdMustSection} data-spot-cards="" aria-label={t('map.mustEatsExplainer')}>
+                  <ol ref={gridRef} className={styles.rdMustGrid}>
+                    {mustEats.map((m, i) => (
+                      <MustEatMiniCard
+                        key={m._id}
+                        mustEat={m}
+                        number={mustEats.length > 1 ? i + 1 : undefined}
+                        unlocked={isCardOpen(m)}
+                        inReach={inReach}
+                        onClick={() => onMustEatClick(m)}
+                      />
+                    ))}
+                  </ol>
+                </section>
+              )}
+              <div className={styles.locationRow}>
+                <div>
+                  {addressParts.length > 0 && (
+                    <a
+                      className={styles.rdAddress}
+                      aria-label={`${t('map.address')}: ${addressParts.join(' ')}`}
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={trackMaps}
+                    >
+                      <strong>{addressParts[0]}</strong>
+                      {addressParts.length > 1 && <>{' '}<span>{addressParts.slice(1).join(', ')}</span></>}
+                    </a>
+                  )}
+                  {meters !== null && (
+                    <p className={styles.rdVMeta}>
+                      <strong data-spot-distance="">{distanceLabel(Math.round(meters), loc)}</strong>
+                      {walkingTime && ` · ${loc === 'en' ? 'about' : 'ca.'} ${walkingTime} ${t('map.walkMinutes')}`}
+                    </p>
+                  )}
+                </div>
+                <RouteChooser spot={r} />
               </div>
+            </div>
+            {plannedTime && at && clock && (
+              <p className={styles.plannedHours} data-planned-hours="">
+                <strong>{visitDayLabel(dateKey(at), dateKey(clock), loc)} {plannedTime.slice(11)}</strong>
+                <span>{hours === 'closed' ? (loc === 'de' ? 'Geschlossen' : 'Closed')
+                  : hours ?? (loc === 'de' ? 'Keine Zeitangabe' : 'Hours unknown')}</span>
+              </p>
             )}
             <VisitHours key={r._id} calendar={r} locale={loc} />
-            <div className={styles.rdActs}>
-              {r.reservationUrl && (
-                <a
-                  className={`et-btn et-btn-sm et-btn-restaurant ${styles.rdActBtn}`}
-                  href={r.reservationUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() =>
-                    trackEvent('restaurant_reservation_clicked', {
-                      restaurant_id: r._id,
-                      restaurant_slug: r.slug,
-                      provider: reservationProvider ?? 'other',
-                    })
-                  }
-                >
-                  {t('map.reserve')}
-                </a>
-              )}
-              {mapsHref && (
-                <a
-                  className={`et-btn et-btn-sm et-btn-restaurant ${styles.rdActBtn}`}
-                  href={mapsHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() =>
-                    trackEvent('restaurant_maps_clicked', {
-                      restaurant_id: r._id,
-                      restaurant_slug: r.slug,
-                    })
-                  }
-                >
-                  {t('map.maps')}
-                </a>
-              )}
-              {r.menuUrl && (
-                <a
-                  className={`et-btn et-btn-sm et-btn-restaurant ${styles.rdActBtn}`}
-                  href={r.menuUrl}
-                  target="_blank"
-                  rel="noopener nofollow noreferrer"
-                  onClick={() =>
-                    trackEvent('restaurant_menu_clicked', {
-                      restaurant_id: r._id,
-                      restaurant_slug: r.slug,
-                    })
-                  }
-                >
-                  {locale === 'en' ? 'Menu' : 'Speisekarte'}
-                </a>
-              )}
-            </div>
-            <div className={styles.rdMore}>
-              {r.phone && (
-                <a className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`} href={`tel:${r.phone.replace(/\s+/g, '')}`}>
-                  {locale === 'en' ? 'Call' : 'Anrufen'}
-                </a>
-              )}
-              {websiteInfo?.kind === 'web' && (
-                <a
-                  className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`}
-                  href={websiteInfo.url}
-                  target="_blank"
-                  rel="noopener nofollow noreferrer"
-                >
-                  Website
-                </a>
-              )}
-              {igUrl && (
-                <a
-                  className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`}
-                  href={igUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={igHandle ? `@${igHandle}` : undefined}
-                >
-                  Instagram
-                </a>
-              )}
-              <ShareButton
-                title={r.name}
-                slug={r.slug}
-                contentType="restaurant"
-                className={`et-btn et-btn-sm et-btn-text ${styles.rdActBtn}`}
-                label={t('map.share')}
-                copiedLabel={locale === 'en' ? 'Copied' : 'Kopiert'}
-              />
+            <div className={styles.contacts}>
+              <div className={styles.rdActs} data-pending={detailLoading && r.hasVisitLinks || undefined}>
+                {r.menuUrl && (
+                  <a
+                    className="et-btn et-btn-sm et-btn-text"
+                    href={r.menuUrl}
+                    target="_blank"
+                    rel="noopener nofollow noreferrer"
+                    onClick={() =>
+                      trackEvent('restaurant_menu_clicked', {
+                        restaurant_id: r._id,
+                        restaurant_slug: r.slug,
+                      })
+                    }
+                  >
+                    {locale === 'en' ? 'Menu' : 'Speisekarte'}
+                  </a>
+                )}
+                {r.reservationUrl && (
+                  <a
+                    className="et-btn et-btn-sm et-btn-text"
+                    href={r.reservationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      trackEvent('restaurant_reservation_clicked', {
+                        restaurant_id: r._id,
+                        restaurant_slug: r.slug,
+                        provider: reservationProvider ?? 'other',
+                      })
+                    }
+                  >
+                    {t('map.reserve')}
+                  </a>
+                )}
+              </div>
+              <div className={styles.rdMore} data-pending={detailLoading && r.hasContact || undefined}>
+                {r.phone && (
+                  <a aria-label={callLabel} title={callLabel} href={`tel:${r.phone.replace(/\s+/g, '')}`}>
+                    <VisitIcon name="phone" />
+                  </a>
+                )}
+                {websiteInfo?.kind === 'web' && (
+                  <a
+                    aria-label="Website"
+                    title="Website"
+                    href={websiteInfo.url}
+                    target="_blank"
+                    rel="noopener nofollow noreferrer"
+                  >
+                    <VisitIcon name="web" />
+                  </a>
+                )}
+                {igUrl && (
+                  <a
+                    aria-label="Instagram"
+                    href={igUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={igHandle ? `@${igHandle}` : 'Instagram'}
+                  >
+                    <VisitIcon name="instagram" />
+                  </a>
+                )}
+                <ShareButton
+                  key={r._id}
+                  title={r.name}
+                  slug={r.slug}
+                  contentType="restaurant"
+                  url={`${loc === 'en' ? '/en' : ''}/map?r=${encodeURIComponent(r.slug)}`}
+                  icon={<VisitIcon name="share" />}
+                  label={t('map.share')}
+                  copiedLabel={locale === 'en' ? 'Copied' : 'Kopiert'}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -460,22 +403,7 @@ export default function RestaurantDetail({
           </button>
         </div>}
 
-        {/* BODY — Fließtext wie auf der Spot-Seite. Solange das Detail noch
-            lädt, halten Platzhalterzeilen den Raum, damit nichts springt. */}
-        {hasStory ? (
-          <div className={styles.rdBody}>
-            {storyText.split('\n\n').map((para, idx) => (
-              <p key={idx}>{para}</p>
-            ))}
-          </div>
-        ) : detailLoading ? (
-          <div className={`${styles.rdBody} ${styles.rdBodySkel}`} aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-        ) : null}
+        <MapStory key={r._id} spot={r} locale={loc} loading={detailLoading} />
 
         {/* INSIDER-TIPP — kleiner Zwischentitel über grossem Zitat, wie auf
             der Spot-Seite; kein Kasten. */}
@@ -487,6 +415,8 @@ export default function RestaurantDetail({
         )}
 
         <RestaurantDetailArticles articles={detail?.articles ?? []} locale={loc} />
+
+        {!detailLoading && <RelatedSpots source={restaurant} navigation={related} locale={loc} clock={clock} />}
 
         {/* PACK PROMO — anon + starter only, qualitative (no counts/prices). */}
         {showBooster && (

@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './MapFilters.module.css';
 import { categoryArt } from '@/lib/categoryArt';
 import { MUST_EATS_CATEGORY } from '@/lib/map/mapFilterParams';
+import { filterOptionName } from '@/lib/map/searchPresentation';
 import { PRICE_BUCKETS } from '@/lib/map/priceBuckets';
 import Image from '../SiteImage';
 import { CloseIcon } from './icons';
@@ -16,14 +17,17 @@ export interface PickerItem {
   disabled?: boolean;
 }
 
-interface Props {
-  title: string;
-  grid?: 'category' | 'bezirk' | 'price';
+interface Options {
+  grid?: 'category' | 'bezirk' | 'price' | 'radius';
   items: PickerItem[];
   /** Currently selected value. `null` means the "Alle …" reset row is active. */
   selectedValue: string | null;
   /** Receives the picked value, or `null` for the reset row. */
   onSelect: (value: string | null) => void;
+}
+
+interface SheetProps {
+  title: string;
   onClose: () => void;
   /** The chip that opened the picker — a click on it is not an outside click. */
   anchorEl?: HTMLElement | null;
@@ -44,26 +48,16 @@ interface Props {
   closeAriaLabel: string;
 }
 
+type Props = SheetProps & (Options | { grid: 'open'; children: ReactNode });
+
 /**
  * Mobile: full-width bottom sheet that slides up over the map list-sheet.
  * Desktop (`inline`): the list opens inside the header row.
  *
  * Closes on Escape, on the backdrop (sheet) or on an outside click (inline).
  */
-export default function MapFilterPickerSheet({
-  title,
-  grid,
-  items,
-  selectedValue,
-  onSelect,
-  onClose,
-  anchorEl,
-  inline = false,
-  initialScroll,
-  allLabel,
-  allCount,
-  closeAriaLabel,
-}: Props) {
+export default function MapFilterPickerSheet(props: Props) {
+  const { grid, onClose, anchorEl, inline = false, initialScroll } = props;
   // Callback-ref into state so the touchmove and focus effects re-run the
   // moment the sheet element actually attaches.
   const [sheetEl, setSheetEl] = useState<HTMLDivElement | null>(null);
@@ -120,13 +114,13 @@ export default function MapFilterPickerSheet({
      tabbing through the map behind. Move focus to the current selection (or the
      first row), trap Tab inside, and hand focus back to whatever opened the
      picker on close. */
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!sheetEl) return;
-    const opener = document.activeElement as HTMLElement | null;
+    const opener = anchorEl ?? (document.activeElement as HTMLElement | null);
     const focusables = () =>
       Array.from(
         sheetEl.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
         )
       ).filter((el) => el.offsetParent !== null);
 
@@ -156,8 +150,7 @@ export default function MapFilterPickerSheet({
         first.focus();
       }
     };
-    if (inline) return;
-    sheetEl.addEventListener('keydown', onKey);
+    if (!inline) sheetEl.addEventListener('keydown', onKey);
     return () => {
       sheetEl.removeEventListener('keydown', onKey);
       // Only reclaim focus if it is still inside the closing dialog; a pick
@@ -165,14 +158,11 @@ export default function MapFilterPickerSheet({
       if (!opener || !document.contains(opener)) return;
       if (sheetEl.contains(document.activeElement)) opener.focus({ preventScroll: true });
     };
-  }, [grid, inline, sheetEl, initialScroll]);
+  }, [grid, inline, sheetEl, initialScroll, anchorEl]);
 
   if (typeof document === 'undefined') return null;
 
-  const sheet = (
-    <PickerContents {...{ title, grid, items, selectedValue, allLabel, allCount, closeAriaLabel, inline, onSelect, onClose }}
-      elementRef={setSheetEl} initialScroll={initialScroll} />
-  );
+  const sheet = <PickerContents {...props} elementRef={setSheetEl} />;
 
   if (inline) return sheet;
 
@@ -187,10 +177,10 @@ export default function MapFilterPickerSheet({
 
 // The first document and the hydrated picker share the same button order,
 // artwork, disabled states and labels. Only the mounted sheet owns focus.
-export function PickerContents({
-  title, grid, items, selectedValue, allLabel, allCount, closeAriaLabel, inline,
-  onSelect, onClose, elementRef, preview, initialScroll,
-}: Props & { elementRef?: (el: HTMLDivElement | null) => void; preview?: boolean }) {
+type ContentProps = Props & { elementRef?: (el: HTMLDivElement | null) => void; preview?: boolean };
+
+export function PickerContents(props: ContentProps) {
+  const { title, grid, closeAriaLabel, inline, onClose, elementRef, preview, initialScroll } = props;
   return (
     <div
       ref={elementRef}
@@ -212,66 +202,73 @@ export function PickerContents({
           <CloseIcon />
         </button>
       </div>
-      <div className={styles.pickerList}>
-        {allLabel !== undefined && (
-          <button
-            type="button"
-            className={`${styles.pickerItem} ${selectedValue === null ? styles.pickerItemActive : ''}`}
-            data-option=""
-            aria-current={selectedValue === null ? 'true' : undefined}
-            onClick={() => {
-              onSelect(null);
-              onClose();
-            }}
-          >
-            <span className={styles.pickerItemLabel}>{allLabel}</span>
-            {allCount != null && <span className={styles.hitCount}>{allCount}</span>}
-          </button>
-        )}
-        {items.map((item) => {
-          const active = item.value === selectedValue;
-          const mustEats = grid === 'category' && item.value === MUST_EATS_CATEGORY;
-          const art = grid === 'category' && !mustEats ? categoryArt(item.value) : null;
-          /* The active row is never dead, whatever its count says: it is the
-               filter you are looking at, and a disabled button cannot take the
-               focus this dialog hands to the current selection on open. */
-          const dead = Boolean(item.disabled) && !active;
-          return (
-            <button
-              key={item.value}
-              data-option={item.value}
-              data-illustrated={grid && !mustEats ? true : undefined}
-              type="button"
-              disabled={dead}
-              className={`${styles.pickerItem} ${active ? styles.pickerItemActive : ''} ${
-                dead ? styles.pickerItemDead : ''
-              }`}
-              aria-current={active ? 'true' : undefined}
-              onClick={() => {
-                onSelect(item.value);
-                onClose();
-              }}
-            >
-              {mustEats && (
-                <Image src="/pics/map/card-badge-64.webp" alt="" width={18} height={25} unoptimized />
-              )}
-              {grid === 'bezirk' && <DistrictArt name={item.value} preview={preview} />}
-              {grid === 'price' && <PriceArt id={item.value} />}
-              {art && <Image src={art} alt="" width={48} height={76} draggable={false} />}
-              <span className={styles.pickerItemLabel}>{item.label}</span>
-              {item.count != null && (
-                <span className={styles.hitCount}>{spotCount(item.count)}</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {props.grid === 'open' ? props.children : <PickerOptions {...props} />}
     </div>
   );
 }
 
-function spotCount(count: number) {
-  return `${count} ${count === 1 ? 'Spot' : 'Spots'}`;
+function PickerOptions({
+  grid, items, selectedValue, allLabel, allCount, onSelect, onClose, preview,
+}: Options & SheetProps & { preview?: boolean }) {
+  return (
+    <div className={styles.pickerList}>
+      {allLabel !== undefined && (
+        <button
+          type="button"
+          className={`${styles.pickerItem} ${selectedValue === null ? styles.pickerItemActive : ''}`}
+          data-option=""
+          aria-current={selectedValue === null ? 'true' : undefined}
+          onClick={() => {
+            onSelect(null);
+            onClose();
+          }}
+        >
+          <span className={styles.pickerItemLabel}>
+            {allLabel}{' '}
+            {allCount != null && <span data-option-count="" className={styles.hitCount}>{allCount}</span>}
+          </span>
+        </button>
+      )}
+      {items.map((item) => {
+        const active = item.value === selectedValue;
+        const mustEats = grid === 'category' && item.value === MUST_EATS_CATEGORY;
+        const art = grid === 'category' && !mustEats ? categoryArt(item.value) : null;
+        /* The active row is never dead, whatever its count says: it is the
+             filter you are looking at, and a disabled button cannot take the
+             focus this dialog hands to the current selection on open. */
+        const dead = Boolean(item.disabled) && !active;
+        return (
+          <button
+            key={item.value}
+            data-option={item.value}
+            data-illustrated={grid && grid !== 'radius' && !mustEats ? true : undefined}
+            type="button"
+            disabled={dead}
+            aria-label={item.count == null ? undefined : filterOptionName(item.label, item.count)}
+            className={`${styles.pickerItem} ${active ? styles.pickerItemActive : ''} ${
+              dead ? styles.pickerItemDead : ''
+            }`}
+            aria-current={active ? 'true' : undefined}
+            onClick={() => {
+              onSelect(item.value);
+              onClose();
+            }}
+          >
+            {mustEats && (
+              <Image src="/pics/map/card-badge-64.webp" alt="" width={18} height={25} unoptimized />
+            )}
+            {grid === 'bezirk' && <DistrictArt name={item.value} preview={preview} />}
+            {grid === 'price' && <PriceArt id={item.value} />}
+            {art && <Image src={art} alt="" width={48} height={76} draggable={false} />}
+            <span className={styles.pickerItemLabel}>
+              <span>{item.label}</span>
+              {item.count != null && <>{' '}<span data-option-count="" className={styles.hitCount}>{item.count}</span></>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 // District names are German in both locales, as in the Berlin map data.

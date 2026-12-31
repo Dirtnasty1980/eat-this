@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as LibreMap } from 'maplibre-gl';
 import { addOverviewBacking, cityOverviewStyle, OVERVIEW_BACKDROP, OVERVIEW_LAYER } from '@/lib/map/cityOverview';
 import type { Theme } from '@/lib/theme';
-import { preparedStreetSource } from './loadStreetLayer';
+import { phoneStreetSource, preparedStreetSource } from '@/lib/map/streetSource';
+import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
 import { cachedBasemapStyle, loadBasemapStyle } from './basemapStyle';
 
 /** Street detail keeps the local tiles visible while vector streets arrive. */
@@ -10,7 +11,8 @@ export function useCityBasemap(theme: Theme, showStreets: boolean, openingSpot: 
   // A prepared canvas is covered by the native overview. Only a direct
   // spot flight needs the small city backdrop during initialization.
   const [needsBackdrop] = useState(openingSpot);
-  const [source] = useState(preparedStreetSource);
+  const [source] = useState(() => !openingSpot && shouldPreparePhoneStreets()
+    ? phoneStreetSource() : preparedStreetSource());
   const overview = useMemo(() => {
     const style = cityOverviewStyle(theme, window.location.origin, true);
     if (!needsBackdrop) {

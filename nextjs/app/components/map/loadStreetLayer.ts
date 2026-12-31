@@ -1,9 +1,8 @@
 import { mapWorkerUrl } from './mapWorkerUrl';
 import { localStreetTile, STREET_GLYPHS } from '@/lib/map/streetTiles';
-import { OVERVIEW_GRID, PHONE_VIEW, STREET_MANIFEST, phoneArtwork } from '@/lib/map/cityOverview';
+import { OVERVIEW_GRID, PHONE_VIEW, phoneArtwork } from '@/lib/map/cityOverview';
 import { currentTheme } from '@/lib/theme';
 import { loadBasemapStyle } from './basemapStyle';
-import type { VectorSourceSpecification } from 'maplibre-gl';
 
 type StreetLayer = typeof import('./MapCanvasLayer');
 let pending: Promise<StreetLayer> | undefined;
@@ -63,35 +62,6 @@ export function warmPhoneFiles() {
   warmPhoneTiles('low');
   void loadBasemapStyle(theme).catch(() => {});
   void loadStreetLayer().catch(() => {});
-}
-
-let resolving = false;
-let prepared: { source: VectorSourceSpecification; time: number } | undefined;
-
-// WebKit can request TileJSON twice even with a warm HTTP cache. Pass a
-// recent, complete source directly to both styles. On a miss or a failed
-// request MapLibre resolves the provider URL and handles retries as usual.
-export async function warmStreetSource() {
-  if (!navigator.onLine || resolving || preparedStreetSource()) return;
-  resolving = true;
-  try {
-    const response = await fetch(STREET_MANIFEST);
-    if (!response.ok) return;
-    const { tiles, minzoom, maxzoom, attribution } = await response.json();
-    if (!Array.isArray(tiles) || !tiles.length ||
-        !tiles.every(url => typeof url === 'string' && url.startsWith('https://tiles.openfreemap.org/'))) return;
-    const source: VectorSourceSpecification = { type: 'vector', tiles };
-    if (Number.isFinite(minzoom)) source.minzoom = minzoom;
-    if (Number.isFinite(maxzoom)) source.maxzoom = maxzoom;
-    if (typeof attribution === 'string') source.attribution = attribution;
-    prepared = { source, time: performance.now() };
-  } catch { /* Speculative. The normal source URL remains available. */ } finally {
-    resolving = false;
-  }
-}
-
-export function preparedStreetSource() {
-  return prepared && performance.now() - prepared.time < 60_000 ? prepared.source : undefined;
 }
 
 export function loadStreetLayer() {

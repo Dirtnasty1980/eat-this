@@ -10,6 +10,7 @@ export const STREET_GRIDS = [
 ];
 const STREET_REVISION = '20261226a';
 
+export const STREET_TEMPLATE = 'berlin://tiles/{z}/{x}/{y}.pbf';
 export const STREET_GLYPHS = '/basemap/streets/noto-regular-0-255.pbf.gz';
 
 export function localStreetTile(x: number, y: number) {
@@ -17,7 +18,7 @@ export function localStreetTile(x: number, y: number) {
 }
 
 export function streetTileUrl(url: string, origin = '') {
-  const match = /^https:\/\/tiles\.openfreemap\.org\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(url);
+  const match = /^(?:https:\/\/tiles\.openfreemap\.org\/planet\/[^/]+|berlin:\/\/tiles)\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(url);
   if (!match) return url;
   const grid = STREET_GRIDS.find(entry => entry.zoom === Number(match[1]));
   if (!grid) return url;

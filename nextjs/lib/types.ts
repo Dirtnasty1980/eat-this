@@ -255,8 +255,13 @@ export interface MapRestaurant {
   district?: string;
   bezirk?: { name: string; slug?: string };
   address?: string;
+  /** Platz für nachgeladene Inhalte im Spot-Detail. */
+  hasVisitLinks?: boolean;
+  hasContact?: boolean;
+  hasGallery?: boolean;
   /** Kompakte Suchwörter aus den öffentlichen DE/EN-Spot-Texten. */
   searchText?: string;
+  categoryTips?: { slug: string; de?: string; en?: string; eveningWindow?: true }[] | null;
   categories?: CategoryRef[];
   cuisineType?: string;
   priceRange?: PriceRange;

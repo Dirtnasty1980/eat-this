@@ -20,9 +20,9 @@
 @media (max-width: 1023.98px) {
   .detailMount {
     /* --sheet-visible-px already measures the visible viewport. Subtract
-       the 26px handle; an extra URL-bar overhang puts the scroll port's
+       the 26px grip and 44px restaurant bar; an extra URL-bar overhang puts the scroll port's
        bottom off-screen and leaves the final content unreachable. */
-    max-height: calc(var(--sheet-visible-px, 100dvh) - 26px);
+    max-height: calc(var(--sheet-visible-px, 100dvh) - 70px);
   }
   /* Must-Eat-Detail: kein URL-Bar-Apron. Das Layout ist fix (Karte + Text, kein
      Scrollen), der Overhang stünde als toter Weißraum unterm Pager. Mount endet
@@ -35,7 +35,7 @@
    the gesture. Attribute scope outranks the resting rule within this module. */
 @media (min-width: 768px) and (max-width: 1023.98px) {
   :global([data-map-sheet][data-dragging='true']) .detailMount {
-    max-height: calc(100dvh - 26px);
+    max-height: calc(100dvh - 70px);
   }
   :global([data-map-sheet][data-dragging='true']) .detailMountMustEat {
     max-height: calc(100dvh - 36px);
@@ -71,7 +71,7 @@
    scroll-port iOS Safari would sample the page background behind the URL bar.
    Must-Eat detail keeps its fixed card/pager composition above. */
 @media (max-width: 767.98px) {
-  [data-map-sheet][data-view='detail'] .detailMount {
+  [data-map-sheet][data-view='detail'] .detailMount:not(.detailMountMustEat) {
     display: block;
     flex: none;
     height: auto;

@@ -19,6 +19,10 @@ export const SAVED_SET_MAX_ZOOM = 17;
  */
 export const MIN_FIT_SPACE_PX = 150;
 
+// Pin anchors need clearance for the search bar above and the list below.
+export const PIN_SAFE_TOP = 115;
+export const PIN_LIST_GAP = 20;
+
 /** Bleibt innerhalb der Ränder genug Karte, um Treffer einzupassen? */
 export function hasRoomToFit(canvas: { width: number; height: number }, padding: Insets): boolean {
   const height = canvas.height - padding.top - padding.bottom;

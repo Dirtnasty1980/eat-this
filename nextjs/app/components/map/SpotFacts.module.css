@@ -1,0 +1,35 @@
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 23%;
+  align-items: start;
+  gap: 8px;
+  margin: 0;
+  color: var(--et-fg);
+  text-align: left;
+  text-transform: uppercase;
+  font: 700 clamp(13px, 4cqi, 18px)/1.07 var(--et-font-display);
+  letter-spacing: -.035em;
+}
+.facts > span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.facts small {
+  color: var(--et-copy);
+  font: 700 clamp(10px, 2.85cqi, 12px)/1.15 var(--et-font-body);
+  letter-spacing: -.02em;
+}
+.facts [data-fact='price'] {
+  grid-column: 3;
+  word-spacing: -.12em;
+}
+.facts [data-fact='cuisine'] {
+  grid-column: 2;
+  text-wrap: balance;
+}
+.facts:has([data-long]) {
+  font-size: clamp(12px, 3.6cqi, 16px);
+}

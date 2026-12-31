@@ -36,27 +36,51 @@ describe('MapSearchSuggestions', () => {
     expect(screen.queryByText('AERA Charlottenburg')).toBeNull();
   });
 
-  it('setzt beide AERA-Filialen vor schwache Begriffe und behält die übrigen Treffer', () => {
+  it('setzt beide Filialen vor den Suchbegriff und behält die übrigen Treffer', () => {
     const spots = [
-      spot({ _id: 'weak', name: 'Arancini Bar' }),
-      spot({ _id: 'west', name: 'AERA Charlottenburg', district: 'Charlottenburg' }),
-      spot({ _id: 'east', name: 'AERA Mitte', district: 'Mitte' }),
+      spot({ _id: 'weak', name: 'Espresso Bar' }),
+      spot({ _id: 'west', name: 'Bar Charlottenburg', district: 'Charlottenburg' }),
+      spot({ _id: 'east', name: 'Bar Mitte', district: 'Mitte' }),
     ];
     const onTerm = vi.fn();
-    render(<MapSearchSuggestions {...base} query=" aErA " spots={spots}
-      terms={[{ label: 'Arabisch', kind: 'term' }]} onTerm={onTerm} />);
+    render(<MapSearchSuggestions {...base} query=" bAr " spots={spots}
+      terms={[{ label: 'Bar', kind: 'term' }]} onTerm={onTerm} />);
     const rows = screen.getAllByRole('button');
     expect(rows.map(row => row.textContent)).toEqual([
-      'AERACharlottenburg', 'AERAMitte', 'ArabischSuchbegriff', 'Arancini Bar',
+      'BarCharlottenburg', 'BarMitte', 'BarSuchbegriff', 'Espresso Bar',
     ]);
     fireEvent.click(rows[2]);
-    expect(onTerm).toHaveBeenCalledWith('Arabisch');
+    expect(onTerm).toHaveBeenCalledWith('Bar');
   });
 
-  it('lässt bei einer allgemeinen Suche den Begriff an erster Stelle', () => {
-    render(<MapSearchSuggestions {...base} query="Pizza" spots={[spot({ name: 'Pizza Klub' })]}
-      terms={[{ label: 'Pizza', kind: 'term' }]} />);
-    expect(screen.getAllByRole('button')[0].textContent).toBe('PizzaSuchbegriff');
+  it('setzt die gemeinsame Suche vor die Spots und übergibt den vollständigen Begriff', () => {
+    const onTerm = vi.fn();
+    const spots = ['Cocolo Ramen', 'Fukagawa Ramen', 'SORI Ramen'].map(name => spot({ name, _id: name }));
+    render(<MapSearchSuggestions {...base} query="Ram" locale="en" spots={spots} onTerm={onTerm}
+      terms={[{ label: 'ramen', kind: 'term', discoverCount: 3 }]} />);
+    const rows = screen.getAllByRole('button');
+    expect(rows.map(row => row.textContent)).toEqual([
+      'ramenExplore all 3 spots', 'Cocolo Ramen', 'Fukagawa Ramen', 'SORI Ramen',
+    ]);
+    fireEvent.click(rows[0]);
+    expect(onTerm).toHaveBeenCalledWith('ramen');
+  });
+
+  it('lässt einen einfachen Suchbegriff ohne Gruppentreffer hinter zwei Spots', () => {
+    const spots = ['Cocolo Ramen', 'Fukagawa Ramen', 'SORI Ramen'].map(name => spot({ name, _id: name }));
+    render(<MapSearchSuggestions {...base} query="Ramen" locale="en" spots={spots}
+      terms={[{ label: 'ramen', kind: 'term' }]} />);
+    expect(screen.getAllByRole('button').map(row => row.textContent)).toEqual([
+      'Cocolo Ramen', 'Fukagawa Ramen', 'ramenSearch term', 'SORI Ramen',
+    ]);
+  });
+
+  it('stellt das passende Gericht vor den Spot und die allgemeine Suche', () => {
+    render(<MapSearchSuggestions {...base} query="Piz" spots={[spot({ name: 'Pizza Klub' })]}
+      terms={[{ label: 'Pizza', kind: 'term' }, { label: 'Pizza Margherita', kind: 'dish' }]} />);
+    expect(screen.getAllByRole('button').map(row => row.textContent)).toEqual([
+      'Pizza MargheritaGericht', 'Pizza Klub', 'PizzaSuchbegriff',
+    ]);
   });
 
   it('sagt es, wenn nichts passt', () => {

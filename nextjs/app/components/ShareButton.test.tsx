@@ -22,6 +22,16 @@ describe('share feedback', () => {
     await screen.findByText('Link kopiert');
     expect(trackEvent).toHaveBeenCalledWith('share', expect.objectContaining({ method: 'copy_link' }));
   });
+  it('keeps the share icon accessible and announces the copy result separately', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    render(<ShareButton title="Spot" slug="spot" contentType="restaurant" label="Teilen" copiedLabel="Kopiert" icon={<svg aria-hidden="true" />} />);
+    const button = screen.getByRole('button', { name: 'Teilen' });
+    expect(screen.getByRole('status').textContent).toBe('');
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Kopiert'));
+    expect(screen.getByRole('button', { name: 'Teilen' })).toBe(button);
+    expect(button.querySelector('svg')).not.toBeNull();
+  });
   it('rejects a false legacy copy result and removes its temporary input', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
     Object.defineProperty(document, 'execCommand', { configurable: true, value: vi.fn().mockReturnValue(false) });

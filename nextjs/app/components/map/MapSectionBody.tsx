@@ -1,13 +1,21 @@
 'use client';
+import type { RelatedNavigation } from './RelatedSpots';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { nextRadius } from '@/lib/map/distance';
+import { bestRecovery } from '@/lib/map/filterRecovery';
+import { useListPreview } from './useListPreview';
+import { useTranslation } from '@/lib/i18n';
+import explore from './MapExplore.module.css';
 import { useLocale } from 'next-intl';
 import MapSheetDetail from './RetryableMapSheetDetail';
 import type { Ref, RefObject } from 'react';
 import type { DetailMap, MapMove } from '@/lib/map/useDetailMap';
 import type { MapRef } from 'react-map-gl/maplibre';
 import type { MapRestaurant, MapMustEat, MapCategory } from '@/lib/types';
+import type { OpenFilter } from '@/lib/map/visitTime';
 import type { CategoryDef } from '@/lib/categories';
 import type { SheetView, SheetSnap, UserLocation, UserTier, MapOptionCounts } from '@/lib/map';
+import { detailCloseLabel } from '@/lib/map/searchPresentation';
 import type { DetailOrigin } from '@/lib/map/phoneSheetSnaps';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
@@ -17,8 +25,10 @@ import { useMapStylesheetRetry } from './useMapStylesheetRetry';
 import MapCanvasLayer from './LazyMapCanvasLayer';
 import RestaurantList from './RestaurantList';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from '@/lib/map/listWindow';
-import MapListHeader from './MapListHeader';
+import MapSpotPreview from './MapSpotPreview';
+import MapListHeader, { type NearbyFilter } from './MapListHeader';
 import MapIntro from './MapIntro';
+import RestaurantPanel from './RestaurantPanel';
 import MapDataNotice from './MapDataNotice';
 import MapSearchToolbar, { type MapSearchState } from './MapSearchToolbar';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
@@ -48,7 +58,10 @@ interface MapBodyState {
   getInitialCamera: () => InitialCamera | null;
   /** Was die Liste zeigt: dieselben Treffer, nach Nähe statt nach Karte. */
   listRestaurants: MapRestaurant[];
+  outsideArea?: MapRestaurant[];
   restaurantMustEats: MapMustEat[];
+  initialBerlinTime?: Date;
+  related: RelatedNavigation;
   selectedRestaurant: MapRestaurant | null;
   /** Row the list points at once no detail is open — the spot that was just
    *  closed. Keeps that row rendered past the windowed budget and marks it, so
@@ -76,6 +89,7 @@ interface MapBodyState {
 /* Filter values + their setters / change handlers. Bundled together because
    each value travels with its setter in the same render. */
 interface MapBodyFilterState extends MapSearchState {
+  circle?: import('@/lib/map/distance').RadiusArea | null;
   district?: import('@/lib/map/districtArea').DistrictArea | null;
   savedOnly: boolean;
   setSavedOnly: (v: boolean) => void;
@@ -89,12 +103,17 @@ interface MapBodyFilterState extends MapSearchState {
   setPrice: (id: string | null) => void;
   priceBucketIds: string[];
   optionCounts: MapOptionCounts;
-  openOnly: boolean;
-  setOpenOnly: (v: boolean) => void;
+  openOnly: OpenFilter;
+  setOpenOnly: (v: OpenFilter) => void;
 }
 
 /* Map / sheet event handlers (everything not filter-related). */
 interface MapBodyHandlers {
+  resumeTop?: number;
+  areaIds?: ReadonlySet<string> | null;
+  nearby?: NearbyFilter;
+  onSearchArea?: () => void;
+  onClearArea?: () => void;
   onMapClick: () => void;
   onMapMoveEnd: (e: MapMove) => void;
   /* Meldet zurueck, OB der Spot aufgegangen ist. Bei offener Sheet raeumt der
@@ -106,6 +125,7 @@ interface MapBodyHandlers {
   onLocateMe: () => void;
   locateLoading: boolean;
   onRestaurantClose: () => void;
+  cardParent?: string;
   onMustEatClose: () => void;
   mustEatPagerPrev: MapMustEat | null;
   mustEatPagerNext: MapMustEat | null;
@@ -114,7 +134,7 @@ interface MapBodyHandlers {
   onPageMustEat: (dir: 'prev' | 'next') => void;
   onViewRestaurantFromMustEat: () => void;
   onUnlock: () => Promise<boolean>;
-  onToggleFavorite: () => void;
+  onToggleFavorite: (spot: MapRestaurant) => void;
   onToggleDesktopPanel: () => void;
   onRetryMapData: () => void;
 }
@@ -188,6 +208,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     onLocateMe,
     locateLoading,
     onRestaurantClose,
+    cardParent,
     onMustEatClose,
     mustEatPagerPrev,
     mustEatPagerNext,
@@ -199,6 +220,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     onSearchChange,
     suggestSpots,
     suggestTerms,
+    alternatives,
     onBezirkChange,
     onToggleFavorite,
     desktopPanelHidden,
@@ -221,8 +243,19 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     [uid, primaryMustEats, revealedMustEatIds]
   );
 
+  const { t } = useTranslation();
+  const { areaIds, onSearchArea, onClearArea, nearby } = props;
+  const radius = nearby?.radius;
   /* Every input that reorders or re-scopes the list, in one string. */
-  const listFilterKey = `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly}|${search.trim()}`;
+  const listFilterKey = `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly}|${search.trim()}|${areaIds ? [...areaIds].join(',') : radius ?? '*'}`;
+  const [drafting, setDrafting] = useState(false);
+  const draftList = drafting && sheetView === 'list';
+  const railHidden = desktopPanelHidden || draftList;
+  const [pinId, setPinId] = useState<string | null>(null);
+  const previewIndex = pinId && sheetView === 'list' && !searchOpen
+    ? listRestaurants.findIndex(r => r._id === pinId) : -1;
+  const preview = listRestaurants[previewIndex];
+  const previewRef = useListPreview(!preview && isActive && sheetView === 'list' && !railHidden, listFilterKey, preview?._id);
 
   /* Wie viele Listenzeilen gerendert werden. Der Stand liegt hier und nicht in
      RestaurantList, weil ein Sprung ins Detail die Liste aushängt: beim
@@ -236,12 +269,31 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
      with a detail open, and a reset then would make the list shorter than the
      position it returns to. */
   useEffect(() => {
+    setPinId(null);
     setListRows(INITIAL_LIST_ROWS);
   }, [listFilterKey]);
   const showMoreRows = useCallback(() => setListRows((n) => n + LIST_ROWS_PER_BATCH), []);
 
+  const plannedTime = typeof openOnly === 'string' ? openOnly : undefined;
+  const filterCount = [category !== 'All', bezirk, price, openOnly, radius].filter(Boolean).length;
+  const recovery = !listRestaurants.length && filterCount && !mapDataLoading
+    ? bestRecovery(
+      chip => chip === 'open' ? optionCounts.timeCandidates.length : optionCounts.all[chip],
+      chip => {
+        if (chip === 'price') setPrice(null);
+        if (chip === 'open') setOpenOnly(false);
+        if (chip === 'bezirk') onBezirkChange(null);
+        if (chip === 'category') setCategory('All');
+      }
+    ) : undefined;
+  const suggestions = useMemo(() => search.trim() && !listRestaurants.length && !mapDataLoading
+    ? alternatives(search, recovery?.chip)
+    : undefined, [alternatives, search, listRestaurants.length, mapDataLoading, recovery?.chip]);
+  const wider = radius && props.outsideArea && !mapDataLoading ? nextRadius(radius, nearby.counts) : undefined;
   const handleResetFilters = () => {
-    setSavedOnly(false);
+    // The saved list has its own exit. Keep it when clearing the chip rail.
+    if (!filterCount) setSavedOnly(false);
+    if (radius) nearby.select(null);
     setCategory('All');
     onBezirkChange(null);
     setPrice(null);
@@ -252,9 +304,39 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     setSearchOpen(false);
   };
   const handleMapRestaurantClick = useCallback(
-    (r: MapRestaurant) => onRestaurantClick(r, 'map'),
-    [onRestaurantClick]
+    (r: MapRestaurant) => {
+      if (sheetView === 'detail' || r._id === pinId) return onRestaurantClick(r, 'map');
+      setSearchOpen(false);
+      const sheet = previewRef.current?.querySelector('[data-map-sheet]');
+      if (sheet && sheet.getBoundingClientRect().top < 275) onMapClick();
+      setPinId(r._id);
+    },
+    [onRestaurantClick, onMapClick, previewRef, pinId, sheetView, setSearchOpen]
   );
+  const closePreview = useCallback(() => {
+    if (pinId) previewRef.current?.querySelector<HTMLElement>(
+      `[data-spot-pin="${CSS.escape(pinId)}"]:not([inert] *)`
+    )?.focus({ preventScroll: true });
+    setPinId(null);
+  }, [pinId, previewRef]);
+  useEffect(() => {
+    if (!preview) {
+      // A pin detail temporarily covers its preview, including nested Must Eats.
+      if (sheetView !== 'detail' || detailOrigin !== 'map' || searchOpen) setPinId(null);
+      return;
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if ([...document.querySelectorAll('[aria-modal="true"]')].some(el => el.getClientRects().length)) return;
+      closePreview();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [preview, closePreview, sheetView, detailOrigin, searchOpen]);
+  const moveEnd = useCallback((event: MapMove) => {
+    if (sheetView === 'list' && event.originalEvent != null) setPinId(null);
+    onMapMoveEnd(event);
+  }, [onMapMoveEnd, sheetView]);
   /* Esc schließt das Spot-Detail wie sein Zurück-Knopf. Offene Ebenen darüber
      (Galerie, Zoom, Menü, Login) haben eigene Esc-Handler und gehen vor. */
   const restaurantDetailOpen = sheetView === 'detail' && !selectedMustEat && !!selectedRestaurant;
@@ -275,7 +357,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [restaurantDetailOpen, onRestaurantClose]);
   const handleLocateMe = useMapLocationFeedback({
-    locale, isActive, sheetView, searchOpen, location, locationError, locateLoading,
+    locale, isActive, sheetView, searchOpen: searchOpen || !!preview, location, locationError, locateLoading,
     mapDataLoading, mapDataError, onLocateMe,
   });
 
@@ -310,6 +392,10 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     </button>
   );
 
+  const backLabel = props.related.parent
+    ? (locale === 'en' ? 'Back to ' : 'Zurück zu ') + props.related.parent
+    : detailCloseLabel(detailOrigin, locale);
+
   const sheetHandle = (
     <button ref={handleRef} type="button" className={sheetStyles.handle} data-sheet-handle=""
       aria-label={locale === 'en' ? 'Expand or collapse panel' : 'Ansicht auf- oder zuklappen'} />
@@ -328,8 +414,11 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
         {/* The body data attributes slide the floating search toolbar + burger
             chip off-screen at full/detail states (see MapControls.module.css). */}
         <div
+          ref={previewRef}
           className={styles.body}
           data-map-body=""
+          data-pin-preview={preview ? '' : undefined}
+          data-few-spots={displayedRestaurants.length > 0 && displayedRestaurants.length <= 8 ? '' : undefined}
           data-map-view={sheetView}
           data-map-snap={snap}
           data-detail-kind={
@@ -341,16 +430,15 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   : undefined
               : undefined
           }
-          data-panel-hidden={desktopPanelHidden ? 'true' : undefined}
+          data-panel-hidden={railHidden ? 'true' : undefined}
           /* Die aufgeklappte Suchleiste liegt in derselben Zeile wie der
              Titel. Statt sie zu kürzen, bis sie irgendwo gerade so vorbeikommt,
              tritt der Titel zur Seite — siehe MapIntro.module.css. */
           data-search-open={searchOpen || search ? '' : undefined}
-
         >
-          <MapSearchToolbar openingSpots={displayedRestaurants} detailOpen={sheetView === 'detail'} search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
+          <MapSearchToolbar onDraftChange={setDrafting} openingSpots={displayedRestaurants} detailOpen={sheetView === 'detail'} search={search} searchOpen={searchOpen} setSearchOpen={setSearchOpen}
             onSearchOpen={onSearchOpen} onSearchChange={onSearchChange} suggestTerms={suggestTerms}
-            suggestSpots={suggestSpots} onRestaurantClick={onRestaurantClick} locale={locale}
+            suggestSpots={suggestSpots} alternatives={alternatives} onRestaurantClick={onRestaurantClick} locale={locale}
             locateControl={renderLocateControl()} />
 
           {/* The map's frame. On the phone it lies OVER the sheet and ends
@@ -365,17 +453,24 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   MapIntro). Steht in der Kartenhülle, damit sie im
                   Must-Eat-Takeover mit der Karte verschwindet. */}
               <MapIntro locale={locale} />
-              <div className={styles.liveMapLayer} data-live-map-layer="" data-saved-only={savedOnly || undefined}>
+              <div className={styles.liveMapLayer} data-live-map-layer="">
                 <MapCanvasLayer
                   stylesUnavailable={stylesUnavailable}
                   retryVersion={detailRetry} onRetry={retryDetails}
                   mapRef={mapRef}
                   detailMap={detailMap}
+                  previewSpot={preview}
                   locale={locale}
                   getInitialCamera={getInitialCamera}
-                  onMapClick={onMapClick}
-                  onMoveEnd={onMapMoveEnd}
+                  hasSearch={Boolean(search.trim())}
+                  fitOpening={filterCount > 0 && !search.trim() && !savedOnly && !radius}
+                  panelHidden={railHidden}
+                  onMapClick={preview ? () => setPinId(null) : onMapClick}
+                  onMoveEnd={moveEnd}
+                  favoriteIds={favoriteIds}
+                  savedLabel={locale === 'en' ? 'Saved' : 'Gespeichert'}
                   district={props.district}
+                  circle={props.circle}
                   displayedRestaurants={displayedRestaurants}
                   selectedRestaurant={selectedRestaurant}
                   onRestaurantClick={handleMapRestaurantClick}
@@ -389,6 +484,33 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   location={location}
                 />
               </div>
+
+              {preview ? (
+                <div className={explore.dock}>
+                  <MapSpotPreview spot={preview} plannedTime={plannedTime} onClose={closePreview}
+                    index={previewIndex} total={listRestaurants.length}
+                    onPage={index => {
+                      const next = listRestaurants[index];
+                      if (next) setPinId(next._id);
+                    }}
+                    location={location} saved={favoriteIds.has(preview._id)}
+                    onToggleFavorite={() => onToggleFavorite(preview)}
+                    onOpen={() => onRestaurantClick(preview, 'map')} />
+                </div>
+              ) : sheetView === 'list' && !searchOpen && (onSearchArea || onClearArea) && (
+                <div className={explore.dock}>
+                  {onSearchArea && (
+                    <button type="button" className="et-btn et-btn-sm et-btn-area" data-area-action="search" onClick={onSearchArea}>
+                      {t('map.searchArea')}
+                    </button>
+                  )}
+                  {onClearArea && (
+                    <button type="button" className="et-btn et-btn-sm et-btn-area" data-area-action="clear" onClick={onClearArea}>
+                      {t('map.showAllAreas')}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* No floating modals on desktop: both mobile and desktop render
                   the detail in the side panel / bottom sheet so the selected
@@ -421,18 +543,23 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
           <button
             type="button"
             className={controlStyles.panelToggle}
+            data-compact={(sheetView === 'list' && (suggestions?.spots.length ?? listRestaurants.length) <= 1) || undefined}
             aria-label={
               locale === 'en'
-                ? desktopPanelHidden
+                ? railHidden
                   ? 'Show results panel'
                   : 'Hide results panel'
-                : desktopPanelHidden
+                : railHidden
                   ? 'Ergebnisliste einblenden'
                   : 'Ergebnisliste ausblenden'
             }
             aria-controls="map-results-panel"
-            aria-expanded={!desktopPanelHidden}
-            onClick={onToggleDesktopPanel}
+            aria-expanded={!railHidden}
+            onMouseDown={event => { if (draftList) event.preventDefault(); }}
+            onClick={() => {
+              if (draftList && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+              if (!draftList || desktopPanelHidden) onToggleDesktopPanel();
+            }}
           >
             {/* Einzige Richtungsmarke der Map: die Desktop-Panel-Lasche. */}
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -465,15 +592,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
             aria-hidden={desktopPanelHidden || undefined}
             inert={desktopPanelHidden || undefined}
           >
-            {/* In the list the handle rides in the sticky filter bar instead
-                (see MapListHeader); in a restaurant detail it sticks itself
-                (MapSheet.module.css). Either way it is the way back to the
-                map, so it has to stay on screen. */}
-            {sheetView === 'detail' && sheetHandle}
-
-            {/* The restaurant detail's chrome (back pill, save) lives on the
-                photo hero, not in the handle bar. */}
-
+            {sheetView === 'detail' && selectedMustEat && sheetHandle}
             {sheetView === 'detail' && selectedMustEat ? (
               <MapSheetDetail
                 retryVersion={detailRetry} onRetry={retryDetails} locale={locale}
@@ -489,6 +608,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 mustEat={selectedMustEat}
                 onUnlock={onUnlock}
                 onClose={onMustEatClose}
+                returnSpot={cardParent}
                 onViewRestaurant={onViewRestaurantFromMustEat}
                 prevMustEat={mustEatPagerPrev}
                 nextMustEat={mustEatPagerNext}
@@ -499,35 +619,45 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 onPageNext={() => onPageMustEat('next')}
               />
             ) : sheetView === 'detail' && selectedRestaurant ? (
-              <MapSheetDetail
-                retryVersion={detailRetry} onRetry={retryDetails} locale={locale}
-                kind="restaurant"
-                viewerKey={cardViewerKey}
-                contentRef={setContentRef}
-                uid={uid}
-                userTier={userTier}
-                userLocation={location}
-                unlockedIds={unlockedIds}
-                restaurant={selectedRestaurant}
-                mustEats={restaurantMustEats}
-                revealedMustEatIds={revealedMustEatIds}
-                onClose={onRestaurantClose}
-                closeTarget={detailOrigin}
-                onMustEatClick={onMustEatClick}
+              <RestaurantPanel restaurant={selectedRestaurant} locale={locale} handle={sheetHandle}
+                backLabel={backLabel} onBack={onRestaurantClose}
                 isFavorite={favoriteIds.has(selectedRestaurant._id)}
-                onToggleFavorite={onToggleFavorite}
-              />
+                onToggleFavorite={() => onToggleFavorite(selectedRestaurant)}>
+                <MapSheetDetail
+                  retryVersion={detailRetry} onRetry={retryDetails} locale={locale}
+                  kind="restaurant"
+                  viewerKey={cardViewerKey}
+                  contentRef={setContentRef}
+                  uid={uid}
+                  userTier={userTier}
+                  userLocation={location}
+                  unlockedIds={unlockedIds}
+                  initialBerlinTime={props.initialBerlinTime}
+                  plannedTime={plannedTime}
+                  related={props.related}
+                  restaurant={selectedRestaurant}
+                  mustEats={restaurantMustEats}
+                  revealedMustEatIds={revealedMustEatIds}
+                  onMustEatClick={onMustEatClick}
+                />
+              </RestaurantPanel>
             ) : (
               <>
                 {props.searchCards && <div data-first-detail="" suppressHydrationWarning
                   dangerouslySetInnerHTML={{ __html: '' }} />}
                 <MapListHeader
+                  nearby={nearby}
+                  areaActive={!!areaIds}
                   clearSaved={savedOnly ? () => setSavedOnly(false) : undefined}
                   headerRef={setHeaderRef}
                   grabber={sheetHandle}
+                  searchCount={listRestaurants.length}
+                  narrowed={!!(search.trim() || filterCount || areaIds)}
+                  onResetFilters={filterCount > 1 ? handleResetFilters : undefined}
                   categories={categories}
                   category={category}
                   onCategoryChange={setCategory}
+                  initialBerlinTime={props.initialBerlinTime}
                   openOnly={openOnly}
                   onOpenOnly={setOpenOnly}
                   bezirkNames={bezirkNames}
@@ -540,19 +670,35 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 />
                 <div ref={setContentRef} className={sheetStyles.listScroll} data-sheet-content="">
                   <RestaurantList
+                    category={category}
+                    plannedTime={plannedTime}
                     restaurants={listRestaurants}
                     userLocation={location}
                     selectedId={selectedRestaurant?._id ?? listFocusId}
                     onSelect={onRestaurantClick}
+                    favoriteIds={favoriteIds}
+                    onToggleFavorite={onToggleFavorite}
                     primaryMustEats={primaryMustEats}
                     searchCards={props.searchCards}
                     unlockedIds={unlockedIds}
                     revealedMustEatIds={revealedMustEatIds}
+                    recovery={props.outsideArea ? undefined : recovery}
+                    visit={!listRestaurants.length && openOnly && !mapDataLoading ? {
+                      spots: optionCounts.timeCandidates, value: openOnly,
+                      initial: props.initialBerlinTime, select: setOpenOnly,
+                    } : undefined}
+                    expansion={wider && nearby ? {
+                      radius: wider, count: nearby.counts[wider], apply: () => nearby.select(wider),
+                    } : undefined}
+                    areaMessage={props.outsideArea ? t(radius ? 'map.outsideRadius' : 'map.outsideArea')
+                      : (areaIds || radius) && !suggestions && !mapDataLoading
+                        ? t(radius ? 'map.emptyRadius' : 'map.emptyArea') : undefined}
+                    alternatives={props.outsideArea ? { kind: 'outside', spots: props.outsideArea } : suggestions}
                     onResetFilters={handleResetFilters}
                     onClearSearch={handleClearSearch}
                     searchQuery={search}
-                    filtersActive={category !== 'All' || Boolean(bezirk || price) || openOnly || savedOnly}
-                    visibleRows={listRows}
+                    hasQueryMatch={optionCounts.hasQueryMatch}
+                    visibleRows={Math.max(listRows, Math.ceil((props.resumeTop ?? 0) / 180) + INITIAL_LIST_ROWS)}
                     onNeedMoreRows={showMoreRows}
                   />
                 </div>

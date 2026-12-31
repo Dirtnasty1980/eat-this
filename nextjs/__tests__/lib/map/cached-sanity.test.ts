@@ -63,11 +63,21 @@ describe('getCachedMapData', () => {
       expect(matchesSearch(entry, parseQuery(query)), query).toBe(false)
     }
   })
+  it('only includes short category-specific tips in the public map projection', async () => {
+    mockFetchReturns([{
+      _id: 'cafe', name: 'Common', categories: [{ slug: 'pizza', name: 'Pizza' }],
+      tip: 'Abends Pizza im Hof holen.', tipEn: 'Ask for a table by the window.',
+    }], [], [])
+    const { restaurants: [spot] } = await getCachedMapData()
+    expect(spot.categoryTips).toEqual([{ slug: 'pizza', de: 'Abends Pizza im Hof holen.' }])
+    expect(spot).not.toHaveProperty('tip')
+    expect(spot).not.toHaveProperty('tipEn')
+  })
   it('fetches all three queries through the tagged shared Next cache', async () => {
     mockFetchReturns([{ _id: 'r1' }], [{ _id: 'm1' }], [{ slug: 'pizza' }])
     const data = await getCachedMapData()
     expect(data).toEqual({
-      restaurants: [{ _id: 'r1' }],
+      restaurants: [{ _id: 'r1', categoryTips: null }],
       mustEats:    [{ _id: 'm1' }],
       categories:  [{ slug: 'pizza' }],
     })

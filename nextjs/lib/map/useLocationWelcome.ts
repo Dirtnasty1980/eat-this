@@ -5,7 +5,7 @@ import { notify } from '@/lib/notice';
 
 const SEEN_KEY = 'eatthis:map-location-welcome';
 
-/** Invite once, after the cookie gate and permission check have settled.
+/** Invite once after exploration and the permission check have settled.
  * The browser permission prompt remains exclusively a user-triggered action. */
 export function useLocationWelcome(eligible: boolean, locale: string, onLocate: () => void) {
   const shown = useRef(false);
@@ -21,24 +21,18 @@ export function useLocationWelcome(eligible: boolean, locale: string, onLocate: 
     } catch {
       /* Storage can be unavailable; the in-memory guard still applies. */
     }
-    let dismiss: (() => void) | void;
-    const timer = window.setTimeout(() => {
-      if (!window.showNotice) return;
-      shown.current = true;
-      try {
-        localStorage.setItem(SEEN_KEY, '1');
-      } catch {
-        /* Optional persistence. */
-      }
-      dismiss = notify('locationWelcome', locale, {
-        action: { label: locale === 'en' ? 'Share' : 'Freigeben', onClick: () => locate.current() },
-        dismissLabel: locale === 'en' ? 'Later' : 'Später',
-        duration: 0,
-      });
-    }, 800);
-    return () => {
-      window.clearTimeout(timer);
-      dismiss?.();
-    };
+    if (!window.showNotice) return;
+    shown.current = true;
+    try {
+      localStorage.setItem(SEEN_KEY, '1');
+    } catch {
+      /* Optional persistence. */
+    }
+    const dismiss = notify('locationWelcome', locale, {
+      action: { label: locale === 'en' ? 'Share' : 'Freigeben', onClick: () => locate.current() },
+      dismissLabel: locale === 'en' ? 'Later' : 'Später',
+      duration: 0,
+    });
+    return () => dismiss?.();
   }, [eligible, locale]);
 }

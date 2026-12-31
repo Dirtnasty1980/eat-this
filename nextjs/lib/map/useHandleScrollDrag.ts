@@ -109,6 +109,7 @@ export function useHandleScrollDrag(
     if (!handle) return;
 
     const zone = handle.closest<HTMLElement>('[data-sheet-grab-zone]') ?? handle;
+    const header = handle.closest<HTMLElement>('[data-restaurant-header]') ?? zone;
     const sheetEl = () => handle.closest<HTMLElement>('[data-map-sheet]');
     /* Presses land on the sheet: lowered, all of it is the grip. */
     const press = sheetEl() ?? zone;
@@ -117,6 +118,8 @@ export function useHandleScrollDrag(
     /* The current drag began on a chip or on a lowered sheet, not on the grip
        itself: a tap there is not the grip's tap (which opens or closes). */
     let claimedLate = false;
+    let pressX = 0;
+    let moved = false;
     let suppressClickUntil = 0;
     let busy = false;
     /* Mouse input waits here for the next animation frame. */
@@ -144,10 +147,16 @@ export function useHandleScrollDrag(
         measured === undefined ? undefined : Math.max(0, sheetTop - strip)
       );
       const mapY = offsets[0];
+      // A touch drag translates the sheet before the browser clamps the scroll.
+      // Stop at the last row even while the finger is still down.
+      const stripStop = offsets[offsets.length - 1];
+      const sheetStop = view === 'list' && sheet?.offsetHeight
+        ? Math.min(stripStop, Math.max(mapY, Math.round(sheetTop + sheet.offsetHeight - window.innerHeight)))
+        : stripStop;
       return {
         sheet,
         mapY,
-        sheetStop: offsets[offsets.length - 1],
+        sheetStop,
         /* Slab offset at which the bar stands where it stands at the map stop.
            At rest the bar sits on the strip line, so that is what it moves
            from. */
@@ -157,7 +166,7 @@ export function useHandleScrollDrag(
         lowBy: slides(sheet)
           ? Math.max(
               0,
-              Math.round(clearBottom() - zone.offsetHeight - LOWERED_GAP_PX - (sheetTop - mapY))
+              Math.round(clearBottom() - header.offsetHeight - LOWERED_GAP_PX - (sheetTop - mapY))
             )
           : 0,
       };
@@ -167,7 +176,9 @@ export function useHandleScrollDrag(
       sheetEl()?.removeAttribute('data-sheet-touch-dragging');
       handle.closest('[data-map-body]')?.removeAttribute('data-sheet-touch-dragging');
     };
-    const begin = (pointerId: number, startY: number, touch = false) => {
+    const begin = (pointerId: number, startX: number, startY: number, touch = false) => {
+      pressX = startX;
+      moved = false;
       if (touch) {
         sheetEl()?.setAttribute('data-sheet-touch-dragging', '');
         handle.closest('[data-map-body]')?.setAttribute('data-sheet-touch-dragging', '');
@@ -242,7 +253,7 @@ export function useHandleScrollDrag(
       e.preventDefault();
       /* Lowered, a press on a row is the sheet's, not the row's. */
       claimedLate = !onGrip;
-      begin(e.pointerId, e.clientY, e.pointerType === 'touch');
+      begin(e.pointerId, e.clientX, e.clientY, e.pointerType === 'touch');
     };
 
     const apply = () => {
@@ -311,7 +322,7 @@ export function useHandleScrollDrag(
           const p = pending;
           pending = null;
           claimedLate = true;
-          begin(p.pointerId, p.startY);
+          begin(p.pointerId, p.startX, p.startY);
         } else if (dx > TAP_PX) {
           pending = null;
           return;
@@ -320,6 +331,8 @@ export function useHandleScrollDrag(
         }
       }
       if (!drag || e.pointerId !== drag.pointerId) return;
+      // Returning to the starting point after a swipe is still a drag.
+      if (Math.hypot(e.clientX - pressX, e.clientY - drag.startY) >= TAP_PX) moved = true;
       // Safari may delay rAF for several input events during a live touch.
       // Apply here to avoid freezing, then jumping to the latest position.
       moveTo(e.clientY, e.pointerType === 'touch');
@@ -371,7 +384,7 @@ export function useHandleScrollDrag(
         /* already released (pointercancel) — nothing to undo. */
       }
       const cancelled = e.type !== 'pointerup';
-      const tap = Math.abs(e.clientY - d.startY) < TAP_PX && e.type === 'pointerup';
+      const tap = !cancelled && !moved && Math.hypot(e.clientX - pressX, e.clientY - d.startY) < TAP_PX;
       const sheet = sheetEl();
       if (d.kind === 'scroll' && d.visual && sheet) {
         const target = cancelled ? d.startPos : d.pos;
@@ -453,6 +466,7 @@ export function useHandleScrollDrag(
       onUp({
         type: 'pointerup',
         pointerId: drag.pointerId,
+        clientX: pressX,
         clientY: drag.lastY,
         timeStamp: performance.now(),
       } as PointerEvent);

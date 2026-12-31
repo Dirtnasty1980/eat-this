@@ -10,7 +10,7 @@ const ITEMS: PickerItem[] = [
   { value: 'georgian', label: 'Georgisch', disabled: true },
 ];
 
-function open(props: Partial<React.ComponentProps<typeof MapFilterPickerSheet>> = {}) {
+function open(props: Partial<Extract<React.ComponentProps<typeof MapFilterPickerSheet>, { items: PickerItem[] }>> = {}) {
   return render(
     <MapFilterPickerSheet
       title="Küche"

@@ -45,6 +45,7 @@ it('aktualisiert Filter, Trefferzahl und Vorschläge zur Berliner Schließzeit',
     act(() => vi.advanceTimersByTime(30_000));
     expect(result.current.displayedRestaurants).toEqual([]);
     expect(result.current.suggest('akkurat')).toEqual([]);
+    expect(result.current.optionCounts.timeCandidates).toEqual([cafe]);
     expect(result.current.optionCounts.byValue.bezirk.get('Mitte') ?? 0).toBe(0);
     act(() => result.current.setOpenOnly(false));
     expect(result.current.displayedRestaurants).toEqual([cafe]);
@@ -132,11 +133,28 @@ function mount() {
 }
 
 describe('useMapFilters option counts', () => {
+  it('distinguishes an unknown query from a spot blocked by multiple filters', () => {
+    const restaurants = [spot({
+      name: 'Gazzo', bezirk: { name: 'Neukölln' }, priceRange: { currency: 'EUR', min: 20 },
+    })];
+    const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+    act(() => {
+      result.current.setBezirk('Mitte');
+      result.current.setPrice('100');
+      result.current.setSearch('Gazzo');
+    });
+    expect(result.current.listRestaurants).toEqual([]);
+    expect(result.current.optionCounts.all).toEqual({ category: 0, bezirk: 0, price: 0 });
+    expect(result.current.optionCounts.hasQueryMatch).toBe(true);
+    act(() => result.current.setSearch('Pizzzzza'));
+    expect(result.current.optionCounts.hasQueryMatch).toBe(false);
+  });
+
   it('counts every row of an untouched picker', () => {
     const { result } = mount();
     const { byValue } = result.current.optionCounts;
 
-    expect(result.current.optionCounts.allDistricts).toBe(9);
+    expect(result.current.optionCounts.all).toEqual({ category: 9, bezirk: 9, price: 9 });
     // Neun Spots, ein Katalog.
     expect(byValue.bezirk.get('Mitte')).toBe(5);
     expect(byValue.bezirk.get('Neukölln')).toBe(2);
@@ -144,12 +162,30 @@ describe('useMapFilters option counts', () => {
     expect(byValue.category.get('dinner')).toBe(5);
   });
 
+  it('counts unique spots for All, including a missing price and overlapping categories', () => {
+    const restaurants = [
+      spot({ name: 'Cafe A', categories: [{ slug: 'lunch', name: 'Lunch' }, { slug: 'dinner', name: 'Dinner' }],
+        priceRange: { currency: 'EUR', min: 20, max: 30 }, mustEatCount: 2 }),
+      spot({ name: 'Cafe B', categories: [{ slug: 'lunch', name: 'Lunch' }] }),
+      spot({ name: 'Bar' }),
+    ];
+    const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+    act(() => result.current.setSearch('Cafe'));
+    expect(result.current.optionCounts.all).toEqual({ category: 2, bezirk: 2, price: 2 });
+    expect(result.current.optionCounts.byValue.category.get(MUST_EATS_CATEGORY)).toBe(1);
+    act(() => result.current.setCategory('lunch'));
+    act(() => result.current.setPrice('20'));
+    expect(result.current.optionCounts.all).toEqual({ category: 1, bezirk: 1, price: 2 });
+    expect(result.current.optionCounts.byValue.category.get('dinner')).toBe(1);
+    expect(result.current.optionCounts.byValue.price.get('20')).toBe(1);
+  });
+
   it('narrows the other pickers once a chip is set', () => {
     const { result } = mount();
     act(() => result.current.setBezirk('Mitte'));
 
     const { byValue } = result.current.optionCounts;
-    expect(result.current.optionCounts.allDistricts).toBe(9);
+    expect(result.current.optionCounts.all).toEqual({ category: 5, bezirk: 9, price: 5 });
     // Mitte hält vier 20-€-Spots und einen 10-€-Spot, und nichts unter 10.
     expect(byValue.price.get('20')).toBe(4);
     expect(byValue.price.get('10')).toBe(1);
@@ -230,6 +266,17 @@ describe('useMapFilters Must Eats', () => {
    Pizza in Mitte. Wer filtert und dann tippt, sucht innerhalb dessen, was die
    Chips übrig lassen. */
 describe('useMapFilters Suche mit Chips', () => {
+  it('behält beim Abschicken die fachliche Reihenfolge und den Bezirksfilter', () => {
+    const cafe = spot({ name: 'Café Neukölln', district: 'Neukölln', searchText: 'pizza | kuchen' });
+    const pizzeria = spot({ name: 'Zola', district: 'Neukölln', cuisineType: 'Italian / Pizza' });
+    const restaurants = [cafe, pizzeria, spot({ name: 'Pizza', district: 'Mitte' })];
+    const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+    act(() => result.current.setBezirk('Neukölln'));
+    expect(result.current.suggest('pizza')).toEqual([pizzeria, cafe]);
+    act(() => result.current.setSearch('pizza'));
+    expect(result.current.listRestaurants).toEqual([pizzeria, cafe]);
+  });
+
   it('sucht nur in dem, was die Chips übrig lassen', () => {
     const { result } = mount();
     act(() => result.current.setBezirk('Mitte'));
@@ -738,4 +785,247 @@ it('keeps local search on network failure and retries when the search reopens', 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe('Nähe in Suche und Kartenliste', () => {
+  const east = spot({ name: 'Pizza Zebra', lng: 13.55 });
+  const west = spot({ name: 'Pizza Amsel', lng: 13.31 });
+  const exact = spot({ name: 'Pizza', lng: 13.1 });
+  const restaurants = [west, east, exact];
+
+  it('uses distance only to break ties and follows a moved map', () => {
+    const { result, rerender } = renderHook((listCenter: { lat: number; lng: number } | null) =>
+      useMapFilters({ restaurants, listCenter, location: east }), { initialProps: null as typeof east | null });
+    expect(result.current.suggest('pizza')).toEqual([exact, east, west]);
+    rerender(west);
+    expect(result.current.suggest('pizza')).toEqual([exact, west, east]);
+  });
+
+  it('prioritises the visible area without discarding pins or demoting exact matches', () => {
+    const { result } = renderHook(() => useMapFilters({
+      restaurants, location: west, listCenter: { lat: 52.5, lng: 13.4, visible: new Set([east._id]) },
+    }));
+    expect(result.current.listRestaurants[0]).toBe(east);
+    expect(result.current.displayedRestaurants).toHaveLength(3);
+    act(() => result.current.setSearch('pizza'));
+    expect(result.current.listRestaurants).toEqual([exact, east, west]);
+  });
+});
+
+describe('alternatives for empty searches', () => {
+  const pizza = spot({ name: 'Pizza Klub', district: 'Neukölln', priceRange: { currency: 'EUR', min: 20, max: 30 } });
+  const other = spot({ name: 'Pizza West', district: 'Mitte', priceRange: { currency: 'EUR', min: 20, max: 30 } });
+  const cafe = spot({ name: 'Café', district: 'Neukölln' });
+  const restaurants = [cafe, other, pizza, spot({ name: 'Deli' })];
+  const setup = () => renderHook(() => useMapFilters({ restaurants, location: null })).result;
+
+  it('suggests a repeated-letter correction without changing the query or the actual results', () => {
+    const state = setup();
+    act(() => {
+      state.current.setBezirk('Neukölln');
+      state.current.setSearch('Pizzzzza');
+    });
+    expect(state.current.alternatives('Pizzzzza')).toEqual({ kind: 'related', spots: [pizza] });
+    expect(state.current.alternatives('Pizzaaaaa')).toEqual({ kind: 'related', spots: [pizza] });
+    expect(state.current.search).toBe('Pizzzzza');
+    expect(state.current.listRestaurants).toEqual([]);
+    expect(state.current.displayedRestaurants).toEqual([]);
+    expect(state.current.optionCounts.all.price).toBe(0);
+  });
+
+  it('keeps the subject ahead of a place-only match and discloses a filter exception', () => {
+    const state = setup();
+    act(() => state.current.setBezirk('Mitte'));
+    expect(state.current.alternatives('Pizza Neukölln xyzxyz')).toEqual({ kind: 'relatedOutside', spots: [pizza] });
+    expect(state.current.alternatives('Café')).toEqual({ kind: 'outside', spots: [cafe] });
+  });
+
+  it('relaxes only the named filter and never changes the selection', () => {
+    const state = setup();
+    act(() => {
+      state.current.setBezirk('Neukölln');
+      state.current.setPrice('100');
+    });
+    expect(state.current.alternatives('Pizza', 'price')).toEqual({ kind: 'outside', spots: [pizza] });
+    expect(state.current.bezirk).toBe('Neukölln');
+    expect(state.current.price).toBe('100');
+  });
+
+  it('labels discovery honestly, prefers eligible spots and caps the group at three', () => {
+    const state = setup();
+    expect(state.current.alternatives('xyzxyz')).toEqual({ kind: 'discover', spots: restaurants.slice(0, 3) });
+    act(() => state.current.setBezirk('Mitte'));
+    expect(state.current.alternatives('xyzxyz')).toEqual({ kind: 'discover', spots: [other] });
+    act(() => state.current.setBezirk('Wedding'));
+    expect(state.current.alternatives('xyzxyz')?.kind).toBe('discoverOutside');
+    expect(state.current.alternatives('   ')).toBeUndefined();
+  });
+});
+
+it('scopes pins, rows, counts and suggestions to the chosen area without losing the full picker', () => {
+  const inside = spot({ name: 'Cafe Eins', bezirk: { name: 'Mitte' } });
+  const restaurants = [inside, ...Array.from({ length: 5 }, (_, i) =>
+    spot({ name: 'Cafe West ' + i, bezirk: { name: 'Wedding' } }))];
+  const { result, rerender } = renderHook(
+    (areaIds: Set<string> | null) => useMapFilters({ restaurants, areaIds, location: null }),
+    { initialProps: new Set([inside._id]) as Set<string> | null }
+  );
+  expect(result.current.bezirkNames).toContain('Wedding');
+  expect(result.current.displayedRestaurants).toEqual([inside]);
+  expect(result.current.listRestaurants).toEqual([inside]);
+  expect(result.current.optionCounts.all.category).toBe(1);
+  expect(result.current.suggest('Cafe')).toEqual([inside]);
+  act(() => result.current.setSearch('West'));
+  expect(result.current.displayedRestaurants).toHaveLength(0);
+  expect(result.current.outsideArea).toHaveLength(3);
+  rerender(null);
+  expect(result.current.search).toBe('West');
+  expect(result.current.listRestaurants).toHaveLength(5);
+  expect(result.current.outsideArea).toBeUndefined();
+});
+
+it('uses unrounded GPS distances for nearby rows, counts and suggestions and follows a new fix', () => {
+  const location = { lat: 52.5, lng: 13.4 };
+  const cafe = (metres: number) => spot({
+    name: 'Cafe ' + metres, lat: location.lat + metres / 111195,
+    categories: [{ slug: 'dinner', name: 'Dinner' }],
+  });
+  const restaurants = [cafe(499), cafe(501), cafe(1500), cafe(2200), spot({ name: 'Other' })];
+  const { result, rerender } = renderHook(
+    (fix: typeof location | null) => useMapFilters({ restaurants, location: fix, radius: 500 }),
+    { initialProps: location as typeof location | null }
+  );
+  act(() => {
+    result.current.setCategory('dinner');
+    result.current.setSearch('Cafe');
+  });
+  expect(result.current.radiusCounts).toEqual({ 500: 1, 1000: 2, 2000: 3, all: 4 });
+  expect(result.current.optionCounts.all.price).toBe(1);
+  expect(result.current.displayedRestaurants).toEqual([restaurants[0]]);
+  expect(result.current.suggest('Cafe')).toEqual([restaurants[0]]);
+  rerender({ lat: 52.6, lng: 13.4 });
+  expect(result.current.listRestaurants).toHaveLength(0);
+  expect(result.current.outsideArea?.[0]).toBe(restaurants[3]);
+  rerender(null);
+  expect(result.current.radiusCounts).toBeNull();
+  expect(result.current.listRestaurants).toHaveLength(4);
+  expect(result.current.search).toBe('Cafe');
+  expect(result.current.category).toBe('dinner');
+});
+
+it('filters the pins, list, suggestions and counts at the chosen Berlin time', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-14T08:00:00Z'));
+    const cafe = spot({ name: 'Pizza Tag', district: 'Mitte', openingHours: [{ days: 'Mon-Fri', hours: '08:00-16:00' }] });
+    const dinner = spot({ name: 'Pizza Abend', district: 'Mitte', openingHours: [{ days: 'Tue', hours: '18:00-22:00' }] });
+    const restaurants = [cafe, dinner];
+    const { result, unmount } = renderHook(() => useMapFilters({ restaurants, location: null }));
+    act(() => {
+      result.current.setSearch('pizza');
+      result.current.setOpenOnly('2026-12-15T20:00');
+    });
+    expect(result.current.optionCounts.timeCandidates).toEqual([cafe, dinner]);
+    expect(result.current.listRestaurants).toEqual([dinner]);
+    expect(result.current.displayedRestaurants).toEqual([dinner]);
+    expect(result.current.suggest('pizza')).toEqual([dinner]);
+    expect(result.current.optionCounts.byValue.bezirk.get('Mitte')).toBe(1);
+    act(() => result.current.setOpenOnly(true));
+    expect(result.current.listRestaurants).toEqual([cafe]);
+    expect(result.current.search).toBe('pizza');
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('zählt zum vollständigen Gericht auch Namen und nur die aktuell zugelassenen Spots', () => {
+  const restaurants = [
+    spot({ name: 'Süß', searchText: 'zimtschnecke | schnecken', district: 'Mitte' }),
+    spot({ name: 'Zimtschnecke Berlin', district: 'Mitte' }),
+    spot({ name: 'Cafe', searchText: 'zimtschnecke | kuchen', district: 'Wedding' }),
+    spot({ name: 'Zimtschokolade', district: 'Mitte' }),
+  ];
+  const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+  expect(result.current.suggestTerms('Zimtsch')[0]).toMatchObject({ label: 'zimtschnecke', discoverCount: 3 });
+  act(() => result.current.setBezirk('Mitte'));
+  expect(result.current.suggestTerms('Zimtsch')[0]?.discoverCount).toBe(2);
+  act(() => result.current.setSearch('zimtschnecke'));
+  expect(result.current.listRestaurants).toHaveLength(2);
+  act(() => result.current.setBezirk('Wedding'));
+  expect(result.current.suggestTerms('zimtschnecke')[0]?.discoverCount).toBeUndefined();
+});
+
+it('ordnet vollständige Preisspannen zuerst und erhält Pins und exakte Namen', () => {
+  const broad = spot({ name: 'Brot', mustEatCount: 2, priceRange: { min: 1, max: 20 } });
+  const narrow = spot({ name: 'Brot & Salz', priceRange: { min: 1, max: 10 } });
+  const restaurants = [broad, narrow];
+  const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+  expect(result.current.listRestaurants).toEqual(restaurants);
+  act(() => result.current.setPrice('u10'));
+  expect(result.current.listRestaurants).toEqual([narrow, broad]);
+  expect(result.current.displayedRestaurants).toEqual(restaurants);
+  act(() => result.current.setSearch('Brot'));
+  expect(result.current.listRestaurants).toEqual(restaurants);
+});
+
+it('trennt Café und Pizzafenster in Liste, Suche, Zählern und Zeitvorschlägen', () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
+    const cafe = spot({
+      name: 'Common', categories: [{ slug: 'pizza', name: 'Pizza' }],
+      categoryTips: [{ slug: 'pizza', eveningWindow: true }],
+      openingHours: [{ days: 'Wed-Fri', hours: '08:30–16:00, 18:00–22:30' }],
+      specialOpeningHours: [{ from: '2026-12-17', hours: '08:30–12:30' }],
+    });
+    const { result, unmount } = renderHook(() => useMapFilters({ restaurants: [cafe], location: null }));
+    act(() => result.current.setOpenOnly(true));
+    expect(result.current.displayedRestaurants).toEqual([cafe]);
+    expect(result.current.optionCounts.byValue.category.get('pizza') ?? 0).toBe(0);
+    expect(result.current.suggest('pizza')).toEqual([]);
+    expect(result.current.suggest('Common')).toEqual([cafe]);
+    act(() => result.current.setCategory('pizza'));
+    expect(result.current.listRestaurants).toEqual([]);
+    expect(result.current.optionCounts.timeCandidates[0].openingHours?.[0].hours).toBe('18:00–22:30');
+    act(() => result.current.setOpenOnly('2026-12-16T18:00'));
+    expect(result.current.displayedRestaurants).toEqual([cafe]);
+    act(() => result.current.setOpenOnly('2026-12-17T18:00'));
+    expect(result.current.displayedRestaurants).toEqual([]);
+    act(() => {
+      result.current.setCategory('All');
+      result.current.setSearch('Pizza');
+      result.current.setOpenOnly(true);
+    });
+    expect(result.current.displayedRestaurants).toEqual([]);
+    act(() => result.current.setOpenOnly(false));
+    expect(result.current.displayedRestaurants).toEqual([cafe]);
+    unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps the same order when submitting a dish suggestion with multiple branches', () => {
+  const restaurants = [
+    spot({ name: 'A Ramen Mitte', district: 'Mitte', mustEatCount: 1 }),
+    spot({ name: 'A Ramen Wedding', district: 'Wedding', mustEatCount: 1 }),
+    spot({ name: 'B Ramen' }),
+    spot({ name: 'Z Ramen', mustEatCount: 3 }),
+  ];
+  const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+  const suggestions = result.current.suggest('Ramen');
+  expect(suggestions.map(r => r.name)).toEqual(['Z Ramen', 'A Ramen Mitte', 'B Ramen', 'A Ramen Wedding']);
+  act(() => result.current.setSearch('Ramen'));
+  expect(result.current.listRestaurants).toEqual(suggestions);
+});
+
+it('keeps exact names ahead of a more popular partial match after submitting', () => {
+  const branch = spot({ name: 'Bar Mitte', district: 'Mitte' });
+  const partial = spot({ name: 'Espresso Bar', mustEatCount: 3 });
+  const restaurants = [partial, branch];
+  const { result } = renderHook(() => useMapFilters({ restaurants, location: null }));
+  expect(result.current.suggest('Bar')).toEqual([branch, partial]);
+  act(() => result.current.setSearch('Bar'));
+  expect(result.current.listRestaurants).toEqual([branch, partial]);
 });

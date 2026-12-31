@@ -1,4 +1,5 @@
 import type { MapCategory, MapRestaurant } from '@/lib/types';
+import { readOpenFilter, type OpenFilter } from './visitTime';
 import { isPriceBucketId } from './priceBuckets';
 
 /** The map filters, in the shape useMapFilters holds them. `bezirk` is a
@@ -11,7 +12,7 @@ export interface MapFilterState {
   bezirk: string | null;
   price: string | null;
   search: string;
-  openOnly: boolean;
+  openOnly: OpenFilter;
   savedOnly: boolean;
 }
 
@@ -54,7 +55,7 @@ export function hasActiveChips(state: MapFilterState): boolean {
     state.category !== MAP_FILTER_DEFAULTS.category ||
     state.bezirk !== null ||
     state.price !== null ||
-    state.openOnly ||
+    !!state.openOnly ||
     state.savedOnly
   );
 }
@@ -120,10 +121,28 @@ export function resolveMapFilterState(search: string, index: MapFilterIndex): Ma
   if (price && isPriceBucketId(price)) state.price = price;
 
   state.search = params.get('q') ?? '';
-  state.openOnly = params.get('open') === '1';
+  state.openOnly = readOpenFilter(params.get('open'));
   state.savedOnly = params.get('saved') === '1';
 
   return state;
+}
+
+// The first value also wins in URLSearchParams.get on the client.
+export function initialMapSearch(
+  query: Record<string, string | string[] | undefined>,
+  restaurants: MapRestaurant[]
+): MapFilterState | undefined {
+  const params = new URLSearchParams();
+  for (const key of MAP_FILTER_KEYS) {
+    const value = query[key];
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first) params.set(key, first);
+  }
+  // Saved spots are private and only available after sign-in.
+  if (params.get('saved') === '1') return;
+  if (!params.size) return;
+  const state = resolveMapFilterState(params.toString(), buildMapFilterIndex([restaurants]));
+  return state.search.trim() || hasActiveChips(state) ? state : undefined;
 }
 
 /** Filter state → URL, in place on an existing URLSearchParams so ?r= / ?me=
@@ -145,6 +164,6 @@ export function writeMapFilterParams(
   }
   if (state.price) params.set('price', state.price);
   if (state.search) params.set('q', state.search);
-  if (state.openOnly) params.set('open', '1');
+  if (state.openOnly) params.set('open', state.openOnly === true ? '1' : state.openOnly);
   if (state.savedOnly) params.set('saved', '1');
 }

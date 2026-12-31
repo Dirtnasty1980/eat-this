@@ -52,8 +52,8 @@ export function priceBucketLabelKey(id: string): string {
   return BY_ID.get(id)?.labelKey ?? id;
 }
 
-/** Compact chip text: leaves all four filters visible on narrow phones.
- *  The picker and accessible button name retain the full translated label. */
+/** Kurze Preisangabe für die einzeilige Filterleiste. Auswahlmenü und
+ *  Screenreader verwenden die vollständige übersetzte Bezeichnung. */
 export function priceBucketChipLabel(id: string): string {
   const bucket = BY_ID.get(id);
   if (!bucket) return id;
@@ -79,4 +79,13 @@ export function matchesPriceBucket(
   bucketId: string
 ): boolean {
   return priceBucketOf(r) === bucketId;
+}
+
+/** Innerhalb der gewählten Stufe zuerst Spannen, die im Budget enden.
+ *  Der Einstiegspreis entscheidet weiterhin allein über die Zugehörigkeit. */
+export function preferFullPriceRange<T extends Pick<MapRestaurant, 'priceRange'>>(rows: T[], price?: string | null) {
+  const limit = price && BY_ID.get(price)?.max;
+  if (!limit) return;
+  const fits = (row: T) => (row.priceRange?.max ?? Infinity) <= limit;
+  rows.sort((a, b) => Number(fits(b)) - Number(fits(a)));
 }

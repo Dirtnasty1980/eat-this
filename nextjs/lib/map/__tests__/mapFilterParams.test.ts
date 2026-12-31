@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MapRestaurant } from '@/lib/types';
 import {
   buildMapFilterIndex,
+  initialMapSearch,
   isDefaultFilterState,
   MAP_FILTER_DEFAULTS,
   MUST_EATS_CATEGORY,
@@ -44,6 +45,22 @@ function urlFor(state: Parameters<typeof writeMapFilterParams>[1], existing = ''
   writeMapFilterParams(params, state, index);
   return params.toString();
 }
+
+describe('initialMapSearch', () => {
+  it('resolves the same public search as the browser, including repeated parameters', () => {
+    const query = { q: ['Pizza & Pasta', 'Bar'], bezirk: 'Mitte', price: '20', cat: 'Pizza', open: '1' };
+    expect(initialMapSearch(query, rows)).toEqual(resolveMapFilterState(
+      '?q=Pizza+%26+Pasta&q=Bar&bezirk=Mitte&price=20&cat=Pizza&open=1', index
+    ));
+  });
+
+  it('leaves the catalogue and saved-only view to their own initial state', () => {
+    expect(initialMapSearch({ q: '   ', price: 'invalid' }, rows)).toBeUndefined();
+    expect(initialMapSearch({ bezirk: 'mitte', cat: 'pizza', price: '20', open: '1' }, rows))
+      .toEqual({ ...MAP_FILTER_DEFAULTS, bezirk: 'Mitte', category: 'pizza', price: '20', openOnly: true });
+    expect(initialMapSearch({ q: 'Pizza', saved: '1' }, rows)).toBeUndefined();
+  });
+});
 
 describe('resolveMapFilterState', () => {
   it('returns the complete state, not just the params that are present', () => {

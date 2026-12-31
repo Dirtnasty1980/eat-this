@@ -1,44 +1,64 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-/** So lange muss nach der letzten Geste Ruhe sein. */
-export const EXPLORATION_SETTLE_MS = 1500;
+export const EXPLORATION_SETTLE_MS = 2300;
 
-/**
- * Hat der Besucher die Karte schon angefasst (verschoben, gezoomt, die Liste
- * gescrollt), und ist die Geste zur Ruhe gekommen?
- *
- * Die Standort-Frage wartet hierauf: Sie kommt nicht, bevor man die Karte
- * überhaupt gesehen hat. Die Ruhe-Frist verhindert, dass die Frage samt Scrim
- * mitten ins Wischen springt.
- *
- * Gezählt wird Eingabe, nicht Bewegung: Scrollrad, Wischen, Ziehen mit
- * gedrückter Maustaste. Programmatisches Scrollen (Scroll-Keeper, Detail
- * öffnen) und bloßes Überfahren mit der Maus sind keine Geste. Kommt keine,
- * bleibt es aus.
- */
-export function useExplorationSettled(): boolean {
+/** One quiet period covers the whole invitation. A held pointer, a second
+ * gesture or inertial scrolling postpones it. A tap alone never starts it. */
+export function useExplorationSettled(enabled: boolean): boolean {
   const [settled, setSettled] = useState(false);
 
   useEffect(() => {
-    if (settled) return;
+    if (!enabled || settled) return;
     let timer: number | undefined;
-    const onGesture = (event: Event) => {
+    let explored = false;
+    let touching = false;
+    const pointers = new Set<number>();
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (explored && !touching && !pointers.size && !document.hidden) {
+        timer = window.setTimeout(() => setSettled(true), EXPLORATION_SETTLE_MS);
+      }
+    };
+    const gesture = (event: Event) => {
       if (event.type === 'pointermove' && !(event as PointerEvent).buttons) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setSettled(true), EXPLORATION_SETTLE_MS);
+      explored = true;
+      schedule();
     };
-    const options = { passive: true, capture: true };
-    window.addEventListener('wheel', onGesture, options);
-    window.addEventListener('touchmove', onGesture, options);
-    window.addEventListener('pointermove', onGesture, options);
+    const pointer = (event: PointerEvent) => {
+      if (event.type === 'pointerdown') pointers.add(event.pointerId);
+      else pointers.delete(event.pointerId);
+      schedule();
+    };
+    // Native list scrolling can cancel pointer events before touchend.
+    const touch = (event: TouchEvent) => {
+      touching = event.touches.length > 0;
+      schedule();
+    };
+    const reset = () => {
+      pointers.clear();
+      touching = explored = false;
+      window.clearTimeout(timer);
+    };
+    const controller = new AbortController();
+    const options = { passive: true, capture: true, signal: controller.signal };
+    window.addEventListener('wheel', gesture, options);
+    window.addEventListener('touchmove', gesture, options);
+    window.addEventListener('pointermove', gesture, options);
+    window.addEventListener('pointerdown', pointer, options);
+    window.addEventListener('pointerup', pointer, options);
+    window.addEventListener('pointercancel', pointer, options);
+    window.addEventListener('touchstart', touch, options);
+    window.addEventListener('touchend', touch, options);
+    window.addEventListener('touchcancel', touch, options);
+    window.addEventListener('scroll', schedule, options);
+    window.addEventListener('blur', reset, options);
+    document.addEventListener('visibilitychange', reset, options);
     return () => {
+      controller.abort();
       window.clearTimeout(timer);
-      window.removeEventListener('wheel', onGesture, options);
-      window.removeEventListener('touchmove', onGesture, options);
-      window.removeEventListener('pointermove', onGesture, options);
     };
-  }, [settled]);
+  }, [enabled, settled]);
 
   return settled;
 }

@@ -1,77 +1,71 @@
 .rdHero {
+  --gallery-peek: clamp(46px, 14%, 72px);
   container-type: inline-size;
 }
 .cover {
   position: relative;
   overflow: hidden;
   background: var(--et-ink);
-  height: clamp(240px, min(100cqi, 44svh), 480px);
+  height: clamp(180px, min(64cqi, 32svh), 380px);
 }
-@media (max-width: 767.98px) and (orientation: portrait) {
-  /* Unter der Map bleiben 66svh. Davon 200px für Griff, Name, Adresse und Öffnungszeiten. */
-  .cover { height: clamp(200px, min(100cqi, 66svh - 200px), 480px); }
+.cover:has(.rdHeroPreview[data-multiple]) { background: var(--et-subtle); }
+.cover .status[data-spot-status] {
+  position: absolute;
+  top: 14px;
+  left: var(--rd-gut, 16px);
+  max-width: calc(100% - 2 * var(--rd-gut, 16px));
+  margin: 0;
+  padding: 6px 9px;
+  background: var(--et-status-closed);
+  color: var(--et-white);
+  font: 700 clamp(13px, 3.8cqi, 15px)/1.15 var(--et-font-body);
+  letter-spacing: -.015em;
+  text-transform: none;
+  white-space: normal;
+  pointer-events: none;
 }
-@media (orientation: landscape) and (max-height: 500px) {
-  .cover { height: clamp(164px, 48svh, 220px); }
+.cover .status[data-open] { background: var(--et-status-open); }
+.photoNotice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: color-mix(in srgb, var(--et-ground), var(--et-fg) 8%) url('/pics/magazine-paper-phone.webp') center / cover;
+  background-blend-mode: multiply;
+  color: var(--et-link);
+  font: 700 clamp(19px, 6cqi, 26px)/1.04 var(--et-font-display);
+  letter-spacing: -.045em;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
 }
-.cover[data-paper] { height: 60px; background: transparent; }
-.cover[data-paper] :is(.rdBack, .rdHeartToggle) { color: var(--et-fg); filter: none; }
+.cover:has(.status) .photoNotice { padding-top: 32px; }
+:global([data-spot-preview]) .photoNotice {
+  padding: 5px;
+  font-size: 15px;
+}
 .identity {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
-  padding: 14px var(--rd-gut, 20px) 12px;
-}
-.nameBlock {
-  /* Die Schriftgröße folgt der vollen Detailbreite wie in der Liste. */
-  font: var(--et-spot-meta-font);
-  min-width: 0;
-  flex: 1;
-  container-type: inline-size;
+  padding: 0 var(--rd-gut, 16px) 16px;
 }
 .name {
-  /* Ein Wort soll in die Spalte passen, der ganze Name möglichst in zwei
-     Zeilen. Bei 20px darf der Text weiter umbrechen. */
-  --short-name: clamp(24px, 17cqi, 42px);
-  --single-word: calc(195cqi / var(--word-length));
-  --two-lines: calc(min(315cqi, 650px) / var(--name-length));
-  font: 700 max(20px, min(var(--short-name), var(--single-word), var(--two-lines))) / max(1.02em, var(--ink-lead, 0px)) var(--et-font-display);
-  letter-spacing: -0.055em;
+  margin: 0;
+  text-align: left;
+  font: 700 clamp(20px, (98cqi - 2 * var(--rd-gut, 16px)) / var(--name-measure), min(26cqi, 80px)) / max(1em, var(--ink-lead, 0px)) var(--et-font-display);
+  letter-spacing: -.032em;
+  text-transform: uppercase;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.meta {
-  margin: 7px 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  overflow: hidden;
-  font: inherit;
-  -webkit-text-stroke: var(--et-spot-meta-stroke);
-}
-.meta span {
-  position: relative;
-  overflow-wrap: anywhere;
-  max-width: 100%;
-}
-/* Der Trenner steht im Spaltenabstand und entfällt am Zeilenanfang. */
-.meta span + span::before {
-  content: '·';
-  position: absolute;
-  left: -9px;
-}
-.nameBlock:only-child { text-align: center; }
-.nameBlock:only-child .meta { justify-content: center; }
-.nameBlock:only-child .meta span + span::before { content: none; }
-.nameBlock:only-child .meta span:not(:last-child) { color: var(--et-muted); }
-
-@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
-  .cover { height: clamp(144px, 42svh, 176px); }
-  .identity { padding-block: 8px; }
-  .meta { margin-top: 4px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .cover .status[data-spot-status] { top: 6px; padding: 4px 6px; font-size: 12px; }
+  .cover { height: clamp(104px, 29svh, 136px); }
+  .identity { gap: 5px; padding-block: 0 8px; }
+  .name { font-size: clamp(18px, (98cqi - 2 * var(--rd-gut, 16px)) / var(--name-measure), 31px); }
 }
 
+.rdHeroPreview[data-multiple] { width: calc(100% - var(--gallery-peek)); }
 .rdHeroPreview {
   position: absolute;
   inset: 0;
@@ -80,37 +74,3 @@
   height: 100%;
   object-fit: cover;
 }
-.rdHeartToggle,
-.rdBack {
-  position: absolute;
-  top: 12px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--et-white);
-  filter: drop-shadow(0 0 1.5px var(--et-ink)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.65));
-  font: 700 13px / 1 var(--et-font-body);
-  cursor: pointer;
-  transition: opacity var(--et-motion-fast);
-}
-.rdBack { left: 12px; width: 44px; padding: 0; }
-.rdHeartToggle { right: 12px; }
-.rdHeartToggle svg,
-.rdBack svg { width: 22px; height: 22px; flex-shrink: 0; }
-.rdBack svg { stroke-width: 2; }
-.rdHeartToggle span { flex-shrink: 0; white-space: nowrap; }
-.rdHeartToggle[aria-pressed='true'] svg { color: var(--et-heart); }
-@media (hover: hover) {
-  .rdHeartToggle:hover,
-  .rdBack:hover { opacity: 0.72; }
-}
-.rdHeartToggle:focus-visible,
-.rdBack:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

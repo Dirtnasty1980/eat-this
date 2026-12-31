@@ -4,7 +4,7 @@
   display: grid;
   justify-items: start;
   gap: 12px;
-  margin: 18px 0 28px;
+  margin: 18px 0 0;
   padding: 8px 6px 0;
   color: var(--et-fg);
   text-align: left;
@@ -20,6 +20,11 @@
   letter-spacing: 0;
   line-height: 1.38;
 }
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .esActions {
   display: flex;
   flex-direction: column;
@@ -28,4 +33,28 @@
 }
 .esBtnPrimary {
   width: 100%;
+}
+.esBlock:is([data-recovery], [data-alternatives]) {
+  margin-top: 6px;
+  padding-top: 4px;
+  gap: 10px;
+}
+.esBlock:is([data-recovery], [data-alternatives]) h3 {
+  text-transform: uppercase;
+  margin: 0;
+  max-width: 100%;
+  font: 700 clamp(18px, 6.2cqi, 25px)/1.12 var(--et-font-display);
+  letter-spacing: -.035em;
+}
+
+.esBlock[data-alternatives] {
+  margin-bottom: 14px;
+}
+.esBlock[data-alternatives]:not([data-recovery], :has([data-expand-radius])) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 0;
+  margin-block: 0 6px;
 }

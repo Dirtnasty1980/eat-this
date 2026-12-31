@@ -5,11 +5,11 @@ const dark = process.argv.includes('--dark');
 const palette = dark ? {
   ground: '#191816', land: '#211f1c', block: '#302d29', rim: '#393630', park: '#304235',
   trees: '#3a5140', water: '#30545e', channel: '#40646d', road: '#514d47', main: '#75685b',
-  casing: '#26231f', text: '#c4beb3', halo: '#211f1c',
+  casing: '#26231f', text: '#c4beb3', street: '#ede8df', halo: '#211f1c',
 } : {
   ground: '#eeeae3', land: '#e8e5df', block: '#d8d3cb', rim: '#cdc8bf', park: '#d0d9c6',
   trees: '#b8c8af', water: '#a5c5ce', channel: '#91b4be', road: '#faf9f5', main: '#fffaf1',
-  casing: '#cec8bf', text: '#615a51', halo: '#f5f2eb',
+  casing: '#cec8bf', text: '#615a51', street: '#39342e', halo: '#f5f2eb',
 };
 
 const source = 'carto';
@@ -68,9 +68,10 @@ const style: StyleSpecification = {
     ...roadLayers(true), ...roadLayers(false),
     { id: 'street-names', type: 'symbol', source, 'source-layer': 'transportation_name',
       layout: { 'symbol-placement': 'line', 'symbol-spacing': 145, 'text-field': ['coalesce', ['get', 'name:de'], ['get', 'name']],
-        'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 9.5, 16, 11.8],
+        'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 13, 9.5, 14, 11, 16, 12.5],
         'text-letter-spacing': 0.015, 'text-max-angle': 32, 'text-padding': 4 },
-      paint: { 'text-color': palette.text, 'text-halo-color': palette.halo, 'text-halo-width': 1.5 } },
+      paint: { 'text-color': ['interpolate', ['linear'], ['zoom'], 12, palette.text, 14, palette.street],
+        'text-halo-color': palette.halo, 'text-halo-width': 1.5 } },
     ...labels,
   ],
 };

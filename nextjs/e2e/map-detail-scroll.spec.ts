@@ -48,19 +48,36 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 768 }
   });
 }
 
-test('restaurant header follows desktop-to-phone viewport changes', async ({ page }, info) => {
+test('restaurant bar follows desktop-to-phone viewport changes', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'This test changes viewport across the breakpoint.');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/map?r=engelbecken');
   const detail = page.locator('[data-detail-root="restaurant"]');
   await expect(detail).toBeVisible();
+  const bar = page.locator('[data-restaurant-bar]');
+  const back = bar.locator('[data-map-back]');
+  const name = bar.getByText('Engelbecken', { exact: true });
+  const heart = bar.locator('button[aria-pressed]');
+  await expect(name).toBeHidden();
+  await expect(heart).toBeInViewport({ ratio: 1 });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await detail.locator('[data-detail-hero]').evaluate(el => {
+    el.closest('[data-detail-scroll]')!.scrollBy({ top: el.getBoundingClientRect().height, behavior: 'instant' });
+  });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(name).toBeInViewport({ ratio: 1 });
+  const title = detail.locator('[data-detail-hero] h2');
+  expect((await name.boundingBox())!.x).toBeCloseTo((await title.boundingBox())!.x, 0);
   await page.setViewportSize({ width: 390, height: 900 });
   await detail.locator('[data-pack-poster]').scrollIntoViewIfNeeded();
-  const bar = detail.locator('[class*="rdBar_"]');
-  await expect(bar).toHaveAttribute('data-shown', '');
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await expect(heart).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 1440, height: 900 });
   await detail.locator('[data-pack-poster]').scrollIntoViewIfNeeded();
-  await expect(bar).toHaveAttribute('data-shown', '');
+  await expect(back).toBeInViewport({ ratio: 1 });
   await detail.locator('[data-detail-scroll]').evaluate((scroll) => scroll.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(bar).not.toHaveAttribute('data-shown', '');
+  await expect(name).toBeHidden();
+  await back.click();
+  await expect(back).toBeHidden();
 });

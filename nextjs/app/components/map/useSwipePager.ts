@@ -13,9 +13,12 @@ interface SwipePagerOptions {
   hasNext: boolean;
   /** Optional element to animate while the root still owns the gesture. */
   transformRef?: RefObject<HTMLElement | null>;
+  /** A stationary preview swaps content in place and keeps the pin clearance stable. */
+  stationary?: boolean;
+  onDrag?: (dir: 'prev' | 'next', progress: number) => void;
 }
 
-/* Horizontal swipe paging for the must-eat detail sheet.
+/* Horizontal swipe paging for map cards.
    Swipe left → next, right → prev. Axis-locked so it never fights the
    vertical sheet-drag / content scroll: the first significant move decides
    the axis; only a clearly-horizontal gesture pages (and preventDefault's).
@@ -41,7 +44,16 @@ export function useSwipePager(ref: RefObject<HTMLElement | null>, opts: SwipePag
       offset = 0,
       axis: 'h' | 'v' | null = null,
       active = false;
+    let dragged = false;
+    let resetTimer: number | undefined;
+    const onClick = (event: MouseEvent) => {
+      if (!dragged || !event.detail) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragged = false;
+    };
     const onDown = (e: PointerEvent) => {
+      dragged = false;
       if (e.pointerType === 'mouse') return;
       if (!e.isPrimary) {
         cancel();
@@ -68,9 +80,13 @@ export function useSwipePager(ref: RefObject<HTMLElement | null>, opts: SwipePag
       }
       if (axis === 'h') {
         e.preventDefault();
-        // Keep the composition calm: drag previews the top card, not the
-        // whole sheet, and with enough resistance that text/content stays put.
-        offset = dx * 0.24;
+        dragged = true;
+        if (optsRef.current.stationary) return;
+        window.clearTimeout(resetTimer);
+        const dir = dx < 0 ? 'next' : 'prev';
+        const available = dx < 0 ? optsRef.current.hasNext : optsRef.current.hasPrev;
+        offset = available ? dx : dx * .18;
+        optsRef.current.onDrag?.(dir, available ? Math.min(1, Math.abs(dx) / 160) : 0);
         const target = animatedEl();
         target.style.removeProperty('transition');
         setTransform(target, `translateX(${offset}px)`);
@@ -89,10 +105,13 @@ export function useSwipePager(ref: RefObject<HTMLElement | null>, opts: SwipePag
       if (active && axis === 'h' && e.cancelable) e.preventDefault();
     };
     const settle = () => {
+      if (optsRef.current.stationary) return;
       const target = animatedEl();
-      target.style.setProperty('transition', 'transform .2s ease-out', 'important');
+      optsRef.current.onDrag?.('next', 0);
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        target.style.setProperty('transition', 'transform .2s ease-out', 'important');
       setTransform(target, 'translateX(0)');
-      window.setTimeout(() => {
+      resetTimer = window.setTimeout(() => {
         target.style.removeProperty('transition');
         target.style.removeProperty('transform');
       }, 220);
@@ -114,12 +133,15 @@ export function useSwipePager(ref: RefObject<HTMLElement | null>, opts: SwipePag
       if (Math.abs(dx) > 60 && canPage) optsRef.current.onCommit(dir, offset);
       else settle();
     };
+    el.addEventListener('click', onClick, true);
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointermove', onMove, { passive: false });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', cancel);
     return () => {
+      window.clearTimeout(resetTimer);
+      el.removeEventListener('click', onClick, true);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('touchmove', onTouchMove);

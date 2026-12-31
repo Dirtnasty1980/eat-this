@@ -38,11 +38,6 @@
   user-select: none;
 }
 
-.list[data-detail-kind='restaurant'] > .handle {
-  background: var(--et-list-paper);
-  background-blend-mode: multiply;
-}
-
 /* Der Griff: ein schmaler, glatter Balken in leisem Grau, kein gezeichneter
    Strich. Die Farbe kommt aus der Schrift, damit hell und dunkel mitgehen. Eine
    Farbe für Liste und Detail. */
@@ -53,7 +48,7 @@
 }
 
 .listScroll {
-  flex: 1;
+  flex: 1 1 auto;
   overflow-x: hidden;
   overflow-y: auto;
   /* 14px each side: the list cards run edge to edge over it
@@ -90,6 +85,11 @@
     transition: transform var(--map-panel-slide);
   }
 
+  .list[data-view='list'] {
+    bottom: auto;
+    max-height: 100%;
+  }
+
   :global([data-map-body][data-panel-hidden='true']) .list {
     transform: translateX(100%);
   }
@@ -100,7 +100,7 @@
 
   .listScroll {
     max-height: none;
-    padding-bottom: 0;
+    padding-bottom: 12px;
   }
 }
 
@@ -160,6 +160,18 @@
 
 /* ── Tablet ────────────────────────────────────────────────────────────── */
 @media (min-width: 768px) and (max-width: 1023.98px) {
+  /* A short list stops at its natural height, even at the full snap. */
+  .list[data-view='list'] {
+    bottom: calc(100% - 100dvh);
+    height: auto;
+    max-height: 100dvh;
+    transform: translateY(max(0px, 100% - var(--sheet-visible-px, 68px)));
+  }
+
+  .list[data-view='list'] .listScroll {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
   /* During a drag, reveal the already-laid-out content instead of resizing
      its scroll port for every --sheet-y update. At rest the measured visible
      height above keeps the last row reachable at any snap. */
@@ -202,9 +214,6 @@
        visible share, MapLayout.module.css "The map frame"): the sheet starts
        at that edge. */
     margin-top: -12px;
-    /* At least a viewport, or the last stop (sheet covering the map) cannot
-       be reached by scrolling. */
-    min-height: calc(100dvh + var(--map-bar-overhang, 0px));
     /* Not the sticky container of the bar, which sticks to the window. */
     overflow: visible;
     transform: none;
@@ -238,6 +247,7 @@
      that would be a dark band growing above the bar. A see-through slot shows
      the map it sits on. */
   .list[data-view='list'] {
+    min-height: var(--phone-list-sheet-visible);
     background: transparent;
     border-top: 0;
   }
@@ -250,37 +260,21 @@
 
   .list[data-view='detail'] {
     display: block;
+    min-height: calc(100dvh + var(--map-bar-overhang, 0px));
     margin-top: 0;
     border-radius: 0;
   }
 
   /* Detail content keeps its own stacking (cards up to z 30 inside), so none
      of it climbs over the bars. */
-  .list[data-view='detail'] > :not(.handle) {
+  .list[data-view='detail'] [data-detail-mount] {
     isolation: isolate;
   }
 
-  /* The restaurant detail rests at --detail-map-peek over the full-height
-     map, so it can be pulled below its resting edge onto more map. Like the
-     list's, the map's frame ends 12px below that edge. Its slot above the
-     stuck handle is see-through like the list's: 27px = the handle's 26px
-     plus its hairline. */
+  /* The map frame covers the strip above the sticky restaurant bar. */
   .list[data-view='detail'][data-detail-kind='restaurant'] {
     margin-top: -12px;
-    background: linear-gradient(transparent 0 27px, var(--map-collage-paper, #fff) 27px);
-    border-top: 0;
-  }
-
-  /* There the handle is the bar: it sticks below the map strip like the
-     list's filter bar, so the way back to the map is on screen at any depth.
-     Its edge is never switched on "stuck" — the state arrives a frame late
-     on iOS. */
-  .list[data-view='detail'][data-detail-kind='restaurant'] > .handle {
-    position: sticky;
-    top: var(--map-strip, env(safe-area-inset-top, 0px));
-    z-index: 8;
-    border-top: 0;
-    border-radius: 0;
+    background: transparent;
   }
 
   /* The must-eat takeover stays in document flow: iOS Safari samples the real
@@ -317,6 +311,10 @@
   .handle:active {
     cursor: grabbing;
   }
+
+  /* A row can move several places when the interactive list replaces the
+     opening results. Keep the viewport on the sheet instead of that row. */
+  .list[data-view='list'] { overflow-anchor: none; }
 
   .listScroll {
     max-height: none;
@@ -355,3 +353,33 @@
 }
 .detailError p { margin-block: 8px 16px; }
 .detailError button { margin: 0 8px 8px 0; }
+
+/* Keep the list in flow while suggestions own the screen. The grip follows
+   the visible keyboard edge. Closing the draft restores the same row. */
+[data-map-body][data-map-view='list']:has([data-map-search-suggestions]) .list {
+  visibility: hidden;
+}
+@media (max-width: 599.98px), (min-width: 600px) and (max-width: 767.98px) and (height > 500px) {
+  [data-map-body]:has([data-map-search-suggestions]) .list[data-view='list'] {
+    translate: 0 calc(var(--draft-bottom, 100dvh) - var(--grip-origin) - 32px);
+  }
+  [data-map-body]:has([data-map-search-suggestions]) .list[data-view='list'] .handle {
+    visibility: visible;
+    background: var(--et-list-paper);
+    background-blend-mode: multiply;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) and (height > 500px) {
+  [data-map-body]:has([data-map-search-suggestions]) .list[data-view='list'] {
+    transform: translateY(calc(100% - 26px));
+  }
+  [data-map-body]:has([data-map-search-suggestions]) .list[data-view='list'] .handle {
+    visibility: visible;
+    background: var(--et-list-paper);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-map-body][data-map-view='list']:has([data-map-search-suggestions]) .list {
+    transition: translate 220ms var(--ease-standard), transform 220ms var(--ease-standard), visibility 0s 220ms;
+  }
+}

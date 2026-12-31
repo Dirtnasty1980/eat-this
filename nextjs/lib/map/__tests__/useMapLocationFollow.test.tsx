@@ -21,6 +21,7 @@ function harness() {
     camera: { flyToSpot, getFlyPadding, getFlyPaddingRef: { current: getFlyPadding } },
     geolocation: { location: null as UserLocation | null, loading: false, error: null,
       permitted: false, request, watch },
+    onLocate: vi.fn(),
     stop,
   };
 }
@@ -105,6 +106,7 @@ describe('useMapLocationFollow', () => {
       args.mapRef.current = {} as MapRef;
       act(() => { vi.advanceTimersByTime(120); });
 
+      expect(args.onLocate).toHaveBeenCalledTimes(outcome === 'ready' ? 1 : 0);
       if (outcome === 'ready') expect(args.camera.flyToSpot).toHaveBeenCalledWith(berlin, expect.anything());
       else expect(args.camera.flyToSpot).not.toHaveBeenCalled();
     },
@@ -117,5 +119,6 @@ describe('useMapLocationFollow', () => {
     rerender({ ...args, geolocation: { ...args.geolocation, location: berlin } });
     rerender({ ...args, geolocation: { ...args.geolocation, location: { ...berlin, lat: 52.53 } } });
     expect(args.camera.flyToSpot).toHaveBeenCalledTimes(1);
+    expect(args.onLocate).not.toHaveBeenCalled();
   });
 });

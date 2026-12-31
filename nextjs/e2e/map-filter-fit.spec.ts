@@ -1,14 +1,57 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from './test';
 
-async function expectTape(control: Locator, state: 'inactive' | 'open' | 'selected', theme = 'light') {
-  await expect.poll(() => control.evaluate(el => {
-    const tape = getComputedStyle(el, '::after');
-    return [tape.borderImageSource, tape.backgroundColor, tape.maskImage];
-  })).toEqual(state !== 'inactive'
-    ? ['none', state === 'open' ? 'rgb(18, 106, 67)' : 'rgb(168, 43, 46)', expect.stringMatching(/gaffer-2-white/)]
-    : [expect.stringMatching(theme === 'light' ? /gaffer-2-black/ : /gaffer-2-white/), 'rgba(0, 0, 0, 0)', 'none']);
+async function expectFilterColor(control: Locator, state: 'inactive' | 'open' | 'selected', theme = 'light') {
+  const inactive = theme === 'light' ? 'rgb(21, 18, 14)' : 'rgb(255, 255, 255)';
+  const active = state === 'open' ? 'rgb(18, 106, 67)' : 'rgb(168, 43, 46)';
+  await expect.poll(() => control.evaluate(el => getComputedStyle(el, '::before').backgroundColor))
+    .toBe(state === 'inactive' ? inactive : active);
 }
+
+test('a long district keeps the filters on one readable line, including on 417px phones', async ({ page, isMobile }) => {
+  await page.goto('/map?bezirk=prenzlauer-berg');
+  const row = page.locator('[data-filter-chip-row]');
+  await expect(row.locator('[value=bezirk]')).toHaveText('Prenzlauer Berg');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of isMobile ? [320, 390, 411, 417, 430] : [1440]) {
+    await page.setViewportSize({ width, height: 804 });
+    await expect.poll(() => row.evaluate(el => {
+      const firstTop = el.firstElementChild!.getBoundingClientRect().top;
+      return [...el.children].every(child => child.getBoundingClientRect().top === firstTop) &&
+        [...el.querySelectorAll('button[name=chip]')].every(button => parseFloat(getComputedStyle(button).fontSize) >= 11);
+    })).toBe(true);
+  }
+  await row.locator('[value=open]').click();
+  await expect(page.locator('[data-filter-grid=open]')).toBeVisible();
+});
+
+test('extra filters stay reachable in one row on a narrow phone', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== 'chromium', 'Touch swipe via Chromium');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/map?saved=1&cat=must-eats&bezirk=charlottenburg&open=1');
+  const row = page.locator('[data-filter-chip-row]');
+  const open = row.locator('[value=open]');
+  await expect(open).toBeVisible();
+  await expect.poll(() => row.evaluate(el =>
+    new Set([...el.children].map(c => c.getBoundingClientRect().top)).size
+  )).toBe(1);
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+  const box = (await row.boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  for (let i = 0; i <= 10; i++) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type: i ? 'touchMove' : 'touchStart',
+      touchPoints: [{ x: box.x + box.width - 22 - i * 25, y: box.y + box.height / 2 }],
+    });
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await touch.detach();
+  await expect.poll(() => row.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(open).toBeInViewport({ ratio: 1 });
+  expect((await row.boundingBox())!.y).toBeCloseTo(box.y, 0);
+  await open.tap();
+  await expect(page.locator('[data-filter-grid=open]')).toBeVisible();
+});
 
 for (const locale of ['de', 'en']) {
   test(`all map filter values stay fully readable with all four filters active (${locale})`, async ({ page }, info) => {
@@ -22,15 +65,14 @@ for (const locale of ['de', 'en']) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => row.evaluate(el => {
         const chips = [...el.children].map(chip => chip.getBoundingClientRect());
-        const bounds = el.getBoundingClientRect();
-        return el.scrollWidth <= el.clientWidth &&
-          chips.every(box => Math.abs(box.top - chips[0].top) < 1 && box.left >= bounds.left && box.right <= bounds.right) &&
+        return chips.every(box => Math.abs(box.top - chips[0].top) < 1 && box.width <= el.clientWidth) &&
+          (el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto') &&
           [...el.querySelectorAll('button')].every(button => button.getBoundingClientRect().width >= 24);
       })).toBe(true);
       await expect.poll(() => row.locator('[class*="filterChipLabel"]').evaluateAll(labels =>
         labels.length === 4 && labels.every(label => {
           const style = getComputedStyle(label);
-          return style.textOverflow !== 'ellipsis' && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1;
+          return parseFloat(style.fontSize) >= 11 && style.textOverflow !== 'ellipsis' && label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1;
         })
       )).toBe(true);
       if (width < 768) {
@@ -44,26 +86,37 @@ for (const locale of ['de', 'en']) {
         }).toBeLessThan(1);
       }
     }
-    const open = row.getByRole('button', { name: locale === 'en' ? 'Open now' : 'Geöffnet', exact: true });
+    const open = row.getByRole('button', { name: locale === 'en' ? 'Open' : 'Geöffnet', exact: true });
+    const clearOpen = row.getByRole('button', { name: /: (Open|Geöffnet)$/ });
     await open.scrollIntoViewIfNeeded();
-    await expect(open).toHaveAttribute('aria-pressed', 'true');
+    await expect(clearOpen).toBeVisible();
     await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expectTape(open, 'open');
-    await open.click();
-    await expect(open).toHaveAttribute('aria-pressed', 'false');
+    await expectFilterColor(open.locator('..'), 'open');
+    await clearOpen.click();
+    await page.mouse.move(0, 0);
+    await expect(clearOpen).toHaveCount(0);
     await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expectTape(open, 'inactive');
+    await expectFilterColor(open.locator('..'), 'inactive');
     await open.click();
-    await expect(open).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('[data-filter-grid=open]').getByText(locale === 'en' ? 'Open now' : 'Jetzt geöffnet').click();
+    await expect(clearOpen).toBeVisible();
     await district.scrollIntoViewIfNeeded();
     await district.click();
     await expect(district).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(district).toHaveAttribute('aria-expanded', 'false');
-    await expectTape(district.locator('..'), 'selected');
+    await expect(district).toBeFocused();
+    await expectFilterColor(district.locator('..'), 'selected');
     await clearDistrict.click();
     await expect(row.getByRole('button', { name: locale === 'en' ? 'District' : 'Bezirk', exact: true })).toBeVisible();
-    await expect(open).toHaveAttribute('aria-pressed', 'true');
+    await expect(clearOpen).toBeVisible();
+    const reset = page.locator('[data-reset-filters]');
+    await expect(reset).toHaveText(locale === 'de' ? 'Zurücksetzen' : 'Reset filters');
+    await reset.click();
+    await expect(reset).toBeHidden();
+    await expect(clearOpen).toHaveCount(0);
+    await expect(row.locator('[value=category]')).toBeFocused();
+    await expect.poll(() => new URL(page.url()).search).toBe('');
   });
 }
 
@@ -72,18 +125,17 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(value => localStorage.setItem('et-theme', value), theme);
     await page.goto('/map');
     const toolbar = page.getByRole('search');
-    const open = page.locator('[data-filter-chip-row] [name=chip][value=open]');
-    await expectTape(open, 'inactive', theme);
-    await expect(open).toHaveCSS('color', theme === 'dark' ? 'rgb(229, 229, 229)' : 'rgb(255, 255, 255)');
-    if (theme === 'dark') {
-      await expect.poll(() => open.evaluate(el => getComputedStyle(el, '::after').filter))
-        .toMatch(/brightness\(0\.22\)/);
+    if (theme === 'light') {
+      await expect(toolbar).toHaveCSS('background-image', 'none');
+      await expect(page.locator('[data-map-burger]')).toHaveCSS('background-image', 'none');
     }
+    const open = page.locator('[data-filter-chip-row] [name=chip][value=open]');
+    await expectFilterColor(open.locator('..'), 'inactive', theme);
+    await expect(open).toHaveCSS('color', theme === 'dark' ? 'rgb(21, 18, 14)' : 'rgb(255, 255, 255)');
     await open.click();
-    await expectTape(open, 'open', theme);
+    await expectFilterColor(open.locator('..'), 'open', theme);
     await expect(open).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expect.poll(() => open.evaluate(el => getComputedStyle(el, '::after').filter)).toBe('none');
-    await open.click();
+    await page.locator('[data-filter-grid=open]').getByText('Alle', { exact: true }).click();
     await toolbar.locator('label').click();
     const input = page.getByRole('searchbox');
     await expect(input).toBeFocused();
@@ -96,44 +148,58 @@ for (const theme of ['light', 'dark'] as const) {
         const bar = await toolbar.boundingBox();
         const menu = await page.locator('[data-map-burger]').boundingBox();
         const sheet = await results.boundingBox();
-        return !!bar && !!menu && !!sheet && menu.x - bar.x - bar.width >= 6 &&
-          Math.abs(sheet.width - bar.width) < 1;
+        if (!bar || !menu || !sheet || menu.x - bar.x - bar.width < 6) return false;
+        return isMobile
+          ? sheet.y >= menu.y + menu.height && sheet.x === 14 && sheet.width === width - 28
+          : Math.abs(sheet.width - bar.width) < 1;
       }).toBe(true);
     }
   });
 }
 
-test('Fast Food, Charlottenburg and under €10 leave the entire open filter visible', async ({ page, isMobile }) => {
+test('Fast Food, Charlottenburg and under €10 keep the open filter and reset controls reachable', async ({ page, isMobile }) => {
   await page.goto('/map?cat=fast-food&bezirk=charlottenburg&price=u10');
   const row = page.locator('[data-filter-chip-row]');
   const price = row.locator('[value=price]');
   const clear = row.getByRole('button', { name: /: Preis$/ });
   await expect(price).toHaveText('<10 €');
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   for (const width of isMobile ? [320, 375, 410, 421] : [1440]) {
     await page.setViewportSize({ width, height: 804 });
     await expect.poll(() => row.evaluate(el => {
-      const bounds = el.getBoundingClientRect();
-      const last = el.querySelector('[value=open]')!.getBoundingClientRect();
+      const last = el.querySelector('[data-open-filter]')!.getBoundingClientRect();
       const first = el.firstElementChild!.getBoundingClientRect();
       const resets = [...el.querySelectorAll('button[type=button]')];
-      return last.right <= bounds.right && first.left >= bounds.left && last.top === first.top &&
-        el.scrollWidth <= el.clientWidth && resets.length === 3 && resets.every(reset => {
-          const label = reset.previousElementSibling!.querySelector('span')!.getBoundingClientRect();
-          const icon = reset.querySelector('svg')!.getBoundingClientRect();
-          const target = reset.getBoundingClientRect();
-          const gap = icon.left - label.right;
-          return gap >= 5 && gap <= 10 && target.width >= 24 && target.height >= 40 && target.left >= label.right;
-        });
+      return last.top === first.top && resets.length === 3 && resets.every(reset => {
+        const label = reset.previousElementSibling!.querySelector('span')!.getBoundingClientRect();
+        const icon = reset.querySelector('svg')!.getBoundingClientRect();
+        const target = reset.getBoundingClientRect();
+        const gap = icon.left - label.right;
+        return gap >= 5 && gap <= 10 && target.width >= 24 && target.height >= 40 && target.left >= label.right;
+      });
     })).toBe(true);
+    // Scroll the rail itself all the way to both ends, including the reset targets.
+    await row.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    await expect(row.locator('[data-open-filter]')).toBeInViewport({ ratio: 1 });
+    await row.evaluate(el => { el.scrollLeft = 0; });
+    await expect(row.locator('[value=category]').locator('..')).toBeInViewport({ ratio: 1 });
     if (isMobile) await expect(clear).toHaveCSS('height', '44px');
   }
   await row.locator('[value=open]').click();
-  await expect(row.locator('[value=open]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-filter-grid=open]').getByText('Jetzt geöffnet').click();
+  await expect(row.getByRole('button', { name: /: Geöffnet$/ })).toBeVisible();
   await clear.click();
   await expect(clear).toHaveCount(0);
   await expect(row.getByRole('button', { name: 'Charlottenburg', exact: true })).toBeVisible();
   await expect(row.locator('[value=category]')).toHaveText(/Fast Food/i);
+  await row.getByRole('button', { name: /: Kategorie$/ }).click();
+  for (const width of isMobile ? [320, 360, 380, 390] : [1440]) {
+    await page.setViewportSize({ width, height: 804 });
+    await expect.poll(() => row.evaluate(el =>
+      el.firstElementChild!.getBoundingClientRect().top === el.lastElementChild!.getBoundingClientRect().top
+    )).toBe(true);
+  }
 });
 
 test('category packs select a spot filter and reset to all', async ({ page, isMobile }) => {
@@ -145,9 +211,9 @@ test('category packs select a spot filter and reset to all', async ({ page, isMo
   await expect(grid).toHaveRole(isMobile ? 'dialog' : 'group');
   await expect(grid).toHaveCSS('background-image', 'none');
   await expect(grid).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(grid.getByRole('button', { name: 'Alle', exact: true }).locator('svg')).toHaveCount(0);
-  await expect(grid.locator('[class*="hitCount"]')).toHaveCount(0);
-  const pizza = grid.getByRole('button', { name: 'Pizza', exact: true });
+  await expect(grid.getByRole('button', { name: /^Alle \d+$/ }).locator('svg')).toHaveCount(0);
+  await expect(grid.locator('[data-option=must-eats] [data-option-count]')).toHaveText(/^\d+$/);
+  const pizza = grid.getByRole('button', { name: /^Pizza \d+ Spots?$/ });
   await expect(pizza).toBeInViewport({ ratio: 1 });
   await expect.poll(() => pizza.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await pizza.click();
@@ -156,7 +222,7 @@ test('category packs select a spot filter and reset to all', async ({ page, isMo
   await chip.click();
   await expect(pizza).toHaveAttribute('aria-current', 'true');
   await expect(pizza).toBeFocused();
-  await grid.getByRole('button', { name: 'Alle', exact: true }).click();
+  await grid.getByRole('button', { name: /^Alle \d+$/ }).click();
   await expect(chip).toHaveText(/Kategorie/i);
   await expect(grid).toHaveCount(0);
 });
@@ -173,16 +239,16 @@ for (const [filter, name, value] of [
     await chip.click();
     await expect(grid).toHaveRole(isMobile ? 'dialog' : 'group');
     const option = grid.getByRole('button', {
-      name: filter === 'bezirk' ? /^Kreuzberg \d+ Spots?$/ : name, exact: true,
+      name: filter === 'bezirk' ? /^Kreuzberg \d+ Spots?$/ : /^20–40 € \d+ Spots?$/,
     });
-    const all = grid.getByRole('button', { name: filter === 'bezirk' ? /^Alle \d+$/ : 'Alle', exact: true });
+    const all = grid.getByRole('button', { name: /^Alle \d+$/ });
     await expect(option).toBeInViewport({ ratio: 1 });
     await expect(all.locator('svg')).toHaveCount(0);
+    const expected = await option.locator('[data-option-count]').innerText();
+    expect(expected).toMatch(/^\d+$/);
+    await expect(option).toHaveAccessibleName(`${name} ${expected} ${expected === '1' ? 'Spot' : 'Spots'}`);
     if (filter === 'bezirk') {
       await expect(option.locator('use')).toHaveAttribute('href', '/district-icons.svg#kreuzberg');
-      const expected = await option.locator('[class*="hitCount"]').innerText();
-      expect(expected).toMatch(/^\d+ Spots?$/);
-      await expect(option).toHaveAccessibleName(`${name} ${expected}`);
       const areas = grid.locator('[data-illustrated] svg');
       await expect.poll(() => areas.evaluateAll(elements =>
         elements.length > 0 && elements.every(el => {
@@ -192,7 +258,6 @@ for (const [filter, name, value] of [
       )).toBe(true);
     } else {
       await expect(grid.locator('img')).toHaveCount(0);
-      await expect(grid.locator('[class*="hitCount"]')).toHaveCount(0);
       const symbols = grid.locator('[data-illustrated] [aria-hidden="true"]');
       await expect(symbols).toHaveText(['€', '€€', '€€€', '€€€€', '€€€€€']);
       expect(await symbols.evaluateAll(els => els.every(el =>
@@ -202,6 +267,7 @@ for (const [filter, name, value] of [
     await option.click();
     await expect(page.locator('[data-sheet-content] > [data-list-row]:first-child')).toBeVisible();
     await expect(grid).toHaveCount(0);
+    await expect(chip).toBeFocused();
     await expect.poll(() => new URL(page.url()).searchParams.get(filter)).toBe(value);
     await chip.click();
     await expect(option).toHaveAttribute('aria-current', 'true');
@@ -211,3 +277,70 @@ for (const [filter, name, value] of [
     await expect.poll(() => new URL(page.url()).searchParams.has(filter)).toBe(false);
   });
 }
+
+test('reset preserves the search and saved list on a filtered deep link', async ({ page }) => {
+  await page.goto('/map?q=Pizza&saved=1&price=20&open=1');
+  const reset = page.locator('[data-reset-filters]');
+  await expect(reset).toBeVisible();
+  await reset.click();
+  await expect(reset).toBeHidden();
+  await expect(page.getByRole('searchbox')).toHaveValue('Pizza');
+  await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ q: 'Pizza', saved: '1' });
+});
+
+test('all filter counts share the small district style without parentheses and fit the grid', async ({ page, isMobile }) => {
+  await page.goto('/map');
+  await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
+  for (const filter of ['category', 'price', 'bezirk', 'open']) {
+    await page.locator(`[data-filter-chip-row] button[value="${filter}"]`).click();
+    const grid = page.locator(`[data-filter-grid="${filter}"]`);
+    await expect(grid).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of isMobile ? [320, 375, 390] : [1024, 1440]) {
+      await page.setViewportSize({ width, height: 812 });
+      const countStyles = await grid.locator('[data-option-count]').evaluateAll(counts =>
+        [...new Set(counts.map(count => [
+          getComputedStyle(count).fontSize,
+          getComputedStyle(count, '::before').content,
+          getComputedStyle(count, '::after').content,
+        ].join(' ')))]
+      );
+      expect(countStyles).toEqual(['10px none none']);
+      await expect.poll(() => grid.locator('[data-illustrated]').evaluateAll((buttons, price) => {
+        return buttons.filter(button => {
+          const count = button.querySelector('[data-option-count]')!;
+          const label = count.previousElementSibling!;
+          return button.scrollWidth > button.clientWidth ||
+            (price && label.getClientRects().length > 1) ||
+            (!button.matches(':disabled') && count.getBoundingClientRect().right > button.getBoundingClientRect().right + 1);
+        }).map(el => el.getAttribute('data-option'));
+      }, filter === 'price')).toEqual([]);
+    }
+    await page.keyboard.press('Escape');
+    await expect(grid).toHaveCount(0);
+  }
+});
+
+test('narrow landscape keeps picker labels, counts and the time field inside their columns', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Landscape phone rail');
+  await page.setViewportSize({ width: 600, height: 360 });
+  await page.goto('/map');
+  await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const filter of ['category', 'bezirk', 'price', 'open']) {
+    await page.locator(`[data-filter-chip-row] button[value="${filter}"]`).click();
+    const grid = page.locator(`[data-filter-grid="${filter}"]`);
+    await expect(grid).toBeVisible();
+    if (filter === 'open') {
+      await grid.getByText('Morgen').click();
+      const time = grid.getByLabel('Berliner Zeit');
+      expect((await time.boundingBox())!.width).toBeGreaterThanOrEqual(140);
+    }
+    const overflow = await grid.locator('button, form, input, label').evaluateAll(elements =>
+      elements.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent)
+    );
+    expect(overflow).toEqual([]);
+    await grid.getByRole('button', { name: 'Filter schließen' }).click();
+    await expect(grid).toHaveCount(0);
+  }
+});

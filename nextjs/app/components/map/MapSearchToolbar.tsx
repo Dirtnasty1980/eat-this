@@ -1,10 +1,13 @@
 'use client';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, useId, type ReactNode } from 'react';
+import { watchSearchFocus } from '@/lib/map/searchDraft';
 import { CloseIcon, SearchGlassIcon } from './icons';
 import type { MapRestaurant } from '@/lib/types';
 import type { SearchCompletion } from '@/lib/map/searchCompletions';
 import MapSearchSuggestions from './MapSearchSuggestions';
-import { moveSuggestion } from '@/lib/map/searchPresentation';
+import type { SearchAlternatives } from '@/lib/map/spotSearch';
+import type { FilterRecovery } from '@/lib/map/filterRecovery';
+import { moveSuggestion, alternativeLabel } from '@/lib/map/searchPresentation';
 import controlStyles from './MapControls.module.css';
 
 /* How long iOS takes to bring the keyboard up or put it away — the window in
@@ -17,24 +20,26 @@ export interface MapSearchState {
   search: string;
   onSearchChange: (v: string) => void;
   /** Spots to suggest for what is typed (useMapFilters). */
+  alternatives: (query: string, except?: FilterRecovery['chip']) => SearchAlternatives<MapRestaurant> | undefined;
   suggestTerms: (query: string) => SearchCompletion[];
   suggestSpots: (query: string) => MapRestaurant[];
   searchOpen: boolean;
   setSearchOpen: (open: boolean) => void;
-  /** Opens the search UI and reveals the result list — see MapSection. */
+  /** Opens the search UI without changing the map filters. */
   onSearchOpen: () => void;
 }
 
 interface Props extends MapSearchState {
   detailOpen: boolean;
+  onDraftChange: (active: boolean) => void;
   openingSpots?: MapRestaurant[];
   onRestaurantClick: (spot: MapRestaurant, origin: 'search' | 'list') => void;
   locale: string;
   locateControl: ReactNode;
 }
 
-export default function MapSearchToolbar({ openingSpots, detailOpen, search, searchOpen, setSearchOpen, onSearchOpen, onSearchChange,
-  suggestTerms, suggestSpots, onRestaurantClick, locale, locateControl }: Props) {
+export default function MapSearchToolbar({ openingSpots, detailOpen, onDraftChange, search, searchOpen, setSearchOpen, onSearchOpen, onSearchChange,
+  suggestTerms, suggestSpots, alternatives, onRestaurantClick, locale, locateControl }: Props) {
   const searchLabel = locale === 'en' ? 'Search' : 'Suche';
   /* What is typed but not sent yet. The suggestions follow it; the list and the
      pins wait for Enter — a list that changes with every letter is restless,
@@ -53,11 +58,16 @@ export default function MapSearchToolbar({ openingSpots, detailOpen, search, sea
   // from the query filtering the map so neighbouring pins remain available.
   const pendingSearch = useRef<{ query: string; scrollTop: number } | null>(null);
   const suggesting = !suggestionsDismissed && Boolean(draft.trim()) && draft !== search;
+  useLayoutEffect(() => {
+    onDraftChange(suggesting);
+  }, [suggesting, onDraftChange]);
   const suggestions = useMemo(
     () => (suggesting ? suggestSpots(draft) : []),
     [suggesting, suggestSpots, draft]
   );
   const terms = useMemo(() => suggesting ? suggestTerms(draft) : [], [draft, suggesting, suggestTerms]);
+  const fallback = useMemo(() => suggesting && !suggestions.length && !terms.length
+    ? alternatives(draft) : undefined, [alternatives, draft, suggesting, suggestions.length, terms.length]);
   function submitSearch(query: string) {
     pendingSearch.current = null;
     const value = query.trim();
@@ -86,6 +96,13 @@ export default function MapSearchToolbar({ openingSpots, detailOpen, search, sea
      Focus with preventScroll, and for as long as the keyboard takes to come and
      go, put back any scroll that happened without a finger on the screen. */
   const searchId = useId();
+  useLayoutEffect(() => {
+    const form = searchInputRef.current?.form;
+    if (!form) return;
+    const controller = new AbortController();
+    watchSearchFocus(form, controller.signal);
+    return () => controller.abort();
+  }, []);
   // Keep the native field authoritative while typing. A render for the pins
   // or suggestions must never replace characters the browser already accepted.
   const adoptedSearch = useRef(false);
@@ -185,7 +202,7 @@ export default function MapSearchToolbar({ openingSpots, detailOpen, search, sea
       if (searchInputRef.current) moveSuggestion(event.nativeEvent, event.currentTarget, searchInputRef.current);
     }}>
       <form
-        role="search"
+        role="search" suppressHydrationWarning
         className={controlStyles.mapSearchToolbar}
         /* Am Telefon zu, bis jemand sucht: nur Lupe und Standort. */
         data-collapsed={searchVisible || draft ? undefined : ''}
@@ -248,13 +265,14 @@ export default function MapSearchToolbar({ openingSpots, detailOpen, search, sea
         data-style={JSON.stringify({
           box: controlStyles.mapSearchSuggestions, list: controlStyles.mapSearchSuggestionList,
           button: controlStyles.mapSearchSuggestion, name: controlStyles.mapSearchSuggestionName,
-          meta: controlStyles.mapSearchSuggestionMeta, empty: controlStyles.mapSearchSuggestionNone,
+          meta: controlStyles.mapSearchSuggestionMeta, heading: controlStyles.suggestionHeading, empty: controlStyles.mapSearchSuggestionNone,
         })}
         suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />
       {suggesting && (
         <MapSearchSuggestions
           query={draft}
-          spots={suggestions}
+          spots={fallback?.spots ?? suggestions}
+          heading={fallback && alternativeLabel(fallback.kind, locale === 'en' ? 'en' : 'de')}
           terms={terms}
           onTerm={submitSearch}
           locale={locale === 'en' ? 'en' : 'de'}

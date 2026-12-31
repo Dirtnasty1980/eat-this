@@ -1,6 +1,5 @@
 'use client';
 
-import { Fragment } from 'react';
 import { type OpeningCalendar, isClosedSlot, localizeOpeningHours, openingRows, withDash } from '@/lib/map/openingHours';
 import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import styles from './VisitHours.module.css';
@@ -43,21 +42,9 @@ export default function VisitHours({ calendar, locale, expanded = false }: Props
       </div>
     );
   }
-  const today = rows.filter(row => row.isToday).map(row => hours(row, locale)).filter(Boolean).join(', ');
-  const label = today ? (locale === 'de' ? 'Heute ' : 'Today ') + today : title;
-
   return (
     <details className={styles.hours}>
-      <summary aria-label={today ? `${title} · ${label}` : title}>
-        <span>
-          {label.split(', ').map((range, i, ranges) => (
-            <Fragment key={i}>
-              {i > 0 && ' '}
-              <span>{range}{i < ranges.length - 1 && ','}</span>
-            </Fragment>
-          ))}
-        </span>
-      </summary>
+      <summary>{title}</summary>
       {schedule}
     </details>
   );

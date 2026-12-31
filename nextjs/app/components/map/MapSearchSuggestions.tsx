@@ -1,12 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { watchDraftPanel } from '@/lib/map/searchDraft';
+import { useLayoutEffect, useRef } from 'react';
 import type { MapRestaurant } from '@/lib/types';
 import type { SearchCompletion } from '@/lib/map/searchCompletions';
-import { kinds, spotMeta, suggestionRows } from '@/lib/map/searchPresentation';
+import { completionMeta, spotMeta, suggestionRows } from '@/lib/map/searchPresentation';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
+import { warmSpotDetail } from './prepareSpotDetail';
 import styles from './MapControls.module.css';
 
 export default function MapSearchSuggestions({
   query,
+  heading,
   spots,
   terms,
   onTerm,
@@ -14,6 +17,7 @@ export default function MapSearchSuggestions({
   onPick,
 }: {
   query: string;
+  heading?: string;
   spots: MapRestaurant[];
   terms: SearchCompletion[];
   onTerm: (label: string) => void;
@@ -32,15 +36,10 @@ export default function MapSearchSuggestions({
      Deshalb misst die Höhe am sichtbaren Ausschnitt (visualViewport, in px;
      `vh` ändert Chrome auf iOS beim Scrollen), und eine Geste, die die Liste
      nicht mehr bewegen kann, bleibt hier liegen. */
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) return;
-    const vv = window.visualViewport;
-    const measure = () =>
-      sheet.style.setProperty('--map-search-room', `${Math.round(vv?.height ?? window.innerHeight)}px`);
-    measure();
-    vv?.addEventListener('resize', measure);
-    window.addEventListener('resize', measure);
+    const release = watchDraftPanel(sheet);
 
     let lastY = 0;
     const onTouchStart = (e: TouchEvent) => {
@@ -65,8 +64,7 @@ export default function MapSearchSuggestions({
     sheet.addEventListener('touchstart', onTouchStart, { passive: true });
     sheet.addEventListener('touchmove', onTouchMove, { passive: false });
     return () => {
-      vv?.removeEventListener('resize', measure);
-      window.removeEventListener('resize', measure);
+      release();
       sheet.removeEventListener('touchstart', onTouchStart);
       sheet.removeEventListener('touchmove', onTouchMove);
     };
@@ -83,6 +81,7 @@ export default function MapSearchSuggestions({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
+      {heading && <p role="status" className={styles.suggestionHeading}>{heading}</p>}
       {spots.length || terms.length ? (
         <ul
           ref={scrollRef}
@@ -98,17 +97,18 @@ export default function MapSearchSuggestions({
                   <button
                     type="button"
                     className={styles.mapSearchSuggestion}
+                    data-discover={row.discoverCount}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => onTerm(label)}
                   >
                     <span className={styles.mapSearchSuggestionName}>{label}</span>
-                    <span className={styles.mapSearchSuggestionMeta}>{kinds[locale][kind]}</span>
+                    <span className={styles.mapSearchSuggestionMeta}>{completionMeta(row, locale)}</span>
                   </button>
                 </li>
               );
             }
             const { spot: r, name } = row;
-            const meta = spotMeta(r, locale);
+            const meta = spotMeta(r, locale, query);
             return (
               <li key={r._id}>
                 <button
@@ -118,7 +118,7 @@ export default function MapSearchSuggestions({
                      first let iOS drop the keyboard and move the list under
                      the finger. */
                   onPointerEnter={loadMapSheetDetail}
-                  onPointerDown={loadMapSheetDetail}
+                  onPointerDown={event => warmSpotDetail(r, event)}
                   onFocus={loadMapSheetDetail}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onPick(r)}

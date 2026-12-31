@@ -5,6 +5,7 @@ import { allCategoriesQuery } from '@/lib/queries';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import type { CategoryDef } from '@/lib/categories';
 import searchTerms from './search-terms.json';
+import { categoryTips } from './categoryTip';
 
 /* Der Suchindex (scripts/build-search-terms.ts): je Spot, was es dort gibt.
    Die Beschreibung selbst zu durchsuchen findet jede Erwähnung — „im
@@ -90,9 +91,13 @@ export const getCachedSpots = withColdStartGate(async () => {
     readSanity<CategoryDef[]>(allCategoriesQuery, {}, MAP_CACHE_OPTIONS),
   ]);
   return {
-    restaurants: restaurants.map((r) => {
-      const searchText = searchTextOf(r);
-      return searchText ? { ...r, searchText } : r;
+    restaurants: restaurants.map(({ tip, tipEn, ...spot }) => {
+      const { name, categories, cuisineType } = spot;
+      return {
+        ...spot,
+        searchText: searchTextOf(spot) ?? spot.searchText,
+        categoryTips: categoryTips({ name, categories, cuisineType, tip, tipEn, searchText: spot.searchText }),
+      };
     }),
     categories,
   };

@@ -1,17 +1,20 @@
-import { buildSearchIndex, matchesSearch, needsFuzzy, parseQuery, searchRank, suggestSpots, type SearchDish, type SearchSpot } from './spotSearch';
+import { watchDraftPanel, watchSearchFocus } from './searchDraft';
+import { preferFullPriceRange } from './priceBuckets';
+import { listTip } from './categoryTip';
+import { buildSearchIndex, matchesSearch, needsFuzzy, parseQuery, searchRank, searchAlternatives, orderSearchHits, type SearchDish, type SearchSpot } from './spotSearch';
+import { type FilterRecovery, recoveryLabels } from './filterRecovery';
 import { buildCompletions } from './searchCompletions';
 import { detailPhotoSources } from './spotPhoto';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from './listWindow';
 import { isLandscapePanelViewport, isPhoneViewport } from './viewport';
-import { moveSuggestion, spotMeta, suggestionRows, kinds } from './searchPresentation';
-import { localizedCuisine } from '@/lib/cuisineLabels';
+import { revealPhoneSearch } from './phoneSearchPanel';
+import { alternativeLabel, completionMeta, detailCloseLabel, searchCountLabel, moveSuggestion, spotMeta, suggestionRows } from './searchPresentation';
 import { normalizeName } from '@/lib/normalizeName';
-import { formatMapPriceLabel } from '@/app/components/map/restaurantDetail.helpers';
-import sanityImageLoader from '@/lib/sanityImageLoader';
-import type { Peek } from './mustEatPeek';
+import { spotFacts, nameMeasure } from './spotTypography';
+import { mapCardThumbnail, type Peek } from './mustEatPeek';
 import type { MapRestaurant } from '@/lib/types';
 
-type Row = SearchSpot & Pick<MapRestaurant, 'slug' | 'photo' | 'priceRange'> & { peek: Peek };
+type Row = SearchSpot & Pick<MapRestaurant, 'slug' | 'photo' | 'priceRange' | 'categoryTips'> & { peek: Peek };
 type Catalogue = { rows: Row[]; dishes: SearchDish[]; style: Record<string, string> };
 
 export type OpeningCatalogue = Omit<Catalogue, 'rows'> & {
@@ -24,7 +27,7 @@ function readCatalogue(source: string): Catalogue {
     _id, slug: columns.slug[i], name: columns.name[i], district: columns.district[i],
     bezirk: columns.bezirk[i], categories: columns.categories[i], address: columns.address[i],
     cuisineType: columns.cuisineType[i], searchText: columns.searchText[i], photo: columns.photo[i],
-    priceRange: columns.priceRange[i], peek: columns.peek[i],
+    priceRange: columns.priceRange[i], peek: columns.peek[i], categoryTips: columns.categoryTips[i],
   }));
   return { rows, dishes, style };
 }
@@ -37,12 +40,25 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
 }
 
 const locale = () => document.documentElement.lang.startsWith('en') ? 'en' : 'de';
-const district = (row: Row) => row.bezirk?.name ?? row.district;
-const cuisine = (row: Row) => row.cuisineType && localizedCuisine(row.cuisineType, locale());
-
 type Actions = WeakMap<HTMLButtonElement, () => void>;
 
-function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (row: Row) => void) {
+function factsFor(row: Row, className: string) {
+  const meta = element('p', className);
+  meta.dataset.spotFacts = '';
+  for (const { key, label, value, long } of spotFacts(row, locale())) {
+    const field = element('span');
+    field.dataset.fact = key;
+    const heading = element('small', '', '[' + label + ']');
+    heading.setAttribute('aria-hidden', 'true');
+    const text = element('span', '', value);
+    if (long) text.dataset.long = '';
+    field.append(heading, text);
+    meta.append(field);
+  }
+  return meta;
+}
+
+function result(row: Row, open: number | null | undefined, css: Catalogue['style'], actions: Actions, openSpot: (row: Row) => void, tip?: string) {
   const slot = element('div', css.slot);
   slot.dataset.listRow = row._id;
   const card = element('button', css.card);
@@ -67,24 +83,35 @@ function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (
     photo.append(picture);
     rail.append(photo);
     image.append(rail);
-  } else card.dataset.paper = 'true';
+  } else {
+    const notice = element('span', css.photoNotice, css.photosSoon);
+    notice.dataset.photoNotice = '';
+    notice.setAttribute('aria-hidden', 'true');
+    image.append(notice);
+  }
   const body = element('div', css.body);
   const title = element('h2', css.name, normalizeName(row.name));
-  title.style.setProperty('--name-length', String(title.textContent!.length));
+  title.style.setProperty('--name-measure', String(nameMeasure(title.textContent!)));
   body.append(title);
-  const meta = element('p', css.meta);
-  for (const text of [district(row), cuisine(row), formatMapPriceLabel(row, locale())]) {
-    if (text) meta.append(element('span', '', text));
-  }
+  const meta = factsFor(row, css.meta);
   if (meta.childElementCount) body.append(meta);
+  if (tip) {
+    const line = element('p', css.categoryTip, tip);
+    line.dataset.categoryTip = '';
+    body.append(line);
+  }
   card.append(image, body);
+  if (open != null) {
+    const tone = open ? 'et-label-open' : 'et-label-closed';
+    card.append(element('span', `et-label ${tone} ${css.openPill}`, open ? css.open : css.closed));
+  }
   if (row.peek.kind !== 'none') {
     const peek = element('span', css.peek);
     const img = element('img');
     img.fetchPriority = 'low';
     img.alt = row.peek.kind === 'open' ? css.revealed : css.covered;
-    img.src = row.peek.kind === 'open' ? sanityImageLoader({ src: row.peek.image, width: 180 }) : '/pics/card-back-sm.webp?v=20261028';
-    peek.append(img, element('em', 'et-label-must-eat', 'Must Eat.'));
+    img.src = mapCardThumbnail(row.peek.kind === 'open' ? row.peek.image : undefined);
+    peek.append(img);
     card.append(peek);
   }
   slot.append(card);
@@ -93,19 +120,29 @@ function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (
 
 // Keep the full application out of the first keystroke. Both renderers use
 // the same matching, typo tolerance, completion, ranking and photo functions.
-export function connectOpeningSearch(eligible: () => Set<string>, changed: () => void, resetFilters: () => void) {
-  const input = document.querySelector<HTMLInputElement & { settleSearch?: () => Promise<void> }>('input[name="map-search"]');
+export function connectOpeningSearch(
+  eligible: (except?: FilterRecovery['chip']) => Map<string, number | null>,
+  changed: () => void,
+  resetFilters: () => void,
+  recovery: () => FilterRecovery | undefined
+) {
+  const input = document.querySelector<HTMLInputElement & { settleSearch?: () => Promise<void>; openingQuery?: string }>('input[name="map-search"]');
   const form = input?.form;
   const box = document.querySelector<HTMLElement>('[data-first-suggestions]');
   const results = document.querySelector<HTMLElement>('[data-first-results]');
+  const sheet = results?.closest('[data-map-sheet]') ?? null;
+  const countLabel = sheet?.querySelector('[data-search-count]');
   const templates = document.querySelector<HTMLTemplateElement>('[data-opening-templates]')?.content;
   const detail = document.querySelector<HTMLElement>('[data-first-detail]');
+  const backTemplate = templates?.querySelector<HTMLButtonElement>('[data-map-back]');
   const catalogue = templates?.querySelector('[data-opening-catalogue]');
-  if (!input || !form || !box || !results || !catalogue || !templates || !detail) return;
+  if (!input || !form || !box || !results || !catalogue || !templates || !detail || !backTemplate) return;
   const readRows = () => readCatalogue(catalogue.textContent!);
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const capture = { ...options, capture: true };
+  watchSearchFocus(form, controller.signal);
+  let releasePanel: (() => void) | undefined;
   const actions: Actions = new WeakMap();
   // React can intercept discrete events at the root before it has mounted
   // the map. Accept only the opening controls and retire them as one group.
@@ -124,13 +161,14 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
   let data: Catalogue;
   let engine: ReturnType<typeof createEngine> | undefined;
   let submitted = '';
-  let hits: Row[] = [];
-  let matches: Set<string> | undefined;
+  let matches: Map<string, number> | undefined;
   let more: IntersectionObserver | undefined;
   let dismissed = false;
   let lastSuggestions = '';
   let lastRows = '';
-  let chipsActive = false;
+  let activeFilters = 0;
+  let category: string | undefined;
+  let price: string | undefined;
   let previousScroll = 0;
 
   // Fetch the app normally. Only postpone replacing active controls, bounded
@@ -184,8 +222,8 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     }
     input!.blur();
     const hero = templates!.querySelector('header')!.cloneNode(true) as HTMLElement;
-    const back = hero.querySelector('button')!;
-    if (origin === 'search') back.setAttribute('aria-label', locale() === 'en' ? 'Search' : 'Suche');
+    const back = backTemplate!.cloneNode(true) as HTMLButtonElement;
+    back.setAttribute('aria-label', detailCloseLabel(origin, locale()));
     actions.set(back, () => {
       closeSpot();
       if (origin === 'search') {
@@ -196,8 +234,8 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       delete input!.dataset.openingScroll;
     });
     if (row.photo) {
-      const cover = back.parentElement!;
-      delete cover.dataset.paper;
+      const cover = hero.querySelector<HTMLElement>('[data-spot-cover]')!;
+      cover.querySelector('[data-photo-notice]')?.remove();
       const photo = element('img', data.style.preview);
       const sources = detailPhotoSources(row.photo);
       photo.alt = '';
@@ -209,17 +247,14 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     const title = hero.querySelector('h2')!;
     const name = normalizeName(row.name);
     title.textContent = name;
-    title.style.setProperty('--name-length', String(Math.max(1, name.length)));
-    title.style.setProperty('--word-length', String(Math.max(1, ...name.split(/\s+/).map(w => w.length))));
-    hero.querySelector('p')?.remove();
-    const meta = element('p', data.style.heroMeta);
-    const secondary = [cuisine(row), formatMapPriceLabel(row, locale())].filter(Boolean).join(' · ');
-    for (const value of [district(row), secondary]) if (value) meta.append(element('span', '', value));
+    title.style.setProperty('--name-measure', String(nameMeasure(name)));
+    hero.querySelector('[data-spot-facts]')?.remove();
+    const meta = factsFor(row, data.style.meta);
     if (meta.childElementCount) title.after(meta);
     const preview = element('div');
     preview.dataset.detailRoot = 'preview';
     preview.setAttribute('aria-busy', 'true');
-    preview.append(hero);
+    preview.append(back, hero);
     detail!.replaceChildren(preview);
     if (isPhoneViewport() && !isLandscapePanelViewport()) {
       window.scrollBy({ top: detail!.getBoundingClientRect().top - 68, behavior: 'instant' });
@@ -230,8 +265,26 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     data ??= readRows();
     const rows = data.rows;
     const index = buildSearchIndex(rows, data.dishes);
-    const complete = buildCompletions(rows, data.dishes);
+    const complete = buildCompletions(rows, data.dishes, index);
     return { rows, index, complete };
+  }
+
+  function ranksFor(query: string) {
+    const { rows, index } = engine ??= createEngine();
+    const tokens = parseQuery(query, index);
+    const fuzzy = needsFuzzy(index, tokens);
+    const ranks = new Map<string, number>();
+    if (!tokens.length) return ranks;
+    for (const row of rows) {
+      const entry = index.get(row._id)!;
+      if (matchesSearch(entry, tokens, fuzzy)) ranks.set(row.slug, searchRank(entry, tokens));
+    }
+    return ranks;
+  }
+
+  function orderRows(rows: Row[], query: string, ranks?: Map<string, number>) {
+    preferFullPriceRange(rows, price);
+    return ranks ? orderSearchHits(rows, query, row => ranks.get(row.slug)!) : rows;
   }
 
   function showSuggestions() {
@@ -240,6 +293,8 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     if (clear) clear.hidden = !input!.value;
     if (!query || query === submitted || dismissed) {
       lastSuggestions = '';
+      releasePanel?.();
+      releasePanel = undefined;
       box!.replaceChildren();
       return;
     }
@@ -247,15 +302,21 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     const allowed = eligible();
     const keep = (row: Row) => allowed.has(row.slug);
     const terms = query.length < 2 ? [] : complete(query, new Set(rows.filter(keep).map(r => r._id)));
-    const spots = suggestSpots(rows, index, query, { keep });
+    const ranks = ranksFor(query);
+    const spots = orderRows(rows.filter(r => keep(r) && ranks.has(r.slug)), query, ranks);
     // Keep an unchanged target in place between touch and click.
-    const entries = suggestionRows(query, spots, terms);
-    const signature = JSON.stringify(entries.map(item => 'label' in item ? [item.kind, item.label] : item.spot._id));
+    const fallback = !spots.length && !terms.length ? searchAlternatives(rows, index, query, keep) : undefined;
+    const entries = suggestionRows(query, fallback?.spots ?? spots, terms);
+    const signature = JSON.stringify([query, fallback?.kind, entries.map(item => 'label' in item ? [item.kind, item.label, item.discoverCount] : item.spot._id)]);
     if (signature === lastSuggestions && box!.childElementCount) return;
     lastSuggestions = signature;
     const panel = element('div', css.box);
     panel.dataset.mapSearchSuggestions = '';
-    panel.style.setProperty('--map-search-room', (window.visualViewport?.height ?? innerHeight) + 'px');
+    if (fallback) {
+      const heading = element('p', css.heading, alternativeLabel(fallback.kind, locale()));
+      heading.setAttribute('role', 'status');
+      panel.append(heading);
+    }
     const list = element('ul', css.list);
     list.setAttribute('role', 'list');
     list.setAttribute('aria-label', locale() === 'en' ? 'Suggestions' : 'Vorschläge');
@@ -265,7 +326,8 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       button.type = 'button';
       button.onmousedown = e => e.preventDefault();
       const label = 'label' in item ? item.label : item.name;
-      const meta = 'label' in item ? kinds[locale()][item.kind] : spotMeta(item.spot, locale());
+      const meta = 'label' in item ? completionMeta(item, locale()) : spotMeta(item.spot, locale(), query);
+      if ('label' in item && item.discoverCount) button.dataset.discover = String(item.discoverCount);
       button.append(element('span', css.name, label));
       if (meta) button.append(element('span', css.meta, meta));
       actions.set(button, () => 'label' in item ? submit(item.label) : openSpot(item.spot, 'search'));
@@ -278,13 +340,24 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       none.setAttribute('role', 'status');
       panel.append(none);
     }
-    box!.replaceChildren(...(panel.childElementCount ? [panel] : []));
+    if (box!.firstElementChild) {
+      box!.firstElementChild.replaceChildren(...panel.childNodes);
+    } else {
+      box!.append(panel);
+      releasePanel = watchDraftPanel(panel, () => {
+        dismissed = true;
+        showSuggestions();
+      });
+    }
   }
 
   function restore() {
+    if (countLabel) {
+      countLabel.textContent = searchCountLabel(eligible().size, locale());
+      countLabel.removeAttribute('data-narrowed');
+    }
     lastRows = '';
     more?.disconnect();
-    results!.replaceChildren();
     for (const row of original) {
       if (row.dataset.originalId) {
         row.dataset.listRow = row.dataset.originalId;
@@ -292,13 +365,19 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
         row.hidden = false;
       }
     }
+    results!.replaceChildren();
   }
 
   function renderList() {
     const allowed = eligible();
     data ??= readRows();
-    const filtered = (submitted ? hits : data.rows).filter(r => allowed.has(r.slug));
-    const signature = JSON.stringify(filtered.map(row => row._id));
+    const ranks = matches;
+    const filtered = orderRows(data.rows.filter(r => allowed.has(r.slug) && (!ranks || ranks.has(r.slug))), submitted, ranks);
+    if (countLabel) {
+      countLabel.textContent = searchCountLabel(filtered.length, locale());
+      countLabel.toggleAttribute('data-narrowed', !!(submitted || activeFilters));
+    }
+    const signature = JSON.stringify([category, submitted, filtered.map(row => row._id)]);
     if (filtered.length && signature === lastRows) return;
     lastRows = signature;
     more?.disconnect();
@@ -309,7 +388,9 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     }
     let count = 0;
     const append = (amount: number) => {
-      results!.append(...filtered.slice(count, count + amount).map(row => result(row, data.style, actions, openSpot)));
+      results!.append(...filtered.slice(count, count + amount).map(row => result(
+        row, allowed.get(row.slug), data.style, actions, openSpot, listTip(row, locale(), category, submitted)
+      )));
       count += amount;
       more?.disconnect();
       if (count < filtered.length && more) more.observe(results!.lastElementChild!);
@@ -322,25 +403,50 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     }
     append(INITIAL_LIST_ROWS);
     if (!filtered.length) {
-      const variant = !submitted ? 2 : chipsActive ? 1 : 0;
+      const clearSearch = matches?.size === 0;
+      const variant = !submitted ? 2 : clearSearch ? 0 : 1;
       const empty = templates!.querySelectorAll('[role="status"]')[variant].cloneNode(true) as HTMLElement;
+      const button = empty.querySelector('button')!;
       const message = empty.querySelector('p')!;
-      message.textContent = message.textContent.replace('__query__', () => submitted);
-      actions.set(empty.querySelector('button')!, chipsActive ? resetFilters : () => submit(''));
+      const option = activeFilters && !clearSearch ? recovery() : undefined;
+      if (option) {
+        const { title, action } = recoveryLabels(option, locale());
+        empty.dataset.recovery = '';
+        empty.querySelector('span')?.remove();
+        message.remove();
+        empty.querySelector('h3')!.textContent = title;
+        button.textContent = action;
+        button.dataset.relaxFilter = option.chip;
+        actions.set(button, option.remove);
+      } else {
+        message.textContent = message.textContent.replace('__query__', () => submitted);
+        actions.set(button, clearSearch ? () => submit('') : resetFilters);
+      }
       results!.append(empty);
+      if (submitted && engine) {
+        const relaxed = option && eligible(option.chip);
+        const alternatives = searchAlternatives(engine.rows, engine.index, submitted,
+          row => allowed.has(row.slug), relaxed && (row => relaxed.has(row.slug)));
+        if (!alternatives) return;
+        empty.dataset.alternatives = '';
+        if (!option) {
+          empty.querySelector('span')?.remove();
+          message.remove();
+          button.className = 'et-btn et-btn-sm et-btn-text';
+          empty.querySelector('h3')!.textContent = alternativeLabel(alternatives.kind, locale());
+        }
+        for (const row of alternatives.spots) {
+          const card = result(row, allowed.get(row.slug), data.style, actions, openSpot);
+          card.dataset.recommendation = alternatives.kind;
+          results!.append(card);
+        }
+      }
     }
   }
 
   function filter() {
-    if (submitted) {
-      const { rows, index } = engine ??= createEngine();
-      const tokens = parseQuery(submitted, index);
-      const fuzzy = needsFuzzy(index, tokens);
-      hits = rows.filter(r => matchesSearch(index.get(r._id)!, tokens, fuzzy))
-        .sort((a, b) => searchRank(index.get(a._id)!, tokens) - searchRank(index.get(b._id)!, tokens));
-      matches = new Set(hits.map(r => r.slug));
-    } else {
-      matches = undefined;
+    matches = submitted ? ranksFor(submitted) : undefined;
+    if (!submitted) {
       restore();
     }
     changed();
@@ -350,6 +456,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     closeSpot();
     touch();
     submitted = value.trim();
+    input!.openingQuery = submitted;
     input!.value = submitted;
     dismissed = true;
     showSuggestions();
@@ -359,6 +466,7 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
     else url.searchParams.delete('q');
     history.replaceState(history.state, '', url.href);
     filter();
+    if (submitted) revealPhoneSearch(sheet);
   }
 
   window.addEventListener('submit', event => {
@@ -368,6 +476,8 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
       submit(input.value);
       return;
     }
+    // The form replays heart taps after sign-in state is available.
+    if (event.submitter?.hasAttribute('data-list-heart')) return;
     const card = event.target;
     if (!(card instanceof HTMLFormElement) || !original.includes(card)) return;
     data ??= readRows();
@@ -413,13 +523,21 @@ export function connectOpeningSearch(eligible: () => Set<string>, changed: () =>
 
   return {
     accepts: (slug: string) => !matches || matches.has(slug),
-    refresh(active: boolean) {
-      chipsActive = active;
-      if (submitted || chipsActive) renderList();
+    refresh(active: number, selectedCategory?: string, selectedPrice?: string) {
+      category = selectedCategory;
+      price = selectedPrice;
+      activeFilters = active;
+      if (submitted || activeFilters) renderList();
       else restore();
     },
     close() {
+      // WebKit can clamp the document to the top when the temporary rows
+      // disappear. Keep the reader's position until the filtered rows mount.
+      if (submitted && !detail.childElementCount && isPhoneViewport() && window.scrollY > 0) {
+        sheet?.setAttribute('data-opening-scroll', String(window.scrollY));
+      }
       controller.abort();
+      releasePanel?.();
       delete input.settleSearch;
       detail.replaceChildren();
       box.replaceChildren();

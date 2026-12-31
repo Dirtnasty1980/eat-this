@@ -2,7 +2,7 @@ import type { StyleSpecification } from 'maplibre-gl';
 import type { Theme } from '@/lib/theme';
 
 // The raster CSS and the vector style must change revision together on a palette edit.
-export const BASEMAP_REVISION = '20261226b';
+export const BASEMAP_REVISION = '20261231a';
 
 export function overviewAsset(theme: Theme, file: string) {
   return '/basemap/overview/' + theme + '/' + file + '?v=' + BASEMAP_REVISION;
@@ -47,6 +47,7 @@ export function openingTiles(center: { x: number; y: number }) {
       tiles.push({
         file: `${x + col}-${y + row}.webp`,
         col, row,
+        outsideSingle: distance > 1.7,
         outer: distance > 2.5,
         perimeter: distance > 3.5,
         outsidePhone: dx * tileSize >= tileSize / 2 + 250,

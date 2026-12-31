@@ -1,6 +1,30 @@
+import { bestRecovery } from '../lib/map/filterRecovery';
+import { filterOptionName } from '../lib/map/searchPresentation';
 import { connectOpeningSearch } from '../lib/map/openingSearch';
 
 const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.search);
+
+// Deep links render selected filters before their React handlers are ready.
+{
+  const actions = [
+    'button[name="chip"][value="open"]',
+    ...(filteredUrl ? ['[data-filter-chip-row] button[type="button"]', '[data-reset-filters]'] : []),
+    ...(new URLSearchParams(location.search).has('q') ? ['[data-sheet-handle]', '[data-alternatives] button'] : []),
+  ].join(',');
+  function rememberAction(event) {
+    const bar = document.querySelector('[data-filter-chip-row]');
+    if (bar?.hasController) {
+      window.removeEventListener('click', rememberAction, true);
+      return;
+    }
+    const button = event.target.closest?.(actions);
+    if (!bar || !button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    bar.pendingAction = button;
+  }
+  window.addEventListener('click', rememberAction, true);
+}
 
 // The server-rendered plane is already a geographic projection. Move that same
 // plane until the interactive renderer can take over, including mid-download.
@@ -16,7 +40,6 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     const pending = new Map();
     const extra = plane.querySelector('[data-first-pins]');
     const template = plane.querySelector('[data-opening-pin]');
-    let opened;
     let index;
     const vector = plane.querySelector('[data-phone-artwork]');
     let moved = false;
@@ -26,14 +49,14 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       cancelAnimationFrame(zoomFrame);
       zoomFrame = requestAnimationFrame(drawPins);
     }
-    const matches = ([, , , , categories, district, price, open], chip, value) => {
+    const matches = ([, , , , categories, district, price], chip, value) => {
       const filter = key => chip === key ? value : pending.get(key);
-      return (!opened || open) && (!filter('category') || categories.includes(filter('category'))) &&
+      return (!filter('category') || categories.includes(filter('category'))) &&
         (!filter('bezirk') || district === filter('bezirk')) && (!filter('price') || price === filter('price'));
     };
     const spots = () => index ??= JSON.parse(extra?.dataset.pinIndex || '[]');
     const rows = () => document.querySelectorAll('[data-list-slug]');
-    const allowed = () => new Set(spots().filter(spot => matches(spot)).map(spot => spot[0]));
+    const allowed = except => new Map(spots().filter(spot => matches(spot, except, '')).map(spot => [spot[0], spot[7]]));
     let search;
     let incomingRows;
     function applyFilters() {
@@ -42,7 +65,9 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         for (const row of rows()) row.hidden = !!row.dataset.originalId || !slugs.has(row.dataset.listSlug);
       };
       updateRows();
-      search?.refresh(Boolean(opened || [...pending.values()].some(Boolean)));
+      const active = [...pending.values()].filter(Boolean).length;
+      reset.hidden = active < 2;
+      search?.refresh(active, pending.get('category'), pending.get('price'));
       // The parser may still be adding rows below the active filters.
       incomingRows?.disconnect();
       const list = document.querySelector('[data-sheet-content]');
@@ -75,7 +100,6 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         link.style.setProperty('--pin-order', String(Math.round(y * 1000)));
         link.classList.toggle(plane.dataset.mustClass, categories.includes('must-eats'));
         link.setAttribute('aria-label', name);
-        link.querySelector('[data-spot-name]').textContent = name;
         link.querySelector('img').removeAttribute('fetchpriority');
         return link;
       }));
@@ -112,10 +136,10 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       draw = (x, y, size) => {
         ctx.clearRect(0, 0, rect.width, rect.height);
         for (const pin of pins) {
-          const left = x + pin.x * size - 20;
-          const top = y + pin.y * size - 34;
-          if (left < -40 || top < -40 || left > rect.width || top > rect.height) continue;
-          ctx.drawImage(atlas, pin.column, row, 120, 120, left, top, 40, 40);
+          const left = x + pin.x * size - 16.5;
+          const top = y + pin.y * size - 28;
+          if (left < -33 || top < -33 || left > rect.width || top > rect.height) continue;
+          ctx.drawImage(atlas, pin.column, row, 120, 120, left, top, 33, 33);
         }
         if (canvas.hidden) {
           canvas.hidden = false;
@@ -238,21 +262,31 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       hydrated = true;
       return;
     }
-    search = connectOpeningSearch(allowed, applyFilters, () => {
+    const reset = bar.parentElement.querySelector('[data-reset-filters]');
+    function resetFilters() {
       pending.clear();
-      opened = false;
       for (const button of bar.querySelectorAll('button[name="chip"]')) highlight(button, false);
       applyFilters();
-    });
+      bar.querySelector('button[value="category"]').focus({ preventScroll: true });
+    }
+    const recovery = () => bestRecovery(
+      chip => spots().filter(spot => search.accepts(spot[0]) && matches(spot, chip, '')).length,
+      chip => {
+        pending.delete(chip);
+        const button = bar.querySelector('button[value="' + chip + '"]');
+        highlight(button, false);
+        applyFilters();
+        button.focus({ preventScroll: true });
+      }
+    );
+    search = connectOpeningSearch(allowed, applyFilters, resetFilters, recovery);
     const inlineHost = bar.parentElement.querySelector('[data-first-inline]');
     const inlineMedia = matchMedia('(min-width:1024px), (orientation:landscape) and (max-height:500px) and (min-width:600px)');
     let dialog;
     let anchor;
     const selected = bar.dataset.selectedClass;
     function highlight(button, active) {
-      const chip = button.value === 'open' ? button : button.parentElement;
-      chip.classList.toggle(selected, active);
-      if (button.value === 'open') button.setAttribute('aria-pressed', String(active));
+      button.parentElement.classList.toggle(selected, active);
     }
     const close = () => {
       if (anchor) {
@@ -265,6 +299,13 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       dialog = null;
     };
     const choose = event => {
+      if (reset.contains(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        resetFilters();
+        return;
+      }
       const button = event.target.closest('button[name="chip"]');
       if (!button || !bar.contains(button)) {
         if (dialog && !dialog.contains(event.target)) close();
@@ -275,12 +316,6 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       event.preventDefault();
       event.stopPropagation();
       if (toggle) return;
-      if (button.value === 'open') {
-        opened = !opened;
-        highlight(button, opened);
-        applyFilters();
-        return;
-      }
       const inline = inlineMedia.matches && inlineHost;
       const source = bar.parentElement.querySelector('[data-first-filter="' + button.value + '"]');
       if (!source) return;
@@ -303,9 +338,9 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         const count = spots().filter(spot => (!search || search.accepts(spot[0])) && matches(spot, button.value, value)).length;
         item.disabled = !!value && !active && !count;
         item.classList.toggle(source.dataset.deadClass, item.disabled);
-        if (button.value === 'bezirk') {
-          item.lastElementChild.textContent = value ? count + (count === 1 ? ' Spot' : ' Spots') : String(count);
-        }
+        const badge = item.querySelector('[data-option-count]');
+        badge.textContent = String(count);
+        if (value) item.setAttribute('aria-label', filterOptionName(badge.previousElementSibling.textContent, count));
         item.classList.toggle(activeClass, active);
         if (active) item.setAttribute('aria-current', 'true');
         else item.removeAttribute('aria-current');
@@ -333,6 +368,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     document.addEventListener('click', choose, {capture: true, signal: controller.signal});
     controller.signal.addEventListener('abort', close, {once:true});
     bar.claimPicker = () => {
+      reset.hidden = true;
       search?.close();
       search = undefined;
       // Keep the moved camera's pins until Leaflet or a new result set replaces them.
@@ -355,7 +391,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       anchor = null;
       close();
       delete bar.claimPicker;
-      return { open, pending, scroll, opened };
+      return { open, pending, scroll };
     };
   }
   // The parser can keep receiving Next's data long after the controls are visible.
