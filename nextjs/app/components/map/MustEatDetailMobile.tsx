@@ -199,10 +199,6 @@ export default function MustEatDetailMobile({
     const target = topCardRef.current;
     const enter = cardEnterRef.current;
     cardEnterRef.current = null;
-    if (underCardRef.current) {
-      underCardRef.current.src = nextFace ?? CARD_BACK;
-      underCardRef.current.style.removeProperty('--fan');
-    }
     if (!target) return;
 
     target.style.removeProperty('transition');
@@ -233,7 +229,7 @@ export default function MustEatDetailMobile({
       cancelled = true;
       enterAnim.cancel();
     };
-  }, [mustEat._id, nextFace]);
+  }, [mustEat._id]);
   useLayoutEffect(() => {
     const el = leavingRef.current;
     if (!leaving || !el) return;
@@ -280,6 +276,10 @@ export default function MustEatDetailMobile({
       });
   }, [prevFace, nextFace]);
 
+  // Das abfliegende Motiv ist jetzt der Nachbar in Gegenrichtung.
+  // Auch bei einem sofortigen Gegenwisch bleibt es bis zur Landung verdeckt.
+  const previewNext = leaving?.dir === 'prev' ? CARD_BACK : nextFace ?? CARD_BACK;
+  const previewPrev = leaving?.dir === 'next' ? CARD_BACK : prevFace ?? CARD_BACK;
   useSwipePager(rootRef, {
     onCommit: (dir, offsetPx) => {
       markSwiped();
@@ -291,8 +291,8 @@ export default function MustEatDetailMobile({
     onDrag: (dir, progress) => {
       const under = underCardRef.current;
       if (!under) return;
-      const src = dir === 'prev' ? prevFace : nextFace;
-      if (src && under.getAttribute('src') !== src) under.src = src;
+      const src = dir === 'prev' ? previewPrev : previewNext;
+      if (under.getAttribute('src') !== src) under.src = src;
       under.style.setProperty('--fan', String(1 - progress));
     },
   });
@@ -422,9 +422,10 @@ export default function MustEatDetailMobile({
               aria-hidden="true"
             />
             <img
+              key={mustEat._id}
               ref={underCardRef}
               className={`${styles.fdStackCard} ${styles.fdStackCardThree}`}
-              src={nextFace ?? CARD_BACK}
+              src={previewNext}
               alt=""
               aria-hidden="true"
             />
