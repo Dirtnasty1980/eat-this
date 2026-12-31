@@ -13,7 +13,6 @@ import {
 } from '@/lib/map';
 import { useTranslation } from '@/lib/i18n';
 import { useDetailMap, type MapMove } from '@/lib/map/useDetailMap';
-import { radiusArea, type MapRadius } from '@/lib/map/distance';
 import { useMapResume, filterIdentity } from '@/lib/map/useMapResume';
 import { useMapLocationFollow } from '@/lib/map/useMapLocationFollow';
 import { revealPhoneSearch } from '@/lib/map/phoneSearchPanel';
@@ -177,12 +176,6 @@ export default function MapSection({
   const [listCenter, setListCenter] = useState<ListCenter | null>(null);
   const listFollowsMapRef = useRef(false);
   const [areaIds, setAreaIds] = useState<ReadonlySet<string> | null>(null);
-  const [chosenRadius, setChosenRadius] = useState<MapRadius | null>(null);
-  const canUseRadius = Boolean(location && geolocation.permitted);
-  const radius = canUseRadius ? chosenRadius : null;
-  useEffect(() => {
-    if (!canUseRadius) setChosenRadius(null);
-  }, [canUseRadius]);
   const [areaPending, setAreaPending] = useState(false);
   const lastSurface = useRef<ListSurface | null>(null);
 
@@ -206,12 +199,11 @@ export default function MapSection({
     priceBucketIds,
     openAt,
     optionCounts,
-    radiusCounts,
     displayedRestaurants,
     outsideArea,
     listRestaurants,
   } = useMapFilters({
-    restaurants: catalogue, areaIds, radius, mustEats, location, listCenter: radius ? null : listCenter,
+    restaurants: catalogue, areaIds, mustEats, location, listCenter,
     orderedAt, searchOpen, initialFilters,
     deferredSearch: initial && 'spots' in initial && initial.deferredSearch && restaurants === initialMapData?.restaurants,
   });
@@ -310,7 +302,7 @@ export default function MapSection({
     initialDetail,
     sheetElRef,
     contentRef,
-    filterKey: filterKey + (areaIds ? JSON.stringify([...areaIds]) : radius ?? ''),
+    filterKey: filterKey + (areaIds ? JSON.stringify([...areaIds]) : ''),
     listCenter,
     history: { detailEntryPushedRef, detailClosedBySearchRef, listAnchorPendingRef },
     scrollToAnchor: scrollListToAnchor,
@@ -639,7 +631,6 @@ export default function MapSection({
     const active = surface?.getContainer()?.isConnected ? surface : mapRef.current;
     if (!active) return;
     const panel = desktopPanelHiddenRef.current ? undefined : sheetElRef.current?.getBoundingClientRect();
-    setChosenRadius(null);
     setAreaIds(visibleSpotIds(active, restaurants, panel));
     setAreaPending(false);
     if (contentRef.current) contentRef.current.scrollTop = 0;
@@ -755,18 +746,6 @@ export default function MapSection({
     [userInteractedRef, setOpenOnly, revealListForFilter]
   );
 
-  function selectRadius(next: MapRadius | null) {
-    userInteractedRef.current = true;
-    setAreaPending(false);
-    setChosenRadius(next);
-    if (!next) return;
-    setAreaIds(null);
-    manual.current = null;
-    listFollowsMapRef.current = false;
-    setListCenter(null);
-    revealListForFilter();
-  }
-
   const handleUnlock = useCallback(async () => {
     if (!selectedMustEat) return false;
     const full = await reveal(selectedMustEat._id);
@@ -776,23 +755,21 @@ export default function MapSection({
   }, [selectedMustEat, setSelectedMustEat, reveal]);
 
   const district = useDistrictArea(bezirk);
-  const circle = useMemo(() => radius && location ? radiusArea(location, radius) : null, [radius, location]);
   const { fitCameraToSpots, getInitialCamera } = useMapCameraRefit({
-    district: radius ? null : district,
+    district,
     narrowedDistrict: category !== 'All' || !!price || !!openOnly || savedOnly || !!search.trim(),
-    radiusPoints: circle?.points,
     run: detailMap.run,
     navigationRef: detailMap.navigationRef,
     manual,
-    refitOnResize: isActive && !searchOpen && (!!radius || !isDefaultFilterState(filters)),
+    refitOnResize: isActive && !searchOpen && !isDefaultFilterState(filters),
     savedOnly,
     getFlyPaddingRef,
     initialCamera,
     displayedRestaurants,
-    filterKey: `${radius ?? ''}|${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly ? catalogue.map((r) => r._id).join(',') : 'all'}`,
+    filterKey: `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly ? catalogue.map((r) => r._id).join(',') : 'all'}`,
     search,
     searchTermsLoaded,
-    detailOpen: Boolean(selectedRestaurant || selectedMustEat || areaIds || (preserveCamera && !radius)),
+    detailOpen: Boolean(selectedRestaurant || selectedMustEat || areaIds || preserveCamera),
   });
 
   useMapWindowScrollKeeper(isActive);
@@ -878,7 +855,6 @@ export default function MapSection({
       setCategory={handleCategoryChange}
       search={search}
       district={district}
-      circle={circle}
       bezirk={bezirk}
       bezirkNames={bezirkNames}
       price={price}
@@ -893,7 +869,6 @@ export default function MapSection({
       setSearchOpen={setSearchOpen}
       onSearchOpen={handleSearchOpen}
       resumeTop={resumeTop}
-      nearby={canUseRadius && radiusCounts ? { radius, counts: radiusCounts, select: selectRadius } : undefined}
       areaIds={areaIds}
       onSearchArea={areaPending ? searchArea : undefined}
       onClearArea={areaIds ? () => { setAreaIds(null); setAreaPending(false); } : undefined}

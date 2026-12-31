@@ -23,12 +23,11 @@ import {
  * Ab wie vielen Spots ein Bezirk im Filter erscheint.
  */
 const BEZIRK_MIN_SPOTS = 5;
-import { haversineDistance, MAP_RADII, type MapRadius, type RadiusCounts } from './distance';
+import { haversineDistance } from './distance';
 
 interface Args {
   restaurants: MapRestaurant[];
   areaIds?: ReadonlySet<string> | null;
-  radius?: MapRadius | null;
   mustEats?: MapMustEat[];
   deferredSearch?: boolean;
   searchOpen?: boolean;
@@ -143,8 +142,7 @@ const NO_MUST_EATS: MapMustEat[] = [];
 
 export function useMapFilters({
   restaurants: catalogue,
-  areaIds: viewportIds,
-  radius,
+  areaIds,
   mustEats = NO_MUST_EATS,
   deferredSearch = false,
   searchOpen = false,
@@ -153,14 +151,9 @@ export function useMapFilters({
   listCenter = null,
   orderedAt,
 }: Args) {
-  // Use raw metres, not the rounded display label. GPS-derived IDs stay
-  // inside this hook and never enter the saved map session.
   const distances = useMemo(() => location && new Map(catalogue.map(r =>
     [r._id, haversineDistance(location.lat, location.lng, r.lat, r.lng)]
   )), [location, catalogue]);
-  const areaIds = useMemo(() => radius && distances
-    ? new Set(catalogue.filter(r => distances.get(r._id)! <= radius).map(r => r._id))
-    : viewportIds, [viewportIds, distances, radius, catalogue]);
   const restaurants = useMemo(() => areaIds
     ? catalogue.filter(r => areaIds.has(r._id)) : catalogue, [catalogue, areaIds]);
   const [fallbackOrderedAt] = useState(() => orderedAt ?? berlinNow());
@@ -266,18 +259,6 @@ export function useMapFilters({
     [chips, matchesQuery]
   );
 
-  const radiusCounts = useMemo<RadiusCounts | null>(() => {
-    if (!distances) return null;
-    const counts = { all: 0, 500: 0, 1000: 0, 2000: 0 };
-    for (const spot of catalogue) {
-      if (!filterRestaurant(spot)) continue;
-      counts.all++;
-      const metres = distances.get(spot._id)!;
-      for (const limit of MAP_RADII) if (metres <= limit) counts[limit]++;
-    }
-    return counts;
-  }, [catalogue, distances, filterRestaurant]);
-
   const optionCounts = useMemo<MapOptionCounts>(
     () => countOptions(restaurants, chips, matchesQuery),
     [restaurants, chips, matchesQuery]
@@ -312,8 +293,8 @@ export function useMapFilters({
   const outsideArea = useMemo(() => {
     if (!areaIds || displayedRestaurants.length) return;
     const matches = catalogue.filter(filterRestaurant);
-    if (matches.length) return (radius ? nearestFirst(matches) : nearestTo(matches, listCenter)).slice(0, 3);
-  }, [areaIds, displayedRestaurants, catalogue, filterRestaurant, nearestTo, listCenter, radius, nearestFirst]);
+    if (matches.length) return nearestTo(matches, listCenter).slice(0, 3);
+  }, [areaIds, displayedRestaurants, catalogue, filterRestaurant, nearestTo, listCenter]);
 
   /* Treffergüte vor Kartenausschnitt, dann vollständige Preisspannen
      im gewählten Budget. Bei Gleichstand entscheiden Öffnung und Nähe. */
@@ -395,7 +376,6 @@ export function useMapFilters({
     priceBucketIds,
     openAt,
     optionCounts,
-    radiusCounts,
     displayedRestaurants,
     outsideArea,
     listRestaurants,

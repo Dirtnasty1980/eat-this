@@ -23,6 +23,11 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.savedChip {
+  position: relative;
+  justify-self: start;
+  margin-left: 14px;
+}
 .resetFilters {
   position: relative;
   justify-self: end;
@@ -33,11 +38,7 @@
   --map-filter-label-end: 3px;
   --map-filter-chip-padding: 8px;
   display: flex;
-  /* Extra filters can scroll within the row without moving the results. */
   flex-wrap: nowrap;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
   align-items: stretch;
   gap: 5px;
   width: 100%;
@@ -45,7 +46,6 @@
   padding: 6px 14px 10px;
   color: var(--et-ground);
   box-sizing: border-box;
-  touch-action: pan-x pan-y pinch-zoom;
 }
 /* Auswahl und Löschen teilen eine Fläche. Die Tippzone bleibt höher. */
 .filterChipRow > * {
@@ -64,7 +64,7 @@
 .filterChipRow > .filterChipSelected[data-open-filter]::before { background: var(--et-status-open); }
 .filterChipWrap {
   display: flex;
-  flex: 1 0 min-content;
+  flex: 1 1 auto;
   min-width: min-content;
 }
 .filterChipRow .filterChip,
@@ -77,10 +77,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 1 0 auto;
-  min-width: max-content;
+  flex: 1 1 auto;
+  min-width: min-content;
   min-height: 40px;
-  padding: 8px var(--map-filter-chip-padding);
+  padding: 5px var(--map-filter-chip-padding);
   border: 0;
   border-radius: 0;
   background: none;
@@ -98,7 +98,8 @@
   font: inherit;
   color: inherit;
   text-overflow: clip;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
 }
 .filterChipRow .filterChip.filterChipActive {
   justify-content: flex-end;
@@ -119,7 +120,6 @@
   appearance: none;
   touch-action: manipulation;
 }
-.filterChipRow .savedChip { gap: 8px; }
 .savedChip svg,
 .filterChipClear svg { width: 12px; height: 12px; }
 .filterChipRow .filterChip:focus-visible,
@@ -145,7 +145,7 @@
   /* Keep the grip row stable when the 48px reset target appears. Its
      lower 8px fit in the gap above the chips. */
   .filterTools [data-sheet-handle] { min-height: 32px; }
-  .resetFilters { margin-block: -8px; }
+  .resetFilters, .savedChip { margin-block: -8px; }
   .filterChipRow { padding-block: 8px 6px; }
   .pickerClose { min-width: 48px; min-height: 48px; }
   .listHeader {
@@ -328,7 +328,7 @@ dialog.firstPicker::backdrop { background: var(--et-scrim); }
   /* On the rail the panel itself carries the paper. */
   .listHeader { display: flex; flex-direction: column; background: transparent; }
   .filterChipRow { order: -1; }
-  .filterTools:has(.resetFilters:not([hidden])) { margin-top: -8px; }
+  .filterTools:has(.resetFilters:not([hidden]), .savedChip) { margin-top: -8px; }
 }
 /* The landscape rail scrolls its rows, so its header stays in normal flow.
    The portrait map-strip offset must not push filters over the first cards. */
@@ -413,9 +413,10 @@ dialog.firstPicker::backdrop { background: var(--et-scrim); }
   fill: var(--et-red);
 }
 [data-filter-grid="bezirk"] .pickerItem[data-illustrated] .pickerItemLabel {
-  font-size: clamp(11px, 3.72cqi, 16px);
+  font-size: clamp(11px, 3.55cqi, 16px);
   letter-spacing: -.04em;
   padding-inline: 1px;
+  white-space: nowrap;
 }
 .priceArt {
   color: var(--et-red);
@@ -437,7 +438,7 @@ dialog.firstPicker::backdrop { background: var(--et-scrim); }
   vertical-align: .24em;
   opacity: .75;
 }
-.pickerItemLabel > span + .hitCount { margin-left: 3px; }
+[data-filter-grid]:not([data-filter-grid="bezirk"]) .pickerItemLabel > span + .hitCount { margin-left: 3px; }
 [data-filter-grid] .pickerItemDead .hitCount { display: none; }
 [data-filter-grid] .pickerItemDead { color: var(--et-muted); }
 [data-filter-grid] .pickerItemDead > :is(img, svg, .priceArt) { opacity: .4; filter: grayscale(1); }
@@ -489,13 +490,53 @@ dialog.firstPicker::backdrop { background: var(--et-scrim); }
 @container (max-width: 500px) {
   .filterChipRow:has(.filterChipClear) .filterChip { font-size: 11px; }
 }
+@container (max-width: 445px) {
+  .filterChipRow:has(.filterChipClear) {
+    --map-filter-chip-padding: 4px;
+    --map-filter-label-end: 1px;
+    gap: 3px;
+    padding-inline: 9px;
+  }
+}
+/* Lange Auswahlen brauchen Platz, die Löschtasten behalten ihre Tippfläche. */
+@container (max-width: 410px) {
+  .filterChipRow:has(.filterChipSelected ~ .filterChipSelected ~ .filterChipSelected) .filterChip {
+    text-transform: none;
+    letter-spacing: -.035em;
+  }
+}
+@container (max-width: 365px) {
+  .filterChipRow:has(.filterChipClear) .filterChip {
+    text-transform: none;
+    letter-spacing: -.035em;
+  }
+  .filterChipRow:has(.filterChipClear) {
+    --map-filter-chip-padding: 3px;
+    padding-inline: 5px;
+    gap: 2px;
+  }
+}
+@container (max-width: 335px) {
+  .filterChipRow:has(.filterChipClear) {
+    --map-filter-chip-padding: 2px;
+    --map-filter-label-end: 0px;
+    padding-inline: 4px;
+  }
+}
+@container (width < 320px) {
+  /* Im schmalen Querformat lässt sich jeder Filter im Menü über „Alle“ löschen. */
+  .filterChipClear { display: none; }
+  .filterChipRow .filterChip.filterChipActive {
+    justify-content: center;
+    padding-inline-end: var(--map-filter-chip-padding);
+  }
+  .filterChipRow { padding-inline: 4px; gap: 2px; --map-filter-chip-padding: 2px; }
+  .filterChipRow .filterChip { text-transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .pickerSheet { animation: none; }
   .pickerItem { transition: none; }
 }
-
-[data-filter-grid="radius"] .pickerList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-[data-filter-grid="radius"] .pickerItem { grid-column: auto; min-height: 44px; }
 
 .timeOptions {
   display: grid;

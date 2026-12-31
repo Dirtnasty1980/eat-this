@@ -33,34 +33,3 @@ export function distanceLabel(meters: number, locale: 'de' | 'en'): string {
   const km = String(Math.round(meters / 100) / 10);
   return `${locale === 'de' ? km.replace('.', ',') : km}\u00a0km`;
 }
-
-export const MAP_RADII = [500, 1000, 2000] as const;
-export type MapRadius = (typeof MAP_RADII)[number];
-export type RadiusCounts = Record<MapRadius | 'all', number>;
-
-export function nextRadius(radius: MapRadius, counts: RadiusCounts) {
-  return MAP_RADII.find(limit => limit > radius && counts[limit] > 0);
-}
-
-export function radiusLabel(meters: MapRadius) {
-  return meters < 1000 ? `${meters} m` : `${meters / 1000} km`;
-}
-
-/** Follow the same great-circle distance as the filter in both map renderers. */
-export function radiusArea(center: { lat: number; lng: number }, metres: MapRadius) {
-  const rad = Math.PI / 180;
-  const lat = center.lat * rad;
-  const angle = metres / EARTH_METRES;
-  const sin = Math.sin(angle), cos = Math.cos(angle);
-  const points = Array.from({ length: 64 }, (_, i) => {
-    const bearing = -i * Math.PI / 32;
-    const north = Math.asin(Math.sin(lat) * cos + Math.cos(lat) * sin * Math.cos(bearing));
-    const east = Math.atan2(Math.sin(bearing) * sin * Math.cos(lat), cos - Math.sin(lat) * Math.sin(north));
-    return { lat: north / rad, lng: center.lng + east / rad };
-  });
-  const ring = points.map(p => [p.lng, p.lat]);
-  ring.push(ring[0]);
-  return { points, geometry: { type: 'Polygon' as const, coordinates: [ring] } };
-}
-
-export type RadiusArea = ReturnType<typeof radiusArea>;

@@ -26,6 +26,17 @@
   overflow: hidden;
 }
 
+.body[data-pointer-focus] :is(
+  [data-list-row] > button,
+  [data-spot-pin],
+  [data-preview-heart],
+  [data-restaurant-bar] button[aria-pressed]
+) {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.body[data-pointer-focus] [data-list-row] > button:focus-visible::after { content: none; }
+
 /* Desktop: no grid column for the panel. The map runs under it at full width; a
    column would squeeze the rows while it animates and shear the pitched map.
    The camera pads the covered strip instead. */

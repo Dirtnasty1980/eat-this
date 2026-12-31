@@ -25,32 +25,93 @@ test('a long district keeps the filters on one readable line, including on 417px
   await expect(page.locator('[data-filter-grid=open]')).toBeVisible();
 });
 
-test('extra filters stay reachable in one row on a narrow phone', async ({ page, isMobile, browserName }) => {
-  test.skip(!isMobile || browserName !== 'chromium', 'Touch swipe via Chromium');
-  await page.setViewportSize({ width: 320, height: 720 });
-  await page.goto('/map?saved=1&cat=must-eats&bezirk=charlottenburg&open=1');
-  const row = page.locator('[data-filter-chip-row]');
-  const open = row.locator('[value=open]');
-  await expect(open).toBeVisible();
-  await expect.poll(() => row.evaluate(el =>
-    new Set([...el.children].map(c => c.getBoundingClientRect().top)).size
-  )).toBe(1);
-  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
-  const box = (await row.boundingBox())!;
-  const touch = await page.context().newCDPSession(page);
-  for (let i = 0; i <= 10; i++) {
-    await touch.send('Input.dispatchTouchEvent', {
-      type: i ? 'touchMove' : 'touchStart',
-      touchPoints: [{ x: box.x + box.width - 22 - i * 25, y: box.y + box.height / 2 }],
-    });
+test('district names and counts keep every illustrated row at the same height', async ({ page, isMobile }) => {
+  await page.goto('/map?bezirk=prenzlauer-berg');
+  await page.locator('[data-filter-chip-row] button[value=bezirk]').click();
+  const options = page.locator('[data-filter-grid=bezirk] [data-illustrated]');
+  await expect(options.filter({ hasText: 'Prenzlauer Berg' })).toHaveAttribute('aria-current', 'true');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of isMobile ? [320, 375, 390, 417, 430] : [1024, 1440]) {
+    await page.setViewportSize({ width, height: 804 });
+    await expect.poll(() => options.evaluateAll(items => {
+      const labels = items.map(item => item.lastElementChild!);
+      return new Set(labels.map(label => label.clientHeight)).size === 1 &&
+        labels.every(label => label.scrollWidth <= label.clientWidth);
+    })).toBe(true);
   }
-  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await touch.detach();
-  await expect.poll(() => row.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
-  await expect(open).toBeInViewport({ ratio: 1 });
-  expect((await row.boundingBox())!.y).toBeCloseTo(box.y, 0);
-  await open.tap();
-  await expect(page.locator('[data-filter-grid=open]')).toBeVisible();
+});
+
+test('Charlottenburg stays on one line in the list and the spot detail', async ({ page, isMobile }) => {
+  await page.goto('/map?bezirk=charlottenburg');
+  const row = page.locator('[data-list-slug]').first();
+  for (const target of [row, page.locator('[data-detail-hero]')]) {
+    const district = target.locator('[data-fact=district] > span');
+    await expect(district).toHaveText('Charlottenburg');
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of isMobile ? [320, 390, 417] : [1024, 1440]) {
+      await page.setViewportSize({ width, height: 804 });
+      await expect.poll(() => district.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const cuisine = el.closest('[data-spot-facts]')!.querySelector('[data-fact=cuisine]')!;
+        return range.getClientRects().length === 1 &&
+          range.getBoundingClientRect().right < cuisine.getBoundingClientRect().left;
+      })).toBe(true);
+    }
+    if (target === row) await row.locator('button').first().click();
+  }
+});
+
+test('all filters fit without swiping, including with location and saved spots', async ({ page, context, isMobile }) => {
+  await context.setGeolocation({ latitude: 52.5282, longitude: 13.4024 });
+  await context.grantPermissions(['geolocation']);
+  await page.addInitScript(() => localStorage.setItem('eatthis:map-location-welcome', '1'));
+  const row = page.locator('[data-filter-chip-row]');
+  for (const saved of [false, true]) {
+    await page.goto('/map?cat=must-eats&bezirk=prenzlauer-berg' + (saved ? '&saved=1&open=1' : ''));
+    if (!saved) {
+      await expect(page.locator('[data-list-row] [data-spot-distance]').first()).toBeVisible();
+      await expect(row.locator('[name=chip]')).toHaveCount(4);
+    }
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of isMobile ? [320, 375, 393, 417] : [1024, 1440]) {
+      await page.setViewportSize({ width, height: 804 });
+      await expect.poll(() => row.evaluate(el =>
+        el.scrollWidth <= el.clientWidth &&
+        new Set([...el.children].map(c => c.getBoundingClientRect().top)).size === 1
+      )).toBe(true);
+      await expect(row.locator('[data-open-filter]')).toBeInViewport({ ratio: 1 });
+    }
+    if (saved) {
+      await page.locator('[data-clear-saved]').click();
+      await expect.poll(() => new URL(page.url()).searchParams.has('saved')).toBe(false);
+    }
+    await row.locator('[value=open]').click();
+    await expect(page.locator('[data-filter-grid=open]')).toBeVisible();
+  }
+});
+
+test('spot and heart lose their keyboard frames on touch or click and regain them on Tab', async ({ page, isMobile }) => {
+  await page.goto('/map?bezirk=charlottenburg');
+  const row = page.locator('[data-list-row]').first();
+  const spot = row.locator('button').first();
+  const heart = row.locator('[data-list-heart]');
+  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
+  await spot.focus();
+  await page.keyboard.press('Tab');
+  await expect(heart).toBeFocused();
+  await expect(heart).toHaveCSS('outline-style', 'solid');
+  await heart.dispatchEvent('pointerdown', { pointerType: isMobile ? 'touch' : 'mouse' });
+  await expect(heart).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Shift+Tab');
+  await expect(spot).toBeFocused();
+  const frame = () => spot.evaluate(el => getComputedStyle(el, '::after').content);
+  await expect.poll(frame).not.toBe('none');
+  await spot.dispatchEvent('pointerdown', { pointerType: isMobile ? 'touch' : 'mouse' });
+  await expect.poll(frame).toBe('none');
+  await expect(spot).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Tab');
+  await expect(heart).toHaveCSS('outline-style', 'solid');
 });
 
 for (const locale of ['de', 'en']) {
@@ -66,7 +127,7 @@ for (const locale of ['de', 'en']) {
       await expect.poll(() => row.evaluate(el => {
         const chips = [...el.children].map(chip => chip.getBoundingClientRect());
         return chips.every(box => Math.abs(box.top - chips[0].top) < 1 && box.width <= el.clientWidth) &&
-          (el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto') &&
+          el.scrollWidth <= el.clientWidth &&
           [...el.querySelectorAll('button')].every(button => button.getBoundingClientRect().width >= 24);
       })).toBe(true);
       await expect.poll(() => row.locator('[class*="filterChipLabel"]').evaluateAll(labels =>
@@ -179,10 +240,7 @@ test('Fast Food, Charlottenburg and under €10 keep the open filter and reset c
         return gap >= 5 && gap <= 10 && target.width >= 24 && target.height >= 40 && target.left >= label.right;
       });
     })).toBe(true);
-    // Scroll the rail itself all the way to both ends, including the reset targets.
-    await row.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     await expect(row.locator('[data-open-filter]')).toBeInViewport({ ratio: 1 });
-    await row.evaluate(el => { el.scrollLeft = 0; });
     await expect(row.locator('[value=category]').locator('..')).toBeInViewport({ ratio: 1 });
     if (isMobile) await expect(clear).toHaveCSS('height', '44px');
   }

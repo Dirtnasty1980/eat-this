@@ -23,7 +23,7 @@ import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { limitMapPhotos } from '@/lib/map/canWarmMap';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
-import MapListEmpty, { type RadiusExpansion, type VisitAlternatives } from './MapListEmpty';
+import MapListEmpty, { type VisitAlternatives } from './MapListEmpty';
 import SpotFacts from './SpotFacts';
 import facts from './SpotFacts.module.css';
 import { nameMeasure } from '@/lib/map/spotTypography';
@@ -174,7 +174,7 @@ const Item = memo(
             /* Der Streifen ist Schmuck: Fingerwischen blättert, alle Fotos
                stehen auch im Detail, das die Karte öffnet. Ohne `aria-hidden`
                wäre er ein Scroll-Bereich ohne Tastaturzugang. */
-            <div ref={railRef} className={styles.rcardPhotos} aria-hidden="true" {...handlers}>
+            <div ref={railRef} className={styles.rcardPhotos} aria-hidden="true" tabIndex={-1} {...handlers}>
               {photos.map((img, index) => (
                 /* Far away the slots stay, empty: the rail keeps its width
                    and the photo the user had swiped to. */
@@ -307,7 +307,6 @@ interface RestaurantListProps {
   alternatives?: SearchAlternatives<MapRestaurant>;
   areaMessage?: string;
   visit?: VisitAlternatives;
-  expansion?: RadiusExpansion;
   onResetFilters?: () => void;
   onClearSearch?: () => void;
   /** Die laufende Suchanfrage. Nur fuer den Leerzustand: der nennt sie beim
@@ -341,7 +340,6 @@ export default function RestaurantList({
   alternatives,
   areaMessage,
   visit,
-  expansion,
   onResetFilters,
   onClearSearch,
   searchQuery,
@@ -389,7 +387,6 @@ export default function RestaurantList({
       {!restaurants.length && <MapListEmpty
         areaMessage={areaMessage}
         visit={visit}
-        expansion={expansion}
         heading={alternatives && alternativeLabel(alternatives.kind, lang === 'en' ? 'en' : 'de')}
         recovery={recovery}
         query={searchQuery}

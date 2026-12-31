@@ -884,35 +884,6 @@ it('scopes pins, rows, counts and suggestions to the chosen area without losing 
   expect(result.current.outsideArea).toBeUndefined();
 });
 
-it('uses unrounded GPS distances for nearby rows, counts and suggestions and follows a new fix', () => {
-  const location = { lat: 52.5, lng: 13.4 };
-  const cafe = (metres: number) => spot({
-    name: 'Cafe ' + metres, lat: location.lat + metres / 111195,
-    categories: [{ slug: 'dinner', name: 'Dinner' }],
-  });
-  const restaurants = [cafe(499), cafe(501), cafe(1500), cafe(2200), spot({ name: 'Other' })];
-  const { result, rerender } = renderHook(
-    (fix: typeof location | null) => useMapFilters({ restaurants, location: fix, radius: 500 }),
-    { initialProps: location as typeof location | null }
-  );
-  act(() => {
-    result.current.setCategory('dinner');
-    result.current.setSearch('Cafe');
-  });
-  expect(result.current.radiusCounts).toEqual({ 500: 1, 1000: 2, 2000: 3, all: 4 });
-  expect(result.current.optionCounts.all.price).toBe(1);
-  expect(result.current.displayedRestaurants).toEqual([restaurants[0]]);
-  expect(result.current.suggest('Cafe')).toEqual([restaurants[0]]);
-  rerender({ lat: 52.6, lng: 13.4 });
-  expect(result.current.listRestaurants).toHaveLength(0);
-  expect(result.current.outsideArea?.[0]).toBe(restaurants[3]);
-  rerender(null);
-  expect(result.current.radiusCounts).toBeNull();
-  expect(result.current.listRestaurants).toHaveLength(4);
-  expect(result.current.search).toBe('Cafe');
-  expect(result.current.category).toBe('dinner');
-});
-
 it('filters the pins, list, suggestions and counts at the chosen Berlin time', () => {
   vi.useFakeTimers();
   try {

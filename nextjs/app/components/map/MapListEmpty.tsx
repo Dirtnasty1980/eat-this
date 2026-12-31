@@ -4,19 +4,12 @@ import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { dateKey } from '@/lib/map/openingHours';
 import { suggestVisitTimes, visitDayLabel, type OpenFilter } from '@/lib/map/visitTime';
 import type { MapRestaurant } from '@/lib/types';
-import { radiusLabel, type MapRadius } from '@/lib/map/distance';
 import { searchCountLabel } from '@/lib/map/searchPresentation';
 import { revealPhoneSearch } from '@/lib/map/phoneSearchPanel';
 import { useTranslations } from 'next-intl';
 import { useTranslation } from '@/lib/i18n';
 import { type FilterRecovery, recoveryLabels } from '@/lib/map/filterRecovery';
 import styles from './MapListEmpty.module.css';
-
-export interface RadiusExpansion {
-  radius: MapRadius;
-  count: number;
-  apply: () => void;
-}
 
 export interface VisitAlternatives {
   spots: MapRestaurant[];
@@ -27,7 +20,6 @@ export interface VisitAlternatives {
 
 interface Props {
   visit?: VisitAlternatives;
-  expansion?: RadiusExpansion;
   recovery?: FilterRecovery;
   heading?: string;
   areaMessage?: string;
@@ -46,7 +38,6 @@ export default function MapListEmpty({
   recovery,
   heading,
   areaMessage,
-  expansion,
   query,
   hasQueryMatch = false,
   onResetFilters,
@@ -57,7 +48,6 @@ export default function MapListEmpty({
      nimmt nur einen Schlüssel, keine Werte. Dasselbe Paar nutzt
      MustEatDetailMobile. */
   const tMap = useTranslations('map');
-  const expansionRadius = expansion?.radius;
   const actionRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const button = actionRef.current;
@@ -65,10 +55,10 @@ export default function MapListEmpty({
     const sheet = button.closest('[data-map-sheet]');
     const first = sheet?.querySelector('[data-recommendation]');
     if (button.getBoundingClientRect().bottom > window.innerHeight ||
-        (!expansionRadius && first && first.getBoundingClientRect().top > window.innerHeight - 80)) {
+        (first && first.getBoundingClientRect().top > window.innerHeight - 80)) {
       revealPhoneSearch(sheet);
     }
-  }, [recovery?.chip, query, hasQueryMatch, heading, expansionRadius]);
+  }, [recovery?.chip, query, hasQueryMatch, heading]);
   const clock = useBerlinMinute(!!visit) ?? visit?.initial;
   const spots = visit?.spots;
   const value = visit?.value;
@@ -92,18 +82,10 @@ export default function MapListEmpty({
     </div>
   );
   if (areaMessage) {
-    const limit = expansionRadius && radiusLabel(expansionRadius);
     return (
       <div className={styles.esBlock} role="status" data-alternatives="">
         <h3 className="et-info-title">{areaMessage}</h3>
         {alternatives}
-        {expansion && (
-          <button type="button" ref={actionRef} className="et-btn et-btn-sm" data-expand-radius={expansion.radius}
-            onClick={expansion.apply}>
-            {lang === 'en' ? `Expand to ${limit}` : `Auf ${limit} erweitern`}
-            {' · '}{searchCountLabel(expansion.count, lang === 'en' ? 'en' : 'de')}
-          </button>
-        )}
       </div>
     );
   }

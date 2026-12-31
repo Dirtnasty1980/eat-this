@@ -394,15 +394,6 @@ export default function MapOverview(props: OverviewProps & {
     }).addTo(map);
     return () => { outline.remove(); };
   }, [props.district]);
-  useEffect(() => {
-    const map = leaflet.current;
-    if (!map || !props.circle) return;
-    const circle = L.geoJSON(props.circle.geometry, {
-      interactive: false,
-      style: { color: '#348fe3', opacity: .85, weight: 2, fillOpacity: .09 },
-    }).addTo(map);
-    return () => { circle.remove(); };
-  }, [props.circle]);
   // Keep the destination pin in the uncovered part of the map even when
   // the street server is slow. Use the native overview zoom until handover.
   useLayoutEffect(() => {
