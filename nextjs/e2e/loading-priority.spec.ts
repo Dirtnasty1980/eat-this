@@ -391,6 +391,15 @@ test('the first frame requests the same sharp tiles as the interactive map', asy
   ))).toBe(true);
 });
 
+test('the filtered map promotes its first list photo only on desktop', async ({ page }) => {
+  await page.goto('/map?cat=must-eats', { waitUntil: 'domcontentloaded' });
+  const photo = page.locator('[data-list-row] picture img').first();
+  const hint = page.locator('head link[as="image"][imagesrcset*="cdn.sanity.io"][media="(min-width: 1024px)"]');
+  await expect(hint).toHaveAttribute('fetchpriority', 'high', { timeout: 3000 });
+  await expect(hint).toHaveAttribute('imagesrcset', (await photo.getAttribute('srcset'))!);
+  await expect(hint).toHaveAttribute('imagesizes', (await photo.getAttribute('sizes'))!);
+});
+
 test('the map preloads the full-resolution centre ahead of list photos', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const response = await page.goto('/map', { waitUntil: 'domcontentloaded' });

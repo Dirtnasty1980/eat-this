@@ -233,6 +233,9 @@ export function useMustEatDetailState({
   const handleCardZoom = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!mustEat.image || zoomActiveRef.current) return;
     zoomActiveRef.current = true;
+    // Fetch the original alongside the lazy zoom module. The lightbox
+    // keeps the detail face visible until the original has decoded.
+    new Image().src = mustEat.image;
     setZoomRect(e.currentTarget.getBoundingClientRect());
   };
   // A cold dynamic import can take a moment. Keep the inline card visible

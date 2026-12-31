@@ -40,7 +40,12 @@ const EARLY_ZOOM = `(() => {
   let tapped = false;
   function remember(event) {
     if (!button.isConnected) window.removeEventListener('click', remember, true);
-    if (button.contains(event.target)) tapped = true;
+    if (tapped || !button.contains(event.target)) return;
+    tapped = true;
+    // Let the controller finish first on a constrained connection.
+    const image = new Image();
+    image.fetchPriority = 'low';
+    image.src = button.dataset.zoomSrc;
   }
   window.addEventListener('click', remember, true);
   button.takeEarlyZoom = () => {
@@ -451,6 +456,7 @@ export default function MustEatDetailMobile({
                 <button
                   type="button"
                   className={styles.fdHero}
+                  data-zoom-src={mustEat.image}
                   onClick={mustEat.image ? handleCardZoom : undefined}
                   disabled={!mustEat.image}
                   aria-label={t('map.zoomCard')}

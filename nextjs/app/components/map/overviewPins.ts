@@ -16,23 +16,6 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
     // Southern pins overlap northern neighbours, independently of zoom.
     button.style.setProperty('--pin-order', String(Math.round(y * 1000)));
   }
-  function syncHeart(button: HTMLButtonElement, spot: MapRestaurant) {
-    const { favoriteIds, savedLabel } = props();
-    const label = favoriteIds?.has(spot._id) ? savedLabel : undefined;
-    const name = label ? `${spot.name}, ${label}` : spot.name;
-    if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
-    const badge = button.lastElementChild;
-    if (badge?.hasAttribute('data-pin-heart')) {
-      if (!label) badge.remove();
-      return;
-    }
-    if (!label) return;
-    const heart = document.createElement('span');
-    heart.dataset.pinHeart = '';
-    heart.setAttribute('aria-hidden', 'true');
-    heart.textContent = '♥';
-    button.append(heart);
-  }
   function add(spot: MapRestaurant) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -51,7 +34,7 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
     iconArt.className = styles.pinLogoArt;
     iconArt.setAttribute('aria-hidden', 'true');
     button.append(iconArt);
-    syncHeart(button, spot);
+    button.setAttribute('aria-label', spot.name);
     button.onclick = event => {
       event.stopPropagation();
       props().onRestaurantClick(pins.get(spot._id)!.spot);
@@ -89,7 +72,6 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
     const retained = new Set(spots.map(r => r._id));
     for (const [id, pin] of pins) {
       if (retained.has(id)) {
-        syncHeart(pin.button, pin.spot);
         const selected = id === focusedId;
         if (pin.button.getAttribute('aria-pressed') !== String(selected)) {
           pin.button.classList.toggle(styles.pinLogoActive, selected);
@@ -114,7 +96,7 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
         else if (pin.spot !== spot) {
           pin.spot = spot;
           position(pin.button, spot);
-          syncHeart(pin.button, spot);
+          pin.button.setAttribute('aria-label', spot.name);
           pin.button.classList.toggle(styles.pinLogoHasMust, spot.mustEatCount > 0);
         }
         if (performance.now() >= deadline) break;

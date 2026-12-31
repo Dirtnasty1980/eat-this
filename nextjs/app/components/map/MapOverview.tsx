@@ -416,7 +416,7 @@ export default function MapOverview(props: OverviewProps & {
     });
     return () => cancelAnimationFrame(frame);
   }, [props.selectedRestaurant?._id, props.fallback]);
-  useLayoutEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId, props.favoriteIds, props.savedLabel]);
+  useLayoutEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId]);
   useEffect(() => {
     const map = leaflet.current;
     if (!props.fallback || !map) return;

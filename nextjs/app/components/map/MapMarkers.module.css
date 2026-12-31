@@ -194,19 +194,6 @@
   transform: scale(1.16);
 }
 [data-pin-preview] .pinLogo[data-list-preview] > .pinLogoArt { scale: 1; }
-/* Follow the paper silhouette without a WebKit alpha-image drop shadow. */
-[data-pin-preview] .pinLogo[data-list-preview]::before {
-  content: '';
-  position: absolute;
-  width: 130%;
-  height: 128%;
-  left: -15%;
-  bottom: -16%;
-  translate: var(--pin-shift, 0px) var(--pin-rise, 0px);
-  pointer-events: none;
-  background: var(--et-white);
-  clip-path: polygon(8% 14%, 87% 8%, 92% 74%, 59% 76%, 50% 89%, 41% 77%, 11% 80%);
-}
 .pinLogo[data-pin-side] { --pin-rise: -5px; }
 @media (prefers-reduced-motion: reduce) {
   .pinLogo { transition: none; }
@@ -214,23 +201,4 @@
 
 @media (hover: hover) and (pointer: fine) {
   .markerRoot:hover { z-index: 1000002; }
-}
-
-.pinLogo > [data-pin-heart] {
-  position: absolute;
-  pointer-events: none;
-  left: calc(50% - 46% * var(--map-art-scale, 1) - 6px);
-  bottom: calc(86% * var(--map-art-scale, 1) - 6px);
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  background: var(--et-accent);
-  color: var(--et-white);
-  border: 1.5px solid var(--et-white);
-  border-radius: 50%;
-  font: 700 11px/1 var(--et-font-body);
-}
-.pinLogo[data-pin-side]:not(.pinLogoActive) > [data-pin-heart] {
-  translate: var(--pin-shift) var(--pin-rise);
 }
