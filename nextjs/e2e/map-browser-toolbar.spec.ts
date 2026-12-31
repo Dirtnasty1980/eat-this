@@ -60,6 +60,12 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.setViewportSize({ width: 844, height: 390 });
     // Fractional device pixel ratios leave a sub-pixel remainder.
     await expect.poll(async () => Math.round((await geometry(page)).canvas.height)).toBe(390);
+    // The first portrait frame can precede WebKit's resize event. The phone
+    // height must still be available after the landscape resize handler ran.
+    await expect.poll(() => page.evaluate(() => {
+      const style = document.documentElement.style;
+      return [style.getPropertyValue('--map-runtime-bar-overhang'), style.getPropertyValue('--map-canvas-height')];
+    })).toEqual(['', '844px']);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(async () => (await geometry(page)).canvas).toMatchObject({
       width: 390, y: initial.canvas.y,
