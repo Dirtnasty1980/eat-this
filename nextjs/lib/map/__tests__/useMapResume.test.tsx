@@ -10,6 +10,7 @@ function options(): Parameters<typeof useMapResume>[0] {
     active: true, list: true, restaurants: [{ _id: 'one' } as MapRestaurant],
     filters: { ...MAP_FILTER_DEFAULTS, search: 'Cafe' },
     port: { current: document.createElement('div') },
+    departureTop: { current: 0 },
     manual: { current: null }, overview: { current: null },
     interacted: { current: false }, follows: { current: false },
     area: null, setArea: vi.fn(), setCenter: vi.fn(),
@@ -80,8 +81,9 @@ it('only resumes a filtered magazine visit on its own history entry and waits fo
   history.replaceState({ __scrollKey: '17' }, '', '/map?q=Cafe');
   const state = options();
   state.manual.current = { latitude: 52.53, longitude: 13.42, zoom: 12, padding: { top: 0, bottom: 0, left: 0, right: 0 }, viewportHeight: 700 };
-  state.port.current!.scrollTop = 470;
   const original = renderHook(() => useMapResume(state));
+  // The list unmounts before its last scroll event reaches the listener.
+  state.departureTop.current = 470;
   history.replaceState({ __scrollKey: '18' }, '', '/map?q=Cafe&r=one');
   state.list = false;
   original.rerender();

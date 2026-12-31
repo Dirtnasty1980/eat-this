@@ -1035,9 +1035,10 @@ test('closing a phone pin restores its position on the original street canvas im
   const original = await canvas.elementHandle();
   const first = await page.locator('[data-pin-pane] [data-spot-pin]').evaluateAll(pins => {
     for (const pin of pins) {
-      const rect = pin.getBoundingClientRect();
-      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
-      if (x > 40 && x < 145 && y > 115 && y < 430 && document.elementFromPoint(x, y)?.closest('[data-spot-pin]') === pin) {
+      const rect = pin.querySelector('img')!.getBoundingClientRect();
+      const x = Math.round(rect.x + rect.width / 2), y = Math.round(rect.y + rect.height / 2);
+      if (x > 40 && x < 145 && y > 115 && y < 430 && document.elementFromPoint(x, y)?.closest('[data-spot-pin]') === pin
+        && document.elementsFromPoint(x, y).filter(el => el.matches('[data-spot-pin]')).length === 1) {
         return { x, y, id: pin.getAttribute('data-spot-pin') };
       }
     }
@@ -1170,11 +1171,12 @@ test('area search is explicit and clearing it keeps the selected filters', async
   await page.goto('/map?cat=dinner&bezirk=mitte');
   const count = page.locator('[data-search-count]');
   await expect(page.locator('[data-filter-chip-row] button[value=bezirk]')).toHaveText('Mitte');
-  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
   await expect(count).toContainText('Treffer');
   const before = await count.innerText();
-  await expect(page.locator('[data-overview-map]')).toHaveCount(0);
   await expect(page.locator('[data-area-action]')).toHaveCount(0);
+  // Drag the initial map. Desktop search starts on the interactive overview.
+  await expect(page.locator(isMobile ? '.maplibregl-canvas' : '[data-overview-map]')).toBeVisible();
+  await expect(page.locator('[data-opening-plane]')).toHaveCount(0);
   const x = isMobile ? 55 : 130;
   await page.mouse.move(x, 160);
   await page.mouse.down();

@@ -127,7 +127,10 @@ for (const width of [390, 820, 1440]) {
         await expect(page.locator('html')).toHaveCSS('background-color', expected);
         await expect(page.locator('body')).toHaveCSS('background-color', expected);
         await expect(detail.locator('[data-detail-scroll]')).toHaveCSS('background-color', expected);
-        if (width < 768) await expect(page.locator('#map-results-panel')).toHaveCSS('background-image', new RegExp(expected.replace(/[()]/g, '\\$&')));
+        if (width < 768) {
+          const sheet = page.locator('#map-results-panel');
+          await expect.poll(() => sheet.evaluate(el => getComputedStyle(el, '::after').backgroundColor)).toBe(expected);
+        }
         await page.screenshot({ path: `/tmp/eat-this-map-end-${theme}-${account}-${width}-detail.png` });
       });
     }

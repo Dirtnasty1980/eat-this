@@ -305,7 +305,7 @@ export default function MapSection({
   const filters = { category, bezirk, price, openOnly, savedOnly, search };
   const filterKey = filterIdentity(filters);
   const panelHiddenBeforeDetailRef = useRef(false);
-  const { focusId: listFocusId, remember: rememberListReturn, returnToRow, getOrigin: getDetailOrigin } = useMapListReturn({
+  const { focusId: listFocusId, remember: rememberListReturn, returnToRow, getOrigin: getDetailOrigin, departureTop } = useMapListReturn({
     sheetView,
     initialDetail,
     sheetElRef,
@@ -366,7 +366,7 @@ export default function MapSection({
   });
 
   const { magazineReturn, preserveCamera, resumeTop } = useMapResume({
-    active: isActive, list: sheetView === 'list', filters, restaurants, port: contentRef,
+    active: isActive, list: sheetView === 'list', filters, restaurants, port: contentRef, departureTop,
     manual, run: detailMap.run, overview: detailMap.overviewCamera, interacted: userInteractedRef, follows: listFollowsMapRef,
     area: areaIds, visible: listCenter?.visible, setArea: setAreaIds, setCenter: setListCenter,
   });

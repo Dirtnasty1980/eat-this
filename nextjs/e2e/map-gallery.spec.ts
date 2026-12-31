@@ -9,7 +9,7 @@ test('spot cover and Must Eat cards stay visible and tappable', async ({ page, i
   const cards = page.locator('[data-spot-cards] li button');
   await expect(cards.first()).toBeInViewport({ ratio: 1 });
   await expect(page.locator('[data-spot-cards]')).toHaveText('');
-  await expect(cards.first()).toHaveAccessibleName(isMobile ? /ODB Sandwich/ : /Must Eat aufdecken/);
+  await expect(cards.first()).toHaveAccessibleName(isMobile ? /^Must Eat 1 · (ODB Sandwich|CI Testgericht)$/ : /Must Eat aufdecken/);
   const photo = hero.locator('[data-h-scroll]');
   await expect(photo).toBeVisible();
   const box = (await photo.boundingBox())!;

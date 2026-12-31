@@ -200,5 +200,5 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
     if (!isPhoneViewport() && contentRef.current) contentRef.current.scrollTop = 0;
   }, [listCenter, contentRef]);
 
-  return { focusId, remember, returnToRow, getOrigin };
+  return { focusId, remember, returnToRow, getOrigin, departureTop: offset };
 }

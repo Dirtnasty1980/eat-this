@@ -54,7 +54,7 @@ export default function VisitTimePicker({ spots, value, onChange, onClose, local
             }}>
             <span className={styles.pickerItemLabel}>
               <span>{label}</span>
-              {count !== undefined && <span data-option-count="" className={styles.hitCount}>{count}</span>}
+              {count !== undefined && <>{' '}<span data-option-count="" className={styles.hitCount}>{count}</span></>}
             </span>
           </button>
         );

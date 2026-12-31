@@ -139,6 +139,8 @@ test('planned empty results remove only the time and keep the query and district
 });
 
 test('nearby times wait for a tap and preserve the original search', async ({ page }) => {
+  // Regular Thursday service begins at noon. Holidays have separate hours.
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00:00Z'));
   await page.goto('/map?q=Gazzo');
   await page.locator('button[value=open]').click();
   const dialog = page.locator('[data-filter-grid=open]');

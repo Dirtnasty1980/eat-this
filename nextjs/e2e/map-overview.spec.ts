@@ -363,10 +363,10 @@ test('collapses initial detail credits after five seconds and lets the visitor r
 test('collapses the detail credit on the first mouse wheel input', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Mouse wheel input');
   await page.goto('/map?r=victoria-bar', { waitUntil: 'commit' });
-  const canvas = page.locator('.maplibregl-canvas');
-  await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toBeVisible();
-  await canvas.hover({ position: { x: 180, y: 160 } });
   const links = page.locator('[data-map-credit-dock] a:visible');
+  await expect(links).toHaveCount(2);
+  await expect(page.locator('[data-overview-map]:visible, .maplibregl-canvas:visible').first()).toBeVisible();
+  await page.mouse.move(180, 160);
   await expect(links).toHaveCount(2);
   await page.mouse.wheel(0, -150);
   await expect(links).toHaveCount(0, { timeout: 1500 });

@@ -44,7 +44,7 @@ test('restaurant back control remains usable after scrolling in landscape', asyn
   const detail = page.locator('[data-detail-root="restaurant"]');
   await expect(detail).toBeVisible();
   await detail.locator('[data-detail-scroll]').evaluate(el => { el.scrollTop = 500; });
-  const back = detail.locator('[data-shown] button').first();
+  const back = page.locator('[data-restaurant-header][data-compact] [data-map-back]');
   await expect(back).toBeInViewport();
   await back.click();
   await expect(detail).toHaveCount(0);

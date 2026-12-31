@@ -49,6 +49,7 @@ interface Options {
   restaurants: MapRestaurant[];
   filters: MapFilterState;
   port: RefObject<HTMLDivElement | null>;
+  departureTop: RefObject<number>;
   manual: RefObject<Camera | null>;
   run?: DetailMap['run'];
   overview: DetailMap['overviewCamera'];
@@ -172,12 +173,13 @@ export function useMapResume(options: Options) {
       const state = latest.current;
       const params = new URLSearchParams();
       writeMapFilterParams(params, state.filters, buildMapFilterIndex([state.restaurants]));
-      // WebKit can deliver pagehide before the last scroll event. Read the
-      // live list when mounted, keeping the captured offset for open details.
+      // WebKit can defer the final scroll event past the tap or pagehide.
+      // For a detail use the position captured synchronously at selection.
       const content = state.port.current;
-      const top = pending?.top ?? (state.list && content?.isConnected
+      const listTop = state.list && content?.isConnected
         ? (isPhoneViewport() ? window.scrollY : content.scrollTop)
-        : scroll.current);
+        : scroll.current;
+      const top = pending?.top ?? (state.list ? listTop : state.departureTop.current);
       const visit: Visit = {
         query: params.toString(), top: Math.max(0, top),
         area: state.area ? [...state.area] : pending?.area ?? null,

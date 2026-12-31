@@ -290,14 +290,14 @@ export default function RestaurantDetail({
                   {addressParts.length > 0 && (
                     <a
                       className={styles.rdAddress}
-                      aria-label={`${t('map.address')}: ${addressParts.join(', ')}`}
+                      aria-label={`${t('map.address')}: ${addressParts.join(' ')}`}
                       href={mapsHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={trackMaps}
                     >
                       <strong>{addressParts[0]}</strong>
-                      {addressParts.length > 1 && <span>{addressParts.slice(1).join(', ')}</span>}
+                      {addressParts.length > 1 && <>{' '}<span>{addressParts.slice(1).join(', ')}</span></>}
                     </a>
                   )}
                   {meters !== null && (

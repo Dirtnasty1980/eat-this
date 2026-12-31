@@ -262,7 +262,7 @@ function PickerOptions({
             {art && <Image src={art} alt="" width={48} height={76} draggable={false} />}
             <span className={styles.pickerItemLabel}>
               <span>{item.label}</span>
-              {item.count != null && <span data-option-count="" className={styles.hitCount}>{item.count}</span>}
+              {item.count != null && <>{' '}<span data-option-count="" className={styles.hitCount}>{item.count}</span></>}
             </span>
           </button>
         );
