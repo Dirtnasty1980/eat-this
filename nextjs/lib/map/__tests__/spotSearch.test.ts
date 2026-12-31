@@ -7,6 +7,7 @@ import {
   normalizeForSearch,
   parseQuery,
   suggestSpots,
+  searchAlternatives,
 } from '../spotSearch';
 
 const entryFor = (partial: Partial<MapRestaurant>) =>
@@ -48,6 +49,13 @@ describe('Suche über den gesamten öffentlichen Spot-Inhalt', () => {
       bezirk: { name: 'Neukölln' },
     });
     expect(matchesSearch(entry, parseQuery('Doener, Weserstr. 21, Neukoelln'))).toBe(true);
+  });
+
+  it('findet mit ausgeschriebenen Umlauten auch die englischen Begriffe', () => {
+    const entry = entryFor({ searchText: 'weekly menu | chicken | pastry' });
+    for (const q of ['Menue', 'Haehnchen', 'Gebaeck']) {
+      expect(matchesSearch(entry, parseQuery(q)), q).toBe(true);
+    }
   });
 });
 
@@ -94,6 +102,50 @@ describe('needsFuzzy', () => {
 });
 
 describe('suggestSpots', () => {
+  it('unterscheidet AERA, aerde und echte ar-Anfänge in beiden Richtungen', () => {
+    const rows = ['AERA Mitte', 'AERA Charlottenburg', 'aerde', 'Ari', 'Arabica'].map(
+      name => ({ name, _id: name }) as MapRestaurant
+    );
+    const lookup = buildSearchIndex(rows, []);
+    const names = (q: string) => suggestSpots(rows, lookup, q).map(r => r.name);
+    expect(names('AERA')).toEqual(['AERA Charlottenburg', 'AERA Mitte']);
+    expect(names('aer')).toEqual(['AERA Charlottenburg', 'AERA Mitte', 'aerde']);
+    expect(names('ara')).toEqual(['Arabica']);
+  });
+
+  it('gewichtet den Bezirk als Bedingung, die Küche und das Gericht als Empfehlung', () => {
+    const rows = [
+      { name: 'Café Neukölln', cuisineType: 'Café', categories: [{ name: 'Pizza' }] },
+      { name: 'Zola', cuisineType: 'Italian / Pizza' },
+      { name: 'A Bar', searchText: 'pizza | drinks' },
+    ].map(r => ({ ...r, _id: r.name, district: 'Neukölln' }) as MapRestaurant);
+    const lookup = buildSearchIndex(rows, []);
+    for (const q of ['pizza', 'pizza neukölln', 'neukoelln pizza']) {
+      expect(suggestSpots(rows, lookup, q).map(r => r.name)).toEqual(['Zola', 'Café Neukölln', 'A Bar']);
+    }
+  });
+
+  it('stellt das gesuchte Gericht vor eine nur verwandte Küche', () => {
+    const rows = [
+      { name: 'A', cuisineType: 'Vietnamese' },
+      { name: 'B', searchText: 'pho | nudelsuppe' },
+      { name: 'C', cuisineType: 'Vietnamese', searchText: 'pho | noodles' },
+    ].map(r => ({ ...r, _id: r.name }) as MapRestaurant);
+    const lookup = buildSearchIndex(rows, [{ dish: 'Pho', restaurant: { _id: 'C' } }]);
+    expect(suggestSpots(rows, lookup, 'pho').map(r => r.name)).toEqual(['C', 'B', 'A']);
+  });
+
+  it('findet Poke als Gericht bei der Suche nach Bowls, aber keine ähnlich klingenden Namen', () => {
+    const rows = [
+      { name: 'Fischbar', searchText: 'poké | sushi' },
+      { name: 'Hokey Pokey', cuisineType: 'Ice Cream' },
+      { name: 'Z', searchText: 'bowl | lunch' },
+    ].map(r => ({ ...r, _id: r.name }) as MapRestaurant);
+    const lookup = buildSearchIndex(rows, []);
+    expect(suggestSpots(rows, lookup, 'bowl').map(r => r.name)).toEqual(['Z', 'Fischbar']);
+    expect(suggestSpots(rows, lookup, 'pokey').map(r => r.name)).toEqual(['Hokey Pokey']);
+  });
+
   const spots = [
     { _id: 'a', name: 'Standard Serious Pizza', cuisineType: 'Italian' },
     { _id: 'b', name: 'Zola', cuisineType: 'Italian', bezirk: { name: 'Kreuzberg' } },
@@ -286,5 +338,27 @@ describe('Alltagswörter (Katalog 30.10.2026)', () => {
     const entry = entryFor({ address: 'Weinbergsweg 24, 10119 Berlin, Deutschland' });
     expect(matchesSearch(entry, parseQuery('deutsch'))).toBe(false);
     expect(matchesSearch(entry, parseQuery('Weinbergsweg 24'))).toBe(true);
+  });
+});
+
+describe('Verschiedene Restaurants bei gleicher Relevanz', () => {
+  const rows = ['Pizza A Mitte', 'Pizza A Wedding', 'Pizza B', 'Pizza C', 'Pizzeria'].map((name, i) => ({
+    _id: String(i), name, district: i === 0 ? 'Mitte' : 'Wedding', cuisineType: 'Pizza',
+  } as MapRestaurant));
+  const index = buildSearchIndex(rows, []);
+
+  it('behält die nächste Filiale vorne und alle weiteren erreichbar', () => {
+    const hits = suggestSpots(rows, index, 'Pizza', { distance: r => r === rows[1] ? 0 : 1 });
+    expect(hits.map(r => r._id)).toEqual(['1', '2', '3', '0', '4']);
+  });
+
+  it('bevorzugt auch bei Tippfehlern drei verschiedene Namen', () => {
+    expect(searchAlternatives(rows, index, 'pizzzzza', () => true)?.spots)
+      .toEqual([rows[0], rows[2], rows[3]]);
+  });
+
+  it('zieht keinen schwächeren Treffer vor und behält Filialen bei wenig Auswahl', () => {
+    expect(suggestSpots(rows, index, 'Pizza', { keep: r => ['0','1','4'].includes(r._id) }))
+      .toEqual([rows[0], rows[1], rows[4]]);
   });
 });

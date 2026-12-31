@@ -1,6 +1,27 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 
+async function copyText(text: string) {
+  if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+  else {
+    const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const { scrollX, scrollY } = window;
+    const input = document.createElement('textarea');
+    input.value = text;
+    input.readOnly = true;
+    input.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.appendChild(input);
+    try {
+      input.select();
+      if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+    } finally {
+      input.remove();
+      focus?.focus({ preventScroll: true });
+      window.scrollTo(scrollX, scrollY);
+    }
+  }
+}
+
 /** Resolve only after a native share or clipboard write succeeds. */
 export function useShareLink() {
   const [copied, setCopied] = useState(false);
@@ -20,24 +41,7 @@ export function useShareLink() {
     }
     const url = data.url ?? window.location.href;
     try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
-      else {
-        const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const { scrollX, scrollY } = window;
-        const input = document.createElement('textarea');
-        input.value = url;
-        input.readOnly = true;
-        input.style.cssText = 'position:fixed;top:0;opacity:0';
-        document.body.appendChild(input);
-        try {
-          input.select();
-          if (!document.execCommand('copy')) throw new Error('Copy unavailable');
-        } finally {
-          input.remove();
-          focus?.focus({ preventScroll: true });
-          window.scrollTo(scrollX, scrollY);
-        }
-      }
+      await copyText(url);
       setCopied(true);
       timer.current = setTimeout(() => setCopied(false), 1800);
       return 'copy_link';

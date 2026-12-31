@@ -8,13 +8,14 @@ import { pollUntilMapReady } from './pollUntilMapReady';
 interface Options {
   isActive: boolean;
   detailId: string | null;
+  onLocate?: () => void;
   geolocation: ReturnType<typeof useUserLocation>;
   mapRef: RefObject<NavigationMap | null>;
   camera: Pick<ReturnType<typeof useMapCamera>, 'flyToSpot' | 'getFlyPadding' | 'getFlyPaddingRef'>;
 }
 
 /** Owns location watching and the camera's follow mode; deliberate map actions win over late fixes. */
-export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, camera }: Options) {
+export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, camera, onLocate }: Options) {
   const { location, permitted: locationPermitted, request: requestLocation, watch: watchLocation } = geolocation;
   const { flyToSpot, getFlyPadding, getFlyPaddingRef } = camera;
   const userInteractedRef = useRef(false);
@@ -34,6 +35,7 @@ export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, 
     cancelLocationFlight.current = pollUntilMapReady({
       mapRef,
       onReady: () => {
+        if (!detailOpenRef.current) onLocate?.();
         flyToSpot(position, {
           zoom: getUserLocationZoom(),
           duration,
@@ -41,7 +43,7 @@ export function useMapLocationFollow({ isActive, detailId, geolocation, mapRef, 
         });
       },
     });
-  }, [flyToSpot, getFlyPaddingRef, mapRef]);
+  }, [flyToSpot, getFlyPaddingRef, mapRef, onLocate]);
 
   // Watch only with an existing grant, including while waiting for the first fix.
   const [watchRound, setWatchRound] = useState(0);

@@ -15,26 +15,44 @@ import { useTranslation } from '@/lib/i18n';
 import { localizedCategoryName, type CategoryDef } from '@/lib/categories';
 import { type FilterDimension, type MapOptionCounts } from '@/lib/map';
 import { priceBucketLabelKey, priceBucketChipLabel } from '@/lib/map/priceBuckets';
+import { MAP_RADII, radiusLabel, type MapRadius, type RadiusCounts } from '@/lib/map/distance';
+import { searchCountLabel } from '@/lib/map/searchPresentation';
 import { MUST_EATS_CATEGORY } from '@/lib/map/mapFilterParams';
 import type { MapCategory } from '@/lib/types';
 import MapFilterPickerSheet, { PickerContents, type PickerItem } from './MapFilterPickerSheet';
 import styles from './MapFilters.module.css';
+import VisitTimePicker from './VisitTimePicker';
+import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
+import { dateKey } from '@/lib/map/openingHours';
+import { visitDayLabel, type OpenFilter } from '@/lib/map/visitTime';
 import { CloseIcon } from './icons';
 
+export interface NearbyFilter {
+  radius: MapRadius | null;
+  counts: RadiusCounts;
+  select: (radius: MapRadius | null) => void;
+}
+
 interface Props {
+  nearby?: NearbyFilter;
+  areaActive?: boolean;
   clearSaved?: () => void;
   headerRef: Ref<HTMLDivElement | null>;
   /** The sheet's drag handle. It sits in this bar because the bar sticks: deep
    *  in the list the handle is the way back to the map (useHandleScrollDrag),
    *  so it must never scroll away. */
   grabber: ReactNode;
+  searchCount: number;
+  narrowed?: boolean;
+  onResetFilters?: () => void;
 
   categories: CategoryDef[];
   category: MapCategory;
   onCategoryChange: (c: MapCategory) => void;
 
-  openOnly: boolean;
-  onOpenOnly: (next: boolean) => void;
+  initialBerlinTime?: Date;
+  openOnly: OpenFilter;
+  onOpenOnly: (next: OpenFilter) => void;
 
   bezirkNames: string[];
   bezirk: string | null;
@@ -50,20 +68,27 @@ interface Props {
   optionCounts: MapOptionCounts;
 }
 
-type ChipKind = 'category' | 'bezirk' | 'price';
+type ChipKind = 'category' | 'bezirk' | 'price' | 'radius';
 
 interface FirstFilterForm extends HTMLFormElement {
   hasController?: boolean;
-  claimPicker?: () => { open?: ChipKind; scroll?: number; pending: Map<ChipKind, string>; opened?: boolean };
+  pendingAction?: HTMLButtonElement;
+  claimPicker?: () => { open?: ChipKind; scroll?: number; pending: Map<ChipKind, string> };
 }
 
 export default function MapListHeader({
   headerRef,
+  areaActive,
+  nearby,
   clearSaved,
   grabber,
+  searchCount,
+  narrowed,
+  onResetFilters,
   categories,
   category,
   onCategoryChange,
+  initialBerlinTime,
   openOnly,
   onOpenOnly,
   bezirkNames,
@@ -77,13 +102,22 @@ export default function MapListHeader({
   const { t, lang } = useTranslation();
   const loc = lang === 'de' ? 'de' : 'en';
 
-  const [openChip, setOpenChip] = useState<ChipKind | null>(null);
+  const planned = typeof openOnly === 'string' ? openOnly : null;
+  const minute = useBerlinMinute(!!planned) ?? initialBerlinTime;
+  const day = planned && minute ? visitDayLabel(planned.slice(0, 10), dateKey(minute), loc) : null;
+  const openBtnRef = useRef<HTMLButtonElement>(null);
+  const [openChip, setOpenChip] = useState<ChipKind | 'open' | null>(null);
   const initialScroll = useRef<number | undefined>(undefined);
   const form = useRef<FirstFilterForm>(null);
   const [preparing, setPreparing] = useState(true);
   const categoryBtnRef = useRef<HTMLButtonElement>(null);
   const bezirkBtnRef = useRef<HTMLButtonElement>(null);
   const priceBtnRef = useRef<HTMLButtonElement>(null);
+  const radiusBtnRef = useRef<HTMLButtonElement>(null);
+  const radius = nearby?.radius;
+  useEffect(() => {
+    if (!nearby && openChip === 'radius') setOpenChip(null);
+  }, [nearby, openChip]);
 
   /* Desktop und flache Telefone öffnen Filter in der rechten Ergebnisleiste. */
   const [inlinePicker, setInlinePicker] = useState(false);
@@ -99,7 +133,7 @@ export default function MapListHeader({
   const pickerOption = useCallback(
     (value: string, label: string, dim: FilterDimension): PickerItem => {
       const hits = optionCounts.byValue[dim].get(value) ?? 0;
-      return { value, label, count: dim === 'bezirk' ? hits : undefined, disabled: hits === 0 };
+      return { value, label, count: hits, disabled: hits === 0 };
     },
     [optionCounts]
   );
@@ -135,17 +169,27 @@ export default function MapListHeader({
   }, [category, categories, loc, t]);
 
   const pickers = {
+    radius: {
+      title: t('map.nearbyTitle'),
+      items: MAP_RADII.map(limit => ({
+        value: String(limit), label: radiusLabel(limit), count: nearby?.counts[limit],
+      })),
+      selectedValue: radius ? String(radius) : null,
+      anchorEl: radiusBtnRef.current, allCount: nearby?.counts.all,
+      onSelect: (v: string | null) => nearby?.select(MAP_RADII.find(limit => String(limit) === v) ?? null),
+    },
     category: {
-      title: t('map.pickerCategoryTitle'), items: categoryItems,
+      title: t('map.pickerCategoryTitle'), items: categoryItems, allCount: optionCounts.all.category,
       selectedValue: category === 'All' ? null : category, anchorEl: categoryBtnRef.current,
       onSelect: (v: string | null) => onCategoryChange(v ?? 'All'),
     },
     bezirk: {
       title: t('map.pickerBezirkTitle'), items: bezirkItems, selectedValue: bezirk,
-      allCount: optionCounts.allDistricts, anchorEl: bezirkBtnRef.current, onSelect: onBezirk,
+      allCount: optionCounts.all.bezirk, anchorEl: bezirkBtnRef.current, onSelect: onBezirk,
     },
     price: {
       title: t('map.pickerPriceTitle'), items: priceItems, selectedValue: price,
+      allCount: optionCounts.all.price,
       anchorEl: priceBtnRef.current, onSelect: onPrice,
     },
   };
@@ -155,17 +199,11 @@ export default function MapListHeader({
   const applySelection = useEffectEvent((pending: Map<ChipKind, string>) => {
     for (const [chip, value] of pending) {
       const picker = pickers[chip];
-      if (!value || picker.items.some(item => item.value === value && !item.disabled)) {
+      if (!value || picker.items.some((item: PickerItem) => item.value === value && !item.disabled)) {
         picker.onSelect(value || null);
       }
     }
   });
-  // The next submit may arrive before React commits the opening selection.
-  // Toggle the latest intent, including a change made by the native filter.
-  const requestedOpenOnly = useRef(openOnly);
-  useLayoutEffect(() => {
-    requestedOpenOnly.current = openOnly;
-  }, [openOnly]);
   useLayoutEffect(() => {
     const bar = form.current;
     if (!bar || bar.hasController) return;
@@ -177,31 +215,45 @@ export default function MapListHeader({
       initialScroll.current = early.scroll;
       setOpenChip(early.open);
     }
-    if (early.opened !== undefined) {
-      requestedOpenOnly.current = early.opened;
-      onOpenOnly(early.opened);
-    }
     applySelection(early.pending);
-  }, [onOpenOnly]);
+  }, []);
+
+  useEffect(() => {
+    const bar = form.current;
+    const button = bar?.pendingAction;
+    if (!bar || !button) return;
+    delete bar.pendingAction;
+    // The parent binds the phone handle in the same round of effects.
+    queueMicrotask(() => { if (button.isConnected) button.click(); });
+  }, []);
 
   return (
     /* The grip stays reachable while reading. Touches on the filters keep
        native scrolling; only the grip owns the sheet-drag gesture. */
     <div ref={headerRef} className={styles.listHeader} data-sheet-grab-zone="">
-      {grabber}
-      {/* Chip rail — Kategorie · Bezirk · Preis · Jetzt offen. */}
+      <div className={styles.filterTools}>
+        {grabber}
+        <span className={styles.searchCount} data-search-count="" data-narrowed={narrowed || undefined} aria-live="polite" suppressHydrationWarning>
+          {searchCountLabel(searchCount, loc) || (areaActive || radius ? (loc === 'de' ? '0 Treffer' : '0 results') : '')}
+        </span>
+        <button type="button" className={`et-btn et-btn-sm et-btn-text ${styles.resetFilters}`}
+          data-reset-filters="" hidden={!onResetFilters} suppressHydrationWarning
+          onClick={() => {
+            setOpenChip(null);
+            onResetFilters?.();
+            categoryBtnRef.current?.focus({ preventScroll: true });
+          }}>
+          {t('map.filterResetAll')}
+        </button>
+      </div>
       <form
         ref={form}
         className={styles.filterChipRow}
         data-filter-chip-row="" data-selected-class={styles.filterChipSelected}
-        data-multiple={[activeCategoryLabel, bezirk, price].filter(Boolean).length > 1 || undefined}
         action={fields => {
           // React replays a native submit made during the controller download.
           const chip = fields.get('chip');
-          if (chip === 'open') {
-            requestedOpenOnly.current = !requestedOpenOnly.current;
-            onOpenOnly(requestedOpenOnly.current);
-          } else if (chip === 'category' || chip === 'bezirk' || chip === 'price') {
+          if (chip === 'open' || chip === 'category' || chip === 'bezirk' || chip === 'price' || chip === 'radius') {
             initialScroll.current = undefined;
             setOpenChip(previous => previous === chip ? null : chip);
           }
@@ -248,15 +300,34 @@ export default function MapListHeader({
             onClear={() => onPrice(null)}
           />
         )}
-        <button
-          type="submit" name="chip" value="open"
-          className={`${styles.filterChip} ${openOnly ? styles.filterChipSelected : ''}`}
-          aria-label={t('map.filterChipOpen')}
-          suppressHydrationWarning aria-pressed={openOnly}
-        >
-          <span className={styles.filterChipLabel}>{t('map.filterChipOpen')}</span>
-        </button>
+        {nearby && (
+          <FilterChip
+            ref={radiusBtnRef}
+            label={radius ? radiusLabel(radius) : t('map.nearbyChip')}
+            ariaLabel={radius ? `${t('map.nearbyTitle')}, ${radiusLabel(radius)}` : t('map.nearbyTitle')}
+            active={!!radius}
+            expanded={openChip === 'radius'}
+            chip="radius"
+            clearLabel={`${t('map.filterChipClear')}: ${t('map.nearbyChip')}`}
+            onClear={() => nearby.select(null)}
+          />
+        )}
+        <FilterChip
+          chip="open"
+          ref={openBtnRef}
+          label={planned && day ? `${day} ${planned.slice(11)}` : t('map.filterChipOpen')}
+          active={!!openOnly}
+          expanded={openChip === 'open'}
+          clearLabel={`${t('map.filterChipClear')}: ${t('map.filterChipOpen')}`}
+          onClear={() => { setOpenChip(null); onOpenOnly(false); }}
+        />
       </form>
+      {openChip === 'open' && (
+        <MapFilterPickerSheet grid="open" title={t('map.filterChipOpen')}
+          inline={inlinePicker} anchorEl={openBtnRef.current} onClose={labels.onClose} closeAriaLabel={labels.closeAriaLabel}>
+          <VisitTimePicker spots={optionCounts.timeCandidates} value={openOnly} locale={loc} onChange={onOpenOnly} onClose={labels.onClose} />
+        </MapFilterPickerSheet>
+      )}
 
       {preparing && <div data-first-inline="" data-inline-class={styles.pickerSheetInline}
         suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />}
@@ -265,42 +336,54 @@ export default function MapListHeader({
           <PickerContents {...labels} {...pickers[chip]} grid={chip} preview />
         </div>
       ))}
-      {openChip && (
+      {openChip && openChip !== 'open' && (
         <MapFilterPickerSheet {...labels} {...pickers[openChip]} grid={openChip} inline={inlinePicker} initialScroll={initialScroll.current} />
       )}
     </div>
   );
 }
 
-interface FilterChipProps {
+type FilterChipProps = {
   label: string;
   ariaLabel?: string;
   active: boolean;
   expanded: boolean;
-  chip: ChipKind;
+  chip: ChipKind | 'open';
   /** Accessible name for the reset affordance, e.g. "Filter Bezirk zurücksetzen". */
   clearLabel: string;
   /** Drops this filter. Rendered only while the chip is active. */
   onClear: () => void;
-}
+};
 
 const FilterChip = forwardRef<HTMLButtonElement, FilterChipProps>(function FilterChip(
   { label, ariaLabel, active, expanded, chip, clearLabel, onClear },
   ref
 ) {
+  const name = ariaLabel ?? label;
+  const wrap = useRef<HTMLSpanElement>(null);
+  const wasExpanded = useRef(false);
+  useLayoutEffect(() => {
+    const closed = wasExpanded.current && !expanded;
+    wasExpanded.current = expanded;
+    const chip = wrap.current;
+    const row = chip?.parentElement;
+    // A longer value can push its reset control out of the row. Move only
+    // the horizontal rail, leaving the sheet and document at their stops.
+    if (!closed || !chip || !row || row.scrollWidth <= row.clientWidth) return;
+    const bounds = row.getBoundingClientRect();
+    const box = chip.getBoundingClientRect();
+    if (box.right > bounds.right) row.scrollLeft += Math.ceil(box.right - bounds.right);
+    else if (box.left < bounds.left) row.scrollLeft -= Math.ceil(bounds.left - box.left);
+  }, [expanded]);
   return (
-    <span suppressHydrationWarning className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
+    <span ref={wrap} data-open-filter={chip === 'open' ? '' : undefined} suppressHydrationWarning className={`${styles.filterChipWrap} ${active || expanded ? styles.filterChipSelected : ''}`}>
       <button
         ref={ref}
         type="submit" name="chip" value={chip}
         className={`${styles.filterChip} ${active ? styles.filterChipActive : ''}`}
-        aria-label={ariaLabel ?? label}
-        title={ariaLabel ?? label}
+        aria-label={name}
+        title={name}
         suppressHydrationWarning aria-expanded={expanded}
-        /* Without this, `aria-expanded` alone says the chip expands in place —
-           it actually opens MapFilterPickerSheet, which is role="dialog"
-           aria-modal="true". The "Geöffnet" chip next to these is a real toggle
-           and correctly stays on aria-pressed. */
         aria-haspopup="dialog"
       >
         <span className={styles.filterChipLabel}>{label}</span>

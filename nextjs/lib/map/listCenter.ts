@@ -24,6 +24,33 @@
 export interface ListCenter {
   lat: number;
   lng: number;
+  visible?: ReadonlySet<string>;
+}
+
+export interface ListSurface {
+  getContainer(): HTMLElement;
+  project(coords: [number, number]): { x: number; y: number };
+}
+
+/** Snapshot at moveend. Projecting the pins also accounts for pitch and rotation.
+ * Exclude overscan outside the window and the area occupied by the list. */
+export function visibleSpotIds(
+  surface: ListSurface,
+  spots: readonly { _id: string; lng: number; lat: number }[],
+  panel: DOMRect | undefined
+) {
+  const box = surface.getContainer().getBoundingClientRect();
+  const ids = new Set<string>();
+  for (const spot of spots) {
+    const point = surface.project([spot.lng, spot.lat]);
+    const x = box.left + point.x;
+    const y = box.top + point.y;
+    if (x < Math.max(0, box.left) || y < Math.max(0, box.top) ||
+        x >= Math.min(window.innerWidth, box.right) || y >= Math.min(window.innerHeight, box.bottom)) continue;
+    if (panel && x >= panel.left && x < panel.right && y >= panel.top && y < panel.bottom) continue;
+    ids.add(spot._id);
+  }
+  return ids;
 }
 
 export interface MoveEndContext {
@@ -58,6 +85,7 @@ export function isRowReturnFlight(event: object): boolean {
 /** Two centres a hair apart are the same centre — MapLibre reports the last
  *  flight frame with float noise, and a re-sort costs a list render. */
 export function sameCenter(a: ListCenter | null, b: ListCenter): boolean {
-  if (!a) return false;
+  if (!a || a.visible?.size !== b.visible?.size) return false;
+  if (a.visible) for (const id of a.visible) if (!b.visible?.has(id)) return false;
   return Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
 }

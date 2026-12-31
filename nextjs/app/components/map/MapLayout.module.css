@@ -30,6 +30,7 @@
    column would squeeze the rows while it animates and shear the pitched map.
    The camera pads the covered strip instead. */
 @media (min-width: 1024px) {
+  .body[data-detail-kind="must-eat"] { --map-desktop-panel-width: clamp(480px, 37vw, 520px); }
   .shell {
     --map-desktop-panel-width: clamp(380px, 25vw, 420px);
     /* The panel's slide; tab, burger and locate button ride with exactly this
@@ -234,5 +235,16 @@
 @media (max-width: 767.98px) {
   :global(html[data-photo-gallery]) .mapFrame {
     visibility: hidden;
+  }
+}
+
+@media (max-width: 599.98px), (min-width: 600px) and (max-width: 767.98px) and (height > 500px) {
+  .body[data-map-view='list']:has([data-map-search-suggestions]) .mapFrame {
+    clip-path: none;
+    z-index: auto;
+  }
+  .body[data-map-view='list']:has([data-map-search-suggestions]) .mapWrap [data-map-credit-dock] {
+    animation: none;
+    top: calc(var(--map-overscan) + var(--draft-bottom, 100dvh) - 80px);
   }
 }

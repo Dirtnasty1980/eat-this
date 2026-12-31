@@ -14,7 +14,7 @@ vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'de', t: (key: str
 vi.mock('@/lib/map', () => ({
   abbreviateBezirk: (value: string | null) => value,
   getOpenStatus: () => ({ isOpen: true, label: 'Geöffnet', minutesUntilChange: 60 }),
-  resolvePeek: () => ({ kind: 'none' }),
+  resolvePeek: () => 'none',
 }));
 vi.mock('@/lib/sanityImageLoader', () => ({ default: ({ src }: { src: string }) => src }));
 vi.mock('@/lib/map/useRestaurantDetail', () => ({
@@ -23,6 +23,7 @@ vi.mock('@/lib/map/useRestaurantDetail', () => ({
 }));
 
 import type { MapRestaurant } from '@/lib/types';
+import { berlinNow, dateKey } from '@/lib/map/openingHours';
 import { prefetchRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import MapListEmpty from './MapListEmpty';
 import RestaurantList from './RestaurantList';
@@ -48,9 +49,22 @@ function list(props: Partial<React.ComponentProps<typeof RestaurantList>> = {}) 
 }
 
 describe('MapListEmpty', () => {
+  it('nennt die geplante Besuchszeit und entfernt nur auf Wunsch den Zeitfilter', () => {
+    const remove = vi.fn();
+    const reset = vi.fn();
+    const day = dateKey(berlinNow(), 1);
+    render(<MapListEmpty visit={{ value: day + 'T20:00', spots: [], select: vi.fn() }}
+      recovery={{ chip: 'open', count: 4, remove }} onResetFilters={reset} />);
+    expect(screen.getByRole('heading').textContent).toBe('Kein Treffer für morgen um 20:00 Uhr');
+    expect(remove).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: '4 Treffer ohne Zeitfilter' }).click();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(reset).not.toHaveBeenCalled();
+  });
+
   it('says nothing was found and offers the way back', () => {
     const onResetFilters = vi.fn();
-    render(<MapListEmpty filtersActive onResetFilters={onResetFilters} />);
+    render(<MapListEmpty onResetFilters={onResetFilters} />);
 
     expect(screen.getByRole('status').textContent).toContain('map.emptyTitle');
     screen.getByRole('button', { name: 'map.emptyReset' }).click();
@@ -76,22 +90,20 @@ describe('MapListEmpty', () => {
   });
 
   it('spricht ohne Suchanfrage von den Filtern', () => {
-    render(<MapListEmpty query="   " filtersActive onResetFilters={vi.fn()} />);
+    render(<MapListEmpty query="   " onResetFilters={vi.fn()} />);
 
     const text = screen.getByRole('status').textContent ?? '';
     expect(text).toContain('map.emptyKickerFilter');
     expect(screen.getByRole('button', { name: 'map.emptyReset' })).toBeTruthy();
   });
 
-  /* Suche und Filter zusammen: die Filter gehen, die Anfrage bleibt. Findet sie
-     auch allein nichts, steht man danach im Suchzustand. */
-  it('lockert bei Suche plus Filtern nur die Filter', () => {
+  it('lockert die Filter, wenn die Suche ohne sie Treffer hat', () => {
     const onClearSearch = vi.fn();
     const onResetFilters = vi.fn();
     render(
       <MapListEmpty
         query="pizza"
-        filtersActive
+        hasQueryMatch
         onClearSearch={onClearSearch}
         onResetFilters={onResetFilters}
       />
@@ -108,7 +120,7 @@ describe('MapListEmpty', () => {
   it('sells nothing from an empty screen', () => {
     /* An empty list means the catalogue has nothing: there is no count to name
        and no offer to make. */
-    render(<MapListEmpty filtersActive onResetFilters={vi.fn()} />);
+    render(<MapListEmpty onResetFilters={vi.fn()} />);
     expect(screen.queryByRole('link')).toBeNull();
   });
 });

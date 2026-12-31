@@ -65,6 +65,19 @@ export function useDetailSelection({
      The base spot and a card opened from it can be unwound independently.
      Only the base entry determines whether we can pop back to the list. */
   const detailEntryPushedRef = useRef(false);
+  const [cardParent, setCardParent] = useState<string>();
+  const [relatedParent, setRelatedParent] = useState<string | null>(null);
+  const openRelated = useCallback((target: MapRestaurant) => {
+    if (!selectedRestaurant || selectedRestaurant._id === target._id) return;
+    const params = new URLSearchParams(location.search);
+    params.delete('me');
+    params.set('r', target.slug);
+    const state = { ...history.state, eatThisParent: selectedRestaurant.name };
+    delete state.eatThisFilterBase;
+    history.pushState(state, '', urlWithParams(params));
+    setRelatedParent(selectedRestaurant.name);
+    openRef.current.restaurant(target);
+  }, [selectedRestaurant, openRef]);
   const pendingSpotUrlRef = useRef<string | null>(null);
   /* Gesetzt, wenn eine Sucheingabe das Detail schließt (siehe
      handleSearchChange in MapSection). Der normale Schließweg poppt unseren History-Eintrag,
@@ -106,6 +119,9 @@ export function useDetailSelection({
       params.delete('r');
       params.delete('me');
     }
+    // Forward can reopen a different card after paging. Its parent is
+    // the restaurant entry immediately below the deck in browser history.
+    if (view !== 'nestedCard') setCardParent(view === 'restaurant' ? selectedRestaurant?.name : undefined);
     previousViewRef.current = view;
     const next = urlWithParams(params);
     const current = currentUrl();
@@ -118,7 +134,9 @@ export function useDetailSelection({
       closedBySearch,
     });
 
+    if (view === 'restaurant') setRelatedParent(window.history.state?.eatThisParent ?? null);
     if (sheetView !== 'detail') {
+      setRelatedParent(null);
       detailEntryPushedRef.current = false;
       detailClosedBySearchRef.current = false;
       /* Only a real traversal can undo the trip to the list — see the popstate
@@ -133,7 +151,11 @@ export function useDetailSelection({
       const state = { ...window.history.state };
       delete state.eatThisFilterBase;
       window.history.pushState(state, '', next);
-    } else if (action === 'replace') window.history.replaceState(window.history.state, '', next);
+    } else if (action === 'replace') {
+      const state = { ...window.history.state };
+      if (view === 'list') delete state.eatThisParent;
+      window.history.replaceState(state, '', next);
+    }
     else if (action === 'back') window.history.back();
     else if (action === 'backToList') window.history.go(-2);
     else if (action === 'backToSpot') {
@@ -142,7 +164,7 @@ export function useDetailSelection({
       pendingSpotUrlRef.current = next;
       window.history.back();
     }
-  }, [isActive, sheetView, selectedRestaurant?.slug, selectedMustEat?._id]);
+  }, [isActive, sheetView, selectedRestaurant?.slug, selectedRestaurant?.name, selectedMustEat?._id]);
 
   /* Die offene Sheet hält ein Objekt aus der Payload, die beim Öffnen da war.
      Kommt eine neue herein — Refetch nach der Anmeldung, geänderte Sanity-Daten
@@ -193,8 +215,8 @@ export function useDetailSelection({
 
   /* Browser navigation can change levels within the detail sheet. Keep
      the original list, camera and search untouched until the base closes. */
-  const popStateHandlersRef = useRef({ restaurants, mustEats });
-  popStateHandlersRef.current = { restaurants, mustEats };
+  const popStateHandlersRef = useRef({ restaurants, mustEats, selectedRestaurant });
+  popStateHandlersRef.current = { restaurants, mustEats, selectedRestaurant };
   const openFromUrl = (slug: string | null, mustEatId: string | null) => {
     const { restaurants: rows, mustEats: mes } = popStateHandlersRef.current;
     if (mustEatId) {
@@ -242,7 +264,10 @@ export function useDetailSelection({
         return;
       }
       // A gallery or another overlay may have closed on the same detail.
-      if (detailOpen && (previousViewRef.current === 'restaurant') === Boolean(slug)) return;
+      if (detailOpen && previousViewRef.current === 'restaurant' && slug) {
+        setRelatedParent(window.history.state?.eatThisParent ?? null);
+        if (popStateHandlersRef.current.selectedRestaurant?.slug === slug) return;
+      } else if (detailOpen && previousViewRef.current !== 'restaurant' && !slug) return;
       openFromUrlRef.current(slug, mustEatId);
     };
     window.addEventListener('popstate', onPopState);
@@ -263,6 +288,9 @@ export function useDetailSelection({
   }, [viewCardRestaurant]);
 
   return {
+    openRelated,
+    relatedParent,
+    cardParent,
     closeCard,
     viewCardRestaurant,
     selectedRestaurant,

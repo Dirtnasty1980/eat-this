@@ -8,7 +8,8 @@ import Map, {
 } from 'react-map-gl/maplibre';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
 import { useCityBasemap } from './useCityBasemap';
-import { STREET_GLYPHS, streetTileUrl } from '@/lib/map/streetTiles';
+import { resolveStreetTile } from '@/lib/map/streetSource';
+import { STREET_GLYPHS } from '@/lib/map/streetTiles';
 import { mapWorkerUrl } from './mapWorkerUrl';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { BERLIN_VIEW, SPOT_ZOOM } from '@/lib/map/defaultView';
@@ -17,11 +18,71 @@ import type { InitialCamera } from '@/lib/map/useMapCamera';
 /* Both generated palettes share sources and layer IDs. MapLibre diffs the
    style in place, preserving camera, markers and transit overlays. */
 const serverTheme = () => 'light' as const;
-const tileRequest = (url: string) => ({
-  url: /^https:\/\/tiles\.openfreemap\.org\/fonts\/Noto(?:%20| )Sans(?:%20| )Regular\/0-255\.pbf$/.test(url)
-    ? window.location.origin + STREET_GLYPHS
-    : streetTileUrl(url, window.location.origin),
-});
+const movingRatio = () => Math.min(window.devicePixelRatio || 1, isPhoneViewport() ? 2 : 3);
+
+// Bound the extra drawing buffer on large or memory-constrained phones.
+function restingRatio(map: maplibre.Map) {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const ratio = Math.min(window.devicePixelRatio || 1, 3);
+  if (isPhoneViewport() && ((memory && memory <= 2) || clientWidth * clientHeight * ratio ** 2 > 4_000_000)) {
+    return movingRatio();
+  }
+  return ratio;
+}
+
+// MapLibre stops its active gesture handlers on a buffer resize. Lower the
+// density before the first touch reaches them and restore it only after idle.
+function adaptResolution(map: maplibre.Map, resizing: { current: boolean }) {
+  if (window.devicePixelRatio <= 2) return;
+  const controller = new AbortController();
+  const options = { passive: true, capture: true, signal: controller.signal };
+  const host = map.getContainer();
+  const pointers = new Set<number>();
+  let timer: number | undefined;
+  function setDensity(ratio: number) {
+    if (map.getPixelRatio() === ratio || resizing.current) return;
+    resizing.current = true;
+    try {
+      map.setPixelRatio(ratio);
+    } finally {
+      resizing.current = false;
+    }
+  }
+  function sharpen() {
+    window.clearTimeout(timer);
+    if (pointers.size || map.isMoving() || map.getPixelRatio() === restingRatio(map)) return;
+    timer = window.setTimeout(() => {
+      if (!map.isMoving() && !pointers.size && host.isConnected) setDensity(restingRatio(map));
+    }, 320);
+  }
+  function release(event: PointerEvent) {
+    if (pointers.delete(event.pointerId)) sharpen();
+  }
+  host.addEventListener('pointerdown', event => {
+    pointers.add(event.pointerId);
+    window.clearTimeout(timer);
+    if (pointers.size === 1) setDensity(movingRatio());
+  }, options);
+  host.addEventListener('wheel', () => {
+    setDensity(movingRatio());
+    sharpen();
+  }, options);
+  window.addEventListener('pointerup', release, options);
+  window.addEventListener('pointercancel', release, options);
+  window.addEventListener('blur', () => { pointers.clear(); sharpen(); }, options);
+  map.on('idle', sharpen);
+  map.once('remove', () => {
+    controller.abort();
+    window.clearTimeout(timer);
+    map.off('idle', sharpen);
+  });
+}
+
+const tileRequest = (url: string) =>
+  /^https:\/\/tiles\.openfreemap\.org\/fonts\/Noto(?:%20| )Sans(?:%20| )Regular\/0-255\.pbf$/.test(url)
+    ? { url: window.location.origin + STREET_GLYPHS }
+    : resolveStreetTile(url, window.location.origin);
 
 /* MapLibre 6 ships its worker separately. Let Webpack emit the module as an
    asset so the worker URL also resolves in the production bundle. */
@@ -78,6 +139,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
       if (basemap.unavailable) onUnavailable?.(new Error('Street basemap unavailable'));
     }, [basemap.unavailable, onUnavailable]);
     const previousSize = useRef<{ width: number; height: number } | null>(null);
+    const resizingBuffer = useRef(false);
     function sizeChanged(map: maplibre.Map) {
       const { clientWidth: width, clientHeight: height } = map.getContainer();
       const last = previousSize.current;
@@ -95,9 +157,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         // Load MapLibre alongside this lazy surface. Without mapLib,
         // react-map-gl starts a second import only after this component mounts.
         mapLib={maplibre}
-        // Match the native phone artwork. Keep the ratio fixed throughout
-        // a gesture so the drawing buffer never changes resolution mid-zoom.
-        pixelRatio={Math.min(window.devicePixelRatio || 1, 3)}
+        pixelRatio={movingRatio()}
         ref={ref}
         initialViewState={initialViewState}
         style={{ width: '100%', height: '100%' }}
@@ -108,8 +168,12 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         attributionControl={false}
         onClick={() => onMapClick?.()}
         onWheel={onUserMoveStart}
-        onMoveStart={event => { if (event.originalEvent) onUserMoveStart?.(); }}
+        onMoveStart={event => {
+          if (resizingBuffer.current) return;
+          if (event.originalEvent) onUserMoveStart?.();
+        }}
         onMoveEnd={event => {
+          if (resizingBuffer.current) return;
           if (stage !== 'streets' && (event.originalEvent || event.viewState.zoom >= SPOT_ZOOM)) {
             setStage('streets');
           }
@@ -125,6 +189,7 @@ const MapCanvas = forwardRef<MapRef, MapCanvasProps>(
         }}
         onResize={event => sizeChanged(event.target)}
         onLoad={event => {
+          adaptResolution(event.target, resizingBuffer);
           sizeChanged(event.target);
           setStage(current => current === 'loading' ? 'flying' : current);
           onReady?.();

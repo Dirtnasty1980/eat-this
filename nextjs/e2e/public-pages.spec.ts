@@ -69,8 +69,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('/map?r=gazzo');
     const spot = page.getByRole('dialog', { name: 'Gazzo', exact: true });
-    await spot.getByRole('button', { name: 'Verdecktes Must Eat', exact: true }).click();
-    await page.getByRole('img', { name: 'Verdeckt', exact: true }).click();
+    await spot.getByRole('button', { name: 'Must Eat aufdecken', exact: true }).click();
+    await page.locator('[data-detail-root=must-eat]').getByRole('button', { name: 'Anmelden', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Entdecke dein Starter Pack.', exact: true })).toBeVisible();
     await expect(page.locator('input[type="email"]').last()).toBeVisible();
   });

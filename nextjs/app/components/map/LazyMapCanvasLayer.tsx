@@ -5,25 +5,47 @@ import type MapOverview from './MapOverview';
 import { transferPadding, type DetailMap, type MapMove } from '@/lib/map/useDetailMap';
 import styles from './MapOverview.module.css';
 import MapOpening, { type OpeningPlane } from './MapOpening';
-import MapFilterPickerSheet from './MapFilterPickerSheet';
+import { nearestPins } from './pinSpacing';
 import type { MapRestaurant } from '@/lib/types';
 import { MAP_ATTRIBUTION } from '@/lib/map/cityOverview';
 import { loadStreetLayer } from './loadStreetLayer';
 import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
 import { loadMapOverview } from './preloadMapSurface';
+import { usePreviewPan } from './usePreviewPan';
 import { afterOpeningPaint } from './afterOpeningPaint';
+import { afterStreetFrame } from './afterStreetFrame';
+import { warmSpotDetail } from './prepareSpotDetail';
 import { phoneSheetPadding } from '@/lib/map/useMapCamera';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { currentTheme, syncThemeHint } from '@/lib/theme';
 
 export type OverviewProps = Omit<ComponentProps<typeof MapCanvasLayer>, 'onMoveEnd'> & {
+  previewSpot?: MapRestaurant;
   retryVersion?: number;
+  hasSearch?: boolean;
+  fitOpening?: boolean;
+  panelHidden?: boolean;
   stylesUnavailable?: boolean;
   onRetry?: () => void;
   detailMap: DetailMap;
   onMoveEnd: (e: MapMove) => void;
   locale: string;
 };
+
+// Large touch targets can cover a neighbouring logo. Resolve this once per
+// press so preloading and activation agree, even during a camera transition.
+function touchedPins(pin: HTMLElement, x: number, y: number) {
+  const surface = pin.closest('[data-overview-map], .maplibregl-map');
+  const hits = new Map<string, HTMLElement>();
+  for (const element of document.elementsFromPoint(x, y)) {
+    const hit = element.closest<HTMLElement>('[data-spot-pin]');
+    if (hit?.dataset.spotPin && surface?.contains(hit)) hits.set(hit.dataset.spotPin, hit);
+  }
+  if (hits.size < 2) return [pin.dataset.spotPin!];
+  return nearestPins([...hits].map(([id, hit]) => ({
+    id, rect: (hit.querySelector('img') ?? hit).getBoundingClientRect(),
+  })), x, y);
+}
 
 export default function LazyMapCanvasLayer(props: OverviewProps) {
   const { detailMap, focusedRestaurantId, location } = props;
@@ -39,6 +61,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   const [failure, setFailure] = useState<Error | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const credit = useRef<HTMLDetailsElement>(null);
+  usePreviewPan(props.previewSpot, painted ? props.mapRef : detailMap.overviewRef, painted || !!Overview, !!focusedRestaurantId, props.panelHidden);
   const automaticCredit = useRef(true);
   const collapseCredit = useCallback(() => {
     if (!automaticCredit.current || !credit.current) return;
@@ -59,9 +82,8 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     };
   }, [collapseCredit]);
 
-  const pointerStart = useRef<{ x: number; y: number; touch: boolean } | null>(null);
+  const pointerStart = useRef<{ x: number; y: number; ids?: string[] } | null>(null);
   const zoomOverview = useRef<((lng: number, lat: number, zoom: number) => void) | null>(null);
-  const [pinChoices, setPinChoices] = useState<MapRestaurant[]>([]);
   function handleMapClickCapture(event: MouseEvent) {
     if (!event.detail || !(event.target instanceof Element)) return;
     const start = pointerStart.current;
@@ -70,18 +92,19 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       event.stopPropagation();
       return;
     }
-    if (!start?.touch) return;
+    if (!start?.ids) return;
     const pin = event.target.closest<HTMLElement>('[data-spot-pin]');
-    if (!pin || pin.getAttribute('aria-pressed') === 'true') return;
-    // Hit-test only on tap. Panning and rendering need no collision index.
-    const surface = pin.closest('[data-overview-map], .maplibregl-map');
-    const ids = new Set<string>();
-    for (const element of document.elementsFromPoint(event.clientX, event.clientY)) {
-      const hit = element.closest<HTMLElement>('[data-spot-pin]');
-      if (hit?.dataset.spotPin && surface?.contains(hit)) ids.add(hit.dataset.spotPin);
+    if (!pin) return;
+    const { ids } = start;
+    if (ids.length === 1) {
+      if (ids[0] === pin.dataset.spotPin) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const spot = props.displayedRestaurants.find(item => item._id === ids[0]);
+      if (spot) props.onRestaurantClick(spot);
+      return;
     }
-    if (ids.size < 2) return;
-    const group = props.displayedRestaurants.filter(spot => ids.has(spot._id));
+    const group = props.displayedRestaurants.filter(spot => ids.includes(spot._id));
     if (group.length < 2) return;
 
     const map = painted ? props.mapRef.current : null;
@@ -91,15 +114,17 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     event.stopPropagation();
     collapseCredit();
     const limit = Math.min(17, map?.getMaxZoom() ?? (failure ? 15 : 17));
-    if (zoom >= limit - 0.01) {
+    if (zoom >= limit - 0.01 || group.every(spot => spot.lng === group[0].lng && spot.lat === group[0].lat)) {
       // Spots in the same building can share coordinates even at street level.
-      setPinChoices(group);
+      const spot = group.find(item => item._id === ids[0]);
+      if (spot) props.onRestaurantClick(spot);
       return;
     }
     const lng = group.reduce((sum, spot) => sum + spot.lng, 0) / group.length;
     const lat = group.reduce((sum, spot) => sum + spot.lat, 0) / group.length;
     const nextZoom = Math.min(zoom + 2.5, limit);
-    if (map) map.easeTo({ center: [lng, lat], zoom: nextZoom, duration: 260 });
+    if (map) map.easeTo({ center: [lng, lat], zoom: nextZoom,
+      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260 });
     else zoomOverview.current?.(lng, lat, nextZoom);
   }
   const wantsDetail = detailMap.requested || !!focusedRestaurantId || !!location;
@@ -170,10 +195,14 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     (pin || map.getCanvas()).focus({ preventScroll: true });
   }, [painted, props.mapRef]);
 
+  // Each overview move publishes a fresh camera. Once ready() applies a
+  // queued search or filter, another idle event must not undo that fit.
+  const transferredCamera = useRef<DetailMap['overviewCamera']['current']>(null);
   function syncOverviewCamera(duringPinch = false) {
     const camera = detailMap.overviewCamera.current;
     const map = props.mapRef.current;
-    if (!camera || !map) return false;
+    if (!camera || !map || camera === transferredCamera.current) return false;
+    transferredCamera.current = camera;
     const { lng, lat } = map.getCenter();
     const height = map.getContainer().clientHeight;
     // On retry the fallback covers the entire phone, while the street canvas
@@ -211,7 +240,26 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     }
     followPinch();
   }
+  const cancelFrame = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelFrame.current?.(), []);
   function onStreetsReady() {
+    cancelFrame.current?.();
+    cancelFrame.current = undefined;
+    const map = props.mapRef.current?.getMap();
+    // A first desktop zoom and the automatic phone handover both need a
+    // finished GPU frame. A live pinch keeps tracking its original surface.
+    if (map && !pinching.current && !streetsReady.current &&
+        ((!isPhoneViewport() && !focusedRestaurantId && !props.selectedRestaurant && !location) ||
+          (preparing && !wantsDetail && !props.hasSearch))) {
+      cancelFrame.current = afterStreetFrame(map.getCanvas(), () => {
+        cancelFrame.current = undefined;
+        if (map.loaded() && !map.isMoving()) finishFrame.current();
+      });
+      return;
+    }
+    finishHandover();
+  }
+  function finishHandover() {
     if (!streetsReady.current) {
       streetsReady.current = true;
       if (pinching.current) followPinch();
@@ -226,6 +274,8 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       });
     }
   }
+  const finishFrame = useRef(finishHandover);
+  finishFrame.current = finishHandover;
   function activate() {
     detailMap.afterGesture.current(() => {
       pinching.current = false;
@@ -250,6 +300,8 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   const mapRef = props.mapRef;
   const overviewCamera = detailMap.overviewCamera;
   const unavailable = useCallback((error: Error) => {
+    cancelFrame.current?.();
+    cancelFrame.current = undefined;
     const map = mapRef.current;
     if (map) {
       const { lng, lat } = map.getCenter();
@@ -276,23 +328,49 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       setAttempt(n => n + 1);
     }
   }, [failure, props.retryVersion]);
+
+  // One background retry per outage. A new connection can recover a map
+  // even if the first attempt failed while the device appeared online.
+  const needsRetry = Boolean((failure && !painted) || props.stylesUnavailable);
+  const retried = useRef(false);
+  const { onRetry } = props;
+  useEffect(() => {
+    if (!needsRetry) {
+      if (painted) retried.current = false;
+      return;
+    }
+    if (!onRetry) return;
+    let timer: number | undefined;
+    const retry = () => {
+      window.clearTimeout(timer);
+      if (!navigator.onLine) return;
+      retried.current = true;
+      onRetry();
+    };
+    if (!retried.current && navigator.onLine) timer = window.setTimeout(retry, 2000);
+    window.addEventListener('online', retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [needsRetry, onRetry, painted]);
+
   return <div ref={container} data-live-zoom={liveZoom && !painted || undefined} onPointerDownCapture={event => {
-    pointerStart.current = { x: event.clientX, y: event.clientY, touch: event.pointerType === 'touch' };
+    const { clientX: x, clientY: y, target } = event;
+    pointerStart.current = { x, y };
+    if (!(target instanceof Element)) return;
+    const pin = target.closest<HTMLElement>('[data-spot-pin]');
+    if (!pin) return;
+    const ids = touchedPins(pin, x, y);
+    pointerStart.current.ids = ids;
+    if (ids.length > 1) return;
+    const id = ids[0];
+    const spot = props.displayedRestaurants.find(item => item._id === id);
+    if (spot && focusedRestaurantId) warmSpotDetail(spot, event);
   }} onClickCapture={handleMapClickCapture}>
-    {!painted && !tilesReady && <MapOpening spots={props.displayedRestaurants}
+    {!painted && !tilesReady && <MapOpening spots={props.displayedRestaurants} fitOpening={props.fitOpening}
       selected={props.selectedRestaurant ?? props.displayedRestaurants.find(s => s._id === focusedRestaurantId) ?? null} interactive={!Overview} onSelect={props.onRestaurantClick} />}
     {!painted && Overview && <Overview {...props} zoomGroupRef={zoomOverview} onPinch={onPinch} onUserMoveStart={collapseCredit} fallback={!!failure} onTilesReady={() => setTilesReady(true)} />}
-    {pinChoices.length > 0 && <MapFilterPickerSheet
-      title={props.locale === 'en' ? 'Choose a spot' : 'Spot auswählen'}
-      closeAriaLabel={props.locale === 'en' ? 'Close' : 'Schließen'}
-      items={pinChoices.map(spot => ({ value: spot._id, label: spot.name }))}
-      selectedValue={null}
-      onSelect={id => {
-        const spot = pinChoices.find(candidate => candidate._id === id);
-        if (spot) props.onRestaurantClick(spot);
-      }}
-      onClose={() => setPinChoices([])}
-    />}
     <div className={styles.creditDock} data-map-credit-dock="">
       <details ref={credit} open onFocus={() => { automaticCredit.current = false; }}
         onClick={() => { automaticCredit.current = false; }}>
@@ -302,15 +380,10 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
         <div dangerouslySetInnerHTML={{ __html: MAP_ATTRIBUTION }} />
       </details>
     </div>
-    {(failure && !painted || props.stylesUnavailable) && <div role="status" className={styles.notice}>
-      <span className={styles.noticeText}>
-        {failure ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
-          : (props.locale === 'en' ? 'Map styling could not be loaded.' : 'Die Kartendarstellung konnte nicht geladen werden.')}
-      </span>
-      <button type="button" className="et-btn et-btn-sm" onClick={props.onRetry}>
-        {props.locale === 'en' ? 'Reload map' : 'Karte neu laden'}
-      </button>
-    </div>}
+    {needsRetry && <span role="status" className={styles.noticeText}>
+      {failure ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
+        : (props.locale === 'en' ? 'Map styling could not be loaded.' : 'Die Kartendarstellung konnte nicht geladen werden.')}
+    </span>}
     {Detail && (Overview || wantsDetail) && <div inert={!painted && !!Overview} className={styles.detail + (!painted && Overview && !liveZoom ? ' ' + styles.pending : '')}>
       <Detail {...props} behindOverview={!painted && !!Overview} onUserMoveStart={collapseCredit} getInitialCamera={initialCamera}
         onReady={onReady} onStreetsReady={painted ? undefined : onStreetsReady} onUnavailable={unavailable} />

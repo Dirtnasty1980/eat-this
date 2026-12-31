@@ -10,7 +10,8 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, values?: Record<string, string | number>) => {
     const copy: Record<string, string> = {
       mustEatAtAria: 'Must Eat bei {name}',
-      proximityAway: 'Noch nicht aufgedeckt',
+      backToSpot: 'Zurück zu {name}',
+      proximityAway: 'Was bestellst du hier?',
       proximityHint:
         'Ein Gericht, das du probieren musst. Am Spot deckst du die Karte auf — dann gehört sie dir.',
       proximityAtSpot: 'Am Spot kannst du die Karte aufdecken.',
@@ -101,6 +102,16 @@ function makeState(overrides: Partial<MustEatDetailState> = {}): MustEatDetailSt
   };
 }
 
+it('only shows a neighbouring dish in the fan after it is unlocked', () => {
+  const next = { ...mustEat, _id: 'next', dish: 'Ravioli', image: '/neighbour.webp' };
+  const props = { mustEat, nextMustEat: next, onClose: vi.fn(), state: makeState() };
+  const { container, rerender } = render(<MustEatDetailMobile {...props} isUnlocked nextUnlocked={false} />);
+  expect(container.querySelector('img[src*="neighbour"]')).toBeNull();
+  expect(container.querySelector('[aria-label*="Ravioli"]')).toBeNull();
+  rerender(<MustEatDetailMobile {...props} isUnlocked nextUnlocked />);
+  expect(container.querySelector('img[src*="neighbour"]')?.getAttribute('aria-hidden')).toBe('true');
+});
+
 describe('MustEatDetailMobile guest pitch', () => {
   /* Ohne Konto ist die verdeckte Karte keine Aufgabe, sondern das Angebot:
      Starter Pack, zwanzig Must Eats, diese dabei. Standort-Logik und
@@ -120,7 +131,7 @@ describe('MustEatDetailMobile guest pitch', () => {
 
     /* In der Karte steht nichts vom Anmelden — sie liest sich wie jede
        verdeckte Karte; das Formular oeffnet erst der Tipp (MustEatDetail). */
-    expect(screen.getByText('Noch nicht aufgedeckt')).toBeTruthy();
+    expect(screen.getByText('Was bestellst du hier?')).toBeTruthy();
     expect(screen.queryByText('Standort freigeben')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Packs ansehen' })).toBeNull();
 
@@ -210,7 +221,7 @@ describe('MustEatDetailMobile proximity states', () => {
     expect(screen.getByText('collectHere')).toBeTruthy();
     rerender(<MustEatDetailMobile {...props} isUnlocked={false} mustEat={{...mustEat, _id: 'second'}} />);
     expect(screen.queryByText('collectAtSpot')).toBeNull();
-    expect(screen.getByText('Noch nicht aufgedeckt')).toBeTruthy();
+    expect(screen.getByText('Was bestellst du hier?')).toBeTruthy();
     localStorage.removeItem('et:me-collect-hint');
   });
 
@@ -224,7 +235,7 @@ describe('MustEatDetailMobile proximity states', () => {
       />
     );
 
-    expect(screen.getByText('Noch nicht aufgedeckt')).toBeTruthy();
+    expect(screen.getByText('Was bestellst du hier?')).toBeTruthy();
     const hint = screen.getByText('Am Spot kannst du die Karte aufdecken.');
     const packs = screen.getByRole('link', { name: 'Packs ansehen' });
     expect(packs.getAttribute('href')).toBe('/packs');
@@ -252,7 +263,7 @@ describe('MustEatDetailMobile proximity states', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Noch nicht aufgedeckt');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Was bestellst du hier?');
     expect(screen.queryByText('Wo bist du?')).toBeNull();
     expect(screen.queryByText(/Komm auf/)).toBeNull();
     // One step per state: no fix means the copy line carries only the chip —
@@ -292,7 +303,7 @@ describe('MustEatDetailMobile proximity states', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Noch nicht aufgedeckt');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Was bestellst du hier?');
     expect(screen.getByText(/Ein Gericht, das du probieren musst/)).toBeTruthy();
     expect(screen.queryByText('Standort blockiert')).toBeNull();
     expect(screen.queryByText('Standort freigeben')).toBeNull();
@@ -326,12 +337,13 @@ describe('MustEatDetailMobile proximity states', () => {
         mustEat={mustEat}
         isUnlocked={false}
         onClose={onClose}
+        returnSpot="Gazzo"
         onViewRestaurant={onViewRestaurant}
         state={makeState()}
       />
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Zum Spot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Gazzo' }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onViewRestaurant).not.toHaveBeenCalled();
     const row = screen.getByRole('button', { name: 'Bei Test Spot' });

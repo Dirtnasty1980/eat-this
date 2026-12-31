@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** Next keeps its stylesheet elements after a failed request. Reuse their
- * position in the cascade when the visitor retries the map or the sheet. */
+ * position in the cascade when retrying the map or the sheet. */
 export function useMapStylesheetRetry(active: boolean) {
   const failed = useRef(new Set<HTMLLinkElement>());
   const [unavailable, setUnavailable] = useState(false);

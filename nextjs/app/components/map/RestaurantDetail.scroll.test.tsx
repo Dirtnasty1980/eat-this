@@ -9,7 +9,6 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ lang: 'de', t: (key: string) => key }),
 }));
 vi.mock('@/lib/auth', () => ({ useLoginModal: () => ({ open: vi.fn() }) }));
-vi.mock('@/lib/map/useHeartCount', () => ({ useHeartCount: () => ({ count: 0 }) }));
 vi.mock('./useSwipePager', () => ({ useSwipePager: vi.fn() }));
 vi.mock('../ShareButton', () => ({ default: () => null }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
@@ -31,6 +30,7 @@ const spot = (id: string): MapRestaurant => ({
 
 const detail = (restaurant: MapRestaurant) => (
   <RestaurantDetail
+    related={{ catalogue: [], open: vi.fn(), parent: null }}
     restaurant={restaurant}
     mustEats={[]}
     unlockedIds={new Set()}
@@ -38,7 +38,6 @@ const detail = (restaurant: MapRestaurant) => (
     userLocation={null}
     uid={null}
     userTier="anon"
-    onClose={vi.fn()}
     onMustEatClick={vi.fn()}
   />
 );

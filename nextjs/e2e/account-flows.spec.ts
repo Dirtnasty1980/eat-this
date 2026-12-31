@@ -161,7 +161,7 @@ test('signed-in account reveals a nearby card without a purchase and keeps it af
   expect(await readDocument(request, `users/${account.localId}/entitlements/starter`)).toBeNull();
   await page.reload();
   await expect(page.locator('[data-detail-root="must-eat"]').getByText(mustEat.dish, { exact: true }).first()).toBeVisible();
-  const image = page.locator('[data-detail-root="must-eat"] img[src*="/api/must-eat-image/"]').first();
+  const image = detail.locator('[data-detail-hero] button img[src*="/api/must-eat-image/"]');
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await page.screenshot({ path: `/tmp/eat-this-account-reveal-${test.info().project.name}.png` });

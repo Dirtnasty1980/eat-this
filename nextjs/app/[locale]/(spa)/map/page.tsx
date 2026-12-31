@@ -7,6 +7,7 @@ import { overviewAsset, phoneArtwork, PHONE_MEDIA } from '@/lib/map/cityOverview
 import { setRequestLocale } from 'next-intl/server';
 import { OG_CARD_VERSION, SITE_URL } from '@/lib/constants';
 import { INDEXABLE_ROBOTS, buildHreflangAlternates, toOgLocale } from '@/lib/seo/metadata';
+import { initialMapSearch } from '@/lib/map/mapFilterParams';
 import { packMapDocument } from '@/lib/map/mapDocument';
 import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
 import { byMustEatsThenName, openFirst } from '@/lib/map/listOrder';
@@ -18,7 +19,7 @@ import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const MAP_INPUT = '/map-input.js?v=20261226f';
+const MAP_INPUT = '/map-input.js?v=20261231h';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
@@ -111,12 +112,14 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   // Reserve the city tile now. Deep links first need their destination validated.
   const centerTile = overviewAsset(palette, '4400-2687.webp');
   const showCity = !requestedRestaurantSlug && !query.me;
-  const openings = showCity ? [
+  // A search can start outside the phone artwork or the central tile grid.
+  const preloadCity = showCity && !query.q;
+  const openings = preloadCity ? [
     { href: phoneArtwork(palette), media: PHONE_MEDIA },
     { href: centerTile, media: 'not all and ' + PHONE_MEDIA },
   ] : [];
   for (const { href, media } of openings) preload(href, { as: 'image', media, fetchPriority: 'high' });
-  if (showCity) {
+  if (preloadCity) {
     // Preload the rest of the central square at lower priority. The outer
     // rows depend on the screen height and are selected by the opening grid.
     for (const file of ['4401-2687.webp', '4400-2686.webp', '4401-2686.webp']) {
@@ -125,7 +128,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   }
   const earlySearch = !requestedRestaurantSlug && !['me', 'q', 'cat', 'bezirk', 'price', 'open', 'saved']
     .some(key => key in query);
-  if (earlySearch) preload(MAP_INPUT, { as: 'script', fetchPriority: 'high' });
+  if (earlySearch || (showCity && query.q)) preload(MAP_INPUT, { as: 'script', fetchPriority: 'high' });
   /* The basemap tiles (MapCanvas: OpenFreeMap). The map canvas is a lazy
      chunk, so without this the tile host's DNS + TLS only start once
      MapLibre has loaded and asks for its first tile. */
@@ -141,14 +144,12 @@ export default async function MapPage({ params, searchParams }: PageProps) {
   const initialMustEatId = !initialRestaurantSlug && requestedCard
     ? initialMapData.mustEats.find(card => card._id === requestedCard)?._id ?? null
     : null;
+  const initialFilters = showCity ? initialMapSearch(query, initialMapData.restaurants) : undefined;
   const loc = locale === 'en' ? 'en' : 'de';
-  // Genau die Zeilen, die im ausgelieferten HTML stehen: dieselbe Menge und
-  // dieselbe Reihenfolge, aus der `useMapFilters` ohne Standort und ohne Filter
-  // startet, auf `INITIAL_LIST_ROWS` geschnitten wie RestaurantList selbst.
-  // Geöffnet zuerst, nach der Uhrzeit dieses Renderns — dieselbe, die
-  // MapSection als `renderedAt` bekommt (siehe openFirst).
+  // The unfiltered ItemList and photo preload mirror the catalogue rows.
+  // Search links render their own selection and only describe the map in JSON-LD.
   const renderedAt = Date.now();
-  const listedRestaurants = openFirst(
+  const listedRestaurants = initialFilters ? [] : openFirst(
     [...initialMapData.restaurants].sort(byMustEatsThenName),
     berlinNow(new Date(renderedAt))
   ).slice(0, INITIAL_LIST_ROWS);
@@ -190,6 +191,7 @@ export default async function MapPage({ params, searchParams }: PageProps) {
       <MapDocument
         isActive
         earlySearch={earlySearch}
+        initialFilters={initialFilters}
         initialMapData={packMapDocument(initialMapData, { deferredSearch: !earlySearch && !query.q })}
         renderedAt={renderedAt}
         initialRestaurantSlug={initialRestaurantSlug}

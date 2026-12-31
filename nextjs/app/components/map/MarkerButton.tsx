@@ -38,15 +38,15 @@ export default function MarkerButton({
       data-lat={lat}
       className={rootClassName}
       style={{ '--pin-order': Math.round(openingPosition({ lng, lat }).y * 1000) } as React.CSSProperties}
-      onClick={(event) => {
-        event.stopPropagation();
-        onActivate();
-      }}
     >
       <div
         role="button"
         tabIndex={tabStop ? 0 : -1}
         data-spot-pin={spotId}
+        onClick={(event) => {
+          event.stopPropagation();
+          onActivate();
+        }}
         onPointerEnter={onIntent}
         onPointerDown={onIntent}
         onFocus={onIntent}

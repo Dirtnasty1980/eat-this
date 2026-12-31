@@ -81,17 +81,11 @@ test('loads the paper below the first photo on early scroll without waiting for 
     await page.goto('/map', { waitUntil: 'commit' });
     await expect(first).toBeVisible();
     await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
-    test.skip(await first.getAttribute('data-paper') !== null, 'A text-only row needs the paper immediately.');
     expect(await first.locator('h2').evaluate(title => title.getBoundingClientRect().top)).toBeGreaterThan(844);
     expect(await first.evaluate(el => getComputedStyle(el).backgroundImage)).toBe('none');
-    // A lower row without a photo also has a label, below the fold.
-    const label = page.locator('[data-list-row] + [data-list-row] .et-label-must-eat').first();
-    await label.evaluate(el => el.closest('button')!.setAttribute('data-paper', ''));
-    await expect(label).not.toHaveCSS('font-family', /neue-haas/);
     const loaded = page.waitForResponse(paper);
     await page.evaluate(() => window.scrollBy(0, 200));
     await expect(first).toHaveCSS('background-image', paper);
-    await expect(label).toHaveCSS('font-family', /neue-haas/);
     expect((await loaded).ok()).toBe(true);
   } finally {
     held.resolve();
@@ -142,6 +136,7 @@ test('shows local Berlin tiles and switches from a draggable 2D overview to vect
   if (!isMobile) expect(vectors).toHaveLength(0);
   await expect(page.locator('.maplibregl-canvas')).toBeHidden();
   await expect(page.locator('.leaflet-tile-loaded, .leaflet-image-layer[src*="phone-"]').first()).toBeVisible();
+  if (!isMobile) await expect(page.locator('.leaflet-tile-loaded').first()).toHaveCSS('mix-blend-mode', 'normal');
   await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   await page.locator('[data-overview-map]').focus();
   await page.keyboard.press('ArrowRight');
@@ -169,17 +164,10 @@ test('keeps the original spot artwork, photo list and search in both palettes', 
     await expect(namedPin.locator('img')).toHaveAttribute('src', /spot-marker\.webp/);
     await expect(namedPin.locator('img')).toHaveCSS('filter', theme === 'light' ? /invert\(1\)/ : 'none');
     await expect(namedPin.locator('img')).toHaveCSS('clip-path', 'none');
-    await expect(namedPin.locator('[data-spot-name]')).toHaveText((await namedPin.getAttribute('aria-label'))!);
-    // Check geometry while the label participates in layout.
+    await expect(namedPin).toHaveAccessibleName(/.+/);
     await namedPin.focus();
-    const placement = await namedPin.evaluate(pin => {
-      const label = getComputedStyle(pin.querySelector('[data-spot-name]')!);
-      return { below: parseFloat(label.top) > pin.clientHeight, left: parseFloat(label.left), center: pin.clientWidth / 2, translate: label.translate };
-    });
+    await expect(namedPin).toHaveText('');
     await namedPin.blur();
-    expect(placement.below).toBe(true);
-    expect(placement.left).toBeCloseTo(placement.center);
-    expect(placement.translate).toMatch(/^-50%/);
     await expect(page.locator('[data-list-row]').first().getByRole('heading', { level: 2 })).toBeVisible();
     await expect(page.locator('[data-map-burger]')).toHaveText('Menü');
   }
@@ -211,23 +199,14 @@ test('the protruding Must Eat card is part of the spot target', async ({ page })
   })).toBe(true);
 });
 
-test('keeps the selected pizza name in its compact red label', async ({ page }) => {
+test('the selected pin keeps its accessible name without duplicating the detail heading', async ({ page }) => {
   await page.goto('/map?r=standard-serious-pizza-mitte');
-  const label = page.locator('.maplibregl-marker [aria-pressed=true] [data-spot-name]');
-  await expect(label).toBeVisible();
-  await expect(label).toHaveText('Standard Serious Pizza Mitte');
-  await page.evaluate(() => document.fonts.ready.then(() => true));
-  const size = await label.evaluate(el => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return { lines: range.getClientRects().length, width: el.getBoundingClientRect().width };
-  });
-  expect(size.lines).toBe(2);
-  expect(size.width).toBeLessThan(120);
-  await expect(label).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const pin = page.locator('.maplibregl-marker [aria-pressed=true]');
+  await expect(pin).toHaveAccessibleName('Standard Serious Pizza Mitte');
+  await expect(pin).toHaveText('');
 });
 
-test('reveals names on pin intent and opens the matching spot in either renderer', async ({ page, isMobile }) => {
+test('keeps pins unlabelled visually and opens the matching spot in either renderer', async ({ page, isMobile }) => {
   // Keep the overview available for its own tap. A separate test holds
   // a finger across the handover, and the second pass taps the GL map.
   const streets = Promise.withResolvers<void>();
@@ -240,10 +219,10 @@ test('reveals names on pin intent and opens the matching spot in either renderer
     const pins = page.locator(surface + ' [data-spot-pin][aria-pressed=false]');
     await expect(pins.first()).toBeVisible();
     if (surface === '.maplibregl-map' && isMobile) {
-      await page.locator('.maplibregl-marker [aria-pressed=true] [data-spot-name]').tap();
+      await page.locator('.maplibregl-marker [aria-pressed=true]').tap();
       await expect(page.locator('[data-map-body]')).toHaveAttribute('data-map-snap', 'peek');
     }
-    await expect(pins.locator('[data-spot-name]:visible')).toHaveCount(0);
+    await expect(pins.first()).toHaveText('');
     const id = await pins.evaluateAll(items => items.find(pin => {
       const box = pin.getBoundingClientRect();
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -255,7 +234,7 @@ test('reveals names on pin intent and opens the matching spot in either renderer
     // The detail camera settles over VOLK while neighbouring markers enter.
     // Use a distinct nearby pin for the desktop hover after that movement.
     const pin = !isMobile && surface === '.maplibregl-map'
-      ? pins.filter({ hasText: 'Standard Serious Pizza Mitte' })
+      ? pins.and(page.getByRole('button', { name: 'Standard Serious Pizza Mitte', exact: true }))
       : page.locator(surface + ' [data-spot-pin="' + id + '"]');
     const name = await pin.getAttribute('aria-label');
     if (isMobile) {
@@ -266,19 +245,22 @@ test('reveals names on pin intent and opens the matching spot in either renderer
       }
     } else {
       await pin.hover();
-      const label = pin.locator('[data-spot-name]');
-      await expect(label).toBeVisible();
-      await expect(label).toHaveText(name!);
-      await expect(label).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(pin).toHaveText('');
       await page.mouse.move(0, 0);
-      await expect(label).toBeHidden();
       await page.keyboard.press('Tab');
       await pin.focus();
-      await expect(label).toBeVisible();
+      await expect(pin).toHaveAccessibleName(name!);
+      await expect(pin).toHaveText('');
       await page.keyboard.press('Enter');
     }
+    if (url === '/map') {
+      await expect(page.locator('[data-spot-preview] strong')).toHaveText(name!);
+      await expect(page.locator('[data-detail-root]')).toHaveCount(0);
+      if (isMobile) await page.locator('[data-preview-open]').tap();
+      else await page.locator('[data-preview-open]').press('Enter');
+    }
     await expect(page.locator('[data-detail-root="restaurant"] h2').first()).toHaveText(name!, { ignoreCase: true });
-    await expect(page.locator('.maplibregl-marker [aria-pressed=true] [data-spot-name]')).toBeVisible();
+    await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toHaveAccessibleName(name!);
   }
 });
 
@@ -308,16 +290,17 @@ test('applies one filter tap made while the map controller is downloading', asyn
     await held;
     await route.continue();
   });
-  const toggle = page.locator('[data-filter-chip-row] button[aria-pressed]');
+  const toggle = page.locator('[data-filter-chip-row] button[value=open]');
   try {
     await page.goto('/map', { waitUntil: 'commit' });
     await toggle.click();
   } finally {
     release();
   }
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('[data-filter-grid=open]').getByText('Jetzt geöffnet').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => new URL(page.url()).searchParams.get('open')).toBe('1');
 });
 
 test('completes a street, a district and a dish and applies each choice to the spot list', async ({ page, isMobile }) => {
@@ -331,7 +314,7 @@ test('completes a street, a district and a dish and applies each choice to the s
       has: page.locator('span:first-child').filter({ hasText: label }),
     }).first();
     await expect(choice).toBeVisible();
-    const value = await choice.locator('span').first().innerText();
+    const value = (await choice.locator('span').first().textContent())!;
     await choice.click();
     await expect(input).toHaveValue(value);
     await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe(value);
@@ -389,6 +372,33 @@ test('collapses the detail credit on the first mouse wheel input', async ({ page
   await expect(links).toHaveCount(0, { timeout: 1500 });
 });
 
+test('a visible logo opens through the transparent margin of a neighbouring pin', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch input');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/map?cat=dinner&bezirk=mitte');
+  await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+  const pins = page.locator('[data-pin-pane] [data-spot-pin]');
+  await expect(pins.first()).toBeVisible();
+  const tap = await pins.evaluateAll(buttons => {
+    for (const button of buttons) {
+      const box = button.querySelector('img')!.getBoundingClientRect();
+      const x = Math.round(box.left + box.width / 2), y = Math.round(box.top + box.height / 2);
+      const stack = document.elementsFromPoint(x, y).filter(el => el.matches('[data-spot-pin]'));
+      if (stack[0] === button || !stack.includes(button)) continue;
+      const clear = stack.every(el => {
+        const other = el.querySelector('img')!.getBoundingClientRect();
+        return button === el || x < other.left || y < other.top || x > other.right || y > other.bottom;
+      });
+      if (clear) return { x, y, name: button.getAttribute('aria-label')! };
+    }
+  });
+  expect(tap).toBeDefined();
+  await page.touchscreen.tap(tap!.x, tap!.y);
+  await expect(page.locator('[data-spot-preview] strong')).toHaveText(tap!.name);
+  await page.locator('[data-preview-open]').tap();
+  await expect(page.locator('[data-detail-root="restaurant"] h2').first()).toHaveText(tap!.name);
+});
+
 test('a touch on overlapping Mitte pins zooms the group before picking the pizza spot', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Touch input');
   await page.setViewportSize({ width: 360, height: 780 });
@@ -398,18 +408,28 @@ test('a touch on overlapping Mitte pins zooms the group before picking the pizza
   const pin = page.locator('[data-spot-pin]').and(page.getByRole('button', { name, exact: true }));
   await expect(pin).toBeVisible();
   const tap = await pin.evaluate(el => {
-    const rect = el.getBoundingClientRect();
-    const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
-    const stack = document.elementsFromPoint(x, y).map(hit => hit.closest('[data-spot-pin]')?.getAttribute('aria-label'));
-    return { x, y, names: [...new Set(stack.filter(Boolean))] };
+    // A single visible logo wins even inside several touch targets. Tap
+    // where two actual logos overlap, independent of the current zoom.
+    const rect = el.querySelector('img')!.getBoundingClientRect();
+    for (const other of document.querySelectorAll('[data-spot-pin]')) {
+      if (other === el) continue;
+      const box = other.querySelector('img')!.getBoundingClientRect();
+      const left = Math.max(rect.left, box.left), right = Math.min(rect.right, box.right);
+      const top = Math.max(rect.top, box.top), bottom = Math.min(rect.bottom, box.bottom);
+      if (right - left < 2 || bottom - top < 2) continue;
+      const x = Math.round((left + right) / 2), y = Math.round((top + bottom) / 2);
+      const hits = document.elementsFromPoint(x, y).map(hit => hit.closest('[data-spot-pin]'));
+      if (hits.includes(el) && hits.includes(other)) return { x, y };
+    }
   });
-  expect(tap.names).toContain(name);
-  expect(tap.names.length).toBeGreaterThan(1);
-  await page.touchscreen.tap(tap.x, tap.y);
+  expect(tap).toBeDefined();
+  await page.touchscreen.tap(tap!.x, tap!.y);
   await expect(page.locator('[data-overview-map]')).toHaveCount(0);
   await expect(page.locator('.maplibregl-canvas')).toBeVisible();
   await expect(page.locator('[data-detail-root]')).toHaveCount(0);
   await pin.tap();
+  await expect(page.locator('[data-spot-preview] strong')).toHaveText(name);
+  await page.locator('[data-preview-open]').tap();
   await expect(page.locator('[data-detail-root="restaurant"] h2').first()).toHaveText(name);
 });
 
@@ -572,4 +592,61 @@ test.describe('phone spot map', () => {
     await expect.poll(bottom).toBeLessThan(420);
     await expect.poll(async () => Math.abs(await tip() - y)).toBeLessThan(2);
   });
+});
+
+test('phone streets become interactive while the provider manifest is still pending', async ({ isMobile, page }) => {
+  test.skip(!isMobile, 'Automatic street preparation is phone only.');
+  await page.setViewportSize({ width: 390, height: 780 });
+  const held = Promise.withResolvers<void>();
+  const requested = Promise.withResolvers<void>();
+  await page.route('https://tiles.openfreemap.org/planet', async route => {
+    requested.resolve();
+    await held.promise;
+    await route.fulfill({ json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'], maxzoom: 14 } });
+  });
+  try {
+    await page.goto('/map', { waitUntil: 'domcontentloaded' });
+    await requested.promise;
+    await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+    await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+    const pin = page.locator('.maplibregl-marker [data-spot-pin]').first();
+    await expect(pin).toBeAttached();
+    const position = () => pin.evaluate(node => node.getBoundingClientRect().left);
+    const before = await position();
+    await page.locator('.maplibregl-canvas').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => Math.abs(await position() - before)).toBeGreaterThan(15);
+  } finally {
+    held.resolve();
+  }
+});
+
+test('the nearer logo wins inside two overlapping logos without an extra zoom', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/map');
+  const pins = page.locator('[data-overview-map] [data-spot-pin]');
+  await expect(pins.first()).toBeVisible();
+  const tap = await pins.evaluateAll(buttons => {
+    for (const button of buttons) {
+      const box = button.querySelector('img')!.getBoundingClientRect();
+      const x = Math.round(box.left + box.width / 2), y = Math.round(box.top + box.height / 2);
+      if (x < 15 || x > innerWidth - 15 || y < 90 || y > innerHeight - 40) continue;
+      const front = document.elementFromPoint(x, y)?.closest('[data-spot-pin]');
+      if (!front || front === button) continue;
+      const stack = document.elementsFromPoint(x, y).filter(el => el.matches('[data-spot-pin]'));
+      if (!stack.includes(button)) continue;
+      const other = front.querySelector('img')!.getBoundingClientRect();
+      if (x <= other.left || y <= other.top || x >= other.right || y >= other.bottom) continue;
+      if (stack.every(el => {
+        if (el === button) return true;
+        const r = el.querySelector('img')!.getBoundingClientRect();
+        return Math.hypot(x - r.x - r.width / 2, y - r.y - r.height / 2) > 5;
+      })) return { x, y, id: button.getAttribute('data-spot-pin')! };
+    }
+  });
+  expect(tap).toBeDefined();
+  if (isMobile) await page.touchscreen.tap(tap!.x, tap!.y);
+  else await page.mouse.click(tap!.x, tap!.y);
+  await expect(page.locator('[data-spot-preview]')).toHaveAttribute('data-spot-preview', tap!.id);
+  await expect(page.locator('[role=dialog]:visible')).toHaveCount(0);
 });

@@ -23,7 +23,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
     {
       name: 'mobile-safari',
-      testMatch: ['map-recovery.spec.ts', 'account-flows.spec.ts', 'reading-javascript.spec.ts', 'map-browser-toolbar.spec.ts', 'checkout-theme.spec.ts', 'loading-priority.spec.ts', 'card-first-paint.spec.ts', 'private-musteat-images.spec.ts', 'iphone-landscape-regressions.spec.ts', 'magazine-archive.spec.ts', 'news-loading.spec.ts', 'home-device-layout.spec.ts', 'landscape-pages.spec.ts', 'page-titles.spec.ts', 'home-remy-districts.spec.ts', 'map-notices.spec.ts', 'landscape-spot.spec.ts', 'map-landscape-rail.spec.ts', 'home-card-interactions.spec.ts', 'must-eat-gallery-zoom.spec.ts', 'touch-feedback.spec.ts', 'remy-menu.spec.ts', 'home-scroll-motion.spec.ts', 'login-viewport.spec.ts', 'login-window.spec.ts', 'home-faq.spec.ts'],
+      testMatch: ['map-visit.spec.ts', 'map-recovery.spec.ts', 'account-flows.spec.ts', 'reading-javascript.spec.ts', 'map-browser-toolbar.spec.ts', 'checkout-theme.spec.ts', 'loading-priority.spec.ts', 'card-first-paint.spec.ts', 'private-musteat-images.spec.ts', 'iphone-landscape-regressions.spec.ts', 'magazine-archive.spec.ts', 'news-loading.spec.ts', 'home-device-layout.spec.ts', 'landscape-pages.spec.ts', 'page-titles.spec.ts', 'home-remy-districts.spec.ts', 'map-notices.spec.ts', 'landscape-spot.spec.ts', 'map-landscape-rail.spec.ts', 'home-card-interactions.spec.ts', 'must-eat-gallery-zoom.spec.ts', 'touch-feedback.spec.ts', 'remy-menu.spec.ts', 'home-scroll-motion.spec.ts', 'login-viewport.spec.ts', 'login-window.spec.ts', 'home-faq.spec.ts'],
       use: { ...devices['iPhone 13'] },
     },
     {

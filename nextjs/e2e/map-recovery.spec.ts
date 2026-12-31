@@ -21,22 +21,26 @@ test('retries the selected spot in place and returns to its filtered row', async
   const detail = page.locator('[data-detail-root=restaurant]');
   await expect(detail.getByRole('heading', { name: 'OKA Onigiri', exact: true })).toBeVisible();
   await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toHaveAttribute('aria-label', 'OKA Onigiri');
-  await detail.locator('[data-detail-hero]').getByRole('button', { name: 'Liste', exact: true }).click();
+  await page.locator('[data-map-back][aria-label="Details schließen und zurück zur Liste"]').click();
   await expect(row).toBeInViewport();
   expect(new URL(page.url()).searchParams.get('q')).toBe('Onigiri');
 });
 
-test('recovers the detail and streets with one retry after a completely offline pin tap', async ({ page, context, isMobile }) => {
+test('recovers the detail and streets when the connection returns after an offline pin tap', async ({ page, context, isMobile }) => {
+  // Keep the overview interactive until the test injects the failure.
+  // Otherwise the automatic street handover may already have loaded the CSS.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
   await page.goto('/map');
   const pin = page.locator('[data-overview-map] [data-spot-pin][aria-label="OKA Onigiri"]');
   await expect(pin).toBeVisible();
   await context.setOffline(true);
   await pin.press('Enter');
+  await expect(page.locator('[data-spot-preview] strong')).toHaveText('OKA Onigiri');
+  await page.locator('[data-preview-open]').press('Enter');
   const retry = page.getByRole('button', { name: 'Spotdetails erneut laden' });
   await expect(retry).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Karte neu laden' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /Straßendetails nicht verfügbar|Kartendarstellung konnte nicht geladen/ })).toHaveCount(1);
   await context.setOffline(false);
-  await retry.click();
   await expect(page.locator('[data-detail-root=restaurant] h2')).toHaveText('OKA Onigiri');
   await expect(page.locator('.maplibregl-canvas')).toHaveCSS('position', 'absolute');
   await expect.poll(() => page.evaluate(() =>
@@ -54,17 +58,21 @@ test('recovers the detail and streets with one retry after a completely offline 
 });
 
 test('reloads a failed stylesheet without reopening the spot', async ({ page }) => {
+  // Keep the overview interactive until the test injects the failure.
+  // Otherwise the automatic street handover may already have loaded the CSS.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
   await page.goto('/map');
   const pin = page.locator('[data-overview-map] [data-spot-pin][aria-label="OKA Onigiri"]');
   await expect(pin).toBeVisible();
   const css = '**/_next/static/css/**';
   await page.route(css, route => route.abort());
   await pin.press('Enter');
-  const retry = page.getByRole('button', { name: 'Karte neu laden' });
-  await expect(retry).toBeVisible();
+  await expect(page.locator('[data-spot-preview] strong')).toHaveText('OKA Onigiri');
+  await page.locator('[data-preview-open]').press('Enter');
+  const notice = page.getByRole('status').filter({ hasText: /Straßendetails nicht verfügbar|Kartendarstellung konnte nicht geladen/ });
+  await expect(notice).toHaveCount(1);
   await page.unroute(css);
-  await retry.click();
-  await expect(retry).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
   await expect(page.locator('[data-detail-root=restaurant] h2')).toHaveText('OKA Onigiri');
   await expect(page.locator('.maplibregl-canvas')).toHaveCSS('position', 'absolute');
 });
@@ -72,17 +80,15 @@ test('reloads a failed stylesheet without reopening the spot', async ({ page }) 
 test('retries the vector source while keeping the open spot', async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/planet**', route => route.abort());
   await page.goto('/map?r=oka-onigiri');
-  const retry = page.getByRole('button', { name: 'Karte neu laden' });
-  await expect(retry).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('status').filter({ has: retry })).toContainText('Straßendetails nicht verfügbar.');
+  const notice = page.getByRole('status').filter({ hasText: 'Straßendetails nicht verfügbar.' });
+  await expect(notice).toHaveCount(1);
   await expect(page.locator('[data-detail-root] h2')).toHaveText('OKA Onigiri');
   await page.unroute('https://tiles.openfreemap.org/planet**');
   const streets = page.waitForResponse(response => response.ok() &&
     (/\/basemap\/streets\/\d+-\d+\.pbf\.gz$/.test(new URL(response.url()).pathname) ||
       response.url().includes('/planet/')));
-  await retry.click();
   await streets;
-  await expect(retry).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
   await expect(page.locator('.maplibregl-marker [aria-pressed=true]')).toHaveAttribute('aria-label', 'OKA Onigiri');
 });
 
@@ -171,6 +177,7 @@ for (const english of [false, true]) {
     await input.fill('AERA');
     await expect(choices.first()).toContainText('AERA');
     await expect(choices.nth(1)).toContainText('AERA');
+    await expect(choices.filter({ hasText: /arabic|arabisch/i })).toHaveCount(0);
     await input.press('ArrowDown');
     await expect(choices.first()).toBeFocused();
     await page.screenshot({ path: `/tmp/et-kartenfeedback-after-${test.info().project.name}-${english ? 'en' : 'de'}-search.png` });
@@ -213,7 +220,7 @@ test('browser back from a Must Eat returns to its spot before restoring the sear
   await page.getByRole('search').locator('label').click();
   const input = page.getByRole('searchbox');
   const suggestions = page.locator('[data-map-search-suggestions]');
-  const spot = page.locator('[data-detail-root="restaurant"]');
+  const spot = page.locator('[data-restaurant-panel]');
   const card = page.locator('[data-detail-root="must-eat"]');
   await input.fill('GaZz');
   const choice = suggestions.getByRole('button').filter({ hasText: /Gazzo/i }).first();
@@ -222,14 +229,14 @@ test('browser back from a Must Eat returns to its spot before restoring the sear
   await choice.click();
   await expect(page).toHaveURL(/[?&]r=gazzo/);
   const spotUrl = page.url();
-  await spot.locator('[data-detail-hero] li button').first().click();
+  await spot.locator('[data-spot-cards] li button').first().click();
   await expect(card).toBeVisible();
   await expect(page).toHaveURL(/[?&]me=/);
   const cardUrl = page.url();
 
   await page.goBack();
   await expect(page).toHaveURL(spotUrl);
-  await expect(spot).toHaveAttribute('aria-label', 'Gazzo');
+  await expect(spot).toHaveAccessibleName('Gazzo');
   await expect(suggestions).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/map$/);
@@ -238,7 +245,7 @@ test('browser back from a Must Eat returns to its spot before restoring the sear
 
   // Swipe to other restaurants. The X still belongs to the opening spot.
   await choice.click();
-  await spot.locator('[data-detail-hero] li button').first().click();
+  await spot.locator('[data-spot-cards] li button').first().click();
   await expect(page).toHaveURL(cardUrl);
   const stack = card.locator('[data-detail-hero] [role=group]');
   for (let i = 1; i <= 3; i++) {
@@ -250,10 +257,17 @@ test('browser back from a Must Eat returns to its spot before restoring the sear
     await expect(page).not.toHaveURL(before);
   }
   await expect(card).not.toHaveAttribute('aria-label', /Gazzo/i);
-  await card.getByRole('button', { name: 'Zum Spot', exact: true }).click();
+  await expect(card.locator('[data-detail-pager] p').last()).toHaveText(/^\d+ \/ \d+$/);
+  await expect(card.locator('[data-detail-hero] img').last()).toBeInViewport({ ratio: .85 });
+  const pagedUrl = page.url();
+  await page.goBack();
+  await expect(spot).toHaveAccessibleName('Gazzo');
+  await page.goForward();
+  await expect(page).toHaveURL(pagedUrl);
+  await card.getByRole('button', { name: 'Zurück zu Gazzo', exact: true }).click();
   await expect(page).toHaveURL(spotUrl);
-  await expect(spot).toHaveAttribute('aria-label', 'Gazzo');
-  await spot.locator('[data-detail-hero] button[aria-label="Suche"]').click();
+  await expect(spot).toHaveAccessibleName('Gazzo');
+  await page.locator('[data-map-back][aria-label="Details schließen und zurück zur Suche"]').click();
   await expect(page).toHaveURL(/\/map$/);
   await expect(input).toHaveValue('GaZz');
   await expect(suggestions).toHaveText(results, { useInnerText: true });

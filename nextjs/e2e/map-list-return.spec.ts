@@ -37,7 +37,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.goForward();
     await expect(detail).toBeVisible();
     expect(new URL(page.url()).searchParams.get('r')).toBe(slug);
-    await detail.locator('[data-detail-hero] button[aria-label="Liste"]').click();
+    await page.locator('[data-map-back][aria-label="Details schließen und zurück zur Liste"]').click();
     await expect(detail).toHaveCount(0);
     await expect(returned).toBeInViewport();
     expect(errors).toEqual([]);

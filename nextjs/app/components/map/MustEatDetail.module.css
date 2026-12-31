@@ -1,8 +1,344 @@
-/* Freigestellte Karte: Der Rand des Assets wird über background-size > 100 %
-   abgeschnitten. Ein einzelner Schatten, damit sie als eine Karte liest. */
-.mustEatCardCanUnlock {
-  animation-duration: var(--vibrate-duration);
+/* The card and restaurant occupy stable slots while the copy changes. */
+.detail {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--et-fg);
+  font-family: var(--et-font-body);
+  background: var(--et-ground);
+  isolation: isolate;
+  position: relative;
 }
+.detail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover;
+  opacity: .8;
+}
+:global(html[data-theme='dark']) .detail::before { filter: invert(1); opacity: .37; }
+
+.scroll {
+  --me-mid-slot: 178px;
+  --me-rest-slot: 74px;
+  --me-card-ratio: 1539 / 2115;
+  --me-ink: var(--et-fg);
+  --me-accent: var(--et-link);
+  --me-muted: var(--et-muted);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-width: none;
+  padding: calc(60px + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px)) 18px
+    calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.fdClose {
+  position: absolute;
+  z-index: 8;
+  top: calc(8px + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px));
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  max-width: calc(100% - 24px);
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  color: var(--et-fg);
+  cursor: pointer;
+}
+.fdClose span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 14px var(--et-font-body);
+}
+.fdClose svg { width: 24px; height: 24px; flex: none; }
+.fdClose:focus-visible { color: var(--et-link); outline: none; }
+.fdClose:focus-visible svg { stroke-width: 3; }
+.fdHeroWrap {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  min-height: 158px;
+  flex: 1 1 0;
+  padding-bottom: 42px;
+  container-type: size;
+}
+.fdCardStack {
+  position: relative;
+  width: min(calc(100% - 38px), 72.76cqh, 326px);
+  aspect-ratio: var(--me-card-ratio);
+  left: -12px;
+  isolation: isolate;
+}
+.fdStackCard, .fdTopCard, .fdHero, .fdHero img {
+  width: 100%;
+  height: 100%;
+  border-radius: 4%;
+  box-sizing: border-box;
+}
+.fdStackCard, .fdTopCard { position: absolute; inset: 0; transform-origin: 50% 58%; }
+.fdStackCard, .fdHero img { display: block; object-fit: contain; pointer-events: none; }
+.fdStackCardOne { transform: translate(11px,17px) rotate(2deg); box-shadow: 0 6px 12px rgb(0 0 0 / .15); }
+.fdStackCardTwo { transform: translate(16px,11px) rotate(3deg); }
+.fdStackCardThree {
+  transform: translate(calc(21px * var(--fan, 1)), calc(7px * var(--fan, 1))) rotate(calc(3deg * var(--fan, 1)));
+}
+.fdTopCard { z-index: 2; will-change: transform; }
+.fdTopCardLeaving { z-index: 3; pointer-events: none; }
+.fdHero {
+  --et-press-opacity: 1;
+  cursor: zoom-in;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: rotate(-2deg);
+  box-shadow: 1px 5px 12px rgb(0 0 0 / .21);
+}
+.fdHero:focus-visible { outline: 3px solid var(--et-fg); outline-offset: 4px; }
+.fdHeroLocked { cursor: pointer; }
+.fdMid {
+  flex: none;
+  min-height: var(--me-mid-slot);
+  text-align: left;
+  padding-bottom: 10px;
+}
+.fdKickerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 9px;
+}
+.fdKicker { margin: 0; }
+.fdKickerCount {
+  margin: 0;
+  color: var(--et-muted);
+  font: 700 12px/1.2 var(--et-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.fdName, .fdText, .fdProximitySub {
+  font-family: var(--et-font-display);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fdName {
+  font-size: clamp(32px, 10.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -.046em;
+  line-height: .99;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.fdNameLong { font-size: clamp(29px, 9.1vw, 39px); }
+.fdNameCompact { font-size: clamp(24px, 7.5vw, 34px); }
+.fdText, .fdProximity { margin-top: 9px; }
+.fdText, .fdProximitySub { font-size: 15px; line-height: 1.32; color: var(--et-fg); }
+.fdProximityError .fdProximitySub, .fdProximityReady .fdProximitySub { color: var(--et-link); }
+.fdLocation { display: flex; justify-content: flex-start; }
+.fdLocationChip svg { width: 16px; height: 16px; }
+.fdPackLink, .fdProximity:has(.fdProximitySub) .fdLocation { margin-top: 6px; }
+.fdRest {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--me-rest-slot);
+  padding: 0;
+  gap: 14px;
+  background: transparent;
+  color: var(--et-fg);
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  flex: none;
+}
+.fdRest:focus-visible { outline: 2px solid var(--et-link); outline-offset: 2px; }
+.fdRestPhoto { width: 62px; height: 62px; object-fit: cover; flex: none; }
+.fdRestName { display: grid; min-width: 0; gap: 4px; }
+.fdV, .fdK { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.fdV { font: 700 21px/1.1 var(--et-font-display); letter-spacing: -.035em; text-transform: uppercase; }
+.fdVLong { font-size: 18px; }
+.fdVCompact { font-size: 16px; }
+.fdK { color: var(--et-muted); font: 400 14px/1.2 var(--et-font-body); }
+.fdSr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (hover: hover) {
+  .fdRest:hover .fdV, .fdClose:hover { color: var(--et-link); }
+}
+@media (max-width: 380px), (max-height: 740px) {
+  .scroll { --me-mid-slot: 164px; --me-rest-slot: 64px; padding-inline: 16px; }
+  .fdText, .fdProximitySub { font-size: 14px; }
+  .fdRestPhoto { width: 54px; height: 54px; }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .scroll { --me-rest-slot: 128px; }
+}
+@media (min-width: 1024px) {
+  .scroll { --me-mid-slot: clamp(196px, 24dvh, 212px); --me-rest-slot: 80px; padding-inline: 24px; }
+  .fdText, .fdProximitySub { font-size: 17px; }
+  .fdRestPhoto { width: 72px; height: 72px; }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+  .scroll { --me-mid-slot: 196px; --me-rest-slot: 64px; }
+  .fdRestPhoto { width: 56px; height: 56px; }
+}
+.fdPagerPrev,
+.fdPagerNext {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--me-ink);
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.15s ease-out;
+}
+
+.fdPagerPrev svg,
+.fdPagerNext svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: translate 0.15s ease-out;
+}
+
+
+.fdPagerPrev:disabled,
+.fdPagerNext:disabled {
+  visibility: hidden;
+  cursor: default;
+}
+
+@media (min-width: 768px) {
+  .fdCardStack {
+    --me-arrow-gap: 10px;
+    width: min(calc(100% - 144px), 72.76cqh, 398px);
+    --me-fan-overhang: 32px;
+  }
+
+  .fdPagerPrev,
+  .fdPagerNext {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(var(--me-arrow-gap) + 44px);
+    height: auto;
+    /* Über den schräg hängenden Fächerkarten. */
+    z-index: 2;
+  }
+
+  .fdPagerPrev {
+    right: 100%;
+    justify-items: start;
+    padding-left: 11px;
+  }
+
+  .fdPagerNext {
+    left: calc(100% + var(--me-fan-overhang));
+    justify-items: end;
+    padding-right: 11px;
+  }
+}
+.fdPagerPrev:focus-visible,
+.fdPagerNext:focus-visible {
+  opacity: 1;
+  outline: none;
+}
+
+.fdPagerPrev:focus-visible svg,
+.fdPagerNext:focus-visible svg {
+  outline: 2px solid var(--me-accent);
+  outline-offset: 6px;
+}
+
+@media (hover: hover) {
+  .fdPagerPrev:hover,
+  .fdPagerNext:hover {
+    opacity: 1;
+  }
+  .fdPagerPrev:hover svg {
+    translate: -2px 0;
+  }
+  .fdPagerNext:hover svg {
+    translate: 2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdPagerPrev,
+  .fdPagerNext,
+  .fdPagerPrev svg,
+  .fdPagerNext svg {
+    transition: none;
+  }
+  @media (hover: hover) {
+    .fdPagerPrev:hover svg,
+    .fdPagerNext:hover svg {
+      translate: none;
+    }
+  }
+}
+@media (max-width: 767.98px) {
+  .fdPagerPrev, .fdPagerNext { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
+  .scroll {
+    display: grid;
+    grid-template-columns: 44% minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    gap: 8px 20px;
+    padding: 52px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+    --me-rest-slot: 60px;
+  }
+  .fdHeroWrap { grid-row: 1 / 3; padding-bottom: 48px; }
+  .fdCardStack { width: min(calc(100% - 130px), 72.76cqh); }
+  .fdMid { min-height: 0; align-self: center; }
+  .fdName { font-size: clamp(22px, 3.7vw, 33px); }
+  .fdText, .fdProximitySub { font-size: 14px; }
+  .fdPagerPrev, .fdPagerNext { display: grid; position: absolute; top: 0; width: 44px; height: 100%; padding: 0; }
+  .fdPagerPrev { right: calc(100% + 6px); }
+  .fdPagerNext { left: calc(100% + 32px); }
+}
+@keyframes fdSwipeNudge {
+  0%, 40%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-10px); }
+}
+.fdSwipeHint { display: none; position: absolute; inset: auto 0 6px; text-align: center; margin: 0; font-size: 12px; }
+@media (max-width: 767.98px) {
+  .fdTopCardHint { animation: fdSwipeNudge 2s ease-in-out 1s 1; }
+}
+@keyframes coveredHint {
+  0%, 15%, 100% { transform: rotate(-2deg); }
+  3%, 9% { transform: rotate(-2.8deg); }
+  6%, 12% { transform: rotate(-1.3deg); }
+}
+.fdHeroLocked[data-covered-hint] { animation: coveredHint 5.2s ease-in-out 1.2s infinite; }
 @keyframes mustEatTapShake {
   0% {
     transform: translate(0, 0) rotate(0);
@@ -29,743 +365,6 @@
     transform: translate(0, 0) rotate(0);
   }
 }
-/* Must-Eat-Detail im Map-Sheet (MustEatDetailMobile.tsx). Selektoren mit
-   `.detail` davor brauchen diese Spezifität gegen eine spätere Regel hier;
-   nicht wegkürzen, ohne die Kaskade nachzumessen. */
-.detail {
-  font-family: var(--et-font-body);
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-.scroll {
-  position: relative;
-  flex: 1;
-  /* Plus Überhang, damit der letzte Block über der iOS-URL-Leiste endet. */
-  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--map-bar-overhang, 0px));
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  touch-action: pan-y pinch-zoom;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  overflow-y: auto;
-  --me-rest-slot: clamp(124px, 15dvh, 136px);
-}
-.scroll::-webkit-scrollbar {
-  width: 0;
-}
-.detail .scroll {
-  /* Wie weit die unterste Stapelkarte unter der obersten heraushängt (translate
-     + Rotation). Paddings messen ab der obersten Karte. */
-  --me-fan-drop: 38px;
-  align-content: stretch;
-  padding: 0 18px calc(12px + env(safe-area-inset-bottom, 0px));
-}
-.scroll::after {
-  content: none;
-}
-.fdHeroWrap {
-  z-index: 3;
-  align-items: flex-start;
-  padding: clamp(16px, 3svh, 28px) 8px clamp(10px, 1.6svh, 16px);
-}
-.fdHeroLocked.mustEatCardTapping {
-  animation: mustEatTapShake 520ms cubic-bezier(0.3, 0.7, 0.4, 1) 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fdHeroLocked,
-  .fdHeroLocked.mustEatCardTapping {
-    animation: none;
-  }
-}
-.fdName {
-  overflow-wrap: anywhere;
-}
-.fdRest {
-  box-sizing: border-box;
-  width: 100%;
-  height: auto;
-}
-@media (max-width: 1023.98px) {
-  .fdRest {
-    flex-direction: row;
-  }
-}
-@media (min-width: 1024px) {
-  /* Desktop-Rail: scrollbar statt geklemmt, sonst würden lange Beschreibungen
-     abgeschnitten. */
-
-  .detail .scroll {
-    padding-bottom: 20px;
-  }
-
-  .fdMid {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .fdHeroWrap,
-  .fdRest {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
-  .fdRest .fdV {
-    overflow-wrap: break-word;
-    hyphens: auto;
-  }
-
-  .fdName,
-  .fdNameText {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-}
-.detail .fdMid {
-  margin-top: clamp(18px, 3dvh, 30px);
-  border-top: 0;
-  border-bottom: 0;
-}
-.fdRest .fdK {
-  font-family: var(--et-font-body);
-  color: #555;
-}
-.fdHeroWrap {
-  padding-top: clamp(56px, 8.5dvh, 76px);
-  padding-bottom: clamp(8px, 1.5dvh, 14px);
-}
-.fdMid {
-  color: var(--et-ink);
-  margin-top: clamp(12px, 2dvh, 18px);
-  padding-bottom: clamp(8px, 1.2dvh, 12px);
-}
-.fdRest {
-  margin: 4px 0 0;
-  padding: 12px 14px;
-  min-height: 64px;
-}
-.fdName,
-.fdNameText {
-  text-shadow: none;
-}
-.fdRest,
-.fdProximity {
-  color: var(--et-ink);
-}
-.fdProximityReady {
-  background: var(--et-red);
-  color: var(--et-white);
-  border-color: var(--et-red);
-}
-.fdProximityReady * {
-  color: inherit;
-}
-.fdClose svg {
-  stroke-width: 2;
-  width: 18px;
-  height: 18px;
-  color: currentColor;
-  stroke: currentColor;
-}
-.fdHero,
-.fdHero img {
-  filter: none;
-}
-.detail .fdMid,
-.fdRest,
-.fdProximity {
-  border-radius: 0;
-}
-.fdText {
-  padding-top: 10px;
-}
-.fdName,
-.fdNameText {
-  line-height: 0.92;
-}
-.detail .scroll {
-  --me-accent: var(--et-accent);
-  --me-card-w: min(64vw, 262px);
-  --me-card-ratio: 1539 / 2115;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding: clamp(56px, 7.5dvh, 74px) 16px calc(12px + env(safe-area-inset-bottom, 0px));
-}
-.fdClose {
-  position: absolute;
-  z-index: 8;
-  appearance: none;
-  cursor: pointer;
-  filter: none;
-  text-shadow: none;
-  font-family: var(--et-font-body);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  min-width: 36px;
-  padding: 0;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  top: 12px;
-  right: 12px;
-  width: 44px;
-  height: 44px;
-  color: var(--me-ink);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-.fdHeroWrap {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  /* Die Luft unter der Karte muss den Fächerüberhang (--me-fan-drop) mittragen,
-     sonst klebt der Text am Fächer. */
-  padding: 0 0 calc(clamp(44px, 6dvh, 62px) + var(--me-fan-drop));
-  perspective: 1200px;
-}
-.fdHeroWrap::before {
-  content: none;
-}
-.fdCardStack {
-  margin-inline: auto;
-  position: relative;
-  z-index: 1;
-  width: var(--me-card-w);
-  max-width: var(--me-card-w);
-  height: auto;
-  aspect-ratio: var(--me-card-ratio);
-  margin: 0 auto;
-  overflow: visible;
-  isolation: isolate;
-  /* Der Fächer ragt rechts 42px über die oberste Karte hinaus; -21px rückt
-     seine optische Mitte in die Mitte des Rails. */
-  left: -21px;
-}
-.fdStackCard,
-.fdTopCard,
-.fdHero,
-.fdHero img {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: var(--me-card-ratio);
-  border-radius: 12px;
-}
-.fdStackCard,
-.fdTopCard {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  transform-origin: 50% 58%;
-}
-.fdStackCard {
-  z-index: 0;
-  display: block;
-  object-fit: contain;
-  filter: none;
-  opacity: 1;
-  pointer-events: none;
-}
-.fdStackCardOne {
-  z-index: 0;
-  transform: translate(30px, 30px) rotate(4deg);
-}
-.fdStackCardTwo {
-  z-index: 1;
-  transform: translate(18px, 19px) rotate(1.4deg);
-}
-.fdStackCardThree {
-  z-index: 2;
-  transform: translate(7px, 9px) rotate(-1.8deg);
-}
-.fdTopCard {
-  transform: none;
-  z-index: 4;
-  width: 100%;
-  height: 100%;
-  /* Eigene Ebene vorab, sonst ruckelt der erste Frame der Wischbewegung. */
-  will-change: transform;
-}
-/* Die abfahrende Karte (lib/cardDeal): über dem Stapel, unter der einfahrenden,
-   nicht antippbar. */
-.fdTopCardLeaving {
-  z-index: 3;
-  pointer-events: none;
-}
-.fdHero {
-  --et-press-opacity: 1;
-  position: relative;
-  z-index: 2;
-  appearance: none;
-  display: block;
-  padding: 0;
-  overflow: hidden;
-  background: transparent;
-  border: 0;
-  cursor: zoom-in;
-  transform: translateY(-8px) rotate(-2.2deg) rotateY(-4deg) rotateX(1deg);
-}
-/* Die verdeckte Karte liegt still: Eine Dauerschleife unter `perspective` lässt
-   die Ecken wandern und liest sich beim Blättern als Zoom. */
-.fdHeroLocked {
-  --vibrate-duration: calc(1.15s - 0.6s * var(--vibrate-intensity, 0.18));
-  cursor: pointer;
-}
-.fdHero img {
-  display: block;
-  object-fit: contain;
-  background: transparent;
-  box-shadow: none;
-  filter: none;
-}
-.detail .fdMid {
-  position: relative;
-  z-index: 2;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-.detail .fdMidLocked {
-  margin-top: clamp(8px, 1.5dvh, 14px);
-}
-.fdName,
-.fdNameText {
-  font-family: var(--et-font-display);
-  text-transform: none;
-}
-.fdName {
-  font-size: clamp(38px, 10.2vw, 64px);
-  line-height: 0.88;
-}
-.fdNameLong {
-  font-size: clamp(34px, 8.8vw, 56px);
-  line-height: 0.9;
-}
-.fdNameCompact {
-  font-size: clamp(28px, 7.3vw, 46px);
-  line-height: 0.92;
-}
-.fdText {
-  font-size: clamp(13px, 3.45vw, 16px);
-}
-.fdProximitySub {
-  margin-top: 7px;
-  margin: clamp(5px, 0.8dvh, 7px) 0 0;
-  font-family: var(--et-font-display);
-  font-size: clamp(14px, 3.5vw, 17px);
-  letter-spacing: 0;
-}
-.fdRest {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
-  margin: clamp(14px, 2.1dvh, 24px) 0 0;
-  padding: clamp(10px, 1.5dvh, 14px) 12px;
-  color: var(--me-ink);
-  background: var(--me-soft);
-  border: 0;
-  border-radius: var(--et-radius-control);
-  box-shadow: none;
-  transform: none;
-}
-.fdK {
-  margin: 0 0 5px;
-  color: var(--me-muted);
-  font-family: var(--et-font-body);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-@media (max-width: 380px), (max-height: 740px) {
-  .fdName {
-    font-size: clamp(31px, 8.8vw, 44px);
-  }
-  .fdNameLong {
-    font-size: clamp(29px, 8vw, 40px);
-  }
-  .fdNameCompact {
-    font-size: clamp(25px, 6.8vw, 34px);
-  }
-}
-@media (max-width: 1023.98px) {
-  .detail .scroll {
-    position: relative;
-    height: 100dvh;
-    max-height: 100dvh;
-    padding: clamp(68px, 9dvh, 86px) 16px calc(82px + env(safe-area-inset-bottom, 0px));
-  }
-}
-@media (max-width: 380px), (max-height: 740px) {
-  .fdHeroWrap {
-    padding-bottom: calc(clamp(30px, 4.4dvh, 40px) + var(--me-fan-drop));
-  }
-}
-@media (min-width: 768px) {
-  .detail .scroll {
-    --me-card-w: min(44vw, 318px);
-    padding-inline: 22px;
-  }
-}
-@media (min-width: 1024px) {
-  .detail .scroll {
-    --me-card-w: min(72%, 296px);
-    height: 100%;
-    min-height: 0;
-    max-height: 100%;
-    /* Die Karte beginnt sichtbar unter dem Schließen-X (endet bei 50px). */
-    padding: clamp(76px, 9dvh, 94px) 24px 16px;
-  }
-  .fdNameLong {
-    overflow: visible;
-  }
-  .fdNameCompact {
-    overflow: visible;
-  }
-  .fdProximitySub {
-    font-size: 16px;
-  }
-}
-/* Telefon (≤767.98px): Die Liste scrollt im Fenster über einer sticky Map,
-   damit iOS Safari ihre Zeilen durch die URL-Leiste zeigt. Das Detail bleibt
-   ein fixes Drag-Sheet. Zuletzt und ≤767.98px, damit es die ≤1023.98px-Regeln
-   schlägt, ohne Tablet und Desktop zu berühren. */
-@media (max-width: 767.98px) {
-  /* Das Fenster scrollt den Inhalt (ein inneres overflow:auto bräche den Effekt
-     hinter der URL-Leiste). overflow-x: clip statt visible hält die
-     translateX-Vorschau des Pagers im Rahmen, ohne einen Scroll-Container zu
-     öffnen. */
-  .scroll {
-    max-height: none;
-    /* Kein Leerraum im Scroll-Port: Der letzte echte Block wird verlängert,
-       damit Safaris URL-Leiste Inhalt zeigt, nicht den Seitengrund. */
-    padding-bottom: 0;
-  }
-  .detail .scroll > :last-child {
-    margin-bottom: 0;
-    padding-bottom: calc(18px + var(--map-bar-overhang, 0px) + env(safe-area-inset-bottom, 0px));
-  }
-  .detail .scroll {
-    position: relative;
-    height: 100dvh;
-    min-height: 100dvh;
-    max-height: 100dvh;
-    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
-    overflow-y: hidden;
-  }
-  [data-map-sheet][data-view='detail'] [data-detail-kind='must-eat'] .detail,
-  [data-map-sheet][data-view='detail'] [data-detail-kind='must-eat'] .scroll {
-    width: 100%;
-    height: 100dvh;
-    min-height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
-  }
-  [data-map-sheet][data-view='detail'] [data-detail-kind='must-eat'] .scroll {
-    padding-top: clamp(70px, 9dvh, 88px);
-    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
-  }
-}
-@media (min-width: 1024px) {
-  .detail {
-    position: relative;
-    overflow: hidden;
-  }
-  .detail .scroll {
-    --me-card-air: calc(clamp(42px, 5.2dvh, 58px) + var(--me-fan-drop));
-    --me-card-h: min(calc(100% - var(--me-card-air)), 316px);
-    --me-flow-gap: 16px;
-    --me-content-gap: var(--me-flow-gap);
-    grid-template-rows:
-      minmax(0, 1fr)
-      var(--me-mid-slot)
-      var(--me-content-gap)
-      var(--me-rest-slot);
-    align-content: stretch;
-    overflow: hidden;
-  }
-  .fdHeroWrap {
-    padding-top: 0;
-    grid-row: 1;
-    align-items: flex-end;
-    padding-bottom: var(--me-card-air);
-    overflow: visible;
-  }
-  .detail .fdMid {
-    grid-row: 2;
-    padding: 0;
-  }
-  .fdName {
-    padding-top: 0.08em;
-  }
-  .fdNameText {
-    min-height: 1.05em;
-    line-height: inherit;
-  }
-  .fdText {
-    max-width: 100%;
-    min-width: 0;
-    overflow-wrap: break-word;
-    hyphens: auto;
-    padding-top: 10px;
-    box-sizing: border-box;
-    font-size: 15px;
-  }
-  .fdMidLocked {
-    overflow: hidden;
-  }
-  .fdRestInline {
-    grid-row: 4;
-    height: var(--me-rest-slot);
-    min-height: var(--me-rest-slot);
-    max-height: var(--me-rest-slot);
-    margin: 0;
-    padding: 16px 14px 14px 20px;
-    overflow: hidden;
-    transform: none;
-    transition: none;
-  }
-  .fdRestInline .fdRestName {
-    min-height: 0;
-    overflow: hidden;
-  }
-  .fdRestInline:has(.fdRestPhoto) {
-    grid-template-columns: 58px minmax(0, 1fr) auto;
-  }
-  .fdRestInline .fdRestPhoto {
-    width: 58px;
-    height: 58px;
-  }
-}
-@media (min-width: 1024px) and (max-height: 760px) {
-  .detail .scroll {
-    --me-card-air: calc(clamp(28px, 4dvh, 36px) + var(--me-fan-drop));
-    --me-flow-gap: 14px;
-    --me-content-gap: var(--me-flow-gap);
-  }
-  .fdName {
-    font-size: clamp(31px, 2.9vw, 38px);
-    line-height: 1.18;
-  }
-  .fdNameLong {
-    font-size: clamp(30px, 2.8vw, 37px);
-    line-height: 1.1;
-  }
-  .fdText {
-    font-size: 14px;
-  }
-  .fdRestInline {
-    padding: 14px 12px 12px 18px;
-  }
-  .fdRestInline:has(.fdRestPhoto) {
-    grid-template-columns: 54px minmax(0, 1fr) auto;
-  }
-  .fdRestInline .fdRestPhoto {
-    width: 54px;
-    height: 54px;
-  }
-}
-.fdRestPhoto {
-  display: block;
-  flex: 0 0 auto;
-  width: 54px;
-  height: 54px;
-  overflow: hidden;
-  border-radius: var(--et-radius-control);
-  object-fit: cover;
-}
-@media (max-width: 1023.98px) {
-  .detail {
-    position: relative;
-    overflow: hidden;
-  }
-  .detail .scroll {
-    --me-card-w: min(60vw, 242px);
-    --me-card-gap: clamp(30px, 4dvh, 38px);
-    --me-flow-gap: 14px;
-    grid-template-rows:
-      minmax(0, 1fr)
-      var(--me-mid-slot)
-      var(--me-content-gap)
-      var(--me-rest-slot);
-    align-content: stretch;
-    padding-top: clamp(68px, 8dvh, 84px);
-    padding-bottom: 18px;
-  }
-  .fdHeroWrap {
-    grid-row: 1;
-    align-items: flex-end;
-    padding-bottom: calc(var(--me-card-gap) + var(--me-fan-drop));
-    overflow: visible;
-  }
-  .fdCardStack {
-    max-height: 100%;
-    width: var(--me-card-w);
-    max-width: var(--me-card-w);
-  }
-  .detail .fdMid {
-    grid-row: 2;
-    padding: 0;
-  }
-  .fdName {
-    font-size: clamp(34px, 9.4vw, 46px);
-    line-height: 0.98;
-  }
-  .fdNameLong {
-    font-size: clamp(32px, 8.6vw, 43px);
-    line-height: 1;
-  }
-  .fdNameCompact {
-    font-size: clamp(28px, 7.4vw, 38px);
-    line-height: 1;
-  }
-  .fdText {
-    box-sizing: border-box;
-    font-size: 15px;
-  }
-  .scroll > .fdRestInline {
-    grid-row: 4;
-    transform: none;
-  }
-  .scroll > .fdRestInline .fdRestName {
-    align-items: start;
-    padding: 0;
-  }
-  .scroll > .fdRestInline:has(.fdRestPhoto) .fdRestName {
-    grid-column: 2;
-  }
-  .scroll > .fdRestInline .fdK {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    margin: 0;
-    place-self: start stretch;
-    overflow: hidden;
-  }
-  [data-map-sheet][data-view='detail'] [data-detail-kind='must-eat'] .scroll {
-    padding-bottom: 18px;
-  }
-}
-@media (min-width: 700px) and (max-width: 1023.98px) {
-  [data-map-shell][data-map-view='detail']
-    [data-map-body][data-map-view='detail']
-    [data-map-sheet][data-detail-kind='must-eat']
-    .detail,
-  [data-map-shell][data-map-view='detail']
-    [data-map-body][data-map-view='detail']
-    [data-map-sheet][data-detail-kind='must-eat']
-    .scroll,
-  [data-map-sheet][data-detail-kind='must-eat'] .detail,
-  [data-map-sheet][data-detail-kind='must-eat'] .scroll {
-    width: 100%;
-    height: 100dvh;
-    min-height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
-  }
-  .detail .scroll {
-    --me-card-w: min(42vw, 280px);
-    --me-card-gap: clamp(30px, 3.8dvh, 38px);
-    --me-flow-gap: 14px;
-    --me-mid-slot: clamp(136px, 14dvh, 154px);
-    padding-top: clamp(52px, 6dvh, 68px);
-  }
-}
-@media (max-width: 380px), (max-height: 740px) {
-  .detail .scroll {
-    --me-card-w: min(52vw, 196px);
-    --me-card-gap: clamp(20px, 3.2dvh, 26px);
-    --me-flow-gap: 12px;
-    padding-top: clamp(54px, 8dvh, 64px);
-    padding-bottom: 14px;
-  }
-  .fdText,
-  .fdProximitySub {
-    font-size: clamp(13px, 3.5vw, 15px);
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-}
-.detail .fdMid {
-  --me-name-copy-gap: 10px;
-  /* Platz für zwei Zeilen in der größten Namensklasse. svh statt dvh, damit die
-     Browserleiste nichts verschiebt. */
-  --me-name-slot: clamp(100px, 13svh, 108px);
-  grid-template-rows:
-    var(--me-name-slot)
-    minmax(0, calc(var(--me-mid-slot) - var(--me-name-slot) - var(--me-name-copy-gap)));
-  align-content: start;
-  row-gap: var(--me-name-copy-gap);
-}
-.fdName {
-  display: flex;
-  align-items: flex-end;
-  margin: 0;
-  padding: 0;
-}
-.detail .fdProximityReady .fdProximitySub {
-  margin-top: 8px;
-}
-.detail .fdProximityError .fdProximitySub {
-  margin-top: 8px;
-}
-.fdText,
-.fdProximity {
-  margin: 0;
-  padding: 0;
-}
-@media (min-width: 1024px) {
-  .scroll {
-    --me-mid-slot: clamp(196px, 24dvh, 212px);
-  }
-}
-/* Der Slot fasst den größeren der beiden Zustände (verdeckt: Chip plus zwei
-   Zeilen), damit die Karte beim Aufdecken gleich groß bleibt. */
-@media (max-width: 1023.98px) {
-  .detail .scroll {
-    --me-mid-slot: clamp(168px, 19dvh, 178px);
-  }
-  .detail .fdMid {
-    --me-name-copy-gap: 9px;
-    --me-name-slot: clamp(88px, 10.8dvh, 96px);
-  }
-}
-@media (max-width: 380px), (max-height: 740px) {
-  .detail .scroll {
-    --me-mid-slot: clamp(152px, 20dvh, 158px);
-  }
-  .detail .fdMid {
-    --me-name-copy-gap: 7px;
-    --me-name-slot: clamp(74px, 13dvh, 84px);
-  }
-}
-@media (max-width: 380px) and (min-height: 741px) {
-  .detail .scroll {
-    --me-mid-slot: 158px;
-  }
-}
-/* Verdeckt erbt exakt den Slot des aufgedeckten Zustands, damit Name und Copy
-   beim Aufdecken nicht springen. */
 .fdHeroLocked.mustEatCardCanUnlock {
   animation: fdRevealReadyShake 0.42s linear infinite;
   transform-origin: 50% 58%;
@@ -831,994 +430,10 @@
       scale(1.025);
   }
 }
+.fdHeroLocked.mustEatCardTapping { animation: mustEatTapShake 520ms cubic-bezier(.3,.7,.4,1) 1; }
 @media (prefers-reduced-motion: reduce) {
-  .fdHeroLocked.mustEatCardCanUnlock {
-    animation: none;
-  }
-}
-@media (max-width: 380px), (max-height: 740px) {
-  .detail .scroll {
-    --me-content-gap: 18px;
-  }
-}
-.scroll > .fdRestInline .fdRestPhoto {
-  grid-column: 1;
-  grid-row: 1 / 3;
-  align-self: center;
-  justify-self: stretch;
-  width: 86px;
-  height: 86px;
-  min-height: 0;
-  aspect-ratio: 1 / 1;
-}
-@media (max-width: 1023.98px) {
-  .scroll {
-    flex: none;
-    --me-rest-slot: 116px;
-  }
-  .scroll > .fdRestInline .fdRestPhoto {
-    width: 80px;
-    height: 80px;
-  }
-}
-@media (max-width: 380px), (max-height: 740px) {
-  .scroll {
-    --me-rest-slot: 104px;
-  }
-  .scroll > .fdRestInline .fdRestPhoto {
-    width: 66px;
-    height: 66px;
-  }
-}
-
-/* Desktop-Rail unter 1024px Fensterbreite: Hier gilt das kompakte
-   Tablet-Raster, das für kürzere Texte bemessen ist. */
-
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .scroll {
-    --me-rest-slot: 128px;
-  }
-}
-
-@media (min-width: 1024px) and (max-height: 760px) {
-  .detail .scroll {
-    --me-mid-slot: 196px;
-  }
-}
-
-/*
- * Die Slots (`--me-mid-slot`, `--me-rest-slot`, `--me-pager-slot`) sind
- * Mindestmaße; der Kartenstapel nimmt den freien Platz und gibt ihn her, wenn
- * Name oder Beschreibung mehr brauchen.
- *
- * Flex-Spalte statt Grid: Ein `auto`-Track misst max-content bei unbegrenzter
- * Breite und wüchse mit umbrechendem Text nie mit.
- */
-
-.detail .scroll {
-  --me-hero-min: clamp(150px, 20dvh, 240px);
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  overflow-x: hidden;
-}
-
-/* Scrollen nur auf dem Desktop-Rail. Phone und Tablet sind ein 100dvh-Takeover
-   ohne Scroll; dort federt allein der Kartenstapel. */
-
-@media (min-width: 1024px) {
-  .detail .scroll {
-    overflow-y: auto;
-  }
-}
-
-@media (max-width: 1023.98px) {
-  .detail .scroll {
-    /* 768–1023.98px: Die Karte ist breitengesteuert (Höhe = Breite ×
-       2115/1539), die Untergrenze trägt Karte plus Abstand. */
-    --me-hero-min: calc(var(--me-card-w) * 2115 / 1539 + var(--me-card-gap));
-    overflow-y: hidden;
-  }
-}
-
-/* Der Stoßdämpfer. `flex-basis: 0`, damit die Prozenthöhe des Stapels
-   (--me-card-h) auflösbar bleibt. */
-
-.fdHeroWrap {
-  flex: 1 1 0;
-  height: auto;
-  min-height: var(--me-hero-min);
-  max-height: none;
-  margin: 0;
-}
-
-.detail .fdMid {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--me-name-copy-gap);
-  flex: 0 0 auto;
-  height: auto;
-  min-height: var(--me-mid-slot);
-  max-height: none;
-  margin: 0;
-  /* Nicht `overflow: hidden`: Mit `justify-content: flex-end` schöbe zu wenig
-     Platz die Headline über die Oberkante. */
-  overflow: visible;
-}
-
-/* Feste Höhe, sichtbarer Überhang: Die Zeilenhöhe ist kleiner als die Schrift,
-   mit `overflow: hidden` verlören Umlaute ihre Punkte („Döner" → „Doner"), und
-   eine wachsende Höhe ließe beim Blättern die Ansicht wandern. */
-
-.fdName {
-  overflow: visible;
-}
-
-.fdNameText {
-  min-width: 0;
-  overflow-wrap: normal;
-  text-overflow: clip;
-  text-wrap: balance;
-  white-space: normal;
-  -webkit-box-orient: initial;
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  display: block;
-  max-height: none;
-  overflow: visible;
-}
-
-.fdProximity,
-.fdMidLocked .fdProximity {
-  flex: 0 0 auto;
-  height: auto;
-  min-height: calc(var(--me-mid-slot) - var(--me-name-slot) - var(--me-name-copy-gap));
-  max-height: none;
-  overflow: visible;
-}
-
-/* Echte Höhe plus line-clamp statt `height: 100%`: Gegen ein auto-hohes .fdMid
-   wird 100 % zur Zirkelreferenz, und die Headline rutscht hinter die Karte. */
-
-.fdText {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
-  flex: 0 0 auto;
-  height: auto;
-  min-height: calc(var(--me-mid-slot) - var(--me-name-slot) - var(--me-name-copy-gap));
-  max-height: none;
-  overflow: hidden;
-}
-
-@media (max-width: 1023.98px) {
-  .fdText {
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-}
-
-.scroll > .fdRestInline {
-  display: grid;
-  flex: 0 0 auto;
-  overflow: visible;
-}
-
-/*
- * Desktop-Rail: kein zweiter Abzug von --me-card-air; die 100 % sind schon die
- * Content-Box ohne dieses Padding.
- */
-
-@media (min-width: 1024px) {
-  .detail .scroll {
-    --me-card-h: min(39svh, 390px);
-  }
-}
-
-/* Gleiche Slot-Höhe in beiden Zuständen, oben bündig, sonst wandern Karte und
-   Streifen beim Aufdecken. */
-
-.detail .fdMid.fdMidLocked {
-  justify-content: flex-start;
-  align-content: start;
-}
-
-/*
- * Phone/Tablet: Name oben, Copy unten, in beiden Zuständen an derselben Stelle
- * (space-between).
- */
-
-@media (max-width: 1023.98px) {
-  .detail .fdMid,
-  .detail .fdMid.fdMidLocked {
-    justify-content: space-between;
-  }
-}
-
-/*
- * Phone: gewischt wird (useSwipePager), es gibt keine Pager-Leiste. Der Stapel
- * ist höhengesteuert, damit er als einziger Stoßdämpfer nachgeben kann und die
- * Restaurant-Zeile nicht unter die Safari-Leiste schiebt.
- */
-
-@media (max-width: 767.98px) {
-  .fdClose {
-    position: fixed;
-    top: calc(14px + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px));
-    right: 14px;
-    z-index: 30;
-    width: 44px;
-    height: 44px;
-  }
-  .detail .scroll {
-    --me-card-h: min(45svh, 380px);
-    --me-hero-min: clamp(190px, 26dvh, 260px);
-    /* Dasselbe Offset wie das fixe Schließen-X (Safe-Area plus
-       --map-visual-offset-top), sonst rutscht das X bei einer Notch auf die
-       Karte. */
-    padding-top: calc(
-      clamp(68px, 8dvh, 84px) + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px)
-    );
-    /* Ohne Dokument-Scroll muss der Home-Indicator hier eingerechnet werden. */
-    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  }
-  .fdCardStack {
-    width: min(calc(var(--me-card-h) * 1539 / 2115), 84%);
-    max-width: min(calc(var(--me-card-h) * 1539 / 2115), 84%);
-    height: var(--me-card-h);
-    max-height: var(--me-card-h);
-  }
-
-  .scroll > .fdRestInline {
-    align-content: center;
-  }
-}
-
-/* Bewegung in den ersten ~32 % des Takts: ein wiederkehrender Stups statt
-   Dauerwackeln. */
-@keyframes fdSwipeNudge {
-  0%,
-  6% {
-    transform: translateX(0);
-  }
-  14% {
-    transform: translateX(-34px);
-  }
-  26% {
-    transform: translateX(9px);
-  }
-  32% {
-    transform: translateX(-3px);
-  }
-  38%,
-  100% {
-    transform: translateX(0);
-  }
-}
-.fdSwipeHint {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: none;
-  margin: 0;
-  color: var(--me-muted);
-  font-family: var(--et-font-display);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1;
-  text-align: center;
-}
-@media (max-width: 767.98px) {
-  .fdTopCardHint {
-    animation: fdSwipeNudge 3.4s cubic-bezier(0.22, 0.82, 0.28, 1) 0.45s infinite both;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fdTopCardHint {
-    animation: none;
-  }
-  .fdSwipeHint {
-    display: block;
-  }
-}
-
-.fdText {
-  font-family: var(--et-font-display);
-  letter-spacing: 0;
-}
-
-/* `auto` statt `minmax(0, 1fr)`: Sonst streckt sich .fdV und lässt unter dem
-   Namen eine leere Fläche. */
-
-.fdRestName {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding-bottom: 0;
-  align-self: center;
-  align-content: center;
-}
-
-.scroll > .fdRestInline .fdRestName {
-  grid-column: 2;
-  grid-row: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-content: start;
-  justify-items: stretch;
-  gap: 5px;
-  width: 100%;
-  min-width: 0;
-  justify-self: stretch;
-  place-self: stretch;
-  inline-size: 100%;
-  min-inline-size: 100%;
-  text-align: left;
-  height: auto;
-  min-height: 0;
-  max-height: none;
-  overflow: visible;
-  grid-template-rows: auto auto;
-  align-content: center;
-}
-
-@media (min-width: 1024px) {
-  .scroll > .fdRestInline .fdRestPhoto {
-    width: 96px;
-    min-width: 96px;
-    height: 96px;
-    min-height: 96px;
-  }
-
-  /* Der Streifen hält die Höhe des zweizeiligen Falls und zentriert seinen
-     Inhalt; ein längerer Name schiebt ihn auf, geclippt wird nichts. */
-
-  .scroll > .fdRestInline {
-    align-content: center;
-  }
-}
-
-.scroll > .fdRestInline:has(.fdRestPhoto) > .fdRestPhoto {
-  grid-column: 1;
-  grid-row: 1;
-  width: 56px;
-  min-width: 56px;
-  height: 56px;
-  min-height: 56px;
-  align-self: center;
-  border-radius: 0;
-  object-fit: cover;
-  box-shadow: none;
-}
-
-.scroll > .fdRestInline:has(.fdRestPhoto) > .fdRestName {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.scroll > .fdRestInline > .fdRestName {
-  display: grid;
-  grid-template-rows: auto auto;
-  align-content: center;
-  gap: 3px;
-  min-width: 0;
-  padding: 0;
-}
-
-/* Ink-Panel wie das Onboarding (MustEatsOnboarding.module.css), über die
-   --me-*-Tokens. Steht hinter der Papier-Fassung, nur von dort gewinnt es ohne
-   !important. */
-
-.detail,
-.scroll {
-  background-color: var(--map-collage-paper);
-  background-image: none;
-  --me-ink: var(--et-fg);
-  --me-paper: var(--et-ground);
-  --me-muted: var(--et-muted);
-  --me-soft: var(--et-quiet);
-  background: var(--me-paper);
-  color: var(--me-ink);
-}
-
-.fdClose:focus-visible {
-  outline: 0;
-  box-shadow: none;
-  background: transparent;
-  transform: none;
-  color: var(--me-ink);
-}
-.fdClose:focus-visible svg { stroke-width: 3; }
-
-@media (hover: hover) {
-  .fdClose:hover {
-    filter: none;
-    text-shadow: none;
-    box-shadow: none;
-    background: transparent;
-    transform: none;
-    color: color-mix(in srgb, var(--me-ink) 68%, var(--me-paper));
-  }
-}
-
-/* box-shadow statt filter: drop-shadow: Der macht auf Touch-WebKit aus einer
-   Alpha-WebP eine rechteckige Schattenplatte. Am Knopf, weil der (overflow:
-   hidden) den Schatten des Bildes abschnitte. */
-
-.fdHero,
-.fdStackCard {
-  border-radius: 12px;
-  box-shadow: 0 10px 20px rgb(0 0 0 / .2);
-}
-
-/* Kicker und Gerichtsname bilden ein Objekt: Der Kicker hängt direkt über der
-   ersten Zeile, statt oben im Slot zu schweben. */
-
-.fdHead {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  width: 100%;
-  height: calc(var(--me-name-slot) + 18px);
-  min-height: calc(var(--me-name-slot) + 18px);
-  max-height: calc(var(--me-name-slot) + 18px);
-  overflow: visible;
-}
-
-.fdKicker {
-  flex: 0 0 auto;
-  margin: 0;
-}
-
-.fdName {
-  flex: 0 0 auto;
-  justify-content: center;
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  max-height: none;
-  text-align: center;
-}
-
-.fdName,
-.fdNameText {
-  color: var(--me-ink);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-.fdText,
-.fdProximitySub {
-  width: 100%;
-  color: var(--me-muted);
-  font-weight: 400;
-  line-height: 1.4;
-  text-align: center;
-}
-
-.fdProximity {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  width: 100%;
-  text-align: center;
-}
-
-.detail .fdMid,
-.detail .fdMid.fdMidLocked {
-  align-items: center;
-}
-
-@media (max-width: 1023.98px) {
-  .detail .scroll {
-    --me-mid-slot: clamp(180px, 22dvh, 188px);
-    --me-content-gap: var(--me-flow-gap);
-  }
-}
-
-@media (max-width: 380px), (max-height: 740px) {
-  .detail .scroll {
-    --me-mid-slot: clamp(164px, 24dvh, 172px);
-  }
-}
-
-/* Die Karte auf dem Telefon: so hoch, wie die Spalte hergibt. Safari legt das
-   Sheet auf den kleinen Viewport (URL-Leiste sichtbar), deshalb aus dem Budget
-   gerechnet (siehe „Telefon: Budget"). */
-@media (max-width: 767.98px) {
-  .detail .scroll {
-    --me-card-h: min(430px, calc(100svh - 396px));
-  }
-}
-@media (min-width: 1024px) {
-  .detail .scroll {
-    --me-card-h: min(37svh, 370px);
-  }
-}
-
-/*
- * Die ganze Restaurant-Zeile führt zum Spot. Ab 320 px steht ein vorhandenes
- * Foto neben dem Namen. `:has(.fdRestPhoto)` übernimmt die Spezifität der
- * vorangehenden Grid-Regeln.
- */
-.detail .scroll > .fdRestInline:has(.fdRestPhoto),
-.detail .scroll > .fdRestInline {
-  grid-template-rows: auto;
-  align-items: center;
-  column-gap: 14px;
-  row-gap: 0;
-  height: auto;
-  max-height: none;
-  margin: 0;
-  grid-template-columns: 56px minmax(0, 1fr);
-  width: 100%;
-  min-height: 80px;
-  /* Fest, nicht über --me-content-gap: Ein Block weiter oben setzt `margin: 0`. */
-  margin-top: 14px;
-  padding: 12px;
-  appearance: none;
-  border: 0;
-  border-top: 0;
-  border-radius: var(--et-radius-photo);
-  color: var(--me-ink);
-  background: var(--me-soft);
-  box-shadow: none;
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.16s ease;
-}
-.detail .scroll > .fdRestInline:not(:has(.fdRestPhoto)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-.detail .scroll > .fdRestInline:active {
-  transform: translateY(1px);
-}
-.scroll > .fdRestInline .fdK {
-  height: auto;
-  min-height: 0;
-  max-height: none;
-  text-align: left;
-  line-height: 1;
-  color: var(--et-accent-text);
-  font-family: var(--et-font-display);
-  font-size: var(--et-type-kicker);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-/* Ab 320 px bleibt der Name einzeilig. Feste Schriftgrößen und die Stufen
-   fdVLong und fdVCompact halten lange Namen im schmalen Rail. */
-
-.scroll > .fdRestInline .fdV {
-  width: 100%;
-  inline-size: 100%;
-  min-inline-size: 100%;
-  max-inline-size: 100%;
-  justify-self: stretch;
-  place-self: stretch;
-  text-align: left;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  min-height: 0;
-  font-family: var(--et-font-display);
-  font-weight: 700;
-  letter-spacing: 0;
-  display: block;
-  max-height: none;
-  padding-bottom: 0;
-  overflow: hidden;
-  color: var(--me-ink);
-  font-size: 17px;
-  line-height: 1.3;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.scroll > .fdRestInline .fdV.fdVLong {
-  font-size: 15px;
-}
-
-.scroll > .fdRestInline .fdV.fdVCompact {
-  font-size: 13px;
-}
-
-/* Feste Pixel statt vw: vw wüchse mit dem Fenster, und lange Namen ragten aus
-   dem schmalen Rail. */
-
-@media (min-width: 1024px) {
-  .fdName {
-    font-size: 36px;
-    line-height: 1.08;
-  }
-  .fdNameLong {
-    font-size: 33px;
-    line-height: 1.08;
-  }
-  .fdNameCompact {
-    font-size: 28px;
-    line-height: 1.1;
-  }
-}
-
-/* Die Gerichtszeile gehört dem Gericht; der Standort ist ein eigener Chip
-   darunter (Hausknopf et-btn), gedimmt ohne Taste, sobald der Browser Nein
-   gesagt hat. */
-
-.fdLocation {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 100%;
-}
-
-.fdPackLink {
-  margin-top: 8px;
-}
-
-.fdLocationChip svg {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .detail .scroll > .fdRestInline {
-    transition: none;
-  }
-  .detail .scroll > .fdRestInline:active {
-    transform: none;
-  }
-}
-
-/* Blättern an der Karte: Ab 768px stehen Winkel an den Kanten der obersten
-   Karte, auf dem Telefon wird gewischt. Im Rail kauft die Karte den Platz für
-   die Spuren (--me-lane): Wer die Karte größer will, muss die Spur opfern. Die
-   ganze Spur ist die Taste, nicht nur der Winkel. */
-
-.fdKickerRow {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  max-width: 100%;
-}
-
-.fdPagerPrev,
-.fdPagerNext {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 44px;
-  height: 36px;
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--me-ink);
-  opacity: 0.72;
-  cursor: pointer;
-  transition: opacity 0.15s ease-out;
-}
-
-.fdPagerPrev svg,
-.fdPagerNext svg {
-  display: block;
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: translate 0.15s ease-out;
-}
-
-
-.fdPagerPrev:disabled,
-.fdPagerNext:disabled {
-  visibility: hidden;
-  cursor: default;
-}
-
-@media (min-width: 768px) {
-  .fdCardStack {
-    --me-arrow-gap: 15px;
-    --me-fan-overhang: 42px;
-  }
-
-  .fdPagerPrev,
-  .fdPagerNext {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: calc(var(--me-arrow-gap) + 44px);
-    height: auto;
-    /* Über den schräg hängenden Fächerkarten. */
-    z-index: 2;
-  }
-
-  .fdPagerPrev {
-    right: 100%;
-    justify-items: start;
-    padding-left: 11px;
-  }
-
-  .fdPagerNext {
-    left: calc(100% + var(--me-fan-overhang));
-    justify-items: end;
-    padding-right: 11px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .fdCardStack {
-    --me-lane: 60px;
-    /* Karte = Rail − 2 Spuren − Fächer; die Höhe folgt der Kartenproportion. */
-    width: calc(100% + 48px - 2 * var(--me-lane) - var(--me-fan-overhang));
-    max-width: calc(100% + 48px - 2 * var(--me-lane) - var(--me-fan-overhang));
-    height: auto;
-    max-height: none;
-  }
-}
-
-.fdPagerPrev:focus-visible,
-.fdPagerNext:focus-visible {
-  opacity: 1;
-  outline: none;
-}
-
-.fdPagerPrev:focus-visible svg,
-.fdPagerNext:focus-visible svg {
-  outline: 2px solid var(--me-accent);
-  outline-offset: 6px;
-}
-
-@media (hover: hover) {
-  .fdPagerPrev:hover,
-  .fdPagerNext:hover {
-    opacity: 1;
-  }
-  .fdPagerPrev:hover svg {
-    translate: -2px 0;
-  }
-  .fdPagerNext:hover svg {
-    translate: 2px 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fdPagerPrev,
-  .fdPagerNext,
-  .fdPagerPrev svg,
-  .fdPagerNext svg {
-    transition: none;
-  }
-  @media (hover: hover) {
-    .fdPagerPrev:hover svg,
-    .fdPagerNext:hover svg {
-      translate: none;
-    }
-  }
-}
-
-/* Telefon: Budget. Was unter der Karte fest ist; jede Zeile hier ist
-   Kartenhöhe:
-     62  Polster oben (das X endet bei 58)
-     22  Luft unter der Karte + 38 Fächerüberhang
-     176  Mittelteil (Kopf 84 + 18 Kicker, 9 Gap, Copy 63, 2 Reserve)
-     14  Luft über der Restaurant-Zeile
-     72  Restaurant-Zeile (Foto 48)
-     12  Polster unten (+ Safe-Area) */
-
-@media (max-width: 767.98px) {
-  .detail .scroll {
-    --me-card-gap: 22px;
-    --me-mid-slot: 176px;
-    --me-content-gap: 10px;
-    padding-top: calc(62px + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px));
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-  .detail .fdMid {
-    --me-name-slot: 84px;
-  }
-
-  /* Drei Zeilen, ganz: Die längste Beschreibung passt so; eine längere ließe
-     den Mittelteil wachsen, statt abzubrechen. */
-  .fdText {
-    display: block;
-    -webkit-line-clamp: unset;
-    line-clamp: unset;
-    min-height: 0;
-    max-height: none;
-    overflow: visible;
-  }
-  .fdProximity,
-  .fdMidLocked .fdProximity {
-    min-height: 0;
-  }
-  .detail .fdMid,
-  .detail .fdMid.fdMidLocked {
-    justify-content: flex-start;
-  }
-  .detail .scroll > .fdRestInline:has(.fdRestPhoto),
-  .detail .scroll > .fdRestInline {
-    grid-template-columns: 48px minmax(0, 1fr);
-    min-height: 72px;
-  }
-  .scroll > .fdRestInline:has(.fdRestPhoto) > .fdRestPhoto {
-    width: 48px;
-    min-width: 48px;
-    height: 48px;
-    min-height: 48px;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .fdPagerPrev,
-  .fdPagerNext {
-    display: none;
-  }
-}
-
-.fdKickerCount {
-  flex: 0 0 auto;
-  margin: 0 0 6px;
-  color: var(--et-muted);
-  font-family: var(--et-font-display);
-  font-size: var(--et-type-caption);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.25;
-  text-align: center;
-  white-space: nowrap;
-}
-
-/* Dieselbe Spezifität wie `[data-map-sheet][data-view='detail']
-   .detailMountMustEat`, sonst kommen die Budget-Polster nicht an. */
-
-@media (max-width: 767.98px) {
-  [data-map-sheet][data-view='detail'] [data-detail-kind='must-eat'] .scroll {
-    padding-top: calc(62px + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px));
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-.detail .scroll > .fdRestInline:has(.fdRestPhoto),
-.detail .scroll > .fdRestInline {
-  border: 0;
-  border-radius: 0;
-  color: var(--et-fg);
-  background-color: var(--et-ground);
-  background-image: url('/pics/home/silver-hero/hero-paper.webp?v=20261103');
-  background-size: cover;
-  background-position: center;
-  background-blend-mode: multiply;
-}
-:global(html[data-theme='dark']) .detail .scroll > .fdRestInline:has(.fdRestPhoto),
-:global(html[data-theme='dark']) .detail .scroll > .fdRestInline {
-  position: relative;
-  isolation: isolate;
-  background-image: none;
-}
-:global(html[data-theme='dark']) .detail .scroll > .fdRestInline::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: url('/pics/home/silver-hero/hero-paper.webp?v=20261103') center / cover no-repeat;
-  filter: invert(1) brightness(0.65);
-}
-@media (hover: hover) {
-  .detail .scroll > .fdRestInline:hover {
-    background-color: color-mix(in srgb, var(--et-ground) 90%, var(--et-fg));
-    box-shadow: none;
-    transform: none;
-  }
-}
-.detail .scroll > .fdRestInline:focus-visible {
-  outline: 2px solid var(--et-link);
-  outline-offset: -2px;
-  background-color: color-mix(in srgb, var(--et-ground) 95%, var(--et-fg));
-  box-shadow: none;
-}
-.scroll > .fdRestInline .fdK {
-  color: var(--et-muted);
-  font-family: var(--et-font-body);
-  font-size: var(--et-type-caption);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.25;
-}
-.scroll > .fdRestInline .fdV {
-  color: var(--et-fg);
-}
-
-@media (max-width: 319.98px) {
-  .detail .scroll { --me-content-gap: 16px; }
-  .detail .fdHead { height: auto; min-height: 0; max-height: none; }
-  .detail .scroll > .fdRestInline:has(.fdRestPhoto) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .detail .scroll > .fdRestInline .fdRestPhoto { display: none; }
-  .detail .scroll > .fdRestInline > .fdRestName { grid-column: 1; }
-  .scroll > .fdRestInline :is(.fdK, .fdV) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-.fdClose svg {
-  width: 24px;
-  height: 24px;
-}
-
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
-  .detail .scroll {
-    display: grid;
-    grid-template-columns: minmax(180px, 42%) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    gap: 12px 24px;
-    height: 100dvh;
-    min-height: 0;
-    max-height: 100dvh;
-    padding: 52px max(24px, env(safe-area-inset-right)) 16px max(24px, env(safe-area-inset-left));
-    overflow-y: auto;
-    --me-card-w: min(24vw, calc((100dvh - 115px) * .7));
-  }
-  .detail .scroll .fdHeroWrap {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    align-self: center;
-    padding: 0 0 66px;
-    margin: 0;
-  }
-  .detail .scroll .fdMid {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-  }
-  .detail .scroll .fdHead { height: auto; min-height: 0; max-height: none; }
-  .detail .scroll .fdName { font-size: clamp(24px, 4vw, 34px); }
-  .detail .scroll .fdText { font-size: 14px; }
-  .detail .scroll .fdRestInline {
-    grid-column: 2;
-    grid-row: 2;
-    min-height: 64px;
-    height: auto;
-    max-height: none;
-    margin: 0;
-    padding: 8px;
-  }
-}
-
-.fdHero,
-.fdStackCard { box-shadow: none; }
-
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px) {
-  .detail .scroll .fdCardStack { width: min(calc(100% - 144px), calc((100dvh - 115px) * .7)); max-width: min(calc(100% - 144px), calc((100dvh - 115px) * .7)); height: auto; max-height: none; }
-  .fdPagerPrev, .fdPagerNext { display: grid; position: absolute; top: 0; bottom: 0; height: auto; width: 44px; padding: 0; justify-content: center; z-index: 4; }
-  .fdPagerPrev { right: calc(100% + 16px); }
-  .fdPagerNext { left: calc(100% + 58px); }
+  .fdHeroLocked, .fdHeroLocked[data-covered-hint], .fdHeroLocked.mustEatCardTapping,
+  .fdHeroLocked.mustEatCardCanUnlock, .fdTopCardHint { animation: none; }
+  .fdHeroWrap:has(.fdSwipeHint) { padding-bottom: 60px; }
+  .fdSwipeHint { display: block; }
 }

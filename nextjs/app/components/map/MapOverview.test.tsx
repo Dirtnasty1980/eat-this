@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render } from '@testing-library/react';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import type { MapRestaurant } from '@/lib/types';
 import { useDetailMap } from '@/lib/map/useDetailMap';
 
 beforeAll(() => {
@@ -15,23 +16,50 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-async function mountOverview(reducedMotion = false) {
+async function mountOverview(reducedMotion = false, spots: MapRestaurant[] = []) {
   // Leaflet captures requestAnimationFrame when the module loads.
   const { default: MapOverview } = await import('./MapOverview');
   vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
   const mapRef = { current: null };
   const onUserMoveStart = vi.fn();
   const onMoveEnd = vi.fn();
-  function Overview() {
+  function Overview({ ids }: { ids?: Set<string> }) {
     return <MapOverview detailMap={useDetailMap(mapRef)} mapRef={mapRef}
-      getInitialCamera={() => null} displayedRestaurants={[]} selectedRestaurant={null}
+      getInitialCamera={() => null} displayedRestaurants={spots} selectedRestaurant={null}
+      favoriteIds={ids} savedLabel="Gespeichert"
       location={null} focusedRestaurantId={null} locale="de" fallback={false}
       zoomGroupRef={{ current: null }} onUserMoveStart={onUserMoveStart}
       onTilesReady={vi.fn()} onMapClick={vi.fn()} onMoveEnd={onMoveEnd} onRestaurantClick={vi.fn()} />;
   }
   const view = render(<Overview />);
-  return { host: view.getByRole('region'), unmount: view.unmount, onUserMoveStart, onMoveEnd };
+  const favorites = (ids: string[]) => view.rerender(<Overview ids={new Set(ids)} />);
+  return { host: view.getByRole('region'), unmount: view.unmount, onUserMoveStart, onMoveEnd, favorites };
 }
+
+it('refreshes the heart on an existing overview pin without changing its identity', async () => {
+  const hit = document.elementFromPoint;
+  document.elementFromPoint = () => document.querySelector('[data-spot-pin]');
+  const size = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(640);
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+  try {
+    const { host, favorites, unmount } = await mountOverview(false, [{
+      _id: 'one', name: 'Cafe', lat: 52.52, lng: 13.405, mustEatCount: 1, slug: 'cafe', _createdAt: '',
+    }]);
+    const pin = host.querySelector('[data-spot-pin="one"]');
+    expect(pin?.getAttribute('aria-label')).toBe('Cafe');
+    favorites(['one']);
+    expect(pin?.querySelector('[data-pin-heart]')).toBeTruthy();
+    expect(pin?.getAttribute('aria-label')).toBe('Cafe, Gespeichert');
+    favorites([]);
+    expect(pin?.querySelector('[data-pin-heart]')).toBeNull();
+    expect(pin?.getAttribute('aria-label')).toBe('Cafe');
+    unmount();
+  } finally {
+    document.elementFromPoint = hit;
+    size.mockRestore();
+    width.mockRestore();
+  }
+});
 
 const pinch = (distance: number) => ({
   touches: [{ clientX: 20, clientY: 40 }, { clientX: 20 + distance, clientY: 40 }],

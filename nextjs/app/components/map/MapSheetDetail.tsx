@@ -1,10 +1,10 @@
 'use client';
+import type { RelatedNavigation } from './RelatedSpots';
 import { InitialMapDetail } from './InitialMapDetail';
 import { useContext, useState, type Ref } from 'react';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import type { UserLocation, UserTier } from '@/lib/map';
 import type { UserLocationError } from '@/lib/map/useUserLocation';
-import type { DetailOrigin } from '@/lib/map/phoneSheetSnaps';
 import type { InitialMustEatsData } from '@/lib/map/initial-surface-data';
 import RestaurantDetail from './RestaurantDetail';
 import dynamic from 'next/dynamic';
@@ -32,6 +32,7 @@ type MustEatProps = CommonProps & {
   onRequestLocation: () => void;
   onUnlock: () => Promise<boolean>;
   onClose: () => void;
+  returnSpot?: string;
   onViewRestaurant: () => void;
   prevMustEat: MapMustEat | null;
   nextMustEat: MapMustEat | null;
@@ -47,15 +48,13 @@ type MustEatProps = CommonProps & {
 
 type RestaurantProps = CommonProps & {
   kind: 'restaurant';
+  initialBerlinTime?: Date;
+  plannedTime?: string;
+  related: RelatedNavigation;
   restaurant: MapRestaurant;
   mustEats: MapMustEat[];
   revealedMustEatIds: Set<string>;
-  onClose: () => void;
-  /** Where closing lands — the close button's accessible name says so. */
-  closeTarget: DetailOrigin;
   onMustEatClick: (m: MapMustEat) => void;
-  isFavorite: boolean;
-  onToggleFavorite: () => void;
 };
 
 type Props = MustEatProps | RestaurantProps;
@@ -84,6 +83,7 @@ export default function MapSheetDetail(props: Props) {
           isUnlocked={props.unlockedIds.has(props.mustEat._id)}
           onUnlock={props.onUnlock}
           onClose={props.onClose}
+          returnSpot={props.returnSpot}
           onViewRestaurant={props.onViewRestaurant}
           prevMustEat={props.prevMustEat}
           nextMustEat={props.nextMustEat}
@@ -99,6 +99,9 @@ export default function MapSheetDetail(props: Props) {
       ) : (
         <RestaurantDetail
           key={props.viewerKey}
+          initialBerlinTime={props.initialBerlinTime}
+          plannedTime={props.plannedTime}
+          related={props.related}
           restaurant={props.restaurant}
           mustEats={props.mustEats}
           unlockedIds={props.unlockedIds}
@@ -106,11 +109,7 @@ export default function MapSheetDetail(props: Props) {
           userLocation={props.userLocation}
           uid={props.uid}
           userTier={props.userTier}
-          onClose={props.onClose}
-          closeTarget={props.closeTarget}
           onMustEatClick={props.onMustEatClick}
-          isFavorite={props.isFavorite}
-          onToggleFavorite={props.onToggleFavorite}
         />
       )}
     </div>

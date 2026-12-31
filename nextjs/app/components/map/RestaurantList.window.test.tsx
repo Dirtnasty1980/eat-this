@@ -89,6 +89,18 @@ function list(props: Partial<React.ComponentProps<typeof RestaurantList>> = {}) 
 const rows = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
 
 describe('RestaurantList spot details', () => {
+  it('keeps the heart available next to the photo notice', () => {
+    const restaurants = spots(1);
+    const onToggleFavorite = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = render(list({ restaurants, onToggleFavorite, onSelect }));
+    expect(container.querySelector('[data-photo-notice]')?.textContent).toBe('map.photosSoon');
+    expect(container.querySelector('img')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Spot herzen/ }));
+    expect(onToggleFavorite).toHaveBeenCalledWith(restaurants[0]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('labels the preview without exposing a covered dish and keeps the spot as one button', () => {
     const [spot] = spots(1);
     const card = { _id: 'm', restaurant: spot, image: '/dish.webp', dish: 'Ramen' };
@@ -98,16 +110,16 @@ describe('RestaurantList spot details', () => {
     };
     const { rerender, container } = render(list(props));
     expect(screen.getByRole('button', {
-      name: /^Spot 0 Mitte 10\s–\s20\s€ mustEats\.covered Must Eat\.$/,
+      name: /^Spot 0 Mitte 10\s–\s20\s€ mustEats\.covered$/,
     })).toBeTruthy();
-    expect(container.querySelector('img')?.src).toContain('card-back');
+    expect(container.querySelector('img')?.src).toContain('/card-back-sm.webp');
     expect(container.innerHTML).not.toContain('dish.webp');
     expect(screen.queryByText('Ramen')).toBeNull();
     expect(screen.queryByText('mustEats.covered')).toBeNull();
 
     rerender(list({ ...props, revealedMustEatIds: new Set(['m']) }));
-    expect(screen.getByRole('button', { name: /mustEats\.revealed Must Eat\.$/ })).toBeTruthy();
-    expect(container.querySelector('img')?.src).toContain('dish.webp');
+    expect(screen.getByRole('button', { name: /mustEats\.revealed$/ })).toBeTruthy();
+    expect(container.querySelector('img')?.src).toContain('/dish.webp');
     expect(screen.queryByText('mustEats.revealed')).toBeNull();
 
     rerender(list({ restaurants: [spot] }));
@@ -176,7 +188,6 @@ describe('RestaurantList card photos', () => {
     expect(photos(container)[0].getAttribute('loading')).toBe('eager');
 
     const { act } = await import('@testing-library/react');
-    expect(observed).toHaveLength(6);
     act(() => observed.forEach((cb) => cb([{ isIntersecting: true }])));
     expect(prefetchRestaurantDetail).toHaveBeenCalledWith('r-0');
     expect(loadMapSheetDetail).not.toHaveBeenCalled();

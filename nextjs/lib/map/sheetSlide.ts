@@ -170,7 +170,7 @@ function clipAbove(sheet: HTMLElement) {
   const hidden = Math.max(0, mapStripLine() - sheet.getBoundingClientRect().top);
   const content = sheet.querySelector<HTMLElement>('[data-sheet-content]');
   const bar =
-    sheet.querySelector<HTMLElement>('[data-sheet-grab-zone]') ??
+    sheet.querySelector<HTMLElement>('[data-sheet-grab-zone], [data-restaurant-header]') ??
     sheet.querySelector<HTMLElement>('[data-sheet-handle]');
   if (content && bar) {
     // The outer rounded cut alone leaves rows painted behind the sticky bar.

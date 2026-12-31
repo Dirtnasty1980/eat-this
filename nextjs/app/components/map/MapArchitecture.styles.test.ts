@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 const moduleNames = [
   'MapLayout.module.css',
   'MapSheet.module.css',
+  'RestaurantPanel.module.css',
   'MapControls.module.css',
   'MapMarkers.module.css',
   'MapSheetDetail.module.css',
@@ -133,7 +134,6 @@ describe('Map CSS architecture', () => {
       'pinLogoActive',
       'pinLogoArt',
       'pinLogoHasMust',
-      'spotName',
       'userLoc',
       'userLocAvatar',
     ]);
@@ -264,16 +264,15 @@ describe('Map CSS architecture', () => {
       expect.objectContaining({
         /* The map's frame above ends 12px below the resting edge. */
         'margin-top': '-12px',
-        /* The last stop is only reachable if the list is at least a viewport
-           tall — see phoneSheetSnaps.ts. */
-        'min-height': 'calc(100dvh + var(--map-bar-overhang, 0px))',
       }),
     ]);
     /* The wrapper always extends under the status bar and the entire sheet.
        The WebGL surface inside expands when the grip uncovers more map. */
     expect(layoutRules).toEqual([]);
-    /* The viewport-tall minimum comes from the phone `.list` (above). */
-    expect(sheetRules).toEqual([expect.objectContaining({ 'margin-top': '0' })]);
+    expect(sheetRules).toEqual([expect.objectContaining({
+      'margin-top': '0',
+      'min-height': 'calc(100dvh + var(--map-bar-overhang, 0px))',
+    })]);
     expect(
       declarationsInMedia(
         'MapSheet.module.css',
@@ -357,7 +356,7 @@ describe('Map CSS architecture', () => {
     ).toEqual([{ 'z-index': 'auto', 'clip-path': 'none' }]);
     for (const [file, selector] of [
       ['MapFilters.module.css', '.listHeader'],
-      ['MapSheet.module.css', ".list[data-view='detail'][data-detail-kind='restaurant'] > .handle"],
+      ['RestaurantPanel.module.css', '.header'],
     ] as const) {
       expect(declarationsInMedia(file, selector, phone)).toEqual([
         expect.objectContaining({ 'z-index': '8' }),

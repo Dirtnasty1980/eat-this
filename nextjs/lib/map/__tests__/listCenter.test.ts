@@ -56,3 +56,9 @@ describe('sameCenter', () => {
     expect(sameCenter(c, { lat: 52.501, lng: 13.4 })).toBe(false);
   });
 });
+
+it('refreshes the list on zoom even when the centre stays put', () => {
+  const center = { lat: 52.5, lng: 13.4, visible: new Set(['a']) };
+  expect(sameCenter(center, { ...center, visible: new Set(['a']) })).toBe(true);
+  expect(sameCenter(center, { ...center, visible: new Set(['b']) })).toBe(false);
+});

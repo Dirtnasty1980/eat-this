@@ -1,5 +1,4 @@
-/* Map controls: search, menu and panel tab on tape (globals.css), paper for the rest,
-   precise straight icons.
+/* Map controls share a square paper surface.
    Positioning preserves the phone visual viewport and sheet-edge dock;
    tablet controls retreat with transform, desktop controls follow the rail. */
 .fab,
@@ -50,24 +49,10 @@
   }
 }
 
-/* The desktop panel tab is a short piece of the same tape. */
-.panelToggle {
-  color: var(--et-tape-fg);
-  background: none;
-  border-style: solid;
-  border-width: 0;
-  border-image: var(--et-tape-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
-  filter: var(--et-tape-lift);
-}
-.panelToggle:focus-visible {
-  background: none;
-  filter: brightness(0.95) var(--et-tape-lift);
-}
+.panelToggle { filter: var(--et-tape-lift); }
+.panelToggle:focus-visible { outline: 2px solid currentColor; }
 @media (hover: hover) {
-  .panelToggle:hover {
-    background: none;
-    filter: brightness(0.95) var(--et-tape-lift);
-  }
+  .panelToggle:hover { filter: brightness(.95) var(--et-tape-lift); }
 }
 
 .mapBurgerLines,
@@ -124,11 +109,10 @@
   padding: 0 10px 0 4px;
   overflow: hidden;
 
-  background: none;
-  border-style: solid;
-  border-width: 0;
-  border-image: var(--et-tape-img) var(--et-tape-slice) / var(--et-tape-width) / 0 repeat stretch;
-  color: var(--et-tape-fg);
+  background: var(--et-ground) var(--et-control-paper) center / 100% 100%;
+  background-blend-mode: multiply;
+  border: 0;
+  color: var(--et-fg);
   border-radius: 0;
   box-shadow: none;
   filter: var(--et-tape-lift);
@@ -148,10 +132,9 @@
 .mapSearchToolbar:focus-within {
   outline: 0;
 }
-.mapSearchToolbar:has(:focus-visible) {
-  outline: 0;
-  background: none;
-  filter: brightness(0.95) var(--et-tape-lift);
+.mapSearchToolbar:not([data-pointer-focus]):has(:focus-visible) {
+  outline: 2px solid var(--et-fg);
+  outline-offset: -2px;
 }
 
 /* The glass opens the field. 36px wide, so its icon stands where the bare
@@ -178,7 +161,7 @@
   height: 20px;
 }
 
-/* Phone, nobody searching: the tape holds only the glass and the locate
+/* Phone, nobody searching: the toolbar holds only the glass and the locate
    button. The field stays in the box, out of sight, so a tap on the glass
    can focus it in the same gesture (MapSectionBody). */
 @media (max-width: 767.98px) {
@@ -214,7 +197,7 @@
 
   font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: -.025em;
   line-height: 1.2;
   text-transform: none;
 }
@@ -297,12 +280,17 @@
 }
 
 .mapSearchSuggestionName {
+  text-transform: uppercase;
+  letter-spacing: -.025em;
   overflow: hidden;
   font-size: 16px;
   font-weight: 700;
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 
   padding-bottom: 0.22em;
   margin-bottom: -0.22em;
@@ -312,6 +300,25 @@
   color: var(--et-muted);
   font-size: 13px;
   line-height: 1.3;
+}
+
+.mapSearchSuggestion[data-discover] .mapSearchSuggestionName {
+  font-size: clamp(20px, 6vw, 24px);
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+
+.mapSearchSuggestion[data-discover] .mapSearchSuggestionMeta {
+  color: var(--et-link);
+  font-weight: 700;
+}
+
+.suggestionHeading {
+  text-transform: uppercase;
+  letter-spacing: -.025em;
+  margin: 6px 14px 2px;
+  color: var(--et-muted);
+  font: 700 13px/1.3 var(--et-font-body);
 }
 
 .mapSearchSuggestionNone {
@@ -333,13 +340,13 @@
 @media (max-width: 767.98px) {
   .mapSearchSuggestions {
     position: fixed;
+    width: calc(100vw - 28px);
     top: calc(14px + env(safe-area-inset-top, 0px) + var(--map-visual-offset-top, 0px) + 54px);
     z-index: 9;
-    /* Bis knapp über die Tastatur: --map-search-room ist die Höhe des
-       sichtbaren Ausschnitts (visualViewport), oben steht das Suchfeld. */
-    max-height: calc(
-      var(--map-search-room, 100svh) - 14px - env(safe-area-inset-top, 0px) - 54px - 12px
-    );
+    /* Über dem Kartenhinweis und der Griffleiste im sichtbaren Ausschnitt bleiben. */
+    max-height: max(76px, calc(
+      var(--map-search-room, 100svh) - 14px - env(safe-area-inset-top, 0px) - 54px - 88px
+    ));
   }
 }
 
@@ -492,6 +499,11 @@
   .panelToggle {
     display: flex;
     right: var(--map-desktop-panel-width);
+  }
+
+  /* Keep the tab on the rail when a single row or message ends above mid-screen. */
+  .panelToggle[data-compact] {
+    top: min(50%, 120px);
   }
 
   :global([data-map-body][data-panel-hidden='true']) .panelToggle {
