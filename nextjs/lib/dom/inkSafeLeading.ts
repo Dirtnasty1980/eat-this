@@ -93,10 +93,16 @@ export function useInkSafeLeading(ref: RefObject<HTMLElement | null>, text: stri
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const apply = () => {
+    let frame = 0;
+    const measure = () => {
       const need = requiredLead(el);
-      if (need > 0) el.style.setProperty('--ink-lead', `${Math.ceil(need)}px`);
-      else el.style.removeProperty('--ink-lead');
+      // A new line height resizes the observed heading. Finish this round of
+      // measurements before writing any of the headings' styles.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (need > 0) el.style.setProperty('--ink-lead', `${Math.ceil(need)}px`);
+        else el.style.removeProperty('--ink-lead');
+      });
     };
     /* Nur die Breite verschiebt die Umbrüche. Die Höhe ändert der Hook selbst
        — darauf neu zu messen, ergäbe dasselbe Ergebnis noch einmal. */
@@ -104,17 +110,18 @@ export function useInkSafeLeading(ref: RefObject<HTMLElement | null>, text: stri
     const ro = new ResizeObserver(([entry]) => {
       if (entry.contentRect.width === width) return;
       width = entry.contentRect.width;
-      apply();
+      measure();
     });
     ro.observe(el);
     /* Vor der Markenschrift misst der Canvas die Ersatzschrift — wie das
        Layout auch. Kommt die Markenschrift, gilt beides nicht mehr. */
     const onFonts = () => {
       glyphs.clear();
-      apply();
+      measure();
     };
     document.fonts?.addEventListener('loadingdone', onFonts);
     return () => {
+      cancelAnimationFrame(frame);
       ro.disconnect();
       document.fonts?.removeEventListener('loadingdone', onFonts);
     };

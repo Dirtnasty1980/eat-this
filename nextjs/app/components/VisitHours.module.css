@@ -1,29 +1,29 @@
 .schedule,
 .hours {
-  width: min(100%, 380px);
-  margin-inline: auto;
+  width: 100%;
   font: 400 16px / 1.35 var(--et-font-body);
   font-variant-numeric: tabular-nums;
   color: var(--et-fg);
 }
 .hours summary {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font-size: 18px;
+  margin-top: 4px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--et-link);
+  color: var(--et-fg);
   list-style: none;
   cursor: pointer;
   text-wrap: balance;
 }
-.hours summary > span > span { display: inline-block; }
 .hours summary::-webkit-details-marker { display: none; }
 .hours summary::after {
   content: '';
+  color: var(--et-link);
   width: 12px;
   height: 12px;
   flex: none;
@@ -32,26 +32,34 @@
     linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
 }
 .hours[open] summary::after { background-size: 100% 2px, 0 0; }
+@media (hover: hover) {
+  .hours summary:hover { color: var(--et-link); }
+}
 .hours summary:focus-visible { outline: 2px solid currentColor; }
-.hours dl { margin: 0 0 10px; }
-.hours dl > div { border-bottom: 1px solid var(--et-line); }
+.hours dl {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 6px;
+  color: var(--et-copy);
+  font-size: 14px;
+}
 .hours dl > div {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0 12px;
-  padding: 6px 0;
+  overflow-wrap: anywhere;
   text-align: left;
 }
-:is(.hours, .schedule) [aria-current] { font-weight: 700; }
+:is(.hours, .schedule) [aria-current] {
+  color: var(--et-link);
+  font-weight: 700;
+}
 .hours dd { margin: 0 0 0 auto; text-align: right; }
 :is(.hours, .schedule) dd span { display: block; }
 .closed { color: var(--et-muted); }
 
-.schedule {
-  width: 100%;
-  margin-top: 24px;
-}
+.schedule { margin-top: 24px; }
 .schedule h3 {
   margin: 0 0 8px;
   font-size: 18px;
@@ -74,4 +82,3 @@
   align-items: start;
 }
 .schedule dd { margin: 0; }
-.schedule [aria-current] { color: var(--et-link); }

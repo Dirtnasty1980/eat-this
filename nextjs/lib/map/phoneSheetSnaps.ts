@@ -81,8 +81,7 @@ export type DetailOrigin = 'list' | 'map' | 'search';
  * - `restore`: a remembered position means the detail was opened from the list.
  *   Put the user back on the row they left; that is the only place they expect.
  * - `toMap`: the detail was opened from a marker on the map. The map is where
- *   the user was, so the map is where closing puts them back — list peeking at
- *   the bottom, camera where they left it.
+ *   the user was, so closing restores the preview, camera and list offset.
  * - `toList`: no remembered position and not a marker tap means a deep link.
  *   Leaving the scroll alone would drop the user on the bare map — from a
  *   button that says "Liste". Scroll to the TOP of the list — not to the

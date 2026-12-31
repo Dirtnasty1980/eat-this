@@ -1,0 +1,72 @@
+.panel {
+  --rd-gut: clamp(14px, 4vw, 20px);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.header {
+  flex: none;
+  background: var(--et-ground);
+  color: var(--et-fg);
+  z-index: 8;
+}
+.bar {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  height: 44px;
+  padding-inline: var(--rd-gut) 6px;
+  background: var(--et-ground) url('/pics/home/silver-hero/hero-paper-480.webp') center / cover;
+  background-blend-mode: multiply;
+}
+.title {
+  visibility: hidden;
+  font: 700 16px/1.1 var(--et-font-display);
+  letter-spacing: -.025em;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.header[data-compact] .title { visibility: visible; }
+.close, .favorite {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--et-fg);
+  cursor: pointer;
+}
+[data-first-detail] .close { position: relative; z-index: 8; margin-inline: auto 6px; }
+.favorite {
+  font: 700 12px/1 var(--et-font-body);
+  padding-inline: 10px;
+  color: var(--et-link);
+}
+.close svg { width: 24px; height: 24px; }
+.favorite svg { width: 20px; height: 20px; stroke-width: 2; }
+.close:focus-visible, .favorite:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (hover: hover) {
+  .close:hover { color: var(--et-link); }
+  .favorite:hover { color: var(--et-heart); }
+}
+@media (max-width: 767.98px) {
+  .panel { display: block; }
+  .header {
+    position: sticky;
+    top: var(--map-strip, env(safe-area-inset-top, 0px));
+    z-index: 8;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
+  .panel { display: flex; --rd-gut: 12px; }
+  .header { position: relative; top: auto; }
+}

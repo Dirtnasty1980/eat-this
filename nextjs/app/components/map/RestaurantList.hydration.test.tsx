@@ -12,7 +12,7 @@ vi.mock('@/lib/map', () => ({
     label: 'Geöffnet · Schließt 23:00',
     minutesUntilChange: 60,
   }),
-  resolvePeek: () => ({ kind: 'none' }),
+  resolvePeek: () => 'none',
 }));
 vi.mock('@/lib/sanityImageLoader', () => ({ default: ({ src }: { src: string }) => src }));
 vi.mock('@/lib/map/useRestaurantDetail', () => ({

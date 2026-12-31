@@ -79,7 +79,7 @@ describe('useSwipePager — commit', () => {
     firePointer('pointerdown', card, 200, 100);
     firePointer('pointermove', card, 100, 100);
     firePointer('pointerup', card, 100, 100);
-    expect(onCommit).toHaveBeenCalledWith('next', -24);
+    expect(onCommit).toHaveBeenCalledWith('next', -100);
   });
 
   it.each(['second pointer', 'browser cancellation'])('drops a paging gesture on %s', (reason) => {
@@ -112,4 +112,29 @@ describe('useSwipePager — commit', () => {
     firePointer('pointerup', card, 100, 100);
     expect(onCommit).not.toHaveBeenCalled();
   });
+});
+
+it('keeps the preview stationary and consumes the click after a swipe but not a fresh tap', () => {
+  const container = document.createElement('div');
+  const action = document.createElement('button');
+  container.append(action);
+  document.body.append(container);
+  const onCommit = vi.fn();
+  const onAction = vi.fn();
+  action.addEventListener('click', onAction);
+  renderHook(() => useSwipePager({ current: container }, {
+    stationary: true, onCommit, hasNext: true, hasPrev: false,
+  }));
+  const click = () => action.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  firePointer('pointerdown', action, 220, 100);
+  firePointer('pointermove', action, 100, 105);
+  firePointer('pointerup', action, 100, 105);
+  expect(container.style.transform).toBe('');
+  expect(onCommit).toHaveBeenCalledWith('next', 0);
+  expect(click()).toBe(false);
+  expect(onAction).not.toHaveBeenCalled();
+  firePointer('pointerdown', action, 120, 110);
+  firePointer('pointerup', action, 120, 110);
+  expect(click()).toBe(true);
+  expect(onAction).toHaveBeenCalledOnce();
 });

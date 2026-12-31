@@ -84,8 +84,7 @@
   /* Neue CI: dieselbe Grotesk für Titel, Bedienelemente und Fließtext. */
   --et-font-body: 'neue-haas-grotesk-text-1', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --et-font-text: var(--et-font-body);
-  /* Bezirk, Küche und Preis in Liste und Detail. Die feine Kontur verstärkt Roman, ohne die Laufweite zu ändern. */
-  --et-spot-meta-font: 400 clamp(12.5px, 3.5cqi, 14px) / 1.35 var(--et-font-body);
+  /* Die feine Kontur verstärkt Roman, ohne die Laufweite zu ändern. */
   --et-spot-meta-stroke: 0.018em currentColor;
   /* Schmale Hauptleiste: dieselbe Höhe für Navigation und Seitenabstand. */
   --site-nav-h: calc(52px + env(safe-area-inset-top, 0px));
@@ -237,7 +236,6 @@ html[data-theme='dark'] {
   --et-black-paper-filter: grayscale(1) invert(1) contrast(1.17) brightness(.68);
   --et-fg: #fff;
   --et-muted: #b7b3ae;
-  --et-filter-fg: #e5e5e5;
   --et-copy: #d4d1cd;
   --et-quiet: #25231f;
   --et-line: #514e49;
@@ -606,12 +604,18 @@ html[data-auth='1'] [data-guest-only] {
     overflow: visible;
   }
 
+  /* Bei kurzen Listen endet der Scrollbereich mit dem letzten Treffer. */
+  [data-active-page='map'] .app-pages:has([data-map-body][data-map-view='list']),
+  .app-page[data-page='map']:has([data-map-body][data-map-view='list']) {
+    min-height: 100dvh;
+  }
+
   /* Das Must-Eat-Detail ist auf dem Phone ein 100dvh-Takeover, der bewusst
      nicht scrollt; die Karte dahinter ist unsichtbar geschaltet
      (MapLayout.module.css), es gibt also nichts, wohin man scrollen könnte. Die
      iOS-Bar-Schürze aus den beiden Regeln oben gilt hier deshalb nicht: Sie
-     wären 96px Dokument-Scroll, die ins Leere führen. Sie ist für die Liste da,
-     damit Safari seine URL-Leiste einklappen kann; im Takeover gibt es nichts
+     wären 96px Dokument-Scroll, die ins Leere führen. Im Restaurantdetail kann Safari so
+     seine URL-Leiste einklappen; im Takeover gibt es nichts
      einzuklappen.
 
      Bewusst über `min-height` und nicht über `position: fixed` oder einen
@@ -1228,16 +1232,52 @@ ol {
     background-color var(--et-motion-fast),
     color var(--et-motion-fast);
 }
-[data-detail-root='restaurant'] .et-btn-sm.et-btn-restaurant { --et-btn-pad-sm: 0px; }
-[data-detail-root='restaurant'] .et-btn-sm.et-btn-text { --et-btn-pad-sm: 4px; }
-html[data-theme='dark'] [data-detail-root='restaurant'] .et-btn-restaurant {
-  --et-btn-bg: var(--et-line);
-  --et-btn-fg: var(--et-fg);
+[data-detail-root='restaurant'] .et-btn-sm.et-btn-text {
+  --et-btn-fg: var(--et-link);
+  --et-btn-hover-fg: var(--et-fg);
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
 }
 .et-btn-sm {
   min-height: var(--et-btn-h-sm);
   padding-inline: var(--et-btn-pad-sm);
   font-size: var(--et-btn-font-sm);
+}
+/* The transparent border keeps a 44px hit target around the compact map action. */
+.et-btn.et-btn-area {
+  --et-btn-bg: var(--et-ground);
+  --et-btn-fg: var(--et-fg);
+  --et-btn-hover: var(--et-fg);
+  --et-btn-hover-fg: var(--et-ground);
+  --et-btn-font-sm: var(--et-type-kicker);
+  --et-btn-pad-sm: 12px;
+  min-height: 44px;
+  border-block: 6px solid transparent;
+  background-clip: padding-box;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 22%));
+}
+.et-btn.et-btn-route {
+  --et-btn-pad-sm: 13px;
+  --et-btn-font-sm: 14px;
+  min-height: 44px;
+  border-block: 7px solid transparent;
+  border-radius: 0;
+  background-clip: padding-box;
+  text-transform: uppercase;
+  letter-spacing: -.025em;
+}
+.et-btn.et-btn-sm[data-preview-route] {
+  --et-btn-fg: var(--et-link);
+  --et-btn-hover-fg: var(--et-fg);
+  --et-btn-font-sm: 13px;
+  --et-btn-h-sm: 44px;
+  padding-inline: 8px;
+  margin-inline: -8px;
+}
+.et-btn-sm[data-reset-filters] {
+  --et-btn-font-sm: var(--et-type-kicker);
+  line-height: 1.2;
 }
 .et-btn-lg {
   min-height: var(--et-btn-h-lg);
@@ -1343,13 +1383,7 @@ details[open] > .et-btn-disclosure::after {
 .et-btn.et-btn-paper:focus-visible {
   outline: 0;
 }
-/* Gewebeband (Adobe-Stock-Lizenz, pics/tape, design/tape-2026-10-26)
-   für die Bedienung über der Map: Filter, Suche, Menü, ihre Listen, die Lasche
-   und die Etiketten der Spots. Sechs freigestellte Stücke,
-   jedes als Schwarz (Original, Glanz gedämpft) und Weiß (umgefärbt). Die Filterleiste nutzt
-   das kontrastierende Band. Für `border-image` gilt:
-   die Risse bleiben bei jeder Breite gleich, nur die Mitte dehnt sich. Ein
-   Stück = --et-tape-img/-active-img + --et-tape-slice/-width (gemessen). */
+/* Gewebeband für Etiketten und Kategorieansichten. */
 :root {
   --et-tape-fg: #000;
   --et-tape-active-fg: #fff;
@@ -1374,7 +1408,7 @@ html[data-theme='dark'] {
   --et-list-paper: var(--et-map-filter-paper);
 }
 
-/* Narrow filter strips on maps and category pages use the same artwork at phone resolution.
+/* Narrow label strips use the same artwork at phone resolution.
    Percentages preserve the original 639×180 image's torn edges at either size. */
 @media (max-width: 430px) and (2dppx < resolution <= 3dppx) and (orientation: portrait) {
   html[data-active-page='map'] {
@@ -1395,26 +1429,17 @@ html[data-theme='dark'] {
     --et-phone-tape-slice-mirrored: 5% 2.6604% 5% 2.0344% fill;
   }
 }
-/* Map menu follows the compact filter typography on a strip of tape. */
+html[data-active-page='map']:not([data-theme='dark']) {
+  --et-control-paper: none;
+}
+/* Dieselbe Papierfläche und Typografie wie bei der Kartensuche. */
 .et-btn.et-btn-map-control {
-  background: none;
-  border-style: solid;
-  border-width: 0;
-  border-image: var(--et-tape-img) var(--et-tape-slice) / var(--et-tape-width) / 0 stretch;
-  border-radius: 0;
-  box-shadow: none;
   filter: var(--et-tape-lift);
-  color: var(--et-tape-fg);
   min-height: 40px;
   padding-inline: 12px;
-  font: 700 11px / 1.2 var(--et-font-body);
-  letter-spacing: 0.04em;
+  font: 700 13px/1.1 var(--et-font-display);
+  letter-spacing: -.025em;
   text-transform: uppercase;
-}
-.et-btn.et-btn-map-control:not(:disabled):focus-visible {
-  background: none;
-  filter: brightness(0.95) var(--et-tape-lift);
-  color: var(--et-tape-fg);
 }
 @media (max-width: 767.98px) {
   .et-btn.et-btn-map-control { min-height: 44px; }
@@ -1462,9 +1487,7 @@ html[data-theme='dark'] .et-btn-text {
     color: var(--et-btn-hover-fg);
   }
   .et-btn.et-btn-map-control:not(:disabled):hover {
-    background: none;
     filter: brightness(0.95) var(--et-tape-lift);
-    color: var(--et-tape-fg);
   }
 }
 /* Textknöpfe antworten zusätzlich mit ihrer Flächenfarbe. Die Map-Bedienung
@@ -1595,20 +1618,12 @@ html[data-theme='dark'] .et-label-paper.et-label-tape {
 html[data-active-page='map'] .et-label {
   font-size: 12px;
 }
-html[data-active-page='map'] .et-label.et-label-open,
-html[data-active-page='map'] .et-label.et-label-closed {
-  padding: 4px 6px;
-  letter-spacing: 0.05em;
+html[data-active-page='map'] .et-label:is(.et-label-open, .et-label-closed) {
+  padding: 5px 8px;
+  letter-spacing: -.015em;
 }
-html[data-active-page='map'] .et-label.et-label-open.et-label-tape {
-  padding: 6px 10px 7px;
-}
-[data-list-row] .et-label.et-label-open.et-label-tape {
-  --et-tape-img: var(--et-phone-gaffer-2-white, url('/pics/tape/gaffer-2-white.webp'));
-  border-image: none;
-  background: var(--et-status-open) var(--et-tape-img) center / 100% 100% no-repeat;
-  background-blend-mode: multiply;
-  mask: var(--et-tape-img) center / 100% 100% no-repeat;
+[data-list-row] .et-label.et-label-open {
+  background: var(--et-status-open);
   color: var(--et-white);
 }
 @media (max-width: 767.98px) {

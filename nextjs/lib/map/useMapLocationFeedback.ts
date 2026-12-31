@@ -60,9 +60,9 @@ export function useMapLocationFeedback({ locale, isActive, sheetView, searchOpen
      notice has additional visibility and UI-preference guards below. */
   const invited = useLocationInvite(location !== null);
   // Invite only after the visitor has explored the map or list and let go.
-  const explored = useExplorationSettled();
-  const isRealInvite =
-    invited && explored && isActive && !searchOpen && !locationError && !locateLoading && sheetView !== 'detail';
+  const canInvite = invited && isActive && !searchOpen && !locationError && !locateLoading && sheetView !== 'detail';
+  const explored = useExplorationSettled(canInvite && !mapDataLoading && !mapDataError);
+  const isRealInvite = canInvite && explored;
   const locationStatusKey = locationStatus.copy
     ? `${locationStatus.copy}:${locationStatus.isError ? 'error' : 'ok'}:${locatingVisible ? 'loading' : 'idle'}`
     : null;

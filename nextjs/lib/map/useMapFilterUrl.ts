@@ -20,7 +20,7 @@ interface Args extends MapFilterState {
   setBezirk: (name: string | null) => void;
   setPrice: (id: string | null) => void;
   setSearch: (v: string) => void;
-  setOpenOnly: (v: boolean) => void;
+  setOpenOnly: (v: MapFilterState['openOnly']) => void;
   setSavedOnly: (v: boolean) => void;
   /** The sheet is a peek by default; a URL that arrives pre-filtered should
    *  show the result it filtered for. Only ever raises the list view. */
@@ -93,8 +93,13 @@ export function useMapFilterUrl({
     // Slug resolution needs the rows; q/open don't, so a URL carrying only
     // those applies immediately instead of waiting on a fetch.
     if (needsIndex && restaurants.length === 0) return;
+    // The router can restore the server URL after a native search was
+    // submitted. Adopt only the committed value, never the active draft.
+    const input = document.querySelector<HTMLInputElement & { openingQuery?: string }>('input[name="map-search"]');
+    if (input?.openingQuery && !params.has('q')) params.set('q', input.openingQuery);
+    if (input) delete input.openingQuery;
     setHydrated(true);
-    const applied = applyRef.current(window.location.search);
+    const applied = applyRef.current(params.toString());
     // Opening the saved map keeps the phone's larger map area for the named pins.
     if (sheetView === 'list' && !isDefaultFilterState({ ...applied, savedOnly: false })) {
       setSnap('mid');

@@ -1,3 +1,4 @@
+import { spotNameWithoutDistrict } from '@/lib/home/spotNameWithoutDistrict';
 import type { MapRestaurant } from '@/lib/types';
 import { CUISINE_LABELS_DE } from '@/lib/cuisineLabels';
 
@@ -24,17 +25,25 @@ export function normalizeForSearch(value: string | null | undefined): string {
       /* Apostrophe fallen in allen Schreibweisen des Bestands weg; das richtige
          Zeichen tippt niemand („KuchenRausch's", „P'berg"). */
       .replace(/['’ʼ´`]/g, '')
-      /* Ausgeschriebene Umlaute („doener") falten wie die abgestreiften: „oe"
-         wird „o", auf beiden Seiten. */
-      .replace(/ae/g, 'a')
-      .replace(/oe/g, 'o')
-      .replace(/ue/g, 'u')
       /* Die Adressen schreiben mal „Weserstr. 208", mal „Weichselstraße 17";
        getippt wird beides und dazu „strasse". Alles wird „str", der Punkt
        fällt weg. */
       .replace(/strasse/g, 'str')
       .replace(/\./g, '')
   );
+}
+
+// Nur echte Umlaute erhalten eine zweite Schreibweise. So findet „doener“
+// auch „Döner“, während „AERA“ und „ara“ verschiedene Namen bleiben.
+export function searchSpellings(value: string): string[] {
+  const plain = normalizeForSearch(value);
+  const composed = value.normalize('NFC');
+  if (!/[äöü]/i.test(composed)) return [plain];
+  return [plain, normalizeForSearch(composed.replace(/[äöü]/gi, '$&e'))];
+}
+
+function searchFields(values: (string | null | undefined)[]): string {
+  return values.flatMap(value => value ? searchSpellings(value) : []).join(' | ');
 }
 
 /* Die Kieze, wie sie im Alltag heissen. Greift auf die schon gefaltete
@@ -145,11 +154,12 @@ const SYNONYMS: [string[], string[]][] = [
   [['eiscafe'], ['ice cream', 'eisdiele', 'gelato']],
   [['mittag', 'mittagessen'], ['lunch']],
   [['abendessen', 'abends'], ['dinner']],
+  [['menue'], ['menu']],
   /* Dasselbe Essen auf Deutsch und Englisch, in beide Richtungen: Die Texte
      stehen in beiden Sprachen, aber nicht jeder Spot nennt beide Wörter
      („Hähnchen" und „chicken" finden verschieden viele). */
   [
-    ['hahnchen', 'huhn', 'chicken', 'hendl', 'poulet'],
+    ['hahnchen', 'haehnchen', 'huhn', 'chicken', 'hendl', 'poulet'],
     ['hahnchen', 'huhn', 'chicken', 'hendl', 'poulet', 'geflugel'],
   ],
   [
@@ -247,8 +257,8 @@ const SYNONYMS: [string[], string[]][] = [
     ['zimtschnecke', 'kanelbulle'],
   ],
   [
-    ['geback', 'pastry', 'pastries', 'plunder', 'teilchen'],
-    ['croissant', 'backerei', 'bakery', 'patisserie', 'plunder', 'zimtschnecke'],
+    ['geback', 'gebaeck', 'pastry', 'pastries', 'plunder', 'teilchen'],
+    ['geback', 'pastry', 'pastries', 'croissant', 'backerei', 'bakery', 'patisserie', 'plunder', 'zimtschnecke'],
   ],
   [
     ['sandwich', 'sandwiches', 'stulle', 'panini'],
@@ -330,9 +340,7 @@ function correctPlace(word: string, places: Set<string>, index: Map<string, Sear
  */
 export function parseQuery(query: string, index?: Map<string, SearchEntry>): QueryWord[] {
   let q = normalizeForSearch(query.trim());
-  /* Der volle Name wird gefaltet wie alles andere — „Prenzlauer" steht im
-     Index als „prenzlaur". */
-  for (const [pattern, name] of KIEZ_NAMES) q = q.replace(pattern, normalizeForSearch(name));
+  for (const [pattern, name] of KIEZ_NAMES) q = q.replace(pattern, name);
   const places = index ? placeWordsOf(index) : null;
   return q
     .split(/[\s,;]+/)
@@ -372,6 +380,7 @@ function isWord(hay: string, token: string): boolean {
 /** Was ein Spot fuer die Suche hergibt, einmal gefaltet. */
 interface SearchEntry {
   name: string;
+  specialty: string;
   /** Bezirk und Kiez, durch „ | " getrennt. */
   area: string;
   /** Alle durchsuchten Felder, durch „ | " getrennt, damit kein Wort ueber
@@ -400,35 +409,23 @@ export function buildSearchIndex(
   }
   const index = new Map<string, SearchEntry>();
   for (const r of restaurants) {
-    const fields = [
-      r.name,
-      r.bezirk?.name,
-      r.district,
-      /* Die Straße. Sie steht im Kartenpayload (mapRestaurantsQuery); ohne sie
-         fände „kastanienallee" nichts. */
-      /* Ohne das Land: importierte Adressen enden auf „, Deutschland", und
-         „deutsch" träfe sonst fast jeden Spot. */
-      r.address?.replace(/,\s*(Deutschland|Germany)\s*$/i, ''),
-      r.searchText,
-      r.cuisineType,
-      /* Die Küche steht in Sanity englisch, die deutschen Seiten zeigen das
-         Label („Vietnamesisch"), und das wird getippt. Beide Formen zählen. */
-      r.cuisineType ? CUISINE_LABELS_DE[r.cuisineType] : null,
-      ...(dishes.get(r._id) ?? []),
-      ...(r.categories ?? []).flatMap((c) => [c.name, c.nameEn, c.slug]),
-    ];
-    const all = fields.filter(Boolean).map(normalizeForSearch).join(' | ');
-    const labels = [
-      r.name,
+    const name = searchFields([r.name]);
+    const area = searchFields([r.bezirk?.name, r.district]);
+    const specialty = searchFields([
       r.cuisineType,
       r.cuisineType ? CUISINE_LABELS_DE[r.cuisineType] : null,
       ...(dishes.get(r._id) ?? []),
-      ...(r.categories ?? []).flatMap((c) => [c.name, c.nameEn, c.slug]),
-    ];
+    ]);
+    const categories = searchFields((r.categories ?? []).flatMap(c => [c.name, c.nameEn, c.slug]));
+    const labels = [name, specialty, categories].filter(Boolean).join(' | ');
+    // Das Land am Adressende würde bei „deutsch“ fast jeden Spot treffen.
+    const address = r.address?.replace(/,\s*(Deutschland|Germany)\s*$/i, '');
+    const all = [labels, area, searchFields([address, r.searchText])].filter(Boolean).join(' | ');
     index.set(r._id, {
-      name: normalizeForSearch(r.name),
-      labels: labels.filter(Boolean).map(normalizeForSearch).join(' | '),
-      area: [r.bezirk?.name, r.district].filter(Boolean).map(normalizeForSearch).join(' | '),
+      name,
+      area,
+      specialty,
+      labels,
       all,
       words: [...new Set(all.split(/[^a-z0-9]+/).filter(Boolean))],
     });
@@ -501,14 +498,16 @@ function wordMatches(entry: SearchEntry, word: QueryWord, fuzzy: boolean): boole
   }
   if (inText(entry, word.text)) return true;
   if (
-    word.alternatives.some((alt) =>
+    word.alternatives.some((alt) => {
+      // Als Synonym für „Bowl“ ist „Poke“ ein Gericht. „Pokey“ ist ein Name.
+      if (alt === 'poke') return isWord(entry.all, alt);
       /* Eine Küche oder Kategorie meint das Etikett, nicht jede Erwähnung im
          Text: „Turkish Eggs" sind kein Döner. */
-      LABELS.has(alt)
+      return LABELS.has(alt)
         ? startsWord(entry.labels, alt)
         : inText(entry, alt) ||
-          (FOOD_ENDINGS.has(alt) && entry.words.some((term) => term.endsWith(alt)))
-    )
+          (FOOD_ENDINGS.has(alt) && entry.words.some((term) => term.endsWith(alt)));
+    })
   )
     return true;
   return fuzzy && nearWordStart(entry.words, word.text);
@@ -542,46 +541,124 @@ export function needsFuzzy(index: Map<string, SearchEntry>, query: QueryWord[]):
  * Eisdiele. Innerhalb einer Stufe bleibt die Entfernung.
  */
 export function searchRank(entry: SearchEntry, query: QueryWord[]): number {
-  const every = (test: (token: string) => boolean) =>
-    query.every((w) => test(w.text) || w.alternatives.some(test));
-  /* Das ganze Wort im Namen: „bar" stellt die Wax On Bar vor „The Barn". */
-  if (query.every((w) => isWord(entry.name, w.text))) return 0;
-  /* Als Etikett — Küche, Kategorie, Gericht: bei „eis" die Eisdielen vor
-     den Restaurants, die auch Eis haben. */
-  if (every((t) => isWord(entry.labels, t))) return 1;
-  if (every((t) => startsWord(entry.labels, t))) return 2;
-  if (every((t) => startsWord(entry.all, t))) return 3;
-  return 4;
+  // Den Ort hat matchesSearch bereits geprüft. Ein Bezirkszusatz im
+  // Namen sagt nichts darüber aus, wie gut die Küche zur Anfrage passt.
+  const subject = query.some(word => word.place) ? query.filter(word => !word.place) : query;
+  if (!subject.length) return 0;
+  if (subject.every(w => isWord(entry.name, w.text))) {
+    // A nearby branch that shares a word must not displace a complete name.
+    const name = subject.map(w => w.text).join(' ');
+    return entry.name.split(' | ').includes(name) ? 0 : 0.5;
+  }
+  if (subject.every(w => isWord(entry.specialty, w.text))) return 1;
+  if (subject.every(w => isWord(entry.labels, w.text))) return 2;
+  if (subject.every(w => startsWord(entry.labels, w.text))) return 3;
+  // Bei direktem Treffer zählt die Spezialisierung zusätzlich, etwa Seafood bei Fisch.
+  const relatedLabel = () => subject.every(w =>
+    isWord(entry.labels, w.text) || w.alternatives.some(t => isWord(entry.labels, t))
+  );
+  if (subject.every(w => isWord(entry.all, w.text))) return relatedLabel() ? 3 : 4;
+  if (subject.every(w => startsWord(entry.all, w.text))) return 5;
+  if (relatedLabel()) return 6;
+  return 7;
 }
 
-/**
- * Die Vorschläge unter dem Suchfeld: dieselben Treffer, die ein Abschicken der
- * Anfrage in die Liste holt (useMapFilters), nach Passung und dann nach Namen
- * geordnet; die Entfernung, nach der die Liste sortiert, kennt ein Vorschlag
- * nicht. Tippen filtert die Liste nicht, erst das Abschicken.
- *
- * Alle Treffer, die Vorschläge scrollen. Mit einem Deckel sähe „Kreuzberg" aus,
- * als gäbe es nur eine Handvoll Spots.
- *
- * Der Tippfehler-Rückfall wie in der Liste (needsFuzzy), gezählt ohne `keep`,
- * die Chips des Aufrufers.
- */
+// Promote a different restaurant only within the same relevance tier.
+// Retain the nearest branch and keep every displaced branch reachable.
+function differentBranches<T extends SearchSpot>(hits: { spot: T; rank: number }[]): T[] {
+  const ordered = hits.map(hit => hit.spot);
+  const seen = new Set<string>();
+  const key = (spot: T) => spotNameWithoutDistrict(spot.name, spot.district ?? spot.bezirk?.name)
+    .trim().toLowerCase();
+  for (let i = 0; i < Math.min(3, ordered.length); i++) {
+    let next = i;
+    while (next < ordered.length && hits[next].rank === hits[i].rank && seen.has(key(ordered[next]))) next++;
+    if (next > i && next < ordered.length && hits[next].rank === hits[i].rank) {
+      const [spot] = ordered.splice(next, 1);
+      ordered.splice(i, 0, spot);
+    }
+    seen.add(key(ordered[i]));
+  }
+  return ordered;
+}
+
+export function searchName(spot: SearchSpot, typed: string) {
+  const name = spotNameWithoutDistrict(spot.name, spot.district ?? spot.bezirk?.name);
+  return { name, exact: name.toLowerCase() === typed || spot.name.toLowerCase() === typed };
+}
+
+/** The menu promotes an exact branch name above the food headline.
+ * Keep that same group first when submitting, even with a district suffix. */
+export function orderSearchHits<T extends SearchSpot>(spots: T[], query: string, rank: (spot: T) => number) {
+  const typed = query.trim().toLowerCase();
+  const hits = spots.map(spot => ({ spot, rank: searchName(spot, typed).exact ? -1 : rank(spot) }));
+  return differentBranches(hits.sort((a, b) => a.rank - b.rank));
+}
+
 export function suggestSpots<T extends SearchSpot>(
   restaurants: T[],
   index: Map<string, SearchEntry>,
   query: string,
-  { keep = () => true }: { keep?: (r: T) => boolean } = {}
+  { keep = () => true, distance }: { keep?: (r: T) => boolean; distance?: (r: T) => number } = {}
 ): T[] {
   const words = parseQuery(query, index);
   if (!words.length) return [];
   const fuzzy = needsFuzzy(index, words);
-  const hits: { r: T; rank: number }[] = [];
+  const hits: { spot: T; rank: number; distance: number }[] = [];
   for (const r of restaurants) {
     const entry = index.get(r._id);
     if (!entry || !matchesSearch(entry, words, fuzzy) || !keep(r)) continue;
-    hits.push({ r, rank: searchRank(entry, words) });
+    hits.push({ spot: r, rank: searchRank(entry, words), distance: distance?.(r) ?? 0 });
   }
-  return hits
-    .sort((a, b) => a.rank - b.rank || a.r.name.localeCompare(b.r.name, 'de'))
-    .map((h) => h.r);
+  hits.sort((a, b) => a.rank - b.rank || a.distance - b.distance || a.spot.name.localeCompare(b.spot.name, 'de'));
+  return differentBranches(hits);
+}
+
+export type SearchAlternatives<T> = {
+  spots: T[];
+  kind: 'related' | 'discover' | 'outside' | 'relatedOutside' | 'discoverOutside';
+};
+
+/** Suggestions only. Never feed these rows back into pins, counts or the query. */
+export function searchAlternatives<T extends SearchSpot>(
+  catalogue: T[],
+  index: Map<string, SearchEntry>,
+  query: string,
+  keep: (spot: T) => boolean,
+  relaxed?: (spot: T) => boolean
+): SearchAlternatives<T> | undefined {
+  if (!query.trim() || !catalogue.length) return;
+  // A named filter exception must explain every card underneath it.
+  const eligible = catalogue.filter(keep);
+  if (eligible.length < catalogue.length) {
+    const exact = suggestSpots(catalogue, index, query, { keep: relaxed });
+    if (exact.length) return { kind: 'outside', spots: exact.slice(0, 3) };
+  }
+
+  // Collapse accidental long key presses without losing double letters in
+  // names and dishes. Missing words may still leave a useful dish or place.
+  const shortened = query.replace(/([a-zäöüß])\1{2,}/gi, '$1$1');
+  const words = parseQuery(shortened, index).filter(word => word.text.length >= 3);
+  const fuzzy = shortened !== query && needsFuzzy(index, words);
+  const related = catalogue.flatMap(spot => {
+    const entry = index.get(spot._id);
+    if (!entry || !words.length) return [];
+    const matched = words.filter(word => wordMatches(entry, word, fuzzy));
+    if (!matched.length) return [];
+    const score = matched.reduce((sum, word) => sum + (word.place ? 1 : 2), 0);
+    return [{ spot, score, rank: searchRank(entry, matched), inside: keep(spot) }];
+  }).sort((a, b) => b.score - a.score || a.rank - b.rank);
+  if (related.length) {
+    const strongest = related.filter(item => item.score === related[0].score);
+    const inside = strongest.filter(item => item.inside);
+    const candidates = inside.length ? inside : strongest;
+    return {
+      kind: inside.length ? 'related' : 'relatedOutside',
+      spots: differentBranches(candidates).slice(0, 3),
+    };
+  }
+  return {
+    kind: eligible.length ? 'discover' : 'discoverOutside',
+    spots: differentBranches((eligible.length ? eligible : catalogue).map(spot => ({ spot, rank: 0 }))).slice(0, 3),
+  };
 }

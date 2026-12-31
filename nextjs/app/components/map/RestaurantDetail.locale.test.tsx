@@ -31,6 +31,7 @@ vi.mock('@/lib/map/useRestaurantDetail', () => ({
 }));
 
 import RestaurantDetail from './RestaurantDetail';
+import RestaurantPanel from './RestaurantPanel';
 
 const restaurant: MapRestaurant = {
   _id: 'restaurant-1',
@@ -44,18 +45,20 @@ const restaurant: MapRestaurant = {
 
 function renderDetail() {
   render(
-    <RestaurantDetail
-      restaurant={restaurant}
-      mustEats={[]}
-      unlockedIds={new Set()}
-      revealedMustEatIds={new Set()}
-      userLocation={null}
-      uid={null}
-      userTier="anon"
-      onClose={vi.fn()}
-      onMustEatClick={vi.fn()}
-      onToggleFavorite={vi.fn()}
-    />
+    <RestaurantPanel restaurant={restaurant} locale={locale} handle={null}
+      backLabel="Liste" onBack={vi.fn()} isFavorite={false} onToggleFavorite={vi.fn()}>
+      <RestaurantDetail
+        related={{ catalogue: [], open: vi.fn(), parent: null }}
+        restaurant={restaurant}
+        mustEats={[]}
+        unlockedIds={new Set()}
+        revealedMustEatIds={new Set()}
+        userLocation={null}
+        uid={null}
+        userTier="anon"
+        onMustEatClick={vi.fn()}
+      />
+    </RestaurantPanel>
   );
 }
 

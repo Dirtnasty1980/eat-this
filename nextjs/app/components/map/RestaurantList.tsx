@@ -1,31 +1,39 @@
 'use client';
+import type { SearchAlternatives } from '@/lib/map/spotSearch';
+import { alternativeLabel, detailCloseLabel } from '@/lib/map/searchPresentation';
+import type { FilterRecovery } from '@/lib/map/filterRecovery';
 import type { OpeningCatalogue } from '@/lib/map/openingSearch';
 import { afterOpeningPaint } from './afterOpeningPaint';
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
-import type { MapRestaurant, MapMustEat, OpenStatus } from '@/lib/types';
+import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import {
-  getOpenStatus,
   resolvePeek,
   type UserLocation,
   type Peek,
 } from '@/lib/map';
 import { useTranslation } from '@/lib/i18n';
-import { localizedCuisine } from '@/lib/cuisineLabels';
+import { mapCardThumbnail } from '@/lib/map/mustEatPeek';
 import { normalizeName } from '@/lib/normalizeName';
-import sanityImageLoader from '@/lib/sanityImageLoader';
 import { detailPhotoSources } from '@/lib/map/spotPhoto';
 import { prefetchRestaurantDetail, useCachedRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto, spotGallery } from '@/lib/map/spotGallery';
-import { DAY_LABELS } from '@/lib/map/openingHours';
+import { haversineDistance, distanceLabel } from '@/lib/map/distance';
+import { upcomingChange, useSpotStatus } from './useSpotStatus';
 import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { limitMapPhotos } from '@/lib/map/canWarmMap';
 import { isPhoneViewport } from '@/lib/map/viewport';
 import { useInkSafeLeading } from '@/lib/dom/inkSafeLeading';
-import { formatMapPriceLabel } from './restaurantDetail.helpers';
-import MapListEmpty from './MapListEmpty';
-import RestaurantHero from './RestaurantHero';
+import MapListEmpty, { type RadiusExpansion, type VisitAlternatives } from './MapListEmpty';
+import SpotFacts from './SpotFacts';
+import facts from './SpotFacts.module.css';
+import { nameMeasure } from '@/lib/map/spotTypography';
+import { listTip } from '@/lib/map/categoryTip';
+import RestaurantHero, { PhotoNotice } from './RestaurantHero';
+import { RestaurantBack } from './RestaurantPanel';
 import hero from './RestaurantHero.module.css';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
+import { heartActionLabel } from '@/lib/map/heartLabel';
+import { HeartIcon } from './icons';
 import { usePhotoRail } from './usePhotoRail';
 import styles from './RestaurantList.module.css';
 
@@ -44,8 +52,12 @@ function photoLead(full: boolean) {
 const EMPTY_PHOTO = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 interface ItemProps {
+  tip?: string;
+  markCurrent?: boolean;
+  plannedTime?: string;
   restaurant: MapRestaurant;
   peek: Peek;
+  meters: number | null;
   /** Browser time, populated only after hydration. Keeping the SSR value null
    *  prevents Cloud Run's UTC clock and the visitor's local timezone from
    *  producing different opening-status markup during hydration. */
@@ -64,39 +76,17 @@ function peekEqual(a: Peek, b: Peek): boolean {
 }
 
 const Item = memo(
-  function Item({ restaurant, peek, now, priority, fullPhotoLead }: ItemProps) {
+  function Item({ tip, markCurrent, plannedTime, restaurant, peek, meters, now, priority, fullPhotoLead }: ItemProps) {
     const { t, lang } = useTranslation();
     const loc = lang === 'de' ? 'de' : 'en';
-    const statusLabels = {
-      open: t('map.open'),
-      closed: t('map.closed'),
-      opens: t('map.opens'),
-      closes: t('map.closes'),
-      unitH: t('map.unitsH'),
-      unitMin: t('map.unitsMin'),
-      // Die Tageskürzel haben in `translations.map` kein Gegenstück — sie
-      // stehen beim Öffnungszeiten-Code (direkt importiert, nicht über den
-      // Barrel: eine Konstante, die kein Test stubben will), damit der
-      // Zustandstext dieselben Wörter nennt wie Map-Sheet, Spot-Seite und Remy.
-      days: DAY_LABELS[loc],
-    };
-    const status: OpenStatus | null =
-      now && (restaurant.openingHours?.length || restaurant.specialOpeningHours?.length)
-        ? getOpenStatus(restaurant, now, statusLabels)
-        : null;
-
-    const district = restaurant.bezirk?.name ?? restaurant.district ?? null;
-
-    // The cuisine, as on the detail sheet — the categories are what the filter
-    // above the list already says.
-    const cuisine = restaurant.cuisineType ? localizedCuisine(restaurant.cuisineType, loc) : null;
-    const price = formatMapPriceLabel(restaurant, loc);
-    const meta = [district, cuisine, price].filter(Boolean);
-    const [statusMain] = status?.label ? status.label.split(' · ') : [];
+    const status = useSpotStatus(restaurant, now);
+    const current = status?.service ?? upcomingChange(status, loc) ?? status?.label.split(' · ')[0];
+    const statusMain = plannedTime
+      ? (loc === 'de' ? 'Geöffnet um ' : 'Open at ') + plannedTime.slice(11)
+      : markCurrent && current ? (loc === 'de' ? 'Jetzt · ' : 'Now · ') + current : current;
     const displayName = normalizeName(restaurant.name);
     const nameRef = useRef<HTMLHeadingElement>(null);
     useInkSafeLeading(nameRef, displayName);
-
     // Warm the on-demand detail fields once a card scrolls near the viewport —
     // by the time the user taps it, the story text is already cached and the
     // detail opens complete (no skeleton).
@@ -172,7 +162,6 @@ const Item = memo(
         ref={cardRef}
         role="button"
         className={styles.rcard}
-        data-paper={!photos.length || undefined}
         onPointerEnter={loadMapSheetDetail}
         onPointerDown={loadMapSheetDetail}
         onFocus={loadMapSheetDetail}
@@ -180,6 +169,7 @@ const Item = memo(
         {/* Real <img> instead of a CSS background so the browser can natively
           lazy-load off-screen card photos (backgrounds always fetch eagerly). */}
         <div className={styles.rcardImg}>
+          {!photos.length && <PhotoNotice />}
           {photos.length > 0 && (
             /* Der Streifen ist Schmuck: Fingerwischen blättert, alle Fotos
                stehen auch im Detail, das die Karte öffnet. Ohne `aria-hidden`
@@ -249,26 +239,28 @@ const Item = memo(
               ))}
             </span>
           )}
+          {meters != null && (
+            <span className={`et-label et-label-paper ${styles.distance}`} data-spot-distance="">
+              {distanceLabel(meters, loc)}
+            </span>
+          )}
         </div>
 
         <div className={styles.rcardBody}>
           <h2
             ref={nameRef}
             className={styles.rcardName}
-            style={{ '--name-length': Math.max(1, displayName.length) } as CSSProperties}
+            style={{ '--name-measure': nameMeasure(displayName) } as CSSProperties}
           >
             {displayName}
           </h2>
-          {meta.length > 0 && (
-            <p className={styles.rcardMeta}>
-              {meta.map((value, i) => <span key={i}>{value}</span>)}
-            </p>
-          )}
+          <SpotFacts spot={restaurant} locale={loc} />
+          {tip && <p className={styles.categoryTip} data-category-tip="">{tip}</p>}
         </div>
 
         {statusMain && (
           <span
-            className={`et-label ${status?.isOpen ? 'et-label-open et-label-tape' : 'et-label-closed'} ${styles.openPill}`}
+            className={`et-label ${plannedTime || status?.isOpen ? 'et-label-open' : 'et-label-closed'} ${styles.openPill}`}
           >
             {statusMain}
           </span>
@@ -277,18 +269,10 @@ const Item = memo(
         {peek.kind !== 'none' && (
           <span className={styles.mustPeek}>
             <img
-              src={
-                peek.kind === 'open'
-                  ? sanityImageLoader({ src: peek.image, width: 180 })
-                  : '/pics/card-back-sm.webp?v=20261028'
-              }
+              src={mapCardThumbnail(peek.kind === 'open' ? peek.image : undefined)}
               alt={peek.kind === 'covered' ? t('mustEats.covered') : t('mustEats.revealed')}
-              fetchPriority="low"
-              loading="eager"
-              decoding="async"
-              draggable={false}
+              width="180" height="248" fetchPriority="low" decoding="async" draggable={false}
             />
-            <em className="et-label-must-eat">Must Eat.</em>
           </span>
         )}
       </button>
@@ -296,28 +280,41 @@ const Item = memo(
   },
   (prev, next) =>
     prev.restaurant === next.restaurant &&
+    prev.tip === next.tip &&
     prev.now === next.now &&
+    prev.markCurrent === next.markCurrent &&
+    prev.plannedTime === next.plannedTime &&
+    prev.meters === next.meters &&
     prev.priority === next.priority &&
     prev.fullPhotoLead === next.fullPhotoLead &&
     peekEqual(prev.peek, next.peek)
 );
 
 interface RestaurantListProps {
+  category?: string;
+  plannedTime?: string;
   restaurants: MapRestaurant[];
   userLocation: UserLocation | null;
   selectedId: string | null;
   onSelect: (r: MapRestaurant) => void;
+  favoriteIds?: ReadonlySet<string>;
+  onToggleFavorite?: (spot: MapRestaurant) => void;
   primaryMustEats: Map<string, MapMustEat>;
   searchCards?: MapMustEat[];
   unlockedIds: Set<string>;
   revealedMustEatIds: Set<string>;
+  recovery?: FilterRecovery;
+  alternatives?: SearchAlternatives<MapRestaurant>;
+  areaMessage?: string;
+  visit?: VisitAlternatives;
+  expansion?: RadiusExpansion;
   onResetFilters?: () => void;
   onClearSearch?: () => void;
   /** Die laufende Suchanfrage. Nur fuer den Leerzustand: der nennt sie beim
    *  Namen, statt pauschal „nichts gefunden" zu sagen. */
   searchQuery?: string;
-  /** Hält ein Chip einen Wert? Nur fuer den Leerzustand. */
-  filtersActive?: boolean;
+  /** In einer leeren Liste hilft ein Filter-Reset nur, wenn der Suchbegriff selbst Treffer hat. */
+  hasQueryMatch?: boolean;
   /**
    * Obergrenze der gerenderten Zeilen. Der Stand liegt im Elternteil
    * (MapSectionBody), weil ein Sprung ins Detail diese Liste aushängt.
@@ -328,17 +325,27 @@ interface RestaurantListProps {
 }
 
 export default function RestaurantList({
+  category,
+  plannedTime,
   restaurants,
+  userLocation,
   selectedId,
   onSelect,
+  favoriteIds,
+  onToggleFavorite,
   primaryMustEats,
   searchCards,
   unlockedIds,
   revealedMustEatIds,
+  recovery,
+  alternatives,
+  areaMessage,
+  visit,
+  expansion,
   onResetFilters,
   onClearSearch,
   searchQuery,
-  filtersActive,
+  hasQueryMatch,
   visibleRows,
   onNeedMoreRows,
 }: RestaurantListProps) {
@@ -358,7 +365,7 @@ export default function RestaurantList({
      Schließen scrollt die Liste genau dorthin zurück. */
   const selectedIndex = selectedId ? restaurants.findIndex((r) => r._id === selectedId) : -1;
   const budget = Math.max(visibleRows, selectedIndex + 1);
-  const rows = restaurants.slice(0, budget);
+  const rows = alternatives?.spots ?? restaurants.slice(0, budget);
   const hasMoreRows = rows.length < restaurants.length;
 
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -377,46 +384,59 @@ export default function RestaurantList({
     return () => io.disconnect();
   }, [onNeedMoreRows, hasMoreRows, budget, fullPhotoLead]);
 
-  /* Nichts gefunden — und weil die Liste den ganzen Katalog führt, heißt das
-     wirklich nichts. Keine Zahl zu nennen, kein Angebot zu machen: der Filter
-     ist schlicht zu eng. */
-  if (restaurants.length === 0)
-    return (
-      <MapListEmpty
-        query={searchQuery}
-        filtersActive={filtersActive}
-        onResetFilters={onResetFilters}
-        onClearSearch={onClearSearch}
-      />
-    );
-
   return (
     <>
+      {!restaurants.length && <MapListEmpty
+        areaMessage={areaMessage}
+        visit={visit}
+        expansion={expansion}
+        heading={alternatives && alternativeLabel(alternatives.kind, lang === 'en' ? 'en' : 'de')}
+        recovery={recovery}
+        query={searchQuery}
+        hasQueryMatch={hasQueryMatch}
+        onResetFilters={onResetFilters}
+        onClearSearch={onClearSearch}
+      />}
       {rows.map((r, index) => (
-        /* data-list-row: how MapSection finds a row again — closing a detail
-             scrolls the list to the spot it was showing. */
-        <form key={r._id} className={styles.rcardSlot} data-list-row={r._id} data-list-slug={r.slug} suppressHydrationWarning
-          action={() => onSelect(r)}>
-          <Item
+        /* Keep the ranked slots in place when a first location fix replaces
+           the editorial order. Photo state and heart always belong to the spot. */
+        <form key={index} className={styles.rcardSlot} data-list-row={r._id} data-list-slug={r.slug} data-recommendation={alternatives?.kind} suppressHydrationWarning
+          action={data => {
+            if (data.has('heart')) onToggleFavorite?.(r);
+            else onSelect(r);
+          }}>
+          <Item key={r._id}
             restaurant={r}
+            tip={alternatives ? undefined : listTip(r, lang === 'en' ? 'en' : 'de', category, searchQuery)}
+            meters={userLocation ? Math.round(haversineDistance(userLocation.lat, userLocation.lng, r.lat, r.lng)) : null}
             /* The first row peeks above the resting sheet edge. Its photo
                has real responsive sources in the opening HTML. */
             priority={index === 0}
             fullPhotoLead={fullPhotoLead}
             now={now}
+            markCurrent={Boolean(alternatives && plannedTime)}
+            plannedTime={alternatives ? undefined : plannedTime}
             // Beide Sets werden gebraucht: bei Anon-Nutzern enthält `unlockedIds` die
             // pre-revealed Must-Eat-IDs NICHT, daher prüft `resolvePeek` `revealedMustEatIds`
             // separat. Bei eingeloggten Nutzern ist `revealedMustEatIds` leer — harmloser No-op.
             peek={resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)}
           />
+          {onToggleFavorite && (
+            <button key={r._id + '-heart'} type="submit" name="heart" value="1" className={styles.listHeart} data-list-heart=""
+              aria-label={`${heartActionLabel(!!favoriteIds?.has(r._id), lang)} · ${r.name}`}
+              aria-pressed={!!favoriteIds?.has(r._id)}>
+              <HeartIcon outlined filled={!!favoriteIds?.has(r._id)} />
+            </button>
+          )}
         </form>
       ))}
-      {searchCards && <template data-opening-templates="">
+      {searchCards && restaurants.length > 0 && <template data-opening-templates="">
         {typeof window === 'undefined' && <>
-          <RestaurantHero restaurant={restaurants[0]} locale={lang} closeTarget="list" onClose={() => {}} />
+          <RestaurantBack label={detailCloseLabel('list', lang)} />
+          <RestaurantHero restaurant={restaurants[0]} locale={lang} />
           <MapListEmpty query="__query__" onClearSearch={onClearSearch} />
-          <MapListEmpty query="__query__" filtersActive onResetFilters={onResetFilters} />
-          <MapListEmpty filtersActive onResetFilters={onResetFilters} />
+          <MapListEmpty query="__query__" hasQueryMatch onResetFilters={onResetFilters} />
+          <MapListEmpty onResetFilters={onResetFilters} />
           {/* Inert JSON avoids HTML entity expansion for the entire catalogue. */}
           <script type="application/json" data-opening-catalogue="" dangerouslySetInnerHTML={{
             __html: JSON.stringify({
@@ -432,16 +452,18 @@ export default function RestaurantList({
                 address: restaurants.map(r => r.address),
                 cuisineType: restaurants.map(r => r.cuisineType),
                 searchText: restaurants.map(r => r.searchText),
+                categoryTips: restaurants.map(r => r.categoryTips),
                 photo: restaurants.map(r => r.photo),
                 priceRange: restaurants.map(r => r.priceRange),
                 peek: restaurants.map(r => resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)),
               },
               dishes: searchCards.filter(c => c.dish).map(c => ({ restaurant: { _id: c.restaurant._id }, dish: c.dish })),
               style: {
-                preview: hero.rdHeroPreview, heroMeta: hero.meta,
+                openPill: styles.openPill, open: t('map.open'), closed: t('map.closed'),
+                preview: hero.rdHeroPreview, photoNotice: hero.photoNotice, photosSoon: t('map.photosSoon'),
                 slot: styles.rcardSlot, card: styles.rcard, image: styles.rcardImg, photos: styles.rcardPhotos,
-                photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: styles.rcardMeta,
-                peek: styles.mustPeek, covered: t('mustEats.covered'), revealed: t('mustEats.revealed'),
+                photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: facts.facts,
+                categoryTip: styles.categoryTip, peek: styles.mustPeek, covered: t('mustEats.covered'), revealed: t('mustEats.revealed'),
               },
             } satisfies OpeningCatalogue).replace(/</g, '\\u003c'),
           }} />

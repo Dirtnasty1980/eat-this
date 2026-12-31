@@ -28,6 +28,7 @@ interface MustEatDetailProps {
   isUnlocked: boolean;
   onUnlock: () => Promise<boolean>;
   onClose: () => void;
+  returnSpot?: string;
   onViewRestaurant?: () => void;
   /** Global must-eat pager — adjacent cards + page handlers. */
   prevMustEat?: MapMustEat | null;
@@ -53,6 +54,7 @@ export default function MustEatDetail({
   isUnlocked,
   onUnlock,
   onClose,
+  returnSpot,
   onViewRestaurant,
   prevMustEat,
   nextMustEat,
@@ -178,7 +180,8 @@ export default function MustEatDetail({
         isUnlocked={effectiveUnlocked}
         revealCovered={stageCovered}
         onClose={onClose}
-        onViewRestaurant={onViewRestaurant}
+        returnSpot={returnSpot}
+          onViewRestaurant={onViewRestaurant}
         prevMustEat={prevMustEat}
         nextMustEat={nextMustEat}
         prevUnlocked={prevUnlocked}

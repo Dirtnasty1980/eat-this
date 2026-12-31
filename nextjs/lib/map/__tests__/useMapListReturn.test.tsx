@@ -34,7 +34,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); document.body.innerHTML = ''; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('map detail/list return', () => {
-  it('leaves first paint untouched and sends a marker-opened detail back to the map', () => {
+  it.each([0, 154])('restores a marker-opened detail to the map at offset %i', offset => {
+    y = offset;
     const { result, rerender, options } = setup();
     expect(scroll).not.toHaveBeenCalled();
     act(() => result.current.remember('map', null));
@@ -42,7 +43,7 @@ describe('map detail/list return', () => {
     y = 900;
     act(() => result.current.returnToRow('spot'));
     rerender(options);
-    expect(y).toBe(0);
+    expect(y).toBe(offset);
     expect(result.current.focusId).toBeNull();
     expect(result.current.getOrigin()).toBe('map');
   });

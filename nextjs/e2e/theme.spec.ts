@@ -54,9 +54,9 @@ test('dark map guest login remains readable', async ({ page }) => {
   await page.goto('/map?r=gazzo');
   await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
   const detail = page.getByRole('dialog', { name: 'Gazzo', exact: true });
-  await detail.getByRole('button', { name: 'Verdecktes Must Eat', exact: true }).click();
+  await detail.getByRole('button', { name: 'Must Eat aufdecken', exact: true }).click();
   // Der erste Tipp öffnet das Must-Eat-Detail, erst die Karte dort fragt nach dem Konto.
-  await page.getByRole('img', { name: 'Verdeckt', exact: true }).click();
+  await page.locator('[data-detail-root=must-eat]').getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Entdecke dein Starter Pack.', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'E-Mail-Adresse', exact: true })).toBeVisible();
   const check = async () => {

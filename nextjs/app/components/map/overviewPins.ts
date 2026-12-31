@@ -6,14 +6,32 @@ import type { OverviewProps } from './LazyMapCanvasLayer';
 import type { OverviewLayers } from './overviewLayers';
 import { loadMapSheetDetail } from './loadMapSheetDetail';
 import styles from './MapMarkers.module.css';
+import { spacePins } from './pinSpacing';
 
 export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: () => OverviewProps) {
-  const pins = new Map<string, { button: HTMLButtonElement; iconArt: HTMLImageElement; name: HTMLSpanElement; spot: MapRestaurant }>();
+  const pins = new Map<string, { button: HTMLButtonElement; iconArt: HTMLImageElement; spot: MapRestaurant }>();
   let frame = 0;
   function position(button: HTMLButtonElement, spot: MapRestaurant) {
     const y = layers.place(button, spot.lng, spot.lat);
     // Southern pins overlap northern neighbours, independently of zoom.
     button.style.setProperty('--pin-order', String(Math.round(y * 1000)));
+  }
+  function syncHeart(button: HTMLButtonElement, spot: MapRestaurant) {
+    const { favoriteIds, savedLabel } = props();
+    const label = favoriteIds?.has(spot._id) ? savedLabel : undefined;
+    const name = label ? `${spot.name}, ${label}` : spot.name;
+    if (button.getAttribute('aria-label') !== name) button.setAttribute('aria-label', name);
+    const badge = button.lastElementChild;
+    if (badge?.hasAttribute('data-pin-heart')) {
+      if (!label) badge.remove();
+      return;
+    }
+    if (!label) return;
+    const heart = document.createElement('span');
+    heart.dataset.pinHeart = '';
+    heart.setAttribute('aria-hidden', 'true');
+    heart.textContent = '♥';
+    button.append(heart);
   }
   function add(spot: MapRestaurant) {
     const button = document.createElement('button');
@@ -21,7 +39,6 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
     button.tabIndex = -1;
     button.dataset.spotPin = spot._id;
     button.className = styles.pinLogo + (spot.mustEatCount > 0 ? ' ' + styles.pinLogoHasMust : '');
-    button.setAttribute('aria-label', spot.name);
     button.setAttribute('aria-pressed', 'false');
     const iconArt = document.createElement('img');
     iconArt.sizes = SPOT_MARKER_SIZES;
@@ -33,12 +50,8 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
     iconArt.draggable = false;
     iconArt.className = styles.pinLogoArt;
     iconArt.setAttribute('aria-hidden', 'true');
-    const name = document.createElement('span');
-    name.className = styles.spotName;
-    name.dataset.spotName = '';
-    name.setAttribute('aria-hidden', 'true');
-    name.textContent = spot.name;
-    button.append(iconArt, name);
+    button.append(iconArt);
+    syncHeart(button, spot);
     button.onclick = event => {
       event.stopPropagation();
       props().onRestaurantClick(pins.get(spot._id)!.spot);
@@ -49,7 +62,7 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
       if (event.pointerType !== 'touch') void loadMapSheetDetail();
     };
     button.onfocus = () => { void loadMapSheetDetail(); };
-    pins.set(spot._id, { button, iconArt, name, spot });
+    pins.set(spot._id, { button, iconArt, spot });
   }
   function update() {
     cancelAnimationFrame(frame);
@@ -76,6 +89,7 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
     const retained = new Set(spots.map(r => r._id));
     for (const [id, pin] of pins) {
       if (retained.has(id)) {
+        syncHeart(pin.button, pin.spot);
         const selected = id === focusedId;
         if (pin.button.getAttribute('aria-pressed') !== String(selected)) {
           pin.button.classList.toggle(styles.pinLogoActive, selected);
@@ -100,14 +114,19 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
         else if (pin.spot !== spot) {
           pin.spot = spot;
           position(pin.button, spot);
-          pin.button.setAttribute('aria-label', spot.name);
-          pin.name.textContent = spot.name;
+          syncHeart(pin.button, spot);
           pin.button.classList.toggle(styles.pinLogoHasMust, spot.mustEatCount > 0);
         }
         if (performance.now() >= deadline) break;
       }
       if (i < spots.length) frame = requestAnimationFrame(batch);
-      else updatePinTabStop(map.getContainer());
+      else {
+        spacePins(Array.from(pins.values(), ({ button, spot }) => {
+          const { x, y } = map.project([spot.lat, spot.lng]);
+          return { button, x, y };
+        }), map.getZoom() - 1);
+        updatePinTabStop(map.getContainer());
+      }
     }
     batch();
   }

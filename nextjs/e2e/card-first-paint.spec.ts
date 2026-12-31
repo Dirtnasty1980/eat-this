@@ -27,7 +27,9 @@ test('map list card badges start loading as soon as the row appears', async ({ p
   await blockAppScripts(page);
   await page.goto('/map?cat=must-eats', { waitUntil: 'domcontentloaded' });
   const badges = page.locator('[class*="mustPeek"] img');
+  await expect(page.locator('[data-list-row] .et-label-must-eat')).toHaveCount(0);
   await expect(badges.first()).toBeAttached();
+  await expect(badges.first()).toHaveCSS('rotate', '8deg');
   expect(await badges.evaluateAll(images => images.every(img => (img as HTMLImageElement).loading !== 'lazy'))).toBe(true);
 });
 

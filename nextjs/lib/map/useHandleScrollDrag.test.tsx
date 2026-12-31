@@ -612,6 +612,18 @@ describe.each(['list', 'detail'] as const)('phone touch grip gestures in a %s', 
 });
 
 describe.each(['touch', 'mouse'])('phone handle %s taps', (pointerType) => {
+  it('does not toggle after dragging back to the starting point or swiping sideways', async () => {
+    render(<Harness />);
+    const handle = document.querySelector('[data-sheet-handle]')!;
+    for (const [x, y] of [[0, 60], [42, 100]]) {
+      handle.dispatchEvent(pointer('pointerdown', 100, 0, pointerType));
+      handle.dispatchEvent(Object.assign(pointer('pointermove', y, 16, pointerType), { clientX: x }));
+      handle.dispatchEvent(pointer('pointerup', 100, 80, pointerType));
+      await settle();
+      expect(window.scrollY).toBe(0);
+    }
+  });
+
   it.each(['list', 'detail'] as const)(
     'opens a fresh %s and closes it again at the top',
     async (view) => {

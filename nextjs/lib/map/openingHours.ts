@@ -149,6 +149,27 @@ function parseTimeRanges(str: string): { open: number; close: number }[] {
   }));
 }
 
+// Retain whole published evening shifts, including dated overrides. A continuous
+// day does not establish a separate kitchen opening time.
+export function eveningService<T extends OpeningCalendar>(spot: T): T {
+  const eveningStart = 17 * 60;
+  const hasSeparateShift = spot.openingHours?.some(slot => {
+    const ranges = parseTimeRanges(slot.hours);
+    return ranges.length > 1 && ranges.some(range => range.open >= eveningStart);
+  });
+  if (!hasSeparateShift) return spot;
+  const evening = <S extends { hours: string }>(slot: S) => {
+    const hours = parseTimeRanges(slot.hours).filter(range => range.open >= eveningStart)
+      .map(range => fmt(range.open) + '–' + fmt(range.close)).join(', ');
+    return { ...slot, hours: hours || 'closed' };
+  };
+  return {
+    ...spot,
+    openingHours: spot.openingHours?.map(evening),
+    specialOpeningHours: exceptions(spot).map(evening),
+  };
+}
+
 function fmt(totalMins: number): string {
   return `${String(Math.floor(totalMins / 60)).padStart(2, '0')}:${String(totalMins % 60).padStart(2, '0')}`;
 }
@@ -250,7 +271,7 @@ export type OpeningCalendar = {
 };
 
 // Offset in Berliner Kalendertagen, auch beim Wechsel der Sommerzeit.
-function dateKey(now: Date, offset = 0): string {
+export function dateKey(now: Date, offset = 0): string {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + offset))
     .toISOString()
     .slice(0, 10);
@@ -372,23 +393,30 @@ function scheduleAt(calendar: OpeningCalendar, now: Date) {
 
 function activeShift(schedule: NonNullable<ReturnType<typeof scheduleAt>>) {
   const { currentMin, current, previous, at, rangesOn, todaysRanges } = schedule;
-  const opened = (close: number, left: number) => ({ close, left });
+  const opened = (open: number, close: number, left: number) => ({ open, close, left });
   for (const { open, close } of todaysRanges) {
     if (currentMin < open) continue;
     if (close > open) {
-      if (currentMin < close) return opened(close, close - currentMin);
+      if (currentMin < close) return opened(open, close, close - currentMin);
     } else {
       const end = cutsNight(current, at(1)) ? 0 : close;
-      return opened(end, 1440 - currentMin + end);
+      return opened(open, end, 1440 - currentMin + end);
     }
   }
   if (!cutsNight(previous, current)) {
     for (const { open, close } of rangesOn(-1, previous)) {
-      if (close <= open && currentMin < close) return opened(close, close - currentMin);
+      if (close <= open && currentMin < close) return opened(open, close, close - currentMin);
     }
   }
 
   return null;
+}
+
+export function visitWindow(calendar: OpeningCalendar, at: Date) {
+  const schedule = scheduleAt(calendar, at);
+  if (!schedule) return calendar.isClosed || calendar.isOpen === false ? 'closed' : null;
+  const shift = activeShift(schedule);
+  return shift ? fmt(shift.open) + ' – ' + fmt(shift.close) : 'closed';
 }
 
 /** Sorting and filters only need the current shift, never a forecast or label. */

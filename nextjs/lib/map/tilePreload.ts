@@ -17,7 +17,8 @@
 
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
-import { streetTileUrl } from './streetTiles';
+import { preparedStreetSource } from './streetSource';
+import { STREET_TEMPLATE, streetTileUrl } from './streetTiles';
 import type { LngLat } from './pitchedFit';
 
 const SPOT_TILE_ZOOM = 14;
@@ -28,7 +29,8 @@ const BASEMAP_SOURCE = 'carto';
  *  hat. Nicht fest eintragen: OpenFreeMap versioniert den Pfad
  *  (`planet/20260927_080001_pt/…`) und wechselt ihn mit jedem Planet-Build. */
 export function basemapTileTemplate(map: MapLibreMap): string | undefined {
-  return (map.getSource(BASEMAP_SOURCE) as { tiles?: string[] } | undefined)?.tiles?.[0];
+  const template = (map.getSource(BASEMAP_SOURCE) as { tiles?: string[] } | undefined)?.tiles?.[0];
+  return template === STREET_TEMPLATE ? preparedStreetSource()?.tiles?.[0] : template;
 }
 
 /** Die XYZ-Kachel (Web-Mercator), in der ein Punkt liegt. */

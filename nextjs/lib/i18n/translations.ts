@@ -39,6 +39,14 @@ const en = {
   map: {
     openNow: 'Open',
     filterAll: 'All',
+    nearbyChip: 'Nearby',
+    nearbyTitle: 'Near me',
+    outsideRadius: 'Matches beyond your radius',
+    emptyRadius: 'No matches within this radius',
+    searchArea: 'Search this area',
+    showAllAreas: 'Show all',
+    outsideArea: 'Matches outside this area',
+    emptyArea: 'No matches in this area',
     myLocationAriaLabel: 'My location',
     // The locate control wears this until a position is shared. It talks the
     // way the rest of the map does ("You're here.", "Tap the card.") — a bare
@@ -52,10 +60,11 @@ const en = {
     insiderTip: 'Insider Tip',
     mustEatsExplainer: 'What you should order here.',
     photos: 'Photos',
+    photosSoon: 'Photos coming soon.',
     share: 'Share',
     address: 'Address',
     category: 'Category',
-    maps: 'Maps',
+    directions: 'Directions',
     opens: 'Opens',
     closes: 'Closes',
     // Accessible names for the covered card itself — the only thing a screen
@@ -75,8 +84,9 @@ const en = {
     filterMustEats: 'Must Eats',
     filterChipBezirk: 'District',
     filterChipPrice: 'Price',
-    filterChipOpen: 'Open now',
+    filterChipOpen: 'Open',
     filterChipClear: 'Clear filter',
+    filterResetAll: 'Reset filters',
     pickerCategoryTitle: 'Pick a category',
     pickerBezirkTitle: 'Pick a district',
     pickerPriceTitle: 'Pick a price',
@@ -102,22 +112,20 @@ const en = {
     emptyKickerSearch: 'Your search',
     emptyKickerFilter: 'Your filters',
     emptyKickerBoth: 'Search and filters',
-    emptyBodySearch: 'Nothing on the map for “{query}”. Try a spot, a dish or a neighbourhood.',
+    emptyBodySearch: 'No results for “{query}”. Try a spot, a dish or a neighbourhood.',
     emptyBodyFilter:
       'We didn’t find any spots for this combination of filters. Remove a filter and keep looking.',
-    emptyBodyBoth: 'With these filters nothing fits “{query}”. Drop one.',
+    emptyBodyBoth: 'There are matches for “{query}” without these filters.',
     emptyReset: 'Clear all filters',
     emptyResetSearch: 'Clear search',
-    // Card metaphor, matching the reveal mechanic. The map list no longer has a
-    // locked variant of its own — every match is a row, and this is the one
-    // place that names the state.
-    hiddenMustEatAria: 'Hidden Must Eat',
+    revealMustEat: 'Reveal Must Eat',
     mustEatAtAria: 'Must Eat at {name}',
     // The covered card carries two lines: state on top, action below, and no
     // number. The map shows how far it is; these lines explain the card and
     // name the prize.
     proximityHere: "You're here.",
-    proximityAway: 'Still face-down',
+    proximityAway: 'What to order here?',
+    backToSpot: 'Back to {name}',
     // The location states live in their own chip under the dish line, not in
     // the dish line itself: the line belongs to the dish, the chip to the
     // browser permission. Without a fix the chip is the button that asks.
@@ -404,6 +412,14 @@ const deOverrides: DeepPartial<TranslationsShape> = {
   },
   map: {
     filterAll: 'Alle',
+    nearbyChip: 'Nähe',
+    nearbyTitle: 'In meiner Nähe',
+    outsideRadius: 'Treffer außerhalb deines Umkreises',
+    emptyRadius: 'Keine Treffer in diesem Umkreis',
+    searchArea: 'In diesem Bereich suchen',
+    showAllAreas: 'Alle anzeigen',
+    outsideArea: 'Treffer außerhalb dieses Bereichs',
+    emptyArea: 'Keine Treffer in diesem Bereich',
     myLocationAriaLabel: 'Mein Standort',
     restaurantsListAriaLabel: 'Restaurants in der N\u00e4he',
     openNow: 'Offen',
@@ -414,10 +430,11 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     insiderTip: 'Insider-Tipp',
     mustEatsExplainer: 'Was du hier bestellen solltest.',
     photos: 'Fotos',
+    photosSoon: 'Bilder folgen.',
     share: 'Teilen',
     address: 'Adresse',
     category: 'Kategorie',
-    maps: 'Maps',
+    directions: 'Route',
     opens: '\u00d6ffnet',
     closes: 'Schlie\u00dft',
     tooFarToReveal: 'Zu weit weg',
@@ -440,6 +457,7 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     filterChipPrice: 'Preis',
     filterChipOpen: 'Geöffnet',
     filterChipClear: 'Filter zurücksetzen',
+    filterResetAll: 'Zurücksetzen',
     pickerCategoryTitle: 'Kategorie wählen',
     pickerBezirkTitle: 'Bezirk wählen',
     pickerPriceTitle: 'Preis wählen',
@@ -470,19 +488,20 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     emptyKickerFilter: 'Deine Filter',
     emptyKickerBoth: 'Suche und Filter',
     emptyBodySearch:
-      'Zu „{query}" steht nichts auf der Karte. Versuch einen Spot, ein Gericht oder einen Kiez.',
+      'Keine Treffer für „{query}“. Versuch einen Spot, ein Gericht oder einen Kiez.',
     emptyBodyFilter:
       'Für diese Filterkombination haben wir keine Spots gefunden. Entferne einen Filter und schau dich weiter um.',
-    emptyBodyBoth: 'Zu „{query}" passt mit diesen Filtern nichts. Nimm einen raus.',
+    emptyBodyBoth: 'Ohne diese Filter gibt es Treffer für „{query}“.',
     emptyReset: 'Alle Filter raus',
     emptyResetSearch: 'Suche löschen',
-    hiddenMustEatAria: 'Verdecktes Must Eat',
+    revealMustEat: 'Must Eat aufdecken',
     mustEatAtAria: 'Must Eat bei {name}',
     // Die verdeckte Karte trägt zwei Zeilen: oben der Zustand, unten die
     // Handlung, keine Zahl. Wie weit es ist, zeigt die Map; diese zwei Zeilen
     // erklären die Karte und nennen den Gewinn.
     proximityHere: 'Du bist da.',
-    proximityAway: 'Noch nicht aufgedeckt',
+    proximityAway: 'Was bestellst du hier?',
+    backToSpot: 'Zurück zu {name}',
     // Die Standort-Zustände stehen nicht mehr in der Gerichtszeile, sondern als
     // eigener Chip darunter: die Zeile gehört dem Gericht, der Chip der
     // Browser-Berechtigung. Ohne Fix ist der Chip die Taste, die fragt.

@@ -11,7 +11,7 @@ import { DETAIL_PEEK_DVH, LIST_REST_VISIBLE_DVH, phoneListMidVisiblePx } from '.
 import { safeAreaInsetTop } from './safeArea';
 import { SHEET_SETTLED_EVENT } from './sheetSlide';
 import { isPhoneViewport, isSheetViewport, isTabletViewport, isLandscapePanelViewport } from './viewport';
-import { SPOT_SET_MAX_ZOOM, SAVED_SET_MAX_ZOOM } from './cameraFit';
+import { PIN_LIST_GAP, PIN_SAFE_TOP, SPOT_SET_MAX_ZOOM, SAVED_SET_MAX_ZOOM } from './cameraFit';
 import { BERLIN_VIEW, MAP_BEARING, MAP_PITCH, SPOT_ZOOM } from './defaultView';
 import { medianPoint, pitchedCameraForPoints } from './pitchedFit';
 
@@ -26,7 +26,6 @@ export interface InitialCamera {
    the anchor: sides carry 24px of pin plus air, the top the pin's height plus
    the search/burger row (the caller adds the safe area). */
 const PIN_SAFE_SIDE = 34;
-const PIN_SAFE_TOP = 115;
 const PIN_HEIGHT_PX = 47;
 
 /** Pixels of the actual map above the viewport. Keep the sheet and pin
@@ -85,7 +84,7 @@ export function pinNeedsFollow(anchorY: number, sheetTop: number, safeTop: numbe
 }
 
 type LngLat = { lng: number; lat: number };
-type Camera = { center: LngLat; zoom: number; padding?: PaddingOptions };
+type Camera = { center: LngLat; zoom: number; padding?: PaddingOptions; bearing?: number; pitch?: number };
 type FlyOptions = {
   duration: number;
   padding?: PaddingOptions;
@@ -159,7 +158,7 @@ export function useMapCamera({
     [navigationRef]
   );
 
-  /* Consumed by the effect below once the phone canvas is back to full height. */
+  /* Apply the saved view after the list and its canvas have regained their size. */
   const pendingCameraRestoreRef = useRef<Camera | null>(null);
   useLayoutEffect(() => {
     if (!isActive || sheetView !== 'list') return;
@@ -169,9 +168,12 @@ export function useMapCamera({
     return pollUntilMapReady({
       mapRef: navigationRef,
       onReady: (map) => {
-        /* Measure the restored canvas first, or the flight is planned against
-           the detail strip's transform. */
+        // A preview must be measured against the restored camera, never mid-flight.
         map.resize();
+        if (camera.padding && map === mapRef.current) {
+          mapRef.current.jumpTo({ ...camera, center: [camera.center.lng, camera.center.lat] }, { previewPan: true });
+          return;
+        }
         flyToSpot(camera.center, {
           zoom: camera.zoom,
           padding: camera.padding ?? getFlyPaddingRef.current('peek'),
@@ -179,7 +181,7 @@ export function useMapCamera({
         });
       },
     });
-  }, [isActive, sheetView, navigationRef, flyToSpot]);
+  }, [isActive, sheetView, navigationRef, mapRef, flyToSpot]);
 
   useLayoutEffect(() => {
     if (!isActive || sheetView !== 'detail' || !selectedRestaurantId) return;
@@ -344,7 +346,7 @@ export function useMapCamera({
          pin's own extent, or pins hang off the edges after a refit. */
       return {
         top: overscan + PIN_SAFE_TOP + safeAreaInsetTop(),
-        bottom: Math.round(visible + overhang) + (namedPins ? 52 : 20),
+        bottom: Math.round(visible + overhang) + (namedPins ? 52 : PIN_LIST_GAP),
         left: side,
         right: side,
       };
@@ -440,28 +442,22 @@ export function useMapCamera({
      viewport. */
   const rememberCamera = useCallback(
     (fromMarker: boolean) => {
-      const map = fromMarker ? mapRef.current : null;
+      const map = fromMarker && navigationRef.current === mapRef.current ? mapRef.current : null;
       const overview = fromMarker ? overviewCamera.current : null;
       cameraBeforeDetailRef.current = map
-        ? { center: map.getCenter(), zoom: map.getZoom(), padding: map.getPadding() }
+        ? { center: map.getCenter(), zoom: map.getZoom(), padding: map.getPadding(),
+            bearing: map.getBearing(), pitch: map.getPitch() }
         : overview && { center: { lng: overview.longitude, lat: overview.latitude }, zoom: overview.zoom, padding: overview.padding };
     },
-    [mapRef, overviewCamera]
+    [mapRef, navigationRef, overviewCamera]
   );
 
   const handBackCamera = useCallback(
     (spot: MapRestaurant | null, nextSnap: SheetSnap, isPhone: boolean) => {
       const camera = cameraBeforeDetailRef.current;
       cameraBeforeDetailRef.current = null;
-      if (isPhone) {
-        /* The phone canvas is still the detail strip here; full-height padding
-           would overshoot. The layout effect above flies once the canvas is
-           back. */
+      if (camera || isPhone) {
         pendingCameraRestoreRef.current = camera ?? (spot ? { center: spot, zoom: desktopSpotZoom() } : null);
-        return;
-      }
-      if (camera) {
-        flyToSpot(camera.center, { zoom: camera.zoom, padding: camera.padding, duration: 350 });
       } else if (spot) {
         flyToSpot(spot, { duration: 350, padding: getFlyPadding(nextSnap) });
       }

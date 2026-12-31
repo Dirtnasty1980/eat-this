@@ -18,23 +18,18 @@ export function createOverviewLayers(map: L.Map) {
   backing.draggable = false;
   backing.width = columns * tileSize;
   backing.height = rows * tileSize;
-  let layoutScale = 1;
+  // Keep the geographic grid fixed. Resizing it during a wheel animation
+  // reflows every percentage-positioned pin on every frame.
+  plane.style.width = columns * tileSize + 'px';
+  plane.style.height = rows * tileSize + 'px';
   let pinching = false;
   function position(level: number, origin: L.Point) {
     const scale = map.getZoomScale(level, zoom);
     const offset = corner.multiplyBy(scale).subtract(origin);
     const translate = `translate3d(${offset.x}px, ${offset.y}px, 0)`;
     backing.style.transform = `${translate} scale(${scale})`;
-    // Keep layout fixed under moving fingers. Once settled, size the plane
-    // at its new resolution for crisp text and the next animated zoom.
-    if (!pinching) {
-      layoutScale = scale;
-      plane.style.width = columns * tileSize * scale + 'px';
-      plane.style.height = rows * tileSize * scale + 'px';
-    }
-    const ratio = scale / layoutScale;
-    plane.style.transform = `${translate} scale(${ratio})`;
-    plane.style.setProperty('--symbol-inverse', String(1 / ratio));
+    plane.style.transform = backing.style.transform;
+    plane.style.setProperty('--symbol-inverse', String(1 / scale));
   }
   const sync = (event?: L.LeafletEvent) => {
     pinching = !!event && 'pinch' in event && !!event.pinch;

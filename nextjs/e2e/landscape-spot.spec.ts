@@ -9,8 +9,8 @@ for(const width of [667,844]) test(`spot return preserves landscape map controls
  const {restaurants}=await (await page.request.get('/api/map-data')).json() as {restaurants:{name:string;photo:string|null}[]};
  const withPhoto=new Set(restaurants.filter(r=>r.photo).map(r=>r.name));
  const rows=page.locator('#map-results-panel [data-list-row] [role="button"]');
- const lines=await rows.evaluateAll(els=>els.map(el=>(el as HTMLElement).innerText.split('\n').map(line=>line.trim())));
- const index=lines.findIndex(row=>row.some(line=>withPhoto.has(line)));
+ const names=await rows.evaluateAll(els=>els.map(el=>el.querySelector('h2')?.textContent ?? ''));
+ const index=names.findIndex(name=>withPhoto.has(name));
  expect(index).toBeGreaterThanOrEqual(0);
  await rows.nth(index).click();
  const detail=page.locator('[data-detail-root="restaurant"]');
@@ -27,7 +27,7 @@ for(const width of [667,844]) test(`spot return preserves landscape map controls
  if(width===844){await page.setViewportSize({width:390,height:844});await expect(detail).toBeVisible({timeout:45000});await page.setViewportSize({width,height:390});await expect(hero).toBeInViewport();}
  expect.soft(bounds!.width).toBeLessThan(390);
  expect.soft(bounds!.height).toBeLessThan(280);
- await detail.getByRole('button',{name:/^(Karte|Liste)$/,exact:true}).last().click();
+ await page.locator('[data-map-back]').click();
  const menu=page.getByRole('button',{name:'Menü',exact:true});
  await expect(menu).toBeInViewport();
  await expect(page.getByRole('searchbox',{name:'Suche',exact:true})).toBeInViewport();

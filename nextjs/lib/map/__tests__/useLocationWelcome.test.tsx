@@ -12,7 +12,6 @@ describe('first map location invitation', () => {
     return clear;
   });
   beforeEach(() => {
-    vi.useFakeTimers();
     localStorage.clear();
     notice = null;
     show.mockClear();
@@ -20,7 +19,6 @@ describe('first map location invitation', () => {
     window.showNotice = show;
   });
   afterEach(() => {
-    vi.useRealTimers();
     delete window.showNotice;
   });
 
@@ -29,10 +27,8 @@ describe('first map location invitation', () => {
     const { rerender } = renderHook(({ eligible }) => useLocationWelcome(eligible, 'de', locate), {
       initialProps: { eligible: false },
     });
-    act(() => vi.advanceTimersByTime(1000));
     expect(show).not.toHaveBeenCalled();
     rerender({ eligible: true });
-    act(() => vi.advanceTimersByTime(800));
     expect(notice?.title).toBe('Wo bist du?');
     expect(notice?.dismissLabel).toBe('Später');
     expect(locate).not.toHaveBeenCalled();
@@ -42,21 +38,18 @@ describe('first map location invitation', () => {
 
   it('does not ask again on a later map visit', () => {
     const first = renderHook(() => useLocationWelcome(true, 'de', vi.fn()));
-    act(() => vi.advanceTimersByTime(800));
     first.unmount();
     renderHook(() => useLocationWelcome(true, 'de', vi.fn()));
-    act(() => vi.advanceTimersByTime(800));
     expect(show).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
   });
 
-  it('cancels when the user leaves or grants through the existing button', () => {
+  it('dismisses when the user leaves or grants through the existing button', () => {
     const { rerender } = renderHook(({ eligible }) => useLocationWelcome(eligible, 'en', vi.fn()), {
       initialProps: { eligible: true },
     });
     rerender({ eligible: false });
-    act(() => vi.advanceTimersByTime(1000));
-    expect(show).not.toHaveBeenCalled();
+    expect(clear).toHaveBeenCalledOnce();
   });
 
   it('does not close or repeat the layer when the request callback changes', () => {
@@ -65,7 +58,6 @@ describe('first map location invitation', () => {
     const { rerender } = renderHook(({ locate }) => useLocationWelcome(true, 'en', locate), {
       initialProps: { locate: initial },
     });
-    act(() => vi.advanceTimersByTime(800));
     rerender({ locate: latest });
     expect(clear).not.toHaveBeenCalled();
     act(() => notice?.action?.onClick());

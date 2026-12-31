@@ -2,16 +2,17 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import * as L from 'leaflet';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
-import { isPhoneViewport } from '@/lib/map/viewport';
+import { isPhoneViewport, isSheetViewport } from '@/lib/map/viewport';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
 import { OVERVIEW_GRID, overviewBounds, overviewAsset, PHONE_VIEW, phoneArtwork } from '@/lib/map/cityOverview';
-import { transferPadding, type NavigationMap } from '@/lib/map/useDetailMap';
+import { transferPadding } from '@/lib/map/useDetailMap';
 import { phoneSpotPadding, type InitialCamera } from '@/lib/map/useMapCamera';
 import type { OpeningPlane } from './MapOpening';
 import type { OverviewProps } from './LazyMapCanvasLayer';
 import { createOverviewLayers } from './overviewLayers';
-import { warmMapAfterLoad } from './preloadMapSurface';
-import { warmStreetRenderer, warmStreetSource } from './loadStreetLayer';
+import { warmStreetRenderer } from './loadStreetLayer';
+import { warmStreetSource } from '@/lib/map/streetSource';
+import { pinSizes } from './pinSpacing';
 import { installOverviewPins } from './overviewPins';
 import { addOverviewStations } from './overviewStations';
 import styles from './MapOverview.module.css';
@@ -49,8 +50,8 @@ export default function MapOverview(props: OverviewProps & {
   const latest = useRef(props);
   latest.current = props;
   const applyingCamera = useRef(false);
-  const fallback = useRef<NavigationMap | null>(null);
   const leaflet = useRef<L.Map | null>(null);
+  const fillEdges = useRef<() => void>(null);
   const refresh = useRef<() => void>(() => {});
   const previewId = useRef(props.selectedRestaurant?._id);
   // Align the preview with the saved camera before the fallback's first frame.
@@ -67,10 +68,16 @@ export default function MapOverview(props: OverviewProps & {
     const offset = () => L.point(((padding.left ?? 0) - (padding.right ?? 0)) / 2, ((padding.top ?? 0) - (padding.bottom ?? 0)) / 2);
     // Leaflet measures zoom in 256px tiles, the detail renderer in 512px tiles.
     const plane = target.parentElement?.querySelector<OpeningPlane>('[data-opening-plane]');
-    const frame = plane?.takeCamera?.();
+    const gesture = plane?.takeCamera?.();
     if (plane) plane.controlled = true;
-    const moved = frame && !selected && !savedCamera && !detailMap.requested && !latest.current.location;
-    const zoom = moved
+    // Keep the search preview in place until the normal search refit runs.
+    // Only a real gesture should mark the camera as user-controlled.
+    const canAdopt = !selected && !savedCamera && !detailMap.requested && !latest.current.location;
+    const preview = (latest.current.hasSearch || latest.current.fitOpening) && !isSheetViewport()
+      ? plane?.getBoundingClientRect() : null;
+    const frame = canAdopt ? gesture ?? preview : null;
+    const moved = canAdopt && !!gesture;
+    const zoom = frame
       ? OVERVIEW_GRID.zoom + Math.log2(frame.width / (OVERVIEW_GRID.columns * OVERVIEW_GRID.tileSize))
       : opening.zoom + 1;
     const map = L.map(target, {
@@ -79,8 +86,28 @@ export default function MapOverview(props: OverviewProps & {
       fadeAnimation: false, trackResize: false,
     });
     leaflet.current = map;
-    fallback.current = {
+    const panel = target.closest('[data-map-body]')?.querySelector<HTMLElement>('[data-map-sheet]');
+    // A short list leaves map space visible below its last row.
+    const visibleSize = () => {
+      const size = map.getSize();
+      if (!panel || isSheetViewport() || latest.current.panelHidden || panel.offsetHeight < size.y) return size;
+      return size.subtract([panel.offsetWidth, 0]);
+    };
+    const coversView = () => bounds.contains(map.containerPointToLatLng([0, 0])) &&
+      bounds.contains(map.containerPointToLatLng(visibleSize()));
+    let overviewZoom = zoom;
+    const overview = {
       getContainer: () => target,
+      project: ([lng, lat]: [number, number]) => map.latLngToContainerPoint([lat, lng]),
+    };
+    let previewPan = false;
+    detailMap.overviewRef.current = {
+      ...overview,
+      panBy(offset) {
+        previewPan = true;
+        map.panBy(offset, { animate: false });
+        previewPan = false;
+      },
       getPitch: () => 0,
       getBearing: () => 0,
       resize: () => map.invalidateSize({ pan: true, animate: false }),
@@ -88,27 +115,59 @@ export default function MapOverview(props: OverviewProps & {
         const c = options.center;
         if (!c) return;
         const point = Array.isArray(c) ? L.latLng(c[1], c[0]) : L.latLng(c.lat, 'lng' in c ? c.lng : c.lon);
-        if (!bounds.contains(point)) return;
+        if (!bounds.contains(point)) {
+          if (!latest.current.fallback) detailMap.run(streets => streets.flyTo(options));
+          return;
+        }
         if (typeof options.padding === 'number') {
           const n = options.padding;
           padding = { top: n, left: n, right: n, bottom: n };
         } else padding = { ...padding, ...options.padding };
         const targetZoom = Math.min(16, (options.zoom ?? map.getZoom() - 1) + 1);
+        overviewZoom = targetZoom;
         applyingCamera.current = true;
-        map.setView(map.unproject(map.project(point, targetZoom).subtract(offset()), targetZoom), targetZoom, { animate: false });
-        applyingCamera.current = false;
+        const projected = map.project(point, targetZoom).subtract(offset());
+        // A wide screen can expose the edge of Berlin even when the district
+        // fits comfortably. Shift only into free horizontal space, keeping the
+        // entire outline and every result inside the padded viewport.
+        const { district, displayedRestaurants, fallback } = latest.current;
+        if (district && !fallback && !isSheetViewport() && options.zoom != null) {
+          const half = map.getSize().x / 2;
+          const min = map.project(bounds.getNorthWest(), targetZoom).x + half + 1;
+          const max = map.project(bounds.getSouthEast(), targetZoom).x + half - visibleSize().x - 1;
+          const x = Math.max(min, Math.min(max, projected.x));
+          if (min <= max && x !== projected.x && [...district.points, ...displayedRestaurants].every(spot => {
+            const dx = map.project([spot.lat, spot.lng], targetZoom).x - x;
+            return dx >= (padding.left ?? 0) - half && dx <= half - (padding.right ?? 0);
+          })) projected.x = x;
+        }
+        const destination = map.unproject(projected, targetZoom);
+        const distance = map.project(destination).distanceTo(map.project(map.getCenter()));
+        if (options.duration && !latest.current.fallback && (distance > 1 || Math.abs(targetZoom - map.getZoom()) > 0.01)) {
+          map.flyTo(destination, targetZoom, { duration: options.duration / 1000 });
+        } else {
+          map.setView(destination, targetZoom, { animate: false });
+          applyingCamera.current = false;
+        }
       },
     };
     // Match the exact pixel under the viewport centre, including the sheet's
     // asymmetric padding. Leaflet's world is 256 * 2^zoom pixels across.
     const hostRect = target.getBoundingClientRect();
-    const center = moved
+    const center = frame
       ? map.unproject(map.project(bounds.getNorthWest(), zoom).add([
           hostRect.left + hostRect.width / 2 - frame.left,
           hostRect.top + hostRect.height / 2 - frame.top,
         ]), zoom)
       : map.unproject(map.project([opening.latitude, opening.longitude], zoom).subtract(offset()), zoom);
     map.setView(center, zoom);
+    const sizePins = () => {
+      const { art, scale } = pinSizes(map.getZoom() - 1);
+      target.style.setProperty('--map-art-scale', art);
+      target.style.setProperty('--map-pin-zoom', scale);
+    };
+    sizePins();
+    map.on('zoomend', sizePins);
     const zoomGroupRef = latest.current.zoomGroupRef;
     zoomGroupRef.current = (lng, lat, targetZoom) => {
       const z = targetZoom + 1;
@@ -156,6 +215,7 @@ export default function MapOverview(props: OverviewProps & {
     const phone = plane?.querySelector<HTMLElement>('[data-phone-artwork]');
     const phoneUrl = () => phoneArtwork(currentTheme());
     let artwork: L.ImageOverlay | undefined;
+    fillEdges.current = () => { if (artwork) addTiles(); };
     tiles.on('tileerror', loadTiles);
     if (!plane || (moved && (!phone?.offsetWidth || plane.hasAttribute('data-moved')))) loadTiles();
     if (phone?.offsetWidth && !selected && !latest.current.location) {
@@ -189,7 +249,7 @@ export default function MapOverview(props: OverviewProps & {
     const initial = saveCamera();
     if (moved) {
       latest.current.onUserMoveStart?.();
-      latest.current.onMoveEnd({ viewState: initial, originalEvent: true });
+      latest.current.onMoveEnd({ overview, viewState: initial, originalEvent: true });
       if (Math.abs(zoom - opening.zoom - 1) > 0.01 || !bounds.contains(map.getBounds())) detailMap.open();
     }
     const updatePins = () => pins.update();
@@ -205,7 +265,22 @@ export default function MapOverview(props: OverviewProps & {
       transfer = null;
       callback();
     };
-    const down = (event: PointerEvent) => { pointers.add(event.pointerId); };
+    const needsStreets = () => !latest.current.fallback && !latest.current.detailMap.requested;
+    const interruptFit = () => {
+      if (!applyingCamera.current) return;
+      map.stop();
+      overviewZoom = map.getZoom();
+      saveCamera();
+      applyingCamera.current = false;
+      moving = false;
+    };
+    const down = (event: PointerEvent) => {
+      interruptFit();
+      pointers.add(event.pointerId);
+      if (needsStreets() && event.target instanceof Element && event.target.closest('[data-spot-pin]')) {
+        warmStreetRenderer();
+      }
+    };
     const up = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return;
       // A pin receives its click after pointerup. Keep it mounted through
@@ -217,16 +292,15 @@ export default function MapOverview(props: OverviewProps & {
       } else finish();
     };
     target.addEventListener('pointerdown', down);
+    target.addEventListener('wheel', interruptFit, { passive: true });
+    target.addEventListener('keydown', interruptFit);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     detailMap.afterGesture.current = callback => { transfer = callback; finish(); };
-    const needsStreets = () => !latest.current.fallback && !latest.current.detailMap.requested;
-    const cancelWarmup = warmMapAfterLoad(() => {
-      if (!needsStreets() || moving || pointers.size) return;
-      if (!isPhoneViewport()) warmStreetRenderer();
-    }, 120);
-    map.once('zoomstart', () => {
-      if (needsStreets() && !latest.current.mapRef.current && !applyingCamera.current && !resizing) void warmStreetSource();
+    map.on('zoomstart', () => {
+      if (!needsStreets() || latest.current.mapRef.current || applyingCamera.current || resizing) return;
+      warmStreetRenderer();
+      void warmStreetSource();
     });
     // Leaflet keeps the touch sequence until the last finger lifts.
     // Forward fractional camera positions while the fingers are still down.
@@ -235,16 +309,18 @@ export default function MapOverview(props: OverviewProps & {
       saveCamera();
       latest.current.onPinch?.();
     });
-    // Keyboard and double-tap zooms have a known destination.
+    // On desktop, let Leaflet animate without competing with WebGL context
+    // creation. The workers are warm and moveend mounts the destination.
+    // A prepared touch canvas can follow the known destination right away.
     map.on('zoomanim', event => {
-      if (!needsStreets() || applyingCamera.current || resizing || Math.abs(event.zoom - zoom) <= 0.01) return;
+      if (!isSheetViewport() || !needsStreets() || applyingCamera.current || resizing || Math.abs(event.zoom - overviewZoom) <= 0.01) return;
       saveCamera(event.center, event.zoom);
       detailMap.open();
     });
     let needsTiles = false;
     map.on('movestart', () => {
       moving = true;
-      if (!resizing && !applyingCamera.current) latest.current.onUserMoveStart?.();
+      if (!resizing && !previewPan && !applyingCamera.current) latest.current.onUserMoveStart?.();
       needsTiles = !resizing && !applyingCamera.current;
     });
     map.on('move', event => {
@@ -261,10 +337,9 @@ export default function MapOverview(props: OverviewProps & {
       moving = false;
       finish();
       if (resizing) return;
-      latest.current.onMoveEnd({ viewState: camera, originalEvent: applyingCamera.current ? undefined : true });
-      const extent = map.getBounds();
-      if (Math.abs(map.getZoom() - zoom) > 0.01 ||
-          !bounds.contains(extent)) detailMap.open();
+      if (!previewPan) latest.current.onMoveEnd({ overview, viewState: camera, originalEvent: applyingCamera.current ? undefined : true });
+      applyingCamera.current = false;
+      if (Math.abs(map.getZoom() - overviewZoom) > 0.01 || !coversView()) detailMap.open();
     });
     map.on('click', () => latest.current.onMapClick());
     const observer = new ResizeObserver(() => {
@@ -277,12 +352,16 @@ export default function MapOverview(props: OverviewProps & {
         map.panInsideBounds(bounds, { animate: false });
       }
       resizing = false;
+      if (!moving && !isSheetViewport() && latest.current.hasSearch && !coversView()) detailMap.open();
     });
     observer.observe(target);
+    if (panel && !isSheetViewport()) observer.observe(panel);
     return () => {
-      cancelWarmup?.();
+      detailMap.overviewRef.current = null;
       cancelAnimationFrame(tapFrame);
       target.removeEventListener('pointerdown', down);
+      target.removeEventListener('wheel', interruptFit);
+      target.removeEventListener('keydown', interruptFit);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       detailMap.afterGesture.current = callback => callback();
@@ -293,12 +372,19 @@ export default function MapOverview(props: OverviewProps & {
       removeStations();
       pins.remove();
       layers.remove();
+      fillEdges.current = null;
       refresh.current = () => {};
       cancelOverviewZoom(map);
       map.remove();
       map.off();
     };
   }, []);
+  useEffect(() => {
+    const map = leaflet.current;
+    if (!map || !props.panelHidden) return;
+    if (isSheetViewport()) fillEdges.current?.();
+    else if (!bounds.contains(map.getBounds())) props.detailMap.open();
+  }, [props.panelHidden, props.detailMap]);
   useEffect(() => {
     const map = leaflet.current;
     if (!map || !props.district) return;
@@ -308,6 +394,15 @@ export default function MapOverview(props: OverviewProps & {
     }).addTo(map);
     return () => { outline.remove(); };
   }, [props.district]);
+  useEffect(() => {
+    const map = leaflet.current;
+    if (!map || !props.circle) return;
+    const circle = L.geoJSON(props.circle.geometry, {
+      interactive: false,
+      style: { color: '#348fe3', opacity: .85, weight: 2, fillOpacity: .09 },
+    }).addTo(map);
+    return () => { circle.remove(); };
+  }, [props.circle]);
   // Keep the destination pin in the uncovered part of the map even when
   // the street server is slow. Use the native overview zoom until handover.
   useLayoutEffect(() => {
@@ -326,18 +421,18 @@ export default function MapOverview(props: OverviewProps & {
       const padding = target && frame && isPhoneViewport()
         ? phoneSpotPadding(target.clientHeight, Math.max(1, Math.min(frame.clientHeight, frame.getBoundingClientRect().bottom) - 12))
         : latest.current.getInitialCamera()?.padding;
-      fallback.current?.flyTo({ center: [spot.lng, spot.lat], padding });
+      latest.current.detailMap.overviewRef.current?.flyTo({ center: [spot.lng, spot.lat], padding });
     });
     return () => cancelAnimationFrame(frame);
   }, [props.selectedRestaurant?._id, props.fallback]);
-  useLayoutEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId]);
+  useLayoutEffect(() => { refresh.current(); }, [props.displayedRestaurants, props.focusedRestaurantId, props.favoriteIds, props.savedLabel]);
   useEffect(() => {
     const map = leaflet.current;
     if (!props.fallback || !map) return;
     map.setMaxBounds(bounds);
     map.setMinZoom(map.getBoundsZoom(bounds, true));
     map.setMaxZoom(16);
-    props.detailMap.ready(fallback.current);
+    props.detailMap.ready(props.detailMap.overviewRef.current);
     return () => {
       props.detailMap.ready(null);
       if (leaflet.current) {

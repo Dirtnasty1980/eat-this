@@ -36,7 +36,7 @@ describe('Map canvas download', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     vi.useFakeTimers();
     const props: ComponentProps<typeof LazyMapCanvasLayer> = {
-      detailMap: { navigationRef: { current: null }, afterGesture: { current: fn => fn() }, overviewCamera: { current: null }, requested: false, open: vi.fn(), ready: vi.fn(), run: vi.fn() },
+      detailMap: { navigationRef: { current: null }, overviewRef: { current: null }, afterGesture: { current: fn => fn() }, overviewCamera: { current: null }, requested: false, open: vi.fn(), ready: vi.fn(), run: vi.fn() },
       locale: 'de',
       mapRef: { current: null },
       getInitialCamera: () => null,

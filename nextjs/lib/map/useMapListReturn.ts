@@ -62,6 +62,7 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
     }
     const phone = isPhoneViewport();
     offset.current = phone ? window.scrollY : (contentRef.current?.scrollTop ?? 0);
+    if (phone && from === 'map' && (sheetElRef.current?.getBoundingClientRect().top ?? 0) <= 0) offset.current = 0;
     const row = rowId ? document.querySelector<HTMLElement>(`[data-list-row="${rowId}"]`) : null;
     const port = phone ? null : contentRef.current;
     departure.current = from === 'list' && row && rowId ? {
@@ -70,7 +71,7 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
       height: port?.clientHeight ?? window.innerHeight,
       phone,
     } : null;
-  }, [contentRef, sheetView]);
+  }, [contentRef, sheetView, sheetElRef]);
   const getOrigin = useCallback(() => origin.current, []);
   const returnToRow = useCallback((fallbackId: string | null) => {
     const id = origin.current === 'list' ? departure.current?.id ?? fallbackId : null;
@@ -162,7 +163,8 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
     if (action === 'stay') return;
     if (action === 'toMap') {
       listAnchorPendingRef.current = false;
-      if (isPhoneViewport()) window.scrollTo(0, 0);
+      if (isPhoneViewport()) window.scrollTo({ top: offset.current, behavior: 'instant' });
+      else if (contentRef.current) contentRef.current.scrollTop = offset.current;
       return;
     }
     if (isPhoneViewport()) {
@@ -188,11 +190,15 @@ export function useMapListReturn({ sheetView, initialDetail, sheetElRef, content
 
   const view = useRef(sheetView);
   view.current = sheetView;
+  const previousCenter = useRef(listCenter);
   useEffect(() => {
-    if (!listCenter || view.current !== 'list') return;
+    // Recentring on the visitor also starts a new list, with no map anchor.
+    const changed = previousCenter.current !== listCenter;
+    previousCenter.current = listCenter;
+    if (!changed || view.current !== 'list') return;
     setFocusId(null);
     if (!isPhoneViewport() && contentRef.current) contentRef.current.scrollTop = 0;
   }, [listCenter, contentRef]);
 
-  return { focusId, remember, returnToRow, getOrigin };
+  return { focusId, remember, returnToRow, getOrigin, departureTop: offset };
 }

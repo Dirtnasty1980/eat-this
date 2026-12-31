@@ -9,6 +9,7 @@ import type { UserLocation } from '@/lib/map';
 import type { InitialCamera } from '@/lib/map/useMapCamera';
 import MapCanvas from './MapCanvas';
 import MapPinPlane from './MapPinPlane';
+import { pinSizes } from './pinSpacing';
 import RestaurantMarker from './RestaurantMarker';
 import UserLocationMarker from './UserLocationMarker';
 import TransitLayer from './TransitLayer';
@@ -31,18 +32,15 @@ const PIN_BATCH_SIZE = 16;
    tight is visible popping. */
 const VIEWPORT_MARGIN = 0.6;
 
-// Keep the initial footprint until the pins move apart at street level.
-function pinSizes(zoom: number) {
-  const t = Math.min(1, Math.max(0, (zoom - 13) / 2));
-  return { scale: (0.79 + 0.21 * t).toFixed(2), art: (0.68 + 0.18 * t).toFixed(2) };
-}
-
 /* The entire react-map-gl / maplibre-gl surface — the canvas plus every
    marker — lives behind this single component so it can be code-split into
    one lazy chunk (see LazyMapCanvasLayer). The
    ~800 KB maplibre-gl bundle + its CSS then load only after /map mounts on
    the client, instead of blocking hydration of the SSR'd list/sheet. */
 interface MapCanvasLayerProps {
+  favoriteIds?: ReadonlySet<string>;
+  savedLabel?: string;
+  circle?: import('@/lib/map/distance').RadiusArea | null;
   district?: DistrictArea | null;
   mapRef: RefObject<MapRef | null>;
   onReady?: () => void;
@@ -66,6 +64,9 @@ interface MapCanvasLayerProps {
 
 export default function MapCanvasLayer({
   district,
+  circle,
+  favoriteIds,
+  savedLabel,
   mapRef,
   onReady,
   behindOverview,
@@ -195,6 +196,7 @@ export default function MapCanvasLayer({
           <RestaurantMarker
             key={restaurant._id}
             restaurant={restaurant}
+            savedLabel={favoriteIds?.has(restaurant._id) ? savedLabel : undefined}
             isSelected={false}
             tabStop={!focusedRestaurant && i === 0}
             onClick={onRestaurantClick}
@@ -204,6 +206,7 @@ export default function MapCanvasLayer({
           <RestaurantMarker
             key={focusedRestaurant._id}
             restaurant={focusedRestaurant}
+            savedLabel={favoriteIds?.has(focusedRestaurant._id) ? savedLabel : undefined}
             isSelected
             tabStop
             onClick={onRestaurantClick}
@@ -211,7 +214,7 @@ export default function MapCanvasLayer({
         )}
       </MapPinPlane>
     );
-  }, [painted, focusedRestaurant, pins, pinLimit, mapRef, onRestaurantClick]);
+  }, [painted, focusedRestaurant, pins, pinLimit, mapRef, onRestaurantClick, favoriteIds, savedLabel]);
 
   return (
     <MapCanvas
@@ -221,7 +224,7 @@ export default function MapCanvasLayer({
       onMapClick={onMapClick}
       onUserMoveStart={onUserMoveStart}
       onMoveEnd={event => {
-        if (!('overviewPinch' in event)) onMoveEnd(event);
+        if (!('overviewPinch' in event || 'previewPan' in event)) onMoveEnd(event);
       }}
       onReady={() => {
         // A fast tile cache can beat the last batch, especially on zoom-out.
@@ -245,7 +248,14 @@ export default function MapCanvasLayer({
             paint={{ 'line-color': '#d9382a', 'line-opacity': .82, 'line-width': 2 }} />
         </Source>
       )}
-      <TransitLayer />
+      {circle && (
+        <Source id="nearby-radius" type="geojson" data={circle.geometry}>
+          <Layer id="radius-tint" type="fill" paint={{ 'fill-color': '#348fe3', 'fill-opacity': .09 }} />
+          <Layer id="radius-edge" type="line" layout={{ 'line-join': 'round' }}
+            paint={{ 'line-color': '#348fe3', 'line-opacity': .85, 'line-width': 2 }} />
+        </Source>
+      )}
+      <TransitLayer spots={displayedRestaurants} />
       {markerPlane}
       {location && <UserLocationMarker location={location} />}
     </MapCanvas>

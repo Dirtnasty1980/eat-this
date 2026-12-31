@@ -73,11 +73,14 @@ function layer(
   spots: MapRestaurant[],
   selected: MapRestaurant | null = null,
   focusedRestaurantId: string | null = selected?._id ?? null,
-  behindOverview = false
+  behindOverview = false,
+  favoriteIds?: Set<string>
 ) {
   return (
     <MapCanvasLayer
       behindOverview={behindOverview}
+      favoriteIds={favoriteIds}
+      savedLabel="Gespeichert"
       mapRef={{ current: null }}
       getInitialCamera={() => null}
       onMapClick={vi.fn()}
@@ -90,6 +93,18 @@ function layer(
     />
   );
 }
+
+it('updates hearts independently of selection and removes them when unsaved', () => {
+  const spots = spread('A', 'B');
+  const { container, rerender } = render(layer(spots, null, null, false, new Set(['B'])));
+  const hearts = () => container.querySelectorAll('[data-pin-heart]');
+  expect(hearts()).toHaveLength(1);
+  expect(hearts()[0].closest('[data-spot-pin]')?.getAttribute('data-spot-pin')).toBe('B');
+  rerender(layer(spots, spots[1], 'B', false, new Set(['B'])));
+  expect(hearts()).toHaveLength(1);
+  rerender(layer(spots, spots[1], 'B', false, new Set()));
+  expect(hearts()).toHaveLength(0);
+});
 
 it('mounts the last batch of a wide overview before handing over to streets', () => {
   const spots = Array.from({ length: 83 }, (_, i) => spot(String(i)));
@@ -278,10 +293,14 @@ it('keeps one tab stop and walks the pins with arrow keys', async () => {
   const last = screen.getByLabelText('faraway');
   expect(first.tabIndex).toBe(0);
   expect(last.tabIndex).toBe(-1);
-  // jsdom has no layout or hit testing. Both fixture pins are in the visible map.
+  for (const [i, pin] of [first, last].entries()) {
+    vi.spyOn(pin.querySelector('img')!, 'getBoundingClientRect').mockReturnValue(new DOMRect(i * 52, 50, 25, 30));
+  }
   Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => document.activeElement === first ? last : first });
   first.focus();
   fireEvent.keyDown(first, { key: 'ArrowRight' });
+  expect(document.activeElement).toBe(last);
+  fireEvent.keyDown(last, { key: 'ArrowRight' });
   expect(document.activeElement).toBe(last);
   fireEvent.keyDown(last, { key: 'ArrowLeft' });
   expect(document.activeElement).toBe(first);
@@ -311,4 +330,23 @@ it('moves one plane during flat pans and zooms and reprojects on rotation or til
   }
   move();
   expect(project).not.toHaveBeenCalled();
+});
+
+it('reuses projected pins after zoom and only positions additions at the current scale', () => {
+  const ref = mapRefWithBounds(13, 52, 14, 53);
+  const map = ref.current.getMap();
+  const project = vi.spyOn(map, 'project');
+  const spots = spread('a', 'b', 'c');
+  const { rerender } = render(layerWithRef(spots.slice(0, 2), ref));
+  const move = map.on.mock.calls.find(([type]) => type === 'move')![1];
+  Object.assign(map, { getZoom: () => 13 });
+  move();
+  project.mockClear();
+  rerender(layerWithRef(spots.slice(0, 2), ref));
+  expect(project).not.toHaveBeenCalled();
+  rerender(layerWithRef(spots, ref));
+  expect(project.mock.calls.map(([position]) => position)).toEqual([
+    [spots[0].lng, spots[0].lat], [spots[2].lng, spots[2].lat],
+  ]);
+  expect(document.querySelector<HTMLElement>('[data-pin-pane]')?.style.getPropertyValue('--pin-distance')).toBe('2');
 });

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { MapRef } from 'react-map-gl/maplibre';
+import type { ListSurface } from './listCenter';
 import type { FittableMap } from './cameraFit';
 import type { InitialCamera } from './useMapCamera';
 
@@ -23,14 +24,18 @@ export function transferPadding(camera: SurfaceCamera, height: number) {
 /** The overview owns its camera until the street map takes over. */
 export function useDetailMap(mapRef: RefObject<MapRef | null>) {
   const overviewCamera = useRef<SurfaceCamera | null>(null);
+  const overviewRef = useRef<(NavigationMap & ListSurface & {
+    panBy: (offset: [number, number]) => void;
+  }) | null>(null);
   const afterGesture = useRef<(transfer: () => void) => void>(transfer => transfer());
   const navigationRef = useRef<NavigationMap | null>(null);
   const pending = useRef<((map: NavigationMap) => void) | null>(null);
   const [requested, setRequested] = useState(false);
   const open = useCallback(() => setRequested(true), []);
-  const run = useCallback((action: (map: NavigationMap) => void) => {
+  const run = useCallback((action: (map: NavigationMap) => void, allowOverview = false) => {
     pending.current = null;
-    if (navigationRef.current) action(navigationRef.current);
+    const map = navigationRef.current ?? (allowOverview ? overviewRef.current : null);
+    if (map) action(map);
     else {
       pending.current = action;
       open();
@@ -43,11 +48,12 @@ export function useDetailMap(mapRef: RefObject<MapRef | null>) {
     pending.current = null;
     action?.(map);
   }, [mapRef]);
-  return useMemo(() => ({ overviewCamera, navigationRef, afterGesture, requested, open, run, ready }), [requested, open, run, ready]);
+  return useMemo(() => ({ overviewCamera, overviewRef, navigationRef, afterGesture, requested, open, run, ready }), [requested, open, run, ready]);
 }
 
 export type DetailMap = ReturnType<typeof useDetailMap>;
 export interface MapMove {
+  overview?: ListSurface;
   viewState: { longitude: number; latitude: number };
   originalEvent?: unknown;
 }

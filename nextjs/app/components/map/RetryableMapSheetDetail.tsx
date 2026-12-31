@@ -38,16 +38,18 @@ export default class RetryableMapSheetDetail extends Component<Props> {
         <button type="button" className="et-btn et-btn-sm" onClick={onRetry}>
           {english ? 'Retry spot details' : 'Spotdetails erneut laden'}
         </button>
-        <button type="button" className="et-btn et-btn-sm" onClick={props.onClose}>
-          {english ? 'Back' : 'Zurück'}
-        </button>
+        {props.kind === 'mustEat' && (
+          <button type="button" className="et-btn et-btn-sm" onClick={props.onClose}>
+            {english ? 'Back' : 'Zurück'}
+          </button>
+        )}
       </div>;
     }
     const Detail = this.context?.Sheet ?? this.state.Detail;
     const preview = props.kind === 'restaurant'
       ? <div data-detail-root="preview" aria-busy="true">
-          <RestaurantHero restaurant={props.restaurant} locale={locale} closeTarget={props.closeTarget}
-            onClose={props.onClose} previewPhoto={props.restaurant.photo} />
+          <RestaurantHero restaurant={props.restaurant} locale={locale}
+            pendingGallery={props.restaurant.hasGallery} previewPhoto={props.restaurant.photo} />
         </div>
       : <div className={styles.detailError} aria-busy="true"><h2 className="et-info-title" data-punctuated={/[.!?…]$/u.test(title) || undefined}>{title}</h2></div>;
     return <Suspense fallback={preview}>

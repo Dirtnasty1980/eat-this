@@ -27,9 +27,9 @@ export default function UserLocationMarker({ location }: UserLocationMarkerProps
     <Marker
       longitude={location.lng}
       latitude={location.lat}
-      anchor="center"
+      anchor="bottom"
       style={{ pointerEvents: 'none' }}
-      className={`user-loc-marker ${styles.markerRoot}`}
+      className="user-loc-marker"
     >
       <div className={styles.userLoc} aria-label="Your location">
         <img

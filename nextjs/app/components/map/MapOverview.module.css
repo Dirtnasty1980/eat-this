@@ -1,5 +1,5 @@
 /* Leave more street space between nearby pins without shrinking hit targets. */
-.overview, .opening { --map-art-scale: .68; --map-pin-zoom: .79; }
+.overview, .opening { --map-art-scale: .46; --map-pin-zoom: .79; }
 .detail { --map-art-scale: .86; }
 
 .overview {
@@ -9,6 +9,16 @@
   width: 100%;
   isolation: isolate;
 }
+
+/* Let adjacent rasters overlap by a fraction of a CSS pixel at fractional
+   zoom. The grid and all geographic anchors retain their original pitch. */
+.overview:global(.leaflet-container) :global(img.leaflet-tile) {
+  /* Leaflet's plus-lighter turns overlapping edge pixels white. */
+  mix-blend-mode: normal;
+  min-width: 256.5px;
+  min-height: 256.5px;
+}
+.openingTiles > div { margin: 0 -.5px -.5px 0; }
 
 /* Leaflet forces crisp-edges on Safari. Use the same sampling as the
    opening grid when scaling 768px tiles to fractional device pixels. */
@@ -21,10 +31,13 @@
 }
 
 /* Match Leaflet's tile easing for double taps and keyboard zoom. */
-:global(.leaflet-zoom-anim) .symbols {
-  transition-property: transform, width, height;
-  transition-duration: .25s;
-  transition-timing-function: cubic-bezier(0, 0, .25, 1);
+@media (prefers-reduced-motion: no-preference) {
+  :global(.leaflet-zoom-anim) .symbols {
+    transition: transform .25s cubic-bezier(0, 0, .25, 1);
+  }
+  :global(.leaflet-zoom-anim) .symbols > * {
+    transition: scale .25s cubic-bezier(0, 0, .25, 1);
+  }
 }
 
 .symbols > button[data-spot-pin] {
@@ -46,6 +59,7 @@
   }
 }
 
+.symbols > button[data-list-preview] { z-index: 999999; }
 .symbols > button[aria-pressed='true'] { z-index: 1000000; }
 .symbols > button:focus-visible { z-index: 1000001; }
 @media (hover: hover) and (pointer: fine) {
@@ -107,13 +121,6 @@
 [data-live-zoom] > .overview { opacity: 0; }
 [data-live-zoom] > .overview :global(.leaflet-map-pane) { visibility: hidden; }
 [data-live-zoom] > .detail { pointer-events: none; }
-
-.notice {
-  position: absolute;
-  z-index: 4;
-  top: calc(var(--map-overscan, 0px) + 66px);
-  left: 14px;
-}
 
 .noticeText {
   position: absolute;
@@ -186,6 +193,7 @@
   pointer-events: none;
   user-select: none;
 }
+.openingPlane[data-resuming] .openingTiles > div { display: var(--tile-display); }
 .openingTiles > div { background: var(--light-tile) center / 100% 100% no-repeat; }
 :global(html[data-theme='dark']) .openingTiles > div { background-image: var(--dark-tile); }
 /* Five tiles span the normal view. A larger screen needs one more
@@ -267,8 +275,17 @@
 }
 @media (min-width: 1024px) {
   .openingPlane { --plane-size: 3620px; --anchor-x: calc(50% - var(--map-desktop-panel-width) / 2); --anchor-y: calc(50% + 7.5px); }
+  .openingPlane[data-fit-spots] {
+    --plane-size: clamp(var(--city-size, 3620px), min(var(--fit-width), var(--fit-height)), 10240px);
+  }
+  /* A single result opens at SPOT_SET_MAX_ZOOM (14), four times the city grid at 12. */
+  .openingPlane[data-single-spot] { --plane-size: 10240px; }
 }
-@media (min-width: 1920px) { .openingPlane { --plane-size: 4305px; } }
+/* At zoom 14 each tile spans 1024px. Keep the rest available for panning. */
+@media (min-width: 1024px) and (max-width: 1920px) and (max-height: 1440px) {
+  .openingPlane[data-single-spot]:not([data-moved]) .openingTiles > [data-outside-single] { display: none; }
+}
+@media (min-width: 1920px) { .openingPlane { --city-size: 4305px; --plane-size: var(--city-size); } }
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) and (max-width: 1023.98px) {
   .openingPlane { --anchor-y: calc(50% + 23.5px); }
 }

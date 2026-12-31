@@ -2,6 +2,14 @@
    component file so the .tsx reads as render-only and these are testable
    in isolation. None of them touch React or the DOM. */
 
+export function spotRoutes({ lat, lng }: { lat: number; lng: number }) {
+  const destination = `${lat},${lng}`;
+  return {
+    apple: `https://maps.apple.com/directions?destination=${destination}`,
+    google: `https://www.google.com/maps/dir/?api=1&destination=${destination}`,
+  };
+}
+
 type WebsiteInfo =
   | { kind: 'instagram'; url: string; handle: string | null }
   | { kind: 'web'; url: string; display: string };

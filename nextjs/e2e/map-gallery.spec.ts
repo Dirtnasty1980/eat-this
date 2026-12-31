@@ -6,26 +6,90 @@ test('spot cover and Must Eat cards stay visible and tappable', async ({ page, i
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(isMobile ? '/map?r=bar-basta' : '/map?r=gazzo', { waitUntil: 'domcontentloaded' });
   const hero = page.locator('[data-detail-root="restaurant"] [data-detail-hero]');
-  const cards = hero.locator('li button');
+  const cards = page.locator('[data-spot-cards] li button');
   await expect(cards.first()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-spot-cards]')).toHaveText('');
+  await expect(cards.first()).toHaveAccessibleName(isMobile ? /^Must Eat 1 · (ODB Sandwich|CI Testgericht)$/ : /Must Eat aufdecken/);
   const photo = hero.locator('[data-h-scroll]');
   await expect(photo).toBeVisible();
   const box = (await photo.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(box.width * (isMobile ? 0.85 : 0.95));
+  expect(box.height).toBeGreaterThanOrEqual(box.width * 0.55);
+  const title = (await hero.locator('h2').boundingBox())!;
+  const back = page.locator('[data-map-back]');
+  const heart = page.locator('[data-restaurant-bar] button[aria-pressed]');
   if (isMobile) {
-    const label = (await hero.locator('.et-label-must-eat').boundingBox())!;
-    // Measure the fan at its straight button edge, independent of the tilted corners.
-    const edge = (await cards.first().boundingBox())!;
-    const overlap = edge.y + edge.height - label.y;
-    expect(overlap).toBeGreaterThanOrEqual(1);
-    expect(overlap).toBeLessThanOrEqual(3);
+    const grip = (await page.locator('[data-restaurant-header] [data-sheet-handle]').boundingBox())!;
+    expect(grip.y + grip.height).toBeLessThanOrEqual((await back.boundingBox())!.y);
+    await expect(page.locator('[data-restaurant-bar] [data-sheet-handle]')).toHaveCount(0);
   }
-  const animations = () => cards.first().evaluate(button =>
-    button.getAnimations({ subtree: true }).map(animation => animation.effect?.getTiming().iterations)
+  for (const control of [back, heart]) {
+    const button = (await control.boundingBox())!;
+    expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(44);
+  }
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(heart).toBeInViewport({ ratio: 1 });
+  await expect(heart.locator('svg')).toHaveCSS('width', '20px');
+  await expect(back.locator('svg')).toHaveCSS('width', '24px');
+  const heartBox = (await heart.boundingBox())!;
+  const closeBox = (await back.boundingBox())!;
+  expect(heartBox.y).toBeCloseTo(closeBox.y, 0);
+  expect(heartBox.x + heartBox.width).toBeCloseTo(closeBox.x, 0);
+  expect(closeBox.x + closeBox.width).toBeCloseTo(box.x + box.width - 6, 0);
+  await expect(back).toHaveAccessibleName(/^Details schließen/);
+  expect((await heart.boundingBox())!.y + 44).toBeLessThanOrEqual(title.y);
+  await expect(hero.locator('button[aria-pressed]')).toHaveCount(0);
+  const facts = (await hero.locator('[data-spot-facts]').boundingBox())!;
+  expect(title.y + title.height).toBeLessThanOrEqual(facts.y);
+  expect(title.width).toBeCloseTo(facts.width, 0);
+  const sizes = await hero.locator('[data-fact] > span').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).fontSize)
   );
-  expect(await animations()).toEqual([]);
+  expect(new Set(sizes).size).toBe(1);
+  expect(facts.y + facts.height).toBeLessThanOrEqual(box.y);
+  await expect(hero.locator('.et-label-must-eat')).toHaveCount(0);
+  const thumbnails = cards.locator('img');
+  await expect(thumbnails).toHaveCount(await cards.count());
+  for (const card of await cards.all()) {
+    const target = (await card.boundingBox())!;
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.y).toBeGreaterThanOrEqual(box.y);
+    expect(target.x + target.width).toBeLessThanOrEqual(box.x + box.width);
+    await card.click({ trial: true });
+  }
+  const thumbnail = (await thumbnails.last().boundingBox())!;
+  expect(thumbnail.width).toBeGreaterThan(box.width * (isMobile ? .16 : .23));
+  await expect(thumbnails.last()).toHaveCSS('rotate', '6deg');
+  const status = page.locator('[data-detail-root="restaurant"] [data-spot-status]');
+  await expect(status).toHaveCSS('font-weight', '700');
+  const badge = (await status.boundingBox())!;
+  const first = (await thumbnails.first().boundingBox())!;
+  expect(first.y).toBeGreaterThan(box.y + box.height);
+  expect(badge.y).toBeGreaterThan(box.y);
+  expect(badge.y - box.y).toBeLessThan(20);
+  expect(badge.x).toBeCloseTo(facts.x, 0);
+  expect(badge.y + badge.height).toBeLessThan(box.y + box.height);
+  expect(box.x + box.width - thumbnail.x - thumbnail.width).toBeLessThan(24);
+  const address = (await page.locator('[data-detail-root="restaurant"] a[href*="maps/search"]').boundingBox())!;
+  expect(address.y).toBeGreaterThanOrEqual(box.y + box.height);
+  expect(address.x).toBeCloseTo(facts.x, 0);
+  expect(address.x + address.width).toBeLessThan(first.x);
+  expect(address.y).toBeLessThan(first.y + first.height);
+  for (const image of await thumbnails.all()) await expect(image).toHaveCSS('animation-name', 'none');
+  const covered = cards.and(page.getByRole('button', { name: /Must Eat aufdecken/ }));
+  await expect(covered).toHaveCount(isMobile ? 2 : 1);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(animations).toEqual([2]);
+  for (const image of await covered.locator('img').all()) {
+    await expect(image).toHaveCSS('animation-name', /cardHint/);
+    await expect(image).toHaveCSS('animation-iteration-count', '1');
+    await expect(image).toHaveCSS('animation-duration', '0.92s');
+    expect(await thumbnails.evaluateAll(images =>
+      images.filter(img => img.getAnimations().length > 0).length
+    )).toBe(1);
+  }
+  if (isMobile) await expect(thumbnails.first()).toHaveCSS('animation-name', 'none');
+  await expect.poll(() => thumbnails.evaluateAll(images =>
+    images.every(img => img.getAnimations().length === 0)
+  )).toBe(true);
   await cards.first().click();
   await expect(page.locator('[data-detail-root="must-eat"]')).toBeVisible();
 });

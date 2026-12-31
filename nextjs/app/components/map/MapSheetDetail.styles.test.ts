@@ -94,6 +94,7 @@ describe('Map sheet detail CSS contracts', () => {
     const expected: Array<[Root, string]> = [
       [mustEat, 'mustEatTapShake'],
       [restaurant, 'rdSkelShimmer'],
+      [restaurant, 'cardHint'],
       [mustEat, 'fdRevealReadyShake'],
       [mustEat, 'fdSwipeNudge'],
     ];
@@ -118,7 +119,7 @@ describe('Map sheet detail CSS contracts', () => {
     expect(hasAnimationNone(mustEat, '.fdHeroLocked')).toBe(true);
     expect(hasAnimationNone(mustEat, '.fdHeroLocked.mustEatCardTapping')).toBe(true);
     expect(hasAnimationNone(mustEat, '.fdHeroLocked.mustEatCardCanUnlock')).toBe(true);
-    expect(hasAnimationNone(restaurant, '.medishReady .medishPh img')).toBe(true);
+    expect(hasAnimationNone(restaurant, '.medish[data-card-hint][data-covered] img')).toBe(true);
     expect(hasAnimationNone(restaurant, '.rdBodySkel span')).toBe(true);
     // Der einmalige Wisch-Nudge ersetzt auf dem Phone die Pager-Tasten. Bei
     // reduzierter Bewegung darf er nicht laufen — dort tritt die Textfassung

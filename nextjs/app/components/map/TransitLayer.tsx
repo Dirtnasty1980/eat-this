@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import type { MapRestaurant } from '@/lib/types';
 import { Layer, Source, useMap } from 'react-map-gl/maplibre';
 import type { LayerProps } from 'react-map-gl/maplibre';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
@@ -53,9 +54,7 @@ const S_BAHN_GREEN = '#00713f';
    „welcher Kiez?" dort noch selbst. */
 const MIN_ZOOM = 11.5;
 
-/* Ab hier steht der Name daneben. Vorher ist zu wenig Platz, und die
-   Kollisionserkennung würde ohnehin die meisten wegräumen. */
-const LABEL_ZOOM = 13.5;
+const INTERCHANGE_ZOOM = 13;
 
 function roundedRectPath(
   ctx: CanvasRenderingContext2D,
@@ -140,18 +139,13 @@ const badgeLayer: SymbolLayerProps = {
     'icon-ignore-placement': ['step', ['zoom'], true, 13, false],
     'icon-padding': 3,
     'symbol-sort-key': ['get', 's'],
-    'text-field': ['step', ['zoom'], '', LABEL_ZOOM, ['get', 'n']],
+    'text-field': ['step', ['zoom'], '', INTERCHANGE_ZOOM,
+      ['case', ['==', ['get', 's'], 0], ['get', 'n'], ''], 13.5, ['get', 'n']],
     'text-font': ['Noto Sans Regular'],
-    'text-size': ['interpolate', ['linear'], ['zoom'], LABEL_ZOOM, 10, 16, 12],
-    'text-anchor': 'left',
-    /* In em der Schriftgröße, nicht in Pixeln — die Doppelplakette ist gut
-       doppelt so breit und braucht entsprechend mehr Vorlauf. */
-    'text-offset': [
-      'case',
-      ['==', ['get', 'm'], 'us'],
-      ['literal', [2.1, 0.05]],
-      ['literal', [1.05, 0.05]],
-    ],
+    'text-size': ['interpolate', ['linear'], ['zoom'], INTERCHANGE_ZOOM, 10.5, 16, 12],
+    'text-variable-anchor-offset': ['case', ['==', ['get', 'm'], 'us'],
+      ['literal', ['left', [1.65, 0], 'right', [-1.65, 0], 'top', [0, 1], 'bottom', [0, -1]]],
+      ['literal', ['left', [1, 0], 'right', [-1, 0], 'top', [0, 1], 'bottom', [0, -1]]]],
     'text-max-width': 9,
     /* Lieber das Zeichen ohne Namen als gar kein Zeichen: wo der Name nicht
        hinpasst, bleibt die Plakette trotzdem stehen. */
@@ -165,10 +159,26 @@ const badgeLayer: SymbolLayerProps = {
 
 const serverTheme = () => 'light' as const;
 
-export default function TransitLayer() {
+// Transparent symbols reserve space in MapLibre's label placement pass.
+// The DOM pins remain the only visible, interactive targets.
+const pinSpace: SymbolLayerProps = {
+  id: 'spot-label-space', type: 'symbol', source: 'spot-positions', minzoom: 13,
+  layout: {
+    'icon-image': 'et-pin-space', 'icon-anchor': 'bottom', 'icon-allow-overlap': true,
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 13, .65, 15, 1],
+  },
+};
+
+export default function TransitLayer({ spots }: { spots: MapRestaurant[] }) {
   const { current: mapRef } = useMap();
   const [badgesReady, setBadgesReady] = useState(false);
   const theme = useSyncExternalStore(subscribeTheme, currentTheme, serverTheme);
+  const positions = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
+    type: 'FeatureCollection',
+    features: spots.map(({ lng, lat }) => ({
+      type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] },
+    })),
+  }), [spots]);
 
   useEffect(() => {
     const map = mapRef?.getMap();
@@ -177,6 +187,9 @@ export default function TransitLayer() {
 
     const install = () => {
       if (cancelled) return;
+      if (!map.hasImage('et-pin-space')) {
+        map.addImage('et-pin-space', { width: 36, height: 42, data: new Uint8Array(36 * 42 * 4) });
+      }
       for (const [name, kinds] of Object.entries(BADGES)) {
         if (map.hasImage(name)) continue;
         const image = renderBadge(kinds);
@@ -186,15 +199,14 @@ export default function TransitLayer() {
       setBadgesReady(true);
     };
 
-    /* Vor dem Style-Load nimmt MapLibre keine Bilder an. Und die Quelle darf
-       erst danach kommen, sonst meldet MapLibre für jeden Bahnhof ein
-       fehlendes Bild in die Konsole. */
-    if (map.isStyleLoaded()) install();
-    else map.once('load', install);
+    // Sobald der Stil steht, können die Bahnhöfe parallel zu den Straßen
+    // laden. Beim Einhängen kann style.load schon vorbei sein.
+    if (map.getLayer('background')) install();
+    else map.once('style.load', install);
 
     return () => {
       cancelled = true;
-      map.off('load', install);
+      map.off('style.load', install);
     };
   }, [mapRef]);
 
@@ -213,8 +225,13 @@ export default function TransitLayer() {
   };
 
   return (
-    <Source id={SOURCE_ID} type="geojson" data={DATA_URL}>
-      <Layer {...layer} />
-    </Source>
+    <>
+      <Source id={SOURCE_ID} type="geojson" data={DATA_URL}>
+        <Layer {...layer} />
+      </Source>
+      <Source id="spot-positions" type="geojson" data={positions}>
+        <Layer {...pinSpace} />
+      </Source>
+    </>
   );
 }
