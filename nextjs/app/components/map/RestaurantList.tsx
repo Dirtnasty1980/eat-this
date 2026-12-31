@@ -5,6 +5,7 @@ import type { FilterRecovery } from '@/lib/map/filterRecovery';
 import type { OpeningCatalogue } from '@/lib/map/openingSearch';
 import { afterOpeningPaint } from './afterOpeningPaint';
 import { type CSSProperties, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { preload } from 'react-dom';
 import type { MapRestaurant, MapMustEat } from '@/lib/types';
 import {
   resolvePeek,
@@ -148,6 +149,18 @@ const Item = memo(
       [restaurant.photo, detail?.gallery]
     );
     const thumbnails = useMemo(() => photos.map(photo => detailPhotoSources(photo.full)), [photos]);
+    // Only the opening desktop panel needs a hint. Use the actual first
+    // result so category, district and search links get the same treatment.
+    if (typeof window === 'undefined' && priority && thumbnails[0]) {
+      const { src, srcSet, sizes } = thumbnails[0];
+      preload(src, {
+        as: 'image',
+        imageSrcSet: srcSet,
+        imageSizes: sizes,
+        media: '(min-width: 1024px)',
+        fetchPriority: 'high',
+      });
+    }
     const { railRef, page, handlers } = usePhotoRail(photos.length, {
       touchDrag: true,
       // Zurück aus dem Detail steht die Karte auf dem Foto, das dort zuletzt

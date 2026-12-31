@@ -13,7 +13,6 @@ import { getInitialAnonMapData } from '@/lib/map/server-initial-map-data';
 import { byMustEatsThenName, openFirst } from '@/lib/map/listOrder';
 import { berlinNow } from '@/lib/map/openingHours';
 import { buildMapJsonLd } from '@/lib/json-ld';
-import { detailPhotoSources } from '@/lib/map/spotPhoto';
 import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 
 export const dynamic = 'force-dynamic';
@@ -146,26 +145,13 @@ export default async function MapPage({ params, searchParams }: PageProps) {
     : null;
   const initialFilters = showCity ? initialMapSearch(query, initialMapData.restaurants) : undefined;
   const loc = locale === 'en' ? 'en' : 'de';
-  // The unfiltered ItemList and photo preload mirror the catalogue rows.
+  // The unfiltered ItemList mirrors the catalogue rows.
   // Search links render their own selection and only describe the map in JSON-LD.
   const renderedAt = Date.now();
   const listedRestaurants = initialFilters ? [] : openFirst(
     [...initialMapData.restaurants].sort(byMustEatsThenName),
     berlinNow(new Date(renderedAt))
   ).slice(0, INITIAL_LIST_ROWS);
-  // The desktop panel shows its first photo immediately. On phones the map
-  // occupies the opening viewport and the visible list photo loads from its img.
-  const photo = listedRestaurants[0]?.photo;
-  if (photo && !initialRestaurantSlug && !query.me) {
-    const thumbnail = detailPhotoSources(photo);
-    preload(thumbnail.src, {
-      as: 'image',
-      imageSrcSet: thumbnail.srcSet,
-      imageSizes: thumbnail.sizes,
-      media: '(min-width: 1024px)',
-      fetchPriority: 'high',
-    });
-  }
   const jsonLd = buildMapJsonLd({
     locale: loc,
     listName:

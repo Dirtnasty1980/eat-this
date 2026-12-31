@@ -470,8 +470,6 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   panelHidden={railHidden}
                   onMapClick={preview ? () => setPinId(null) : onMapClick}
                   onMoveEnd={moveEnd}
-                  favoriteIds={favoriteIds}
-                  savedLabel={locale === 'en' ? 'Saved' : 'Gespeichert'}
                   district={props.district}
                   displayedRestaurants={displayedRestaurants}
                   selectedRestaurant={selectedRestaurant}

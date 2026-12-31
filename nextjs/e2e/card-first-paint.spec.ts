@@ -70,7 +70,14 @@ test('directory labels overlap wide photos without clipping text before hydratio
   }
 });
 
-test('a map card stays on screen through hydration until zoom opens', async ({ page }) => {
+test('a map card stays visible and starts loading the original on tap before hydration', async ({ page }) => {
+  const originals: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/must-eat-image/mustead-main-6' && !url.searchParams.has('w')) {
+      originals.push(url.href);
+    }
+  });
   await page.addInitScript(() => {
     let seen = false;
     function frame() {
@@ -88,7 +95,9 @@ test('a map card stays on screen through hydration until zoom opens', async ({ p
   });
   try {
     await page.goto('/map?me=mustead-main-6', { waitUntil: 'domcontentloaded' });
+    expect(originals).toHaveLength(0);
     await page.getByRole('button', { name: 'Karte vergrößern', exact: true }).click();
+    await expect.poll(() => originals.length, { timeout: 3000 }).toBe(1);
   } finally {
     release.resolve();
   }

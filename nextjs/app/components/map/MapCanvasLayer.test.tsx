@@ -73,14 +73,11 @@ function layer(
   spots: MapRestaurant[],
   selected: MapRestaurant | null = null,
   focusedRestaurantId: string | null = selected?._id ?? null,
-  behindOverview = false,
-  favoriteIds?: Set<string>
+  behindOverview = false
 ) {
   return (
     <MapCanvasLayer
       behindOverview={behindOverview}
-      favoriteIds={favoriteIds}
-      savedLabel="Gespeichert"
       mapRef={{ current: null }}
       getInitialCamera={() => null}
       onMapClick={vi.fn()}
@@ -93,18 +90,6 @@ function layer(
     />
   );
 }
-
-it('updates hearts independently of selection and removes them when unsaved', () => {
-  const spots = spread('A', 'B');
-  const { container, rerender } = render(layer(spots, null, null, false, new Set(['B'])));
-  const hearts = () => container.querySelectorAll('[data-pin-heart]');
-  expect(hearts()).toHaveLength(1);
-  expect(hearts()[0].closest('[data-spot-pin]')?.getAttribute('data-spot-pin')).toBe('B');
-  rerender(layer(spots, spots[1], 'B', false, new Set(['B'])));
-  expect(hearts()).toHaveLength(1);
-  rerender(layer(spots, spots[1], 'B', false, new Set()));
-  expect(hearts()).toHaveLength(0);
-});
 
 it('mounts the last batch of a wide overview before handing over to streets', () => {
   const spots = Array.from({ length: 83 }, (_, i) => spot(String(i)));
