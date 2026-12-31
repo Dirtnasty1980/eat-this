@@ -83,9 +83,33 @@ test('Must Eat paging arrows leave space around the complete card fan', async ({
     return Math.min(left - prev.x - prev.width, next.x - right);
   }).toBeGreaterThanOrEqual(16);
   const fanBottom = await stack.locator('img').evaluateAll(images => Math.max(...images.map(img => img.getBoundingClientRect().bottom)));
-  const hint = (await detail.locator('[class*="fdSwipeHint"]').boundingBox())!;
-  expect(hint.y - fanBottom).toBeGreaterThanOrEqual(10);
+  const heading = (await detail.locator('[data-detail-pager]').boundingBox())!;
+  expect(fanBottom).toBeLessThanOrEqual(page.viewportSize()!.height);
+  expect(heading.x).toBeGreaterThan((await stack.boundingBox())!.x);
   await page.screenshot({ path: '/tmp/eat-this-iphone16/verified-card-arrows.png' });
+});
+
+test('map zoom keeps both paging controls clear of the card after rotation', async ({ page }) => {
+  await page.goto('/map?me=mustead-main-6');
+  await page.getByRole('button', { name: 'Karte vergrößern' }).click();
+  const zoom = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Großansicht schließen' }) });
+  const prev = zoom.getByRole('button', { name: 'Vorherige Karte', exact: true });
+  const next = zoom.getByRole('button', { name: 'Nächste Karte', exact: true });
+  const count = zoom.locator('[aria-live="polite"]');
+  await expect(count).toBeVisible();
+  const start = await count.innerText();
+  for (const viewport of [{ width: 393, height: 786 }, { width: 600, height: 385 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => {
+      const [image, button] = await Promise.all([zoom.getByRole('img').boundingBox(), prev.boundingBox()]);
+      return image && button ? Math.max(button.x - image.x - image.width, button.y - image.y - image.height) : -1;
+    }).toBeGreaterThanOrEqual(12);
+    await expect(next).toBeInViewport({ ratio: 1 });
+  }
+  await next.click();
+  await expect(count).not.toHaveText(start);
+  await prev.click();
+  await expect(count).toHaveText(start);
 });
 
 test('Zoom controls stay clear of the enlarged card after rotation', async ({ page }) => {

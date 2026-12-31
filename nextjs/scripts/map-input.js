@@ -8,7 +8,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
 {
   const actions = [
     'button[name="chip"][value="open"]',
-    ...(filteredUrl ? ['[data-filter-chip-row] button[type="button"]', '[data-reset-filters]'] : []),
+    ...(filteredUrl ? ['[data-filter-chip-row] button[type="button"]', '[data-reset-filters]', '[data-clear-saved]'] : []),
     ...(new URLSearchParams(location.search).has('q') ? ['[data-sheet-handle]', '[data-alternatives] button'] : []),
   ].join(',');
   function rememberAction(event) {

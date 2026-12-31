@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   distanceLabel,
-  MAP_RADII, nextRadius, radiusArea,
   haversineDistance,
   formatWalkingTime,
 } from './distance';
@@ -38,26 +37,5 @@ describe('formatWalkingTime', () => {
   it('returns null beyond the 1600m walking threshold', () => {
     expect(formatWalkingTime(1601)).toBeNull();
     expect(formatWalkingTime(5000)).toBeNull();
-  });
-});
-
-describe('nearby area', () => {
-  it.each(MAP_RADII)('closes the ring at exactly %d m from its centre', metres => {
-    const center = { lat: 52.5399, lng: 13.4024 };
-    const { geometry, points } = radiusArea(center, metres);
-    const [ring] = geometry.coordinates;
-    expect(ring[0]).toEqual(ring.at(-1));
-    expect(ring.slice(0, -1)).toEqual(points.map(p => [p.lng, p.lat]));
-    for (const [lng, lat] of ring) {
-      expect(haversineDistance(center.lat, center.lng, lat, lng)).toBeCloseTo(metres, 4);
-    }
-  });
-
-  it('only offers the smallest wider radius that has matches', () => {
-    const counts = { 500: 0, 1000: 4, 2000: 18, all: 20 };
-    expect(nextRadius(500, counts)).toBe(1000);
-    expect(nextRadius(500, { ...counts, 1000: 0 })).toBe(2000);
-    expect(nextRadius(1000, { ...counts, 1000: 0, 2000: 0 })).toBeUndefined();
-    expect(nextRadius(2000, counts)).toBeUndefined();
   });
 });

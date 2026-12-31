@@ -40,7 +40,6 @@ const VIEWPORT_MARGIN = 0.6;
 interface MapCanvasLayerProps {
   favoriteIds?: ReadonlySet<string>;
   savedLabel?: string;
-  circle?: import('@/lib/map/distance').RadiusArea | null;
   district?: DistrictArea | null;
   mapRef: RefObject<MapRef | null>;
   onReady?: () => void;
@@ -64,7 +63,6 @@ interface MapCanvasLayerProps {
 
 export default function MapCanvasLayer({
   district,
-  circle,
   favoriteIds,
   savedLabel,
   mapRef,
@@ -246,13 +244,6 @@ export default function MapCanvasLayer({
           <Layer id="district-tint" type="fill" paint={{ 'fill-color': '#d9382a', 'fill-opacity': .07 }} />
           <Layer id="district-border" type="line" layout={{ 'line-join': 'round' }}
             paint={{ 'line-color': '#d9382a', 'line-opacity': .82, 'line-width': 2 }} />
-        </Source>
-      )}
-      {circle && (
-        <Source id="nearby-radius" type="geojson" data={circle.geometry}>
-          <Layer id="radius-tint" type="fill" paint={{ 'fill-color': '#348fe3', 'fill-opacity': .09 }} />
-          <Layer id="radius-edge" type="line" layout={{ 'line-join': 'round' }}
-            paint={{ 'line-color': '#348fe3', 'line-opacity': .85, 'line-width': 2 }} />
         </Source>
       )}
       <TransitLayer spots={displayedRestaurants} />

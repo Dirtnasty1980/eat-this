@@ -249,6 +249,8 @@ export default function MustEatDetail({
         onExitComplete={state.handleZoomExitComplete}
         onPrev={onPagePrev}
         onNext={onPageNext}
+        prevFace={prevUnlocked && prevMustEat?.image ? mustEatDetailSrc(prevMustEat.image) : CARD_BACK}
+        nextFace={nextUnlocked && nextMustEat?.image ? mustEatDetailSrc(nextMustEat.image) : CARD_BACK}
         hasPrev={Boolean(prevMustEat)}
         hasNext={Boolean(nextMustEat)}
         position={position}

@@ -1,6 +1,6 @@
 .facts {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 23%;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr) 23%;
   align-items: start;
   gap: 8px;
   margin: 0;
@@ -21,6 +21,9 @@
   color: var(--et-copy);
   font: 700 clamp(10px, 2.85cqi, 12px)/1.15 var(--et-font-body);
   letter-spacing: -.02em;
+}
+.facts [data-fact='district'] {
+  white-space: nowrap;
 }
 .facts [data-fact='price'] {
   grid-column: 3;

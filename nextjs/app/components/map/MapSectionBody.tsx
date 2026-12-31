@@ -1,7 +1,6 @@
 'use client';
 import type { RelatedNavigation } from './RelatedSpots';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { nextRadius } from '@/lib/map/distance';
 import { bestRecovery } from '@/lib/map/filterRecovery';
 import { useListPreview } from './useListPreview';
 import { useTranslation } from '@/lib/i18n';
@@ -26,7 +25,7 @@ import MapCanvasLayer from './LazyMapCanvasLayer';
 import RestaurantList from './RestaurantList';
 import { INITIAL_LIST_ROWS, LIST_ROWS_PER_BATCH } from '@/lib/map/listWindow';
 import MapSpotPreview from './MapSpotPreview';
-import MapListHeader, { type NearbyFilter } from './MapListHeader';
+import MapListHeader from './MapListHeader';
 import MapIntro from './MapIntro';
 import RestaurantPanel from './RestaurantPanel';
 import MapDataNotice from './MapDataNotice';
@@ -89,7 +88,6 @@ interface MapBodyState {
 /* Filter values + their setters / change handlers. Bundled together because
    each value travels with its setter in the same render. */
 interface MapBodyFilterState extends MapSearchState {
-  circle?: import('@/lib/map/distance').RadiusArea | null;
   district?: import('@/lib/map/districtArea').DistrictArea | null;
   savedOnly: boolean;
   setSavedOnly: (v: boolean) => void;
@@ -111,7 +109,6 @@ interface MapBodyFilterState extends MapSearchState {
 interface MapBodyHandlers {
   resumeTop?: number;
   areaIds?: ReadonlySet<string> | null;
-  nearby?: NearbyFilter;
   onSearchArea?: () => void;
   onClearArea?: () => void;
   onMapClick: () => void;
@@ -244,10 +241,9 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   );
 
   const { t } = useTranslation();
-  const { areaIds, onSearchArea, onClearArea, nearby } = props;
-  const radius = nearby?.radius;
+  const { areaIds, onSearchArea, onClearArea } = props;
   /* Every input that reorders or re-scopes the list, in one string. */
-  const listFilterKey = `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly}|${search.trim()}|${areaIds ? [...areaIds].join(',') : radius ?? '*'}`;
+  const listFilterKey = `${category}|${bezirk ?? ''}|${price ?? ''}|${openOnly}|${savedOnly}|${search.trim()}|${areaIds ? [...areaIds].join(',') : '*'}`;
   const [drafting, setDrafting] = useState(false);
   const draftList = drafting && sheetView === 'list';
   const railHidden = desktopPanelHidden || draftList;
@@ -256,6 +252,14 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
     ? listRestaurants.findIndex(r => r._id === pinId) : -1;
   const preview = listRestaurants[previewIndex];
   const previewRef = useListPreview(!preview && isActive && sheetView === 'list' && !railHidden, listFilterKey, preview?._id);
+  // Auch bei programmatischer Fokusrückgabe zählt die letzte Eingabe.
+  // Tab kann von außerhalb der Karte kommen.
+  useEffect(() => {
+    const keyboard = () => { previewRef.current?.removeAttribute('data-pointer-focus'); };
+    document.addEventListener('keydown', keyboard, true);
+    return () => document.removeEventListener('keydown', keyboard, true);
+  }, [previewRef]);
+
 
   /* Wie viele Listenzeilen gerendert werden. Der Stand liegt hier und nicht in
      RestaurantList, weil ein Sprung ins Detail die Liste aushängt: beim
@@ -275,7 +279,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   const showMoreRows = useCallback(() => setListRows((n) => n + LIST_ROWS_PER_BATCH), []);
 
   const plannedTime = typeof openOnly === 'string' ? openOnly : undefined;
-  const filterCount = [category !== 'All', bezirk, price, openOnly, radius].filter(Boolean).length;
+  const filterCount = [category !== 'All', bezirk, price, openOnly].filter(Boolean).length;
   const recovery = !listRestaurants.length && filterCount && !mapDataLoading
     ? bestRecovery(
       chip => chip === 'open' ? optionCounts.timeCandidates.length : optionCounts.all[chip],
@@ -289,11 +293,9 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
   const suggestions = useMemo(() => search.trim() && !listRestaurants.length && !mapDataLoading
     ? alternatives(search, recovery?.chip)
     : undefined, [alternatives, search, listRestaurants.length, mapDataLoading, recovery?.chip]);
-  const wider = radius && props.outsideArea && !mapDataLoading ? nextRadius(radius, nearby.counts) : undefined;
   const handleResetFilters = () => {
     // The saved list has its own exit. Keep it when clearing the chip rail.
     if (!filterCount) setSavedOnly(false);
-    if (radius) nearby.select(null);
     setCategory('All');
     onBezirkChange(null);
     setPrice(null);
@@ -417,6 +419,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
           ref={previewRef}
           className={styles.body}
           data-map-body=""
+          onPointerDownCapture={event => { event.currentTarget.dataset.pointerFocus = ''; }}
           data-pin-preview={preview ? '' : undefined}
           data-few-spots={displayedRestaurants.length > 0 && displayedRestaurants.length <= 8 ? '' : undefined}
           data-map-view={sheetView}
@@ -463,14 +466,13 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                   locale={locale}
                   getInitialCamera={getInitialCamera}
                   hasSearch={Boolean(search.trim())}
-                  fitOpening={filterCount > 0 && !search.trim() && !savedOnly && !radius}
+                  fitOpening={filterCount > 0 && !search.trim() && !savedOnly}
                   panelHidden={railHidden}
                   onMapClick={preview ? () => setPinId(null) : onMapClick}
                   onMoveEnd={moveEnd}
                   favoriteIds={favoriteIds}
                   savedLabel={locale === 'en' ? 'Saved' : 'Gespeichert'}
                   district={props.district}
-                  circle={props.circle}
                   displayedRestaurants={displayedRestaurants}
                   selectedRestaurant={selectedRestaurant}
                   onRestaurantClick={handleMapRestaurantClick}
@@ -646,13 +648,11 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 {props.searchCards && <div data-first-detail="" suppressHydrationWarning
                   dangerouslySetInnerHTML={{ __html: '' }} />}
                 <MapListHeader
-                  nearby={nearby}
                   areaActive={!!areaIds}
                   clearSaved={savedOnly ? () => setSavedOnly(false) : undefined}
                   headerRef={setHeaderRef}
                   grabber={sheetHandle}
                   searchCount={listRestaurants.length}
-                  narrowed={!!(search.trim() || filterCount || areaIds)}
                   onResetFilters={filterCount > 1 ? handleResetFilters : undefined}
                   categories={categories}
                   category={category}
@@ -687,12 +687,9 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                       spots: optionCounts.timeCandidates, value: openOnly,
                       initial: props.initialBerlinTime, select: setOpenOnly,
                     } : undefined}
-                    expansion={wider && nearby ? {
-                      radius: wider, count: nearby.counts[wider], apply: () => nearby.select(wider),
-                    } : undefined}
-                    areaMessage={props.outsideArea ? t(radius ? 'map.outsideRadius' : 'map.outsideArea')
-                      : (areaIds || radius) && !suggestions && !mapDataLoading
-                        ? t(radius ? 'map.emptyRadius' : 'map.emptyArea') : undefined}
+                    areaMessage={props.outsideArea ? t('map.outsideArea')
+                      : areaIds && !suggestions && !mapDataLoading
+                        ? t('map.emptyArea') : undefined}
                     alternatives={props.outsideArea ? { kind: 'outside', spots: props.outsideArea } : suggestions}
                     onResetFilters={handleResetFilters}
                     onClearSearch={handleClearSearch}

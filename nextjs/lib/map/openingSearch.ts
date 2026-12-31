@@ -352,10 +352,7 @@ export function connectOpeningSearch(
   }
 
   function restore() {
-    if (countLabel) {
-      countLabel.textContent = searchCountLabel(eligible().size, locale());
-      countLabel.removeAttribute('data-narrowed');
-    }
+    if (countLabel) countLabel.textContent = searchCountLabel(eligible().size, locale());
     lastRows = '';
     more?.disconnect();
     for (const row of original) {
@@ -373,10 +370,7 @@ export function connectOpeningSearch(
     data ??= readRows();
     const ranks = matches;
     const filtered = orderRows(data.rows.filter(r => allowed.has(r.slug) && (!ranks || ranks.has(r.slug))), submitted, ranks);
-    if (countLabel) {
-      countLabel.textContent = searchCountLabel(filtered.length, locale());
-      countLabel.toggleAttribute('data-narrowed', !!(submitted || activeFilters));
-    }
+    if (countLabel) countLabel.textContent = searchCountLabel(filtered.length, locale());
     const signature = JSON.stringify([category, submitted, filtered.map(row => row._id)]);
     if (filtered.length && signature === lastRows) return;
     lastRows = signature;
