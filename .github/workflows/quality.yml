@@ -168,7 +168,7 @@ jobs:
       - name: Build für die Browser-Prüfung packen
         if: steps.browser.outputs.run == 'true'
         run: tar --zstd -cf /tmp/next-verify.tar.zst --exclude=.next-verify/cache/webpack --exclude=.next-verify/standalone --exclude=.next-verify/trace --exclude=.next-verify/types .next-verify public/map-input.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.browser.outputs.run == 'true'
         with:
           name: next-verify-${{ github.run_id }}
@@ -263,7 +263,7 @@ jobs:
 
       - name: Browser evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-${{ github.run_id }}-${{ matrix.project }}-${{ matrix.part }}
           path: |
@@ -351,7 +351,7 @@ jobs:
 
       - name: Lighthouse evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-${{ github.run_id }}-${{ matrix.shard }}
           path: /tmp/eat-this-lighthouse-preview
