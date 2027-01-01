@@ -50,7 +50,7 @@
     "build:brand-cards": "tsx scripts/build-brand-cards.mts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.10.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource/archivo-black": "^5.3.1",
     "@google-cloud/firestore": "^9.4.1",
     "@gsap/react": "^2.1.2",
