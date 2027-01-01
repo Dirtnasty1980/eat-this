@@ -20,10 +20,9 @@ import type MapSection from '../MapSection';
 import { currentTheme } from '@/lib/theme';
 import { loadBasemapStyle } from './basemapStyle';
 import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
-import { loadStreetLayer, releaseStreetWorkers, warmStreetRenderer, warmPhoneTiles } from './loadStreetLayer';
-import { isSheetViewport } from '@/lib/map/viewport';
+import { releaseStreetWorkers, warmStreetRenderer, warmPhoneTiles } from './loadStreetLayer';
 import { warmStreetSource } from '@/lib/map/streetSource';
-import { preloadMapSurface, warmMapAfterLoad } from './preloadMapSurface';
+import { preloadMapSurface } from './preloadMapSurface';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
 // The native search and pins are ready while the controller loads.
@@ -90,20 +89,8 @@ const CardResources = dynamic(async () => {
 });
 
 export default function MapDocument(props: ComponentProps<typeof MapSection>) {
-  useEffect(() => {
-    // Prepare local code and workers in idle time. Desktop keeps the overview
-    // until a zoom actually needs a GL context and street tiles.
-    const cancel = warmMapAfterLoad(() => {
-      if (isSheetViewport() || document.querySelector('.maplibregl-map')) return;
-      warmStreetRenderer(true);
-      void loadBasemapStyle(currentTheme()).catch(() => {});
-      void loadStreetLayer().catch(() => {});
-    }, 350);
-    return () => {
-      cancel?.();
-      releaseStreetWorkers();
-    };
-  }, []);
+  // Desktop starts the street renderer on zoom. Phones prepare it in loadController.
+  useEffect(() => releaseStreetWorkers, []);
   const Controller = props.initialMustEatId ? CardController : props.initialRestaurantSlug ? SpotController : MapController;
   return <>
     <Controller {...props} />

@@ -59,7 +59,7 @@ export function warmHomeMap(prefetchRoute: () => void) {
 
 /** Leave the connection to the home artwork. Explicit navigation always
  * loads both modules, even when automatic speculation is disabled. */
-export function warmMapAfterLoad(warmSurface: () => void, delay = 1200) {
+export function warmMapAfterLoad(warmSurface: () => void) {
   if (!canWarmMap()) return;
   let idle: number | undefined;
   let timer: number | undefined;
@@ -68,7 +68,7 @@ export function warmMapAfterLoad(warmSurface: () => void, delay = 1200) {
   };
   const schedule = () => {
     if (window.requestIdleCallback) idle = window.requestIdleCallback(warm);
-    else timer = window.setTimeout(warm, delay);
+    else timer = window.setTimeout(warm, 1200);
   };
   if (document.readyState === 'complete') schedule();
   else window.addEventListener('load', schedule, { once: true });

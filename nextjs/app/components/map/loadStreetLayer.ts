@@ -61,7 +61,6 @@ export function warmPhoneFiles() {
   warmFile(mapWorkerUrl(), 'low');
   warmPhoneTiles('low');
   void loadBasemapStyle(theme).catch(() => {});
-  void loadStreetLayer().catch(() => {});
 }
 
 export function loadStreetLayer() {

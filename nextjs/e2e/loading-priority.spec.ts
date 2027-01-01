@@ -1,6 +1,35 @@
 import sharp from 'sharp';
 import { expect, test } from './test';
 
+test.describe('phone hero artwork', () => {
+  const phone = { width: 390, height: 844 };
+  test.use({ viewport: phone, screen: phone, deviceScaleFactor: 2 });
+
+  for (const path of ['/', '/en']) {
+    test(`uses compact card files on ${path}`, async ({ page }) => {
+      await page.goto(path);
+      for (const name of ['beef', 'sabich', 'back', 'fish']) {
+        const card = page.locator(`[data-hero-card="${name}"] img`);
+        await expect.poll(() => card.evaluate((img: HTMLImageElement) =>
+          img.complete && img.naturalWidth > 0 ? new URL(img.currentSrc).pathname : ''
+        )).toMatch(/-360\.webp$/);
+      }
+    });
+  }
+});
+
+test('direct phone map avoids a second worker download with cache disabled', async ({ page, isMobile, browserName }) => {
+  test.skip(!isMobile || browserName !== 'chromium');
+  const workers: string[] = [];
+  await page.route('**/*', route => route.continue());
+  page.on('request', request => {
+    if (request.url().includes('maplibre-gl-worker')) workers.push(request.resourceType());
+  });
+  await page.goto('/map');
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+  expect(workers).toEqual(['script']);
+});
+
 test.describe('restaurant photos on a phone', () => {
   // Auch mit dem flacheren 4:3-Testfoto liegt Must Eat außerhalb der Vorladezone.
   const phone = { width: 390, height: 680 };
