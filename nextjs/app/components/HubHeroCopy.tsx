@@ -17,6 +17,22 @@ const picks = [
 const sizes = '(max-aspect-ratio: 6/5) min(45.75vw, 23.4svh), min(17.3vw, 30.5svh)';
 const thumbnails: Record<string, string> = previews;
 
+const back = '/pics/card-back.webp';
+const fish = '/pics/home/silver-hero/fish.webp';
+const artworkWidths = new Map([
+  [HOME_CARD_ART['mustead-main-13'], 720],
+  [HOME_CARD_ART['mustead-main-14'], 720],
+  [back, 1026],
+  [fish, 1026],
+]);
+
+function heroSrcSet(src: string) {
+  const width = artworkWidths.get(src);
+  if (!width) return mustEatCardSrcSet(src);
+  const variant = (size: number) => src.replace('.webp', `-${size}.webp`) + ` ${size}w`;
+  return [variant(360), variant(540), `${src} ${width}w`].join(', ');
+}
+
 interface Tile {
   position: string;
   href: string;
@@ -29,9 +45,8 @@ function Card({ position, href, label, src, preview }: Tile) {
   return (
     <Link href={href} prefetch={false} draggable={false} aria-label={label}
       className={styles.heroCard} data-hero-card={position}>
-      {/* Die Bildroute der Must Eats liefert die passenden Breiten selbst. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={mustEatCardSrc(src, 440)} srcSet={mustEatCardSrcSet(src)} sizes={sizes}
+      <img src={mustEatCardSrc(src, 440)} srcSet={heroSrcSet(src)} sizes={sizes}
         width={720} height={989} draggable={false} alt=""
         loading={position === 'croissant' ? 'lazy' : 'eager'}
         fetchPriority={position === 'lamb' ? 'high' : 'auto'}
@@ -61,9 +76,9 @@ export default function HubHeroCopy({ locale, cards }: { locale: 'de' | 'en'; ca
               src={HOME_CARD_ART[id] ?? card.image} preview={thumbnails[id]} />
           );
         })}
-        <Card position="back" href="/must-eats" label="Must Eats" src="/pics/card-back.webp" preview={previews.back} />
+        <Card position="back" href="/must-eats" label="Must Eats" src={back} preview={previews.back} />
         <Card position="fish" href="/map?r=november-brasserie" label="Kinmedai Sashimi · NOVEMBER Brasserie"
-          src="/pics/home/silver-hero/fish.webp" preview={previews.fish} />
+          src={fish} preview={previews.fish} />
       </div>
     </div>
   );

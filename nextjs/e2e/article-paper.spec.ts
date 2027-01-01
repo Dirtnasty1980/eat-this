@@ -1,3 +1,4 @@
+import { buildBrandedTitle } from '../lib/seo/metadata-text';
 import { expect, test } from './test';
 
 for (const theme of ['light', 'dark'] as const) {
@@ -22,7 +23,10 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(headline).toContainText(/Schöneberg/);
     await expect(headline).toHaveCSS('text-align', 'center');
     expect(await headline.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
-    await expect(page).toHaveTitle(/Schöneberg.*eat this\./);
+    // The image alt carries the localized SEO title before the optional brand suffix.
+    const rawTitle = page.locator('meta[property="og:image:alt"]');
+    await expect(rawTitle).toHaveAttribute('content', /Schöneberg/);
+    await expect(page).toHaveTitle(buildBrandedTitle((await rawTitle.getAttribute('content'))!));
     await page.evaluate(() => document.fonts.ready);
     const progress = page.locator('[data-reading-progress]');
     await expect(progress).toHaveCSS('mask-image', 'none');

@@ -171,9 +171,6 @@ const nextConfig: NextConfig = {
                       if (!files.has(file) && /\.(js|css)$/.test(file)) phoneFiles.add(file);
                     }
                   }
-                  for (const { name } of compilation.getAssets()) {
-                    if (/^static\/media\/maplibre-gl-worker\.[^/]+\.mjs$/.test(name)) phoneFiles.add(name);
-                  }
                 }
                 const loader = buildSync({
                   entryPoints: [path.join(__dirname, 'scripts/start-client.ts')],

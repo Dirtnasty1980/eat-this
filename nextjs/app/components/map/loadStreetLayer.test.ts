@@ -1,10 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { warmPhoneFiles, warmPhoneTiles } from './loadStreetLayer';
+import { pendingStreetLayer, warmPhoneFiles, warmPhoneTiles } from './loadStreetLayer';
 import { STREET_GLYPHS } from '@/lib/map/streetTiles';
 import { phoneArtwork } from '@/lib/map/cityOverview';
 
 vi.mock('./mapWorkerUrl', () => ({ mapWorkerUrl: () => '/worker.mjs' }));
-vi.mock('./MapCanvasLayer', () => ({ default: () => null }));
 vi.mock('@/lib/theme', () => ({ currentTheme: () => 'dark' }));
 
 afterEach(() => vi.unstubAllGlobals());
@@ -16,6 +15,7 @@ it('shares local phone files with navigation and retries a failed request', asyn
   vi.stubGlobal('fetch', request);
   request.mockRejectedValueOnce(new Error('interrupted'));
   warmPhoneFiles();
+  expect(pendingStreetLayer()).toBeUndefined();
   warmPhoneTiles();
   await vi.dynamicImportSettled();
 

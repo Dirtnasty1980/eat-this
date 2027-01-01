@@ -27,13 +27,9 @@ function start() {
     document.head.appendChild(script);
   }
   if (!PHONE_FILES.length || !shouldPreparePhoneStreets()) return;
-  // Do not execute the renderer before its controller. Only warm its files
-  // and the WebGL worker while React is parsing the map document.
+  // The renderer starts its own worker. A fetch preload cannot be
+  // shared with Worker on a cold visit when the HTTP cache is disabled.
   for (const file of PHONE_FILES) {
-    if (file.endsWith('.mjs')) {
-      void fetch(new URL(file, base)).then(response => response.arrayBuffer()).catch(() => {});
-      continue;
-    }
     const link = document.createElement('link');
     link.rel = 'preload';
     link.as = file.endsWith('.css') ? 'style' : 'script';
