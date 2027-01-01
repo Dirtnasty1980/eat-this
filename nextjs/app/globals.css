@@ -331,10 +331,8 @@ html[data-vintage] [data-must-eats-onboarding][data-step='1'] {
   --et-link: #fff;
   --et-sheet: var(--et-grain), url('/pics/vintage/section-wear-dark.webp?v=5');
 }
-/* Starter Pack im Rot des Packs selbst (Ansage 21.10.2026: „soll rot sein,
-   ähnlich wie das Starter Pack"): Schrift weiss, Feld und Google-Knopf weiss
-   mit Ink-Schrift, „Anmelden" Ink, Fokus weiss — Rot auf Rot sähe man nicht.
-   Das Anmelde-Modal trägt dasselbe Rot (`data-red-sheet`, Ansage 22.10.2026). */
+/* Starter Pack, Anmeldung und Onboarding teilen sich den roten Hintergrund.
+   Der weiße Fokusrahmen bleibt darauf sichtbar. */
 html[data-vintage] :is(.homeV2 > [data-hub-starter], [data-red-sheet], [data-must-eats-onboarding][data-step='2']) {
   color-scheme: light;
   --et-ground: #cf3f2f;
@@ -1529,11 +1527,7 @@ html[data-theme='dark'] .et-btn-text {
   opacity: 1;
 }
 /* ---------------------------------------------------------------------------
-   Das Etikett. Ein aufgeklebter Zettel wie der Spot-Name auf den
-   Spot-Karten im Artikel, aber gerade (Ansage 22.10.2026: „keine schiefen
-   Labels, nur noch gerade") (NewsArticleShell `.inlineSpotName`): Ink mit den
-   Kratzern, weisse Schrift (Ansage 23.10.2026, vorher gelb). So steht Text auf einem Foto, ohne dass das Foto
-   dunkler werden muss (Ansage 22.10.2026: „das Bild muss hell bleiben").
+   Gerade Etiketten halten Text auf Fotos lesbar, ohne das Bild abzudunkeln.
    `et-label`: kleine Versalien (Bezirk, Küche, Status, Zwischentitel).
    `et-label-paper`: dasselbe auf weissem Papier.
    `et-label-title`: der Name als grosses Etikett; jede umbrochene Zeile
@@ -1571,8 +1565,6 @@ html[data-theme='dark'] .et-btn-text {
   background: var(--et-status-closed);
   color: #fff;
 }
-/* Der Name steht wie bei 032c als schwarze Schrift in einem knappen weissen
-   Kasten (Ansage 23.10.2026). */
 .et-label-title {
   padding: 1px 7px 3px;
   -webkit-box-decoration-break: clone;
@@ -1594,6 +1586,8 @@ html[data-theme='dark'] .et-btn-text {
   color: var(--et-tape-fg);
 }
 .et-label-paper.et-label-tape {
+  /* Bezirk und Küche brauchen Abstand zur Risskante. */
+  padding-block: 8px 9px;
   /* The name's piece mirrored: the straightest bottom edge of the sheet. */
   --et-tape-img: var(--et-phone-gaffer-2m-label, url('/pics/tape/gaffer-2m-label.webp'));
   --et-tape-slice: var(--et-phone-tape-slice-mirrored, 9 17 9 13 fill);
@@ -1605,8 +1599,6 @@ html[data-theme='dark'] .et-label-tape {
 html[data-theme='dark'] .et-label-paper.et-label-tape {
   --et-tape-img: var(--et-phone-gaffer-2m-black, url('/pics/tape/gaffer-2m-black.webp'));
 }
-/* Bezirk · Küche: etwas höher, damit die Schrift nicht an den Riss stößt. */
-.et-label-paper.et-label-tape { padding-block: 8px 9px; }
 /* „Geöffnet“ nutzt das kontrastierende Band. */
 .et-label.et-label-open.et-label-tape {
   --et-tape-img: var(--et-tape-active-img);

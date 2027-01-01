@@ -37,29 +37,22 @@ const en = {
     onbClose: 'Close',
   },
   map: {
-    openNow: 'Open',
     filterAll: 'All',
     searchArea: 'Search this area',
     showAllAreas: 'Show all',
     outsideArea: 'Matches outside this area',
     emptyArea: 'No matches in this area',
     myLocationAriaLabel: 'My location',
-    // The locate control wears this until a position is shared. It talks the
-    // way the rest of the map does ("You're here.", "Tap the card.") — a bare
-    // "Locate" would be a system control, not ours. The covered card's
-    // no-location state says the same thing, deliberately.
     restaurantsListAriaLabel: 'Restaurants nearby',
     open: 'Open',
     closed: 'Closed',
     reserve: 'Reserve',
-    openingHours: 'Opening Hours',
     insiderTip: 'Insider Tip',
     mustEatsExplainer: 'What you should order here.',
     photos: 'Photos',
     photosSoon: 'Photos coming soon.',
     share: 'Share',
     address: 'Address',
-    category: 'Category',
     directions: 'Directions',
     opens: 'Opens',
     closes: 'Closes',
@@ -68,13 +61,10 @@ const en = {
     // the visible copy.
     tooFarToReveal: 'Too far to reveal',
     revealHere: 'Reveal now. Tap the card.',
-    unitsMin: 'min',
-    unitsH: 'h',
     boosterTitle: 'Hungry for more?',
     boosterDesc: 'Unlock more Must Eats right away with a Booster Pack.',
     boosterCta: 'Unlock more',
     starterCta: 'Sign up',
-    searchClose: 'Close search',
     pickerClose: 'Close filters',
     filterChipCategory: 'Category',
     filterMustEats: 'Must Eats',
@@ -100,9 +90,7 @@ const en = {
     walkMinutes: 'on foot',
     starterPromoTitle: 'Starter Pack',
     starterPromoBody: 'Already {mustEatCount} Must Eats across Berlin. Your Starter Pack shows you the first ones. Discover the rest at the spots themselves.',
-    /* Two states, two texts. The kicker names WHICH of them you are in, the
-       heading is the same either way, and the button says what it clears —
-       "Reset filters" was wrong for someone who had only typed something. */
+    // Search, filters and their combination share a heading.
     emptyTitle: 'This plate stays empty',
     emptyKickerSearch: 'Your search',
     emptyKickerFilter: 'Your filters',
@@ -413,34 +401,25 @@ const deOverrides: DeepPartial<TranslationsShape> = {
     emptyArea: 'Keine Treffer in diesem Bereich',
     myLocationAriaLabel: 'Mein Standort',
     restaurantsListAriaLabel: 'Restaurants in der N\u00e4he',
-    openNow: 'Offen',
     open: 'Ge\u00f6ffnet',
     closed: 'Geschlossen',
     reserve: 'Reservieren',
-    openingHours: '\u00d6ffnungszeiten',
     insiderTip: 'Insider-Tipp',
     mustEatsExplainer: 'Was du hier bestellen solltest.',
     photos: 'Fotos',
     photosSoon: 'Bilder folgen.',
     share: 'Teilen',
     address: 'Adresse',
-    category: 'Kategorie',
     directions: 'Route',
     opens: '\u00d6ffnet',
     closes: 'Schlie\u00dft',
     tooFarToReveal: 'Zu weit weg',
     revealHere: 'Jetzt aufdecken. Tipp auf die Karte.',
-    unitsMin: 'Min',
-    unitsH: 'Std',
     boosterTitle: 'Hunger auf mehr?',
     boosterDesc: 'Weitere Must Eats direkt mit einem Booster Pack freischalten.',
     boosterCta: 'Mehr freischalten',
-    /* Ein Wort. CTAs bleiben kurz (Betreiber, 07.09.2026: „CTA immer
-       kuerzen") — „Jetzt anmelden" und „Starter Pack holen" sagten nichts, was
-       die Tafel darueber nicht schon sagt. Dasselbe Wort traegt die verdeckte
-       Karte ohne Konto als Namen (MustEatDetailMobile). */
+    // Auch der zugängliche Name der verdeckten Karte für Gäste.
     starterCta: 'Anmelden',
-    searchClose: 'Suche schließen',
     pickerClose: 'Filter schließen',
     filterChipCategory: 'Kategorie',
     filterMustEats: 'Must Eats',

@@ -27,7 +27,6 @@
   --me-card-ratio: 1539 / 2115;
   --me-ink: var(--et-fg);
   --me-accent: var(--et-link);
-  --me-muted: var(--et-muted);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

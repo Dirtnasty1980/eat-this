@@ -38,7 +38,6 @@ vi.mock('@/lib/i18n', () => ({
         'map.tooFarToReveal': 'Zu weit weg',
         'map.revealHere': 'Jetzt aufdecken. Tipp auf die Karte.',
         'map.inRestaurant': 'Bei',
-        'map.searchClose': 'Schließen',
       })[key] ?? key,
   }),
 }));
