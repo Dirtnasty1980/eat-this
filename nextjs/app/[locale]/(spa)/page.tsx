@@ -30,7 +30,7 @@ const TITLE = {
 } as const;
 const DESCRIPTION = {
   de: 'Pizza bei Gazzo, Kaffee bei Kolo. Finde Restaurants, Cafés und Bars auf der Berlin Food Map und sammle unsere Lieblingsgerichte als Must-Eat-Karten.',
-  en: 'Pizza at Gazzo, coffee at Kolo. Find restaurants, cafés and bars on our Berlin Food Map and collect our favourite dishes as Must Eat cards.',
+  en: 'Where to eat in Berlin and what to order, from sourdough pizza at Gazzo to filter coffee at Kolo. Browse our map or explore the neighbourhood guides.',
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

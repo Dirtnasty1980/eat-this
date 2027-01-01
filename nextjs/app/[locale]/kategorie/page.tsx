@@ -32,9 +32,9 @@ export const revalidate = 86400;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   const de = locale === 'de';
-  const title = de ? 'Berliner Restaurants nach Kategorie' : 'Berlin restaurants by category';
+  const title = de ? 'Essen in Berlin nach Anlass und Tageszeit' : 'Berlin restaurants by category';
   const description = de
-    ? 'Berliner Restaurants nach Anlass — Frühstück, Lunch, Dinner, Café, Süßes und Pizza.'
+    ? 'Finde in Berlin ein Café zum Frühstück, ein Restaurant zum Mittagessen oder Pizza für den Abend. Wähle eine Kategorie und entdecke die passenden Adressen.'
     : 'Berlin restaurants by occasion — breakfast, lunch, dinner, coffee, sweets, and pizza.';
   const alternates = buildHreflangAlternates('/kategorie', de ? 'de' : 'en');
   return {
