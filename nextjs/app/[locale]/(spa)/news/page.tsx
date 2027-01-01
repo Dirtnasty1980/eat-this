@@ -20,8 +20,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ? 'Restaurant-News und Food-Guides aus Berlin'
     : 'Berlin Restaurant News and Food Guides';
   const description = activeLocale === 'de'
-    ? 'Wo gibt es Sauerteigpizza, Brunch oder einen guten Drink in Berlin? Im Magazin findest du unsere Bestellungen, Restaurantporträts und Tipps für die Kieze.'
-    : "Where to eat and drink in Berlin, from sourdough pizza to weekend brunch. Read our restaurant stories, neighbourhood guides and tips on what to order.";
+    ? 'Wo gibt es Ramen in Berlin? Welche Bars lohnen sich in Schöneberg? Im Magazin vergleichen wir Gerichte und zeigen, was wir in den Kiezen bestellen.'
+    : "Explore Berlin through restaurant reviews and local food guides. Compare ramen shops, plan a day in Schöneberg or choose a wine bar for dinner.";
   const alternates = buildHreflangAlternates('/news', activeLocale);
   return {
     title, description, robots: INDEXABLE_ROBOTS, alternates,

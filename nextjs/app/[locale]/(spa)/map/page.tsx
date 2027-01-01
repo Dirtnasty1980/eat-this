@@ -31,16 +31,11 @@ interface PageProps {
 // die Marke gehört deshalb NICHT in diesen String.
 const TITLE = {
   de: 'Berlin Food Map – Restaurants, Cafés & Bars',
-  // EN trägt denselben Head-Term ganz vorn, sagt danach aber etwas anderes:
-  // wortgleiche Titles auf zwei hreflang-Varianten melden sich in der Search
-  // Console als Duplikat, und Englisch ist bei Berlin-Suchen die Nische mit
-  // weniger Konkurrenz — die Zeile darf dort ruhig eigenständig sein. Mit der
-  // Marke bleibt sie bei 59 Zeichen, unter Googles Grenze von rund 60.
-  en: 'Berlin Food Map – Best Restaurants, Cafés & Bars',
+  en: 'Berlin Food Map – Find Restaurants Open Now',
 };
 const DESCRIPTION = {
   de: 'Entdecke handverlesene Restaurants, Cafés und Bars auf der Eat This Berlin Food Map. Filtere nach Bezirk, Kategorie, Preis und was gerade geöffnet hat.',
-  en: 'Hand-picked restaurants, cafés and bars on the Eat This Berlin food map. Filter by district, category, price and what is open right now.',
+  en: 'Find restaurants, cafés and bars on a map of Berlin. Pick a neighbourhood, set your price range and filter for places open now.',
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
