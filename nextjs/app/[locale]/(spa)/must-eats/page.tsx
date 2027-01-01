@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     : {
         title: 'Must Eats in Berlin: Was du wo bestellst',
         description:
-          'Was du in Berlin bestellen solltest und wo du es bekommst. Entdecke unsere Empfehlungen und sammle deine Favoriten als Karten.',
+          'Was lohnt sich in welchem Berliner Restaurant? Die Must-Eat-Karten zeigen dir einzelne Gerichte. Verdeckte Tipps deckst du mit deinem Konto vor Ort auf.',
       };
   const alternates = buildHreflangAlternates('/must-eats', en ? 'en' : 'de');
 

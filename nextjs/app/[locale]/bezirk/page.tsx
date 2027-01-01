@@ -22,10 +22,10 @@ export const revalidate = 86400;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   const de = locale === 'de';
-  const title = de ? 'Restaurants nach Bezirk' : 'Restaurants by district';
+  const title = de ? 'Restaurants in Berlin nach Bezirk und Kiez' : 'Berlin restaurants by neighbourhood';
   const description = de
-    ? 'Kuratierte Restaurant-Empfehlungen nach Berliner Bezirk — Mitte, Kreuzberg, Prenzlauer Berg, Neukölln, Schöneberg und mehr.'
-    : 'Curated restaurant picks by Berlin district — Mitte, Kreuzberg, Prenzlauer Berg, Neukölln, Schöneberg, and beyond.';
+    ? 'Wo essen gehen in Berlin? Wähle einen Kiez wie Kreuzberg, Prenzlauer Berg oder Neukölln und sieh, wie viele Restaurants wir dort empfehlen.'
+    : 'Choose a Berlin neighbourhood and see how many restaurants we recommend in each area. Browse local guides to Mitte, Kreuzberg, Neukölln and more.';
   const alternates = buildHreflangAlternates('/bezirk', de ? 'de' : 'en');
   return {
     title,
