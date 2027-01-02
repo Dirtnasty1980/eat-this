@@ -198,7 +198,7 @@ test('the map stays usable while its controller is still downloading', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
-  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(page.locator('[data-spot-pin]:not([inert] *)').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -61,6 +61,7 @@ test('phone keeps a list position reached before hydration', async ({ page, isMo
   } finally {
     resume();
   }
-  await expect(page.locator('[data-overview-map] [data-spot-pin]').first()).toBeVisible();
+  // A fast phone can hand the list directly to the street map.
+  await expect(page.locator('[data-spot-pin]:not([inert] *)').first()).toBeVisible();
   await expect(row).toBeInViewport({ timeout: 3000 });
 });

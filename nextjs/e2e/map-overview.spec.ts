@@ -1,9 +1,4 @@
-import { expect, test } from './test';
-
-// Keep the 2D surface active while checking the artwork.
-function enableDataSaver() {
-  Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
-}
+import { enableDataSaver, expect, test } from './test';
 
 test('keeps the opening tiles anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Only the phone reserves the full screen height.');
