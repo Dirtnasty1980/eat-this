@@ -18,7 +18,7 @@ export function canLoadStreets() {
 declare global {
   interface Window {
     mapWebGL2Available?: boolean;
-    mapWebGL2Probe?: Promise<boolean>;
+    mapGPUWarmup?: Promise<void>;
   }
 }
 
@@ -36,13 +36,13 @@ export function checkStreetSupport() {
   return window.mapWebGL2Available !== false;
 }
 
-// Cold GPU initialization can block the main thread. A successful worker
-// probe is sufficient. Some browsers support WebGL only on a DOM canvas,
-// so confirm a negative result there before choosing the 2D map.
-function probeInWorker(): Promise<boolean> {
+// Cold GPU initialization can block the main thread. Warm it in parallel,
+// but always test the DOM canvas itself. Browsers can allow WebGL in a
+// worker while denying it on the page, or vice versa.
+function warmGPU(): Promise<void> {
   const script = `const gl = new OffscreenCanvas(1, 1).getContext('webgl2');
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    postMessage(!!gl);`;
+    postMessage(null);`;
   return new Promise(resolve => {
     const url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
     let worker: Worker;
@@ -51,26 +51,25 @@ function probeInWorker(): Promise<boolean> {
     } finally {
       URL.revokeObjectURL(url);
     }
-    const timer = window.setTimeout(() => finish(false), 500);
-    function finish(supported: boolean) {
+    const timer = window.setTimeout(finish, 500);
+    function finish() {
       window.clearTimeout(timer);
       worker.terminate();
-      resolve(supported);
+      resolve();
     }
-    worker.onmessage = event => finish(event.data === true);
+    worker.onmessage = finish;
     worker.onerror = event => {
       event.preventDefault();
-      finish(false);
+      finish();
     };
   });
 }
 
 export async function prepareStreetSupport() {
   if (window.mapWebGL2Available === undefined && typeof OffscreenCanvas !== 'undefined') {
-    window.mapWebGL2Probe ??= probeInWorker().catch(() => false);
-    const supported = await window.mapWebGL2Probe;
-    delete window.mapWebGL2Probe;
-    if (supported) window.mapWebGL2Available = true;
+    window.mapGPUWarmup ??= warmGPU().catch(() => {});
+    await window.mapGPUWarmup;
+    delete window.mapGPUWarmup;
   }
   return checkStreetSupport();
 }

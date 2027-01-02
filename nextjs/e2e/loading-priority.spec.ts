@@ -41,7 +41,6 @@ for (const path of ['/map', '/en/map']) {
     test(`a phone without WebGL starts directly on the usable 2D map at ${path} (${start})`, async ({ page, isMobile }) => {
       test.skip(!isMobile);
       await page.addInitScript(offline => {
-        Reflect.deleteProperty(window, 'OffscreenCanvas');
         if (offline) Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
         HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
           apply(target, canvas, args) {

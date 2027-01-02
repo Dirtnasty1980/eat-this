@@ -38,9 +38,9 @@ it('keeps street recovery available when a probe throws', () => {
   expect(streetsUnsupported()).toBe(false);
 });
 
-it.each([true, false])('shares the worker probe and verifies negative results on a DOM canvas (%s)', async supported => {
+it.each([true, false])('shares the warmup and uses only the DOM canvas for street support (%s)', async supported => {
   const terminate = vi.fn();
-  const getContext = vi.fn(() => null);
+  const getContext = vi.fn(() => supported ? { getExtension: () => null } : null);
   const started = vi.fn();
   vi.stubGlobal('window', { setTimeout, clearTimeout });
   vi.stubGlobal('OffscreenCanvas', class {});
@@ -50,13 +50,13 @@ it.each([true, false])('shares the worker probe and verifies negative results on
     onmessage?: (event: { data: boolean }) => void;
     constructor() {
       started();
-      queueMicrotask(() => this.onmessage?.({ data: supported }));
+      queueMicrotask(() => this.onmessage?.({ data: !supported }));
     }
   });
   const result = await Promise.all([prepareStreetSupport(), prepareStreetSupport()]);
   expect(result).toEqual([supported, supported]);
   expect(started).toHaveBeenCalledOnce();
   expect(terminate).toHaveBeenCalledOnce();
-  expect(getContext).toHaveBeenCalledTimes(supported ? 0 : 1);
-  expect(window.mapWebGL2Probe).toBeUndefined();
+  expect(getContext).toHaveBeenCalledOnce();
+  expect(window.mapGPUWarmup).toBeUndefined();
 });
