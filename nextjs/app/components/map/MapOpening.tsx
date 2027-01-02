@@ -7,7 +7,6 @@ import type { MapRestaurant } from '@/lib/types';
 import styles from './MapOverview.module.css';
 import { SPOT_MARKER, SPOT_MARKER_SIZES, SPOT_MARKER_SOURCES } from '@/lib/map/spotMarker';
 import { priceBucketOf } from '@/lib/map/priceBuckets';
-import { berlinNow, isOpenAt } from '@/lib/map/openingHours';
 import { MUST_EATS_CATEGORY } from '@/lib/map/mapFilterParams';
 import pins from './MapMarkers.module.css';
 import phoneLabels from '@/lib/map/phoneLabels.json';
@@ -104,12 +103,10 @@ function MapOpening({ spots, selected, interactive, fitOpening, onSelect }: Prop
       }
     }
     // Only the unhydrated document needs this small, projected public index.
-    const now = typeof window === 'undefined' && !selected ? berlinNow() : null;
-    const index = now ? JSON.stringify(candidates.map(({ spot, x, y }) => [
+    const index = typeof window === 'undefined' && !selected ? JSON.stringify(candidates.map(({ spot, x, y }) => [
       spot.slug, spot.name, +x.toFixed(4), +y.toFixed(4),
       [...(spot.categories ?? []).map(c => c.slug), ...(spot.mustEatCount ? [MUST_EATS_CATEGORY] : [])],
       spot.bezirk?.name ?? spot.district, priceBucketOf(spot),
-      spot.openingHours?.length || spot.specialOpeningHours?.length ? +isOpenAt(spot, now) : null,
     ])) : undefined;
     // Size the first grid around the same median as the links. Leave the
     // controls, the side panel and a marker's width clear on desktop.

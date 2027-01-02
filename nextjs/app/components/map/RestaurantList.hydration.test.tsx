@@ -2,26 +2,30 @@
 
 import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { translations } from '@/lib/i18n/translations';
+import type { MapRestaurant } from '@/lib/types';
+import RestaurantList from './RestaurantList';
 
-vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ lang: 'de', t: (key: string) => key }) }));
-vi.mock('@/lib/map', () => ({
-  abbreviateBezirk: (value: string | null) => value,
-  getOpenStatus: () => ({
-    isOpen: true,
-    label: 'Geöffnet · Schließt 23:00',
-    minutesUntilChange: 60,
+const locale = vi.hoisted(() => ({ lang: 'de' as 'de' | 'en' }));
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({
+    lang: locale.lang,
+    t: (key: string) => {
+      const map = translations[locale.lang].map;
+      return map[key.slice(4) as keyof typeof map] ?? key;
+    },
   }),
-  resolvePeek: () => 'none',
 }));
-vi.mock('@/lib/sanityImageLoader', () => ({ default: ({ src }: { src: string }) => src }));
+vi.mock('@/lib/map', async () => ({
+  abbreviateBezirk: (value: string | null) => value,
+  getOpenStatus: (await import('@/lib/map/openingHours')).getOpenStatus,
+  resolvePeek: () => ({ kind: 'none' }),
+}));
 vi.mock('@/lib/map/useRestaurantDetail', () => ({
   prefetchRestaurantDetail: vi.fn(),
   useCachedRestaurantDetail: () => null,
 }));
-
-import RestaurantList from './RestaurantList';
-import type { MapRestaurant } from '@/lib/types';
 
 const restaurant = {
   _id: 'restaurant-1',
@@ -29,14 +33,15 @@ const restaurant = {
   name: 'Test Restaurant',
   lat: 52.5,
   lng: 13.4,
-  openingHours: [{ days: 'daily', hours: '10:00-23:00' }],
+  openingHours: [{ days: 'Mo–Fr', hours: '12:00-15:00' }],
   categories: [],
   mustEatCount: 0,
 } as unknown as MapRestaurant;
 
-function list() {
+function list(initialBerlinTime?: Date) {
   return (
     <RestaurantList
+      initialBerlinTime={initialBerlinTime}
       restaurants={[restaurant]}
       selectedId={null}
       onSelect={vi.fn()}
@@ -51,14 +56,31 @@ function list() {
 }
 
 describe('RestaurantList hydration', () => {
-  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    locale.lang = 'de';
+    vi.useRealTimers();
+  });
 
-  it('defers timezone-dependent opening status until after hydration', async () => {
-    expect(renderToString(list())).not.toContain('Geöffnet');
+  it.each([
+    ['de', '2027-01-11T09:00', 'Geschlossen · Öffnet 12:00'],
+    ['de', '2027-01-11T11:55', 'Geschlossen · Öffnet 12:00'],
+    ['de', '2027-01-10T11:55', 'Geschlossen · Öffnet Mo 12:00'],
+    ['en', '2027-01-10T11:55', 'Closed · Opens Mon 12:00'],
+  ] as const)('shows the next opening in the initial %s list at %s', (lang, time, label) => {
+    locale.lang = lang;
+    expect(renderToString(list(new Date(time)))).toContain(label);
+  });
 
-    render(list());
-
-    expect(await screen.findByText('Geöffnet', { exact: true })).toBeTruthy();
+  it('updates the initial status at the start of lunch in Berlin', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-11T11:00:00Z'));
+    const view = list(new Date('2027-01-11T11:59'));
+    const container = document.createElement('div');
+    document.body.append(container);
+    container.innerHTML = renderToString(view);
+    expect(container.textContent).toContain('Geschlossen · Öffnet 12:00');
+    render(view, { container, hydrate: true });
+    expect(screen.getByText('Geöffnet · Schließt 15:00')).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
   });
 });

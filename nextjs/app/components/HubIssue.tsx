@@ -21,22 +21,37 @@ export function FavoritesTitle() {
   );
 }
 
+function FavoriteBadge() {
+  return (
+    <span className={styles.favoriteBadge} role="img" aria-label="Eat This Favorite">
+      <span className="et-label et-label-paper">
+        <Image {...BRAND_WORDMARK} alt="" sizes="72px" />
+      </span>
+      <em className="et-label">Favorite</em>
+    </span>
+  );
+}
+
 export function IssueSpots({
   restaurants,
   locale,
   kind = 'district',
   showTipsInline = false,
   layout = 'featured',
+  favorites = false,
 }: {
   restaurants: Spot[];
   locale: Locale;
   kind?: 'category' | 'district';
   showTipsInline?: boolean;
   layout?: 'featured' | 'directory';
+  favorites?: boolean;
 }) {
   const category = kind === 'category';
+  const districtDirectory = !category && layout === 'directory';
   return (
-    <div data-issue-spots={layout} className={`${styles.spots} ${layout === 'directory' ? styles.directory : styles.featured}`}>
+    <div data-issue-spots={layout} data-district-directory={districtDirectory ? '' : undefined}
+      className={`${styles.spots} ${layout === 'directory' ? styles.directory : styles.featured}`}>
       {restaurants.map((r, index) => {
         const desc = pickLocale(r.shortDescription, r.shortDescriptionEn, locale);
         const tip = showTipsInline ? (locale === 'de' ? r.tip : r.tipEn)?.trim() : undefined;
@@ -45,6 +60,8 @@ export function IssueSpots({
             <RestaurantSpotCard
               locale={locale}
               variant={layout}
+              districtDirectory={districtDirectory}
+              status={favorites && layout === 'featured' && <FavoriteBadge />}
               spot={{ ...r, district: category ? r.district || r.bezirk?.name : undefined }}
               spotHref={r.href}
               description={desc}

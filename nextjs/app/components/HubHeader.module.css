@@ -73,9 +73,6 @@
   place-self: center end;
   translate: min(5.5%, var(--issue-gutter)) 0;
   pointer-events: none;
-  width: 52%;
-  height: auto;
-  max-height: min(52vw, 760px);
   fill: var(--et-red);
 }
 
@@ -93,10 +90,8 @@
     font-size: clamp(17px, 1.4vw, 21px);
   }
   .outline {
-    width: auto;
     max-width: 42%;
     height: clamp(275px, 45svh, 460px);
-    max-height: none;
   }
 }
 
@@ -117,22 +112,44 @@
 
 @media (max-width: 767.98px) and (orientation: portrait), (max-width: 567.98px) {
   .header { row-gap: clamp(16px, 4vw, 28px); }
-  .header:has(.outline) { grid-template-rows: minmax(min(55vw, 350px), auto) auto; }
-  .heading { width: 100%; align-self: center; padding-bottom: 5vw; }
+  .heading { width: 100%; align-self: center; }
   .title { --title-size: 28vw; }
   .back { font-size: 5.7vw; }
   .intro { width: auto; }
   .description { font-size: 18px; }
-  .header:not([data-district-header]) .heading { padding-bottom: 0; }
   .header:not([data-district-header]) .title { --title-size: 32vw; }
-  .outline {
-    grid-row: 1;
-    width: 82%;
-    max-height: min(86vw, 540px);
-  }
 }
 
 @media (min-width: 568px) and (max-height: 500px) and (orientation: landscape) {
   .header { row-gap: 12px; }
   .description { font-size: 16px; margin-bottom: 12px; }
+}
+
+@media (max-width: 767.98px), (pointer: coarse) and (max-width: 1023.98px) and (max-height: 500px) {
+  /* Berlin und Umriss teilen sich die obere Zeile, der Bezirksname
+     bekommt darunter die ganze Breite. */
+  .header[data-district-header] {
+    container-type: inline-size;
+    row-gap: 0;
+    padding-bottom: 0;
+  }
+  .header[data-district-header] .heading { display: contents; }
+  .header[data-district-header] .back {
+    grid-area: 1 / 1;
+    place-self: end start;
+  }
+  .outline {
+    grid-area: 1 / 1;
+    width: min(30%, 132px);
+    height: auto;
+    max-height: min(24vw, 104px);
+    translate: min(5.5%, 6px) 0;
+    margin-top: 12px;
+  }
+  .header[data-district-header] .title { grid-area: 2 / 1; }
+  .header[data-district-header] .intro {
+    grid-area: 3 / 1;
+    width: auto;
+    margin-top: 22px;
+  }
 }
