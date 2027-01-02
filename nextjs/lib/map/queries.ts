@@ -14,7 +14,7 @@ const CATEGORY_PROJECTION = `categories[defined(@->_id)]->{
 }`;
 
 // Map list/marker payload — deliberately WITHOUT the detail-only fields (phone,
-// website, menuUrl, reservationUrl, mapsUrl, instagramHandle, description,
+// website, menuUrl, reservationUrl, instagramHandle, description,
 // photoCredit*). Those are fetched on demand when the detail sheet opens
 // (restaurantMapDetailQuery / /api/restaurant-detail), which keeps the map
 // payload small (description is the bulk). `openingHours` MUST stay — the list
@@ -33,6 +33,7 @@ export const mapRestaurantsQuery = `
     district,
     "bezirk": bezirkRef->{ name, "slug": slug.current },
     address,
+    googlePlaceId,
     "hasVisitLinks": defined(menuUrl) || defined(reservationUrl),
     "hasContact": defined(phone) || defined(website) || defined(instagramHandle),
     "hasGallery": defined(gallery[defined(asset) && defined(credit) && defined(creditUrl)][0]),
@@ -62,7 +63,6 @@ export const restaurantMapDetailQuery = `
   *[_type == "restaurant" && slug.current == $slug][0] {
     address,
     phone,
-    mapsUrl,
     website,
     menuUrl,
     instagramHandle,
