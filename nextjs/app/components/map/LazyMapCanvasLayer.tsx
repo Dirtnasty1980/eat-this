@@ -7,11 +7,12 @@ import styles from './MapOverview.module.css';
 import MapOpening, { type OpeningPlane } from './MapOpening';
 import { nearestPins } from './pinSpacing';
 import type { MapRestaurant } from '@/lib/types';
-import { MAP_ATTRIBUTION, PHONE_MEDIA } from '@/lib/map/cityOverview';
+import { MAP_ATTRIBUTION } from '@/lib/map/cityOverview';
 import { loadStreetLayer } from './loadStreetLayer';
-import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
+import { checkStreetSupport, shouldPreparePhoneStreets, streetsUnsupported } from '@/lib/map/canWarmMap';
 import { loadMapOverview } from './preloadMapSurface';
 import { usePreviewPan } from './usePreviewPan';
+import { hasMapViewParams } from '@/lib/map/mapFilterParams';
 import { afterOpeningPaint } from './afterOpeningPaint';
 import { afterStreetFrame } from './afterStreetFrame';
 import { warmSpotDetail } from './prepareSpotDetail';
@@ -59,6 +60,11 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   const [tilesReady, setTilesReady] = useState(false);
   const [painted, setPainted] = useState(false);
   const [failure, setFailure] = useState<Error | null>(null);
+  const [streetMode, setStreetMode] = useState(() => streetsUnsupported() ? 'unsupported'
+    : shouldPreparePhoneStreets() && window.mapWebGL2Available ? 'preparing' : 'idle');
+  const preparing = streetMode === 'preparing';
+  const unsupported = streetMode === 'unsupported';
+  const fallback = unsupported || !!failure;
   const container = useRef<HTMLDivElement>(null);
   const credit = useRef<HTMLDetailsElement>(null);
   usePreviewPan(props.previewSpot, painted ? props.mapRef : detailMap.overviewRef, painted || !!Overview, !!focusedRestaurantId, props.panelHidden);
@@ -113,7 +119,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     event.preventDefault();
     event.stopPropagation();
     collapseCredit();
-    const limit = Math.min(17, map?.getMaxZoom() ?? (failure ? 15 : 17));
+    const limit = Math.min(17, map?.getMaxZoom() ?? (fallback ? 15 : 17));
     if (zoom >= limit - 0.01 || group.every(spot => spot.lng === group[0].lng && spot.lat === group[0].lat)) {
       // Spots in the same building can share coordinates even at street level.
       const spot = group.find(item => item._id === ids[0]);
@@ -129,20 +135,16 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   }
   const wantsDetail = detailMap.requested || !!focusedRestaurantId || !!location;
   const [attempt, setAttempt] = useState(0);
-  const [preparing, setPreparing] = useState(shouldPreparePhoneStreets);
   const [direct, setDirect] = useState(false);
-  const failed = !!failure;
   useEffect(() => {
     if (painted || Overview) return;
     let active = true;
     const intent = new AbortController();
-    let timer: number | undefined;
     syncThemeHint(currentTheme());
     const plane = container.current?.querySelector<OpeningPlane>('[data-opening-plane]');
     const overview = () => {
       if (intent.signal.aborted) return;
       intent.abort();
-      window.clearTimeout(timer);
       void loadMapOverview().then(module => {
         if (!active) return;
         const start = () => { if (active) setOverview(() => module.default); };
@@ -152,35 +154,29 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
         if (active) { setFailure(reason); open(); }
       });
     };
-    const cancel = afterOpeningPaint(() => {
-      // A fresh phone document already supports native pan, zoom and links.
-      // Keep that surface until WebGL paints instead of building the same
-      // pins again in Leaflet. Restored cameras and deep links need Leaflet.
-      if (!preparing || failed || !plane?.hasGesture || plane.hasGesture() || window.location.search ||
-          !matchMedia(PHONE_MEDIA).matches || !plane.querySelector('[data-phone-artwork]') ||
-          plane.matches('[data-filtered], [data-resuming]')) {
-        overview();
-        return;
-      }
+    // The opening plane stays in place until the first complete street
+    // frame. Early input, saved cameras and deep links need 2D controls.
+    const useOpening = preparing && !fallback && plane?.hasGesture && !plane.hasGesture() &&
+      !hasMapViewParams(window.location.search) && !plane.matches('[data-filtered], [data-resuming]');
+    if (useOpening) {
       setDirect(true);
       for (const type of ['pointerdown', 'wheel', 'keydown', 'focusin', 'resize']) {
         window.addEventListener(type, overview, { signal: intent.signal, passive: true });
       }
-      // A slow worker or tile request must still allow the full 2D controls.
-      timer = window.setTimeout(overview, 1500);
-    });
+    }
+    const cancel = useOpening ? undefined : afterOpeningPaint(overview);
     return () => {
       active = false;
-      cancel();
+      cancel?.();
       intent.abort();
-      window.clearTimeout(timer);
     };
-  }, [open, attempt, preparing, failed, Overview, painted]);
+  }, [open, attempt, preparing, fallback, Overview, painted]);
 
   useEffect(() => {
-    if (preparing || wantsDetail) return;
+    if (streetMode !== 'idle' || wantsDetail) return;
     const resume = () => {
-      if (shouldPreparePhoneStreets()) setPreparing(true);
+      if (streetsUnsupported()) setStreetMode('unsupported');
+      else if (shouldPreparePhoneStreets()) setStreetMode(checkStreetSupport() ? 'preparing' : 'unsupported');
     };
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('online', resume);
@@ -189,10 +185,16 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
-  }, [preparing, wantsDetail]);
-  const mountStreets = wantsDetail || (preparing && !failure);
+  }, [streetMode, wantsDetail]);
+  const mountStreets = !unsupported && (wantsDetail || (preparing && !failure));
   useEffect(() => {
     if (!mountStreets) return;
+    // Explicit detail requests can arrive before automatic preparation,
+    // for example while offline or with data saving enabled.
+    if (!preparing && isPhoneViewport() && !checkStreetSupport()) {
+      setStreetMode('unsupported');
+      return;
+    }
     let active = true;
     void loadStreetLayer().then(module => {
       if (active) setDetail(() => module.default);
@@ -200,7 +202,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       if (active) setFailure(reason);
     });
     return () => { active = false; };
-  }, [mountStreets, attempt]);
+  }, [mountStreets, preparing, attempt]);
 
   const focusAfterHandover = useRef<string | null>(null);
   function revealDetail() {
@@ -285,8 +287,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     }
     finishHandover();
   }
-  // The timer can fetch Leaflet while the user is idle. Only an actual
-  // gesture requires its camera before the street canvas can take over.
+  // Transfer an active gesture through the 2D camera before revealing streets.
   function awaitingGesture() {
     return direct && !Overview && !failure &&
       container.current?.querySelector<OpeningPlane>('[data-opening-plane]')?.hasGesture?.();
@@ -315,6 +316,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       const moved = syncOverviewCamera();
       ready();
       // A spot flight must finish before the overview goes away.
+      if (direct && !streetsReady.current) return;
       if (!Overview || (!props.selectedRestaurant && !focusedRestaurantId && !location &&
           !moved && streetsReady.current)) revealDetail();
     });
@@ -405,7 +407,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   }} onClickCapture={handleMapClickCapture}>
     {!painted && !tilesReady && <MapOpening spots={props.displayedRestaurants} fitOpening={props.fitOpening}
       selected={props.selectedRestaurant ?? props.displayedRestaurants.find(s => s._id === focusedRestaurantId) ?? null} interactive={!Overview} onSelect={props.onRestaurantClick} />}
-    {!painted && Overview && <Overview {...props} zoomGroupRef={zoomOverview} onPinch={onPinch} onUserMoveStart={collapseCredit} fallback={!!failure} onTilesReady={() => setTilesReady(true)} />}
+    {!painted && Overview && <Overview {...props} zoomGroupRef={zoomOverview} onPinch={onPinch} onUserMoveStart={collapseCredit} fallback={fallback} onTilesReady={() => setTilesReady(true)} />}
     <div className={styles.creditDock} data-map-credit-dock="">
       <details ref={credit} open onFocus={() => { automaticCredit.current = false; }}
         onClick={() => { automaticCredit.current = false; }}>
@@ -415,8 +417,8 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
         <div dangerouslySetInnerHTML={{ __html: MAP_ATTRIBUTION }} />
       </details>
     </div>
-    {needsRetry && <span role="status" className={styles.noticeText}>
-      {failure ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
+    {((unsupported && Overview) || needsRetry) && <span role="status" className={styles.noticeText}>
+      {fallback ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
         : (props.locale === 'en' ? 'Map styling could not be loaded.' : 'Die Kartendarstellung konnte nicht geladen werden.')}
     </span>}
     {Detail && (Overview || direct || wantsDetail) && <div inert={covered} className={styles.detail + (covered && !liveZoom ? ' ' + styles.pending : '')}>

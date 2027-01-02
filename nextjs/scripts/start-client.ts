@@ -1,4 +1,4 @@
-import { shouldPreparePhoneStreets, canWarmMap } from '../lib/map/canWarmMap';
+import { shouldPreparePhoneStreets, prepareStreetSupport } from '../lib/map/canWarmMap';
 import { afterOpeningPaint } from '../app/components/map/afterOpeningPaint';
 import { afterOpeningMedia } from './afterOpeningMedia';
 
@@ -26,19 +26,26 @@ function start() {
     script.async = !ordered.includes(file);
     document.head.appendChild(script);
   }
-  if (!PHONE_FILES.length || !shouldPreparePhoneStreets()) return;
+}
+
+async function preparePhoneFiles() {
+  if (!await prepareStreetSupport() || !shouldPreparePhoneStreets()) return;
   // The renderer starts its own worker. A fetch preload cannot be
   // shared with Worker on a cold visit when the HTTP cache is disabled.
   for (const file of PHONE_FILES) {
     const link = document.createElement('link');
     link.rel = 'preload';
+    link.fetchPriority = 'low';
     link.as = file.endsWith('.css') ? 'style' : 'script';
     link.href = asset(file);
     document.head.appendChild(link);
   }
 }
 
-// Larger screens can start immediately. Input bypasses the wait on phones.
+// Prepare GPU and street bundles immediately. Give the first visible frame
+// priority over the app runtime without waiting for the artwork download.
 if (!matchMedia('(max-width: 767px)').matches) start();
-else if (PHONE_FILES.length && canWarmMap(5)) afterOpeningPaint(start);
-else afterOpeningMedia(start);
+else if (PHONE_FILES.length && shouldPreparePhoneStreets()) {
+  void preparePhoneFiles();
+  afterOpeningPaint(start);
+} else afterOpeningMedia(start);

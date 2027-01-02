@@ -130,7 +130,7 @@ const nextConfig: NextConfig = {
                 const files = new Set<string>(manifest.rootMainFiles);
                 // On direct map visits, queue the controls just behind React.
                 // Webpack registers these chunks without evaluating MapSection.
-                // Phone map imports get separate hints after the first image.
+                // Street renderer hints depend on WebGL support on the phone.
                 if (route === '(spa)/map') {
                   for (const file of compilation.namedChunkGroups.get('map-controller')?.getFiles() ?? []) {
                     if (file.endsWith('.js')) files.add(file);

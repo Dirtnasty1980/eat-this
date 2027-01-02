@@ -20,24 +20,58 @@ for (let row = Math.floor(top / tileSize); row < Math.ceil((top + height) / tile
   rows.push({ tile, dy: (row * tileSize - top) * scale });
 }
 
-function path(points: { x: number; y: number }[], closed: boolean) {
+type Point = { x: number; y: number };
+
+// Roads are split at intersections in the source. Round joins and round
+// caps cover the same area, so identical endpoints can share one stroke.
+function joinLines(lines: Point[][]) {
+  const ends = new Map<number, Point[][]>();
+  const key = (point: Point) => point.y * 65536 + point.x;
+  for (const line of lines) {
+    for (const point of [line[0], line.at(-1)!]) {
+      const id = key(point);
+      if (!ends.has(id)) ends.set(id, []);
+      ends.get(id)!.push(line);
+    }
+  }
+  const remaining = new Set(lines);
+  const paths = [];
+  for (const line of lines) {
+    if (!remaining.delete(line)) continue;
+    const points = line.slice();
+    for (let side = 0; side < 2; side++) {
+      points.reverse();
+      while (true) {
+        const id = key(points.at(-1)!);
+        const next = ends.get(id)?.find(other => remaining.has(other));
+        if (!next) break;
+        remaining.delete(next);
+        if (key(next[0]) !== id) next.reverse();
+        points.push(...next.slice(1));
+      }
+    }
+    paths.push(points);
+  }
+  return paths;
+}
+
+function path(points: Point[], closed: boolean) {
   let x = points[0].x, y = points[0].y;
-  let d = 'M' + x + ' ' + y + 'l';
+  let d = '';
   const end = closed && points.at(-1)?.x === x && points.at(-1)?.y === y ? points.length - 1 : points.length;
   for (let i = 1; i < end; i++) {
     const p = points[i];
-    // Skip redundant vertices on straight streets within 1/8 CSS pixel.
     if (i + 1 < end) {
       const next = points[i + 1];
       const cross = (p.x - x) * (next.y - y) - (p.y - y) * (next.x - x);
       if (Math.abs(cross) < Math.hypot(next.x - x, next.y - y) &&
           (p.x - x) * (next.x - p.x) + (p.y - y) * (next.y - p.y) >= 0) continue;
     }
-    d += (i > 1 && p.x >= x ? ' ' : '') + (p.x - x) + (p.y >= y ? ' ' : '') + (p.y - y);
+    d += (d && p.x >= x ? ' ' : '') + (p.x - x) + (p.y >= y ? ' ' : '') + (p.y - y);
     x = p.x;
     y = p.y;
   }
-  return d + (closed ? 'z' : '');
+  return d ? 'M' + points[0].x + ' ' + points[0].y + 'l' + d + (closed ? 'z' : '') : '';
 }
 
 // Keep type at its CSS size as the geometry scales. Label coordinates
@@ -97,18 +131,21 @@ for (const theme of ['light', 'dark']) {
         svg += `<g fill="${paint['fill-color']}" opacity="${paint['fill-opacity'] ?? 1}">`;
       }
       const filter = featureFilter(layer.filter, layer.id).filter;
-      let d = '';
+      const lines: Point[][] = [];
       for (let i = 0; i < source.length; i++) {
         const feature = source.feature(i);
         if (!filter({ zoom: 12 }, feature)) continue;
-        const [, min, , max] = feature.bbox();
+        const [west, min, east, max] = feature.bbox();
+        if (east < -32 || west > width * scale + 32) continue;
         if (max + dy < -32 || min + dy > height * scale + 32) continue;
         for (const points of feature.loadGeometry()) {
           if (points.length < 2 || points.every(p => p.y + dy < -32) ||
               points.every(p => p.y + dy > height * scale + 32)) continue;
-          d += path(points, layer.type === 'fill');
+          lines.push(points);
         }
       }
+      const paths = layer.type === 'line' ? joinLines(lines) : lines;
+      const d = paths.map(points => path(points, layer.type === 'fill')).join('');
       svg += `<path id="${key}" d="${d}"/></g>`;
     }
     svg += '</g>';

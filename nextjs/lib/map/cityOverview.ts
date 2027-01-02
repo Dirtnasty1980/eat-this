@@ -16,7 +16,7 @@ export const OVERVIEW_RENDER_ZOOM = OVERVIEW_GRID.zoom - 1;
 export const PHONE_VIEW = { left: 1024, top: 784, width: 512, height: 912 };
 export const PHONE_MEDIA = '(max-width: 430px) and (max-height: 940px) and (orientation: portrait)';
 export function phoneArtwork(theme: Theme) {
-  return '/basemap/overview/' + theme + '/phone-vector.svg.gz?v=20261226d';
+  return '/basemap/overview/' + theme + '/phone-vector.svg.gz?v=20270102a';
 }
 
 export function fitsPhoneArtwork(center: { x: number; y: number }) {
