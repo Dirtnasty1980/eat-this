@@ -93,23 +93,40 @@ test('loads the paper below the first photo on early scroll without waiting for 
   }
 });
 
-test('a slow centre tile never delays the sharp edges', async ({ isMobile, page }) => {
-  test.skip(!isMobile, 'Check the narrow phone layout.');
-  await page.setViewportSize({ width: 480, height: 844 });
-  const held = Promise.withResolvers<void>();
-  await page.route('**/4400-2687.webp*', async route => {
-    await held.promise;
-    await route.continue();
+for (const mode of ['vector', '2D'] as const) {
+  test(`a slow centre tile never delays the sharp edges (${mode})`, async ({ isMobile, page }) => {
+    test.skip(!isMobile, 'Check the wide phone layout.');
+    if (mode === '2D') await page.addInitScript(enableDataSaver);
+    await page.setViewportSize({ width: 480, height: 844 });
+    const held = Promise.withResolvers<void>();
+    let centreRequested = false;
+    await page.route('**/4400-2687.webp*', async route => {
+      centreRequested = true;
+      await held.promise;
+      await route.continue();
+    });
+    const edges = new Set<string>();
+    page.on('response', response => {
+      const file = new URL(response.url()).pathname.split('/').pop();
+      if (response.ok() && (file === '4400-2686.webp' || file === '4400-2688.webp')) edges.add(file);
+    });
+    try {
+      await page.goto('/map', { waitUntil: 'domcontentloaded' });
+      await expect.poll(() => centreRequested).toBe(true);
+      await expect.poll(() => edges.size).toBe(2);
+      if (mode === '2D') {
+        await expect(page.locator('.leaflet-tile-loaded:is([src*="4400-2686."], [src*="4400-2688."])')).toHaveCount(2);
+        await expect(page.locator('[data-opening-map]')).toBeVisible();
+      } else {
+        await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+        await expect(page.locator('[data-overview-map]')).toHaveCount(0);
+      }
+    } finally {
+      held.resolve();
+    }
+    await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   });
-  try {
-    await page.goto('/map', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.leaflet-tile-loaded:is([src*="4400-2686."], [src*="4400-2688."])')).toHaveCount(2);
-    await expect(page.locator('[data-opening-map]')).toBeVisible();
-  } finally {
-    held.resolve();
-  }
-  await expect(page.locator('[data-opening-map]')).toHaveCount(0);
-});
+}
 
 test('a missing phone view falls back to native street tiles', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Check the narrow phone layout.');
