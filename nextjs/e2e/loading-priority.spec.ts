@@ -18,6 +18,24 @@ test.describe('phone hero artwork', () => {
   }
 });
 
+test('a direct phone map reaches interactive streets without the intermediate renderer', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // An unavailable fallback must not hold up the normal WebGL startup.
+  const held = Promise.withResolvers<void>();
+  await page.route('**/map-overview.*.js*', async route => {
+    await held.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/en/map', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.maplibregl-marker [data-spot-pin]').first()).toBeAttached();
+    await expect(page.locator('[data-opening-map], [data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
+  } finally {
+    held.resolve();
+  }
+});
+
 test('direct phone map avoids a second worker download with cache disabled', async ({ page, isMobile, browserName }) => {
   test.skip(!isMobile || browserName !== 'chromium');
   const workers: string[] = [];

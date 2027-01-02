@@ -2,6 +2,7 @@ import classes from '@/app/components/MagazineSheet.module.css';
 import { BRAND_WORDMARK } from '@/lib/constants';
 
 const STRIPS = 6;
+export const COVER_PERSPECTIVE = 4.25; // In Breiten des geschlossenen Hefts.
 
 /** Lokaler Winkel entlang des Umschlags, von 0 am Rücken bis 1 am Rand.
  *  Die freie Kante hebt sich zuerst. Die Wölbung nimmt schon vor der
@@ -83,7 +84,7 @@ export function makeSheet(book: HTMLElement, cover: HTMLElement, width: number, 
   }
   if (start) {
     const pose = sheetPose(start, width, count);
-    strips.forEach((strip, i) => { strip.style.transform = pose[i]; });
+    strips.forEach((strip, i) => { strip.style.transform = pose[i].transform; });
   }
   return { strips, inside };
 }
@@ -102,8 +103,14 @@ export function sheetPose(progress: number, width: number, count: number) {
     const y = height(i);
     const shear = Math.atan((height(i + 1) - y) / step);
     const transform = `translate3d(${x - i * step}px, ${y}px, ${z}px) rotateY(${-angle}deg) skewY(${shear}rad)`;
-    x += step * Math.cos(angle * Math.PI / 180);
-    z += step * Math.sin(angle * Math.PI / 180);
-    return transform;
+    const radians = angle * Math.PI / 180;
+    const dx = Math.cos(radians);
+    const dz = Math.sin(radians);
+    // Signed direction of this strip on screen. CSS perspective looks
+    // from the centre of the book, half a cover width right of the spine.
+    const facing = (width * COVER_PERSPECTIVE - z) * dx + (x - width / 2) * dz;
+    x += step * dx;
+    z += step * dz;
+    return { transform, facing };
   });
 }

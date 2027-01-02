@@ -44,7 +44,67 @@ for (const [theme, ground] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(21
   });
 }
 
+for (const [path, shelf] of [
+  ['/', 'Magazin'],
+  ['/kategorie', 'Magazin'],
+  ['/en/kategorie', 'Magazine'],
+  ['/map?r=material&cat=coffee', 'Im Magazin'],
+  ['/en/map?r=material&cat=coffee', 'In the magazine'],
+] as const) {
+  test(`the inside left of the spine never shows the front artwork on ${path}`, async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(path);
+    const cover = page.getByRole('region', { name: shelf, exact: true }).locator('[data-magazine-cover]').first();
+    await cover.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    if (isMobile) await cover.tap();
+    else {
+      await cover.hover();
+      if (path !== '/') await expect(cover.locator('[data-sheet]')).toBeVisible();
+      await cover.click();
+    }
+    const faces = await page.waitForFunction(() => {
+      const book = document.querySelector('[class*="MagazineOpen_book"]');
+      const strips = Array.from(book?.querySelectorAll('[class*="MagazineSheet_strip"]') ?? []);
+      if (!book || !strips[0]?.getAnimations().length) return;
+      const animations = strips.flatMap(strip => strip.getAnimations({ subtree: true }));
+      for (const animation of animations) animation.pause();
+      // A preview starts partially open. Sample both sides of the instant
+      // when the innermost strip crosses the spine on a closed cover.
+      const spine = book.getBoundingClientRect().left;
+      return [.45, .47, .489, .51, .65, .95].map(progress => {
+        for (const animation of animations) {
+          animation.currentTime = Number(animation.effect!.getTiming().duration) * progress;
+        }
+        return strips.filter(strip => {
+          const rect = strip.getBoundingClientRect();
+          return rect.width > .5 && rect.right <= spine + .1;
+        }).map(strip => Array.from(strip.children, side => getComputedStyle(side).opacity));
+      });
+    });
+    const samples = await faces.jsonValue() ?? [];
+    expect(samples).toHaveLength(6);
+    for (const sample of samples) {
+      expect(sample.length).toBeGreaterThan(0);
+      for (const sides of sample) expect(sides).toEqual(['0', '1']);
+    }
+  });
+}
+
 for (const locale of ['de', 'en'] as const) {
+  test(`opening a homepage issue unfolds the cover before showing the article (${locale})`, async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(locale === 'de' ? '/' : '/en');
+    const issue = page.locator('[data-hub-magazine] [data-home-issue]:visible').nth(locale === 'de' ? 0 : 2);
+    const href = await issue.getAttribute('href');
+    if (isMobile) await issue.tap();
+    else await issue.click();
+    const book = page.locator('[class*="MagazineOpen_book"]');
+    await expect(book.locator('[class*="MagazineSheet_strip"]').first()).toBeVisible({ timeout: 5000 });
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.locator('article h1')).toBeVisible();
+    await expect(book).toHaveCount(0);
+  });
+
   for (const [width, height, reduced] of [[375, 812, false], [568, 320, true], [667, 375, true], [1440, 1000, false]] as const) {
     test(`magazine archive ${locale} ${width}x${height}`, async ({ page, isMobile }) => {
       test.skip(isMobile ? width === 1440 : width !== 1440, 'Phone projects use phone viewports; the desktop project uses the desktop viewport.');

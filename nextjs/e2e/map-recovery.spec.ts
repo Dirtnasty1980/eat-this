@@ -1,10 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './test';
+import { enableDataSaver, expect, test } from './test';
 
 test('retries the selected spot in place and returns to its filtered row', async ({ page }) => {
   await page.goto('/map?q=Onigiri');
-  const overview = page.locator('[data-overview-map]');
-  await expect(overview).toBeVisible();
+  // A fast phone may already have handed off to streets at window.load.
+  // Wait for the actual filtered pin on the interactive surface.
+  const pin = page.getByRole('button', { name: 'OKA Onigiri', exact: true }).and(page.locator('[data-spot-pin]'));
+  await expect(pin.first()).toBeVisible();
   const row = page.locator('[data-list-row]').filter({ hasText: 'OKA Onigiri' });
   await expect(row).toBeVisible();
   const chunks = '**/_next/static/chunks/**';
@@ -29,7 +31,7 @@ test('retries the selected spot in place and returns to its filtered row', async
 test('recovers the detail and streets when the connection returns after an offline pin tap', async ({ page, context, isMobile }) => {
   // Keep the overview interactive until the test injects the failure.
   // Otherwise the automatic street handover may already have loaded the CSS.
-  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.addInitScript(enableDataSaver);
   await page.goto('/map');
   const pin = page.locator('[data-overview-map] [data-spot-pin][aria-label="OKA Onigiri"]');
   await expect(pin).toBeVisible();
@@ -60,7 +62,7 @@ test('recovers the detail and streets when the connection returns after an offli
 test('reloads a failed stylesheet without reopening the spot', async ({ page }) => {
   // Keep the overview interactive until the test injects the failure.
   // Otherwise the automatic street handover may already have loaded the CSS.
-  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  await page.addInitScript(enableDataSaver);
   await page.goto('/map');
   const pin = page.locator('[data-overview-map] [data-spot-pin][aria-label="OKA Onigiri"]');
   await expect(pin).toBeVisible();
@@ -93,6 +95,8 @@ test('retries the vector source while keeping the open spot', async ({ page }) =
 });
 
 test('React menu and search work while Leaflet and its styles are still pending', async ({ page }) => {
+  // The direct phone path can open streets without requesting Leaflet.
+  await page.addInitScript(enableDataSaver);
   const pending = new Set<string>();
   const release = Promise.withResolvers<void>();
   const errors: string[] = [];
@@ -156,6 +160,11 @@ for (const english of [false, true]) {
     await input.fill('Piz');
     const sheet = page.locator('[data-map-search-suggestions]');
     const choices = sheet.getByRole('button');
+    await expect(choices.first()).toBeVisible();
+    // The early search and React share a selector. Start axe after the
+    // permanent list has taken over so its target survives the whole scan.
+    await expect(page.locator('[data-first-suggestions]')).toBeEmpty();
+    await expect(input).toHaveValue('Piz');
     await expect(choices.first()).toBeVisible();
     const scan = await new AxeBuilder({ page }).include('[data-map-search-suggestions]').withRules(['nested-interactive']).analyze();
     expect(scan.violations).toEqual([]);

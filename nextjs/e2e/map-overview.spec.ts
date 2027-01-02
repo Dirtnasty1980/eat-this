@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { enableDataSaver, expect, test, type Page } from './test';
 
 test('keeps the opening tiles anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Only the phone reserves the full screen height.');
@@ -33,6 +33,7 @@ test('keeps the opening tiles anchored when browser bars reserve a taller canvas
 
 test('shows the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Check the narrow phone layout.');
+  await page.addInitScript(enableDataSaver);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
   const held = Promise.withResolvers<void>();
@@ -112,6 +113,7 @@ test('a slow centre tile never delays the sharp edges', async ({ isMobile, page 
 
 test('a missing phone view falls back to native street tiles', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Check the narrow phone layout.');
+  await page.addInitScript(enableDataSaver);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/phone-vector.svg.gz*', route => route.abort());
   await page.goto('/map');
@@ -325,6 +327,8 @@ test('completes a street, a district and a dish and applies each choice to the s
 });
 
 test('shows source links before hydration and collapses them on keyboard zoom', async ({ page }) => {
+  // Start on the 2D map so keyboard zoom triggers the handover.
+  await page.addInitScript(enableDataSaver);
   let resume!: () => void;
   const held = new Promise<void>(resolve => { resume = resolve; });
   await page.route('**/_next/static/chunks/**', async route => { await held; await route.continue(); });
@@ -622,10 +626,28 @@ test('phone streets become interactive while the provider manifest is still pend
 });
 
 test('the nearer logo wins inside two overlapping logos without an extra zoom', async ({ page, isMobile }) => {
+  // Keep the measured logos on the same renderer through the tap.
+  await page.addInitScript(enableDataSaver);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/map');
-  const pins = page.locator('[data-overview-map] [data-spot-pin]');
+  await tapNearerLogo(page, isMobile, '[data-overview-map]');
+});
+
+test('the nearer logo wins after direct phone street startup', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Automatic street startup on phones');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/map');
+  await expect(page.locator('.maplibregl-canvas')).toBeVisible();
+  await expect(page.locator('[data-opening-map], [data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
+  await tapNearerLogo(page, isMobile, '[data-pin-pane]');
+});
+
+async function tapNearerLogo(page: Page, isMobile: boolean, surface: string) {
+  const pins = page.locator(surface + ' [data-spot-pin]');
   await expect(pins.first()).toBeVisible();
+  // The final marker batch offsets overlapping artwork. Measure only
+  // after that pass, so a logo cannot move between sampling and tapping.
+  await expect(pins.and(page.locator('[data-pin-side]')).first()).toBeAttached();
   const tap = await pins.evaluateAll(buttons => {
     for (const button of buttons) {
       const box = button.querySelector('img')!.getBoundingClientRect();
@@ -649,4 +671,4 @@ test('the nearer logo wins inside two overlapping logos without an extra zoom', 
   else await page.mouse.click(tap!.x, tap!.y);
   await expect(page.locator('[data-spot-preview]')).toHaveAttribute('data-spot-preview', tap!.id);
   await expect(page.locator('[role=dialog]:visible')).toHaveCount(0);
-});
+}

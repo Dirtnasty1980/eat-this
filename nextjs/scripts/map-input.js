@@ -1,3 +1,4 @@
+import { PHONE_MEDIA } from '../lib/map/cityOverview';
 import { bestRecovery } from '../lib/map/filterRecovery';
 import { filterOptionName } from '../lib/map/searchPresentation';
 import { connectOpeningSearch } from '../lib/map/openingSearch';
@@ -40,6 +41,16 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     const pending = new Map();
     const extra = plane.querySelector('[data-first-pins]');
     const template = plane.querySelector('[data-opening-pin]');
+    // A pin must extend at least 24px past the map edges to be a
+    // usable target. Keep its layout so a pan can bring it back into view.
+    const edges = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute('data-clipped', !entry.isIntersecting);
+    }, {root: plane.closest('[data-map-canvas]'), rootMargin: '-24px'});
+    function watchPins(container) {
+      edges.disconnect();
+      for (const pin of container.querySelectorAll(':scope > [data-opening-pin]')) edges.observe(pin);
+    }
+    watchPins(plane);
     let index;
     const vector = plane.querySelector('[data-phone-artwork]');
     let moved = false;
@@ -92,6 +103,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       plane.dataset.filtered = '';
       extra.replaceChildren(...pins.map(({slug, name, x, y, categories}) => {
         const link = template.cloneNode(true);
+        link.removeAttribute('data-clipped');
         const url = new URL(link.href);
         url.searchParams.set('r', slug);
         link.href = url.href;
@@ -103,6 +115,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         link.querySelector('img').removeAttribute('fetchpriority');
         return link;
       }));
+      watchPins(extra);
     }
     let dragged = false;
     let ready;
@@ -114,7 +127,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     // for taps, keyboard navigation and any gesture before the sprite loads.
     const canvas = surface.querySelector('[data-zoom-pins]');
     const atlas = new Image();
-    if (canvas && vector?.offsetWidth) atlas.src = '/pics/map/zoom-pins.webp?v=20261226b';
+    if (canvas && vector && matchMedia(PHONE_MEDIA).matches) atlas.src = '/pics/map/zoom-pins.webp?v=20261226b';
     let draw;
     function preparePins() {
       if (!canvas || !atlas.naturalWidth || !vector?.offsetWidth) return;
@@ -242,6 +255,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       refreshZoom();
       move(point(e), point(e), e.shiftKey ? .5 : 2);
     }, options);
+    plane.hasGesture = () => moved || fingers.size > 0;
     plane.whenReleased = fn => {
       if (fingers.size) ready = fn;
       else fn();
@@ -249,9 +263,11 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     plane.takeCamera = () => {
       restoreLinks();
       cancelAnimationFrame(zoomFrame);
+      edges.disconnect();
       incomingRows?.disconnect();
       search?.close();
       controller.abort();
+      delete plane.hasGesture;
       delete plane.whenReleased;
       delete plane.takeCamera;
       return moved ? plane.getBoundingClientRect() : null;
@@ -376,7 +392,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         hydrated = true;
         extra?.replaceChildren();
         plane.removeAttribute('data-filtered');
-        results.disconnect();
+        watchPins(plane);
       });
       results.observe(plane, { childList: true });
       controller.signal.addEventListener('abort', () => results.disconnect(), { once: true });
