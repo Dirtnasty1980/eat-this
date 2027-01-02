@@ -166,10 +166,8 @@ const nextConfig: NextConfig = {
                 }
                 const phoneFiles = new Set<string>();
                 if (route === '(spa)/map') {
-                  for (const group of ['map-overview', 'map-streets']) {
-                    for (const file of compilation.namedChunkGroups.get(group)?.getFiles() ?? []) {
-                      if (!files.has(file) && /\.(js|css)$/.test(file)) phoneFiles.add(file);
-                    }
+                  for (const file of compilation.namedChunkGroups.get('map-streets')?.getFiles() ?? []) {
+                    if (!files.has(file) && /\.(js|css)$/.test(file)) phoneFiles.add(file);
                   }
                 }
                 const loader = buildSync({

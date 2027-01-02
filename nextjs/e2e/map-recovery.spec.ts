@@ -3,8 +3,10 @@ import { expect, test } from './test';
 
 test('retries the selected spot in place and returns to its filtered row', async ({ page }) => {
   await page.goto('/map?q=Onigiri');
-  const overview = page.locator('[data-overview-map]');
-  await expect(overview).toBeVisible();
+  // A fast phone may already have handed off to streets at window.load.
+  // Wait for the actual filtered pin on the interactive surface.
+  const pin = page.getByRole('button', { name: 'OKA Onigiri', exact: true }).and(page.locator('[data-spot-pin]'));
+  await expect(pin.first()).toBeVisible();
   const row = page.locator('[data-list-row]').filter({ hasText: 'OKA Onigiri' });
   await expect(row).toBeVisible();
   const chunks = '**/_next/static/chunks/**';

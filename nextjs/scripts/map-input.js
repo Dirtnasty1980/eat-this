@@ -1,3 +1,4 @@
+import { PHONE_MEDIA } from '../lib/map/cityOverview';
 import { bestRecovery } from '../lib/map/filterRecovery';
 import { filterOptionName } from '../lib/map/searchPresentation';
 import { connectOpeningSearch } from '../lib/map/openingSearch';
@@ -114,7 +115,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     // for taps, keyboard navigation and any gesture before the sprite loads.
     const canvas = surface.querySelector('[data-zoom-pins]');
     const atlas = new Image();
-    if (canvas && vector?.offsetWidth) atlas.src = '/pics/map/zoom-pins.webp?v=20261226b';
+    if (canvas && vector && matchMedia(PHONE_MEDIA).matches) atlas.src = '/pics/map/zoom-pins.webp?v=20261226b';
     let draw;
     function preparePins() {
       if (!canvas || !atlas.naturalWidth || !vector?.offsetWidth) return;
@@ -242,6 +243,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       refreshZoom();
       move(point(e), point(e), e.shiftKey ? .5 : 2);
     }, options);
+    plane.hasGesture = () => moved || fingers.size > 0;
     plane.whenReleased = fn => {
       if (fingers.size) ready = fn;
       else fn();
@@ -252,6 +254,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       incomingRows?.disconnect();
       search?.close();
       controller.abort();
+      delete plane.hasGesture;
       delete plane.whenReleased;
       delete plane.takeCamera;
       return moved ? plane.getBoundingClientRect() : null;

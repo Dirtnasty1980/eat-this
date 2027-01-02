@@ -1,5 +1,42 @@
 import { expect, test } from './test';
 
+test('a pan held through direct street startup retains the moved camera', async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const streets = Promise.withResolvers<void>();
+  await page.route('**/basemap/style*.json*', async route => {
+    await streets.promise;
+    await route.continue();
+  });
+  const plane = page.locator('[data-opening-plane]');
+  const pin = plane.locator('[data-opening-pin]:visible').first();
+  let name = '';
+  let x = 0;
+  try {
+    await page.goto('/map', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[inert] .maplibregl-canvas')).toBeAttached();
+    const start = (await plane.boundingBox())!.x;
+    name = (await pin.getAttribute('aria-label'))!;
+    await page.mouse.move(72, 275);
+    await page.mouse.down();
+    await page.mouse.move(154, 275, { steps: 4 });
+    expect((await plane.boundingBox())!.x - start).toBeCloseTo(82, 0);
+    x = await pin.evaluate(el => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2);
+    streets.resolve();
+    await expect(page.locator('.maplibregl-marker [data-spot-pin]').first()).toBeAttached();
+    await expect(plane).toBeVisible();
+  } finally {
+    streets.resolve();
+    await page.mouse.up();
+  }
+  await expect(page.locator('[data-opening-map], [data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
+  const marker = page.locator('.maplibregl-marker [data-spot-pin]').and(page.getByRole('button', { name, exact: true }));
+  await expect.poll(() => marker.first().evaluate((el, x) => {
+    const rect = el.getBoundingClientRect();
+    return Math.abs(rect.left + rect.width / 2 - x);
+  }, x)).toBeLessThan(5);
+});
+
 test('phone accepts a pan and a category tap before the controller and keeps both', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Phone sheet');
   await page.setViewportSize({ width: 390, height: 844 });

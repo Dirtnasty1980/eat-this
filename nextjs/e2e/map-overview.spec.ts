@@ -1,5 +1,10 @@
 import { expect, test } from './test';
 
+// Keep the 2D surface active while checking the artwork.
+function enableDataSaver() {
+  Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+}
+
 test('keeps the opening tiles anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Only the phone reserves the full screen height.');
   await page.setViewportSize({ width: 360, height: 916 });
@@ -33,6 +38,7 @@ test('keeps the opening tiles anchored when browser bars reserve a taller canvas
 
 test('shows the sharp dark centre while Leaflet is still loading', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Check the narrow phone layout.');
+  await page.addInitScript(enableDataSaver);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('et-theme', 'dark'));
   const held = Promise.withResolvers<void>();
@@ -112,6 +118,7 @@ test('a slow centre tile never delays the sharp edges', async ({ isMobile, page 
 
 test('a missing phone view falls back to native street tiles', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Check the narrow phone layout.');
+  await page.addInitScript(enableDataSaver);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/phone-vector.svg.gz*', route => route.abort());
   await page.goto('/map');

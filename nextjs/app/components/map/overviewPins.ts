@@ -57,7 +57,11 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
       map.containerPointToLatLng([-margin, -margin]),
       map.containerPointToLatLng([size.x + margin, size.y + margin]),
     );
-    const spots = props().displayedRestaurants.filter(r => bounds.contains([r.lat, r.lng]));
+    const west = bounds.getWest(), east = bounds.getEast();
+    const south = bounds.getSouth(), north = bounds.getNorth();
+    const spots = props().displayedRestaurants.filter(r =>
+      r.lat >= south && r.lat <= north && r.lng >= west && r.lng <= east
+    );
     const focusedId = props().focusedRestaurantId;
     const target = focusedId && spots.find(spot => spot._id === focusedId);
     if (target && !pins.has(target._id)) add(target);

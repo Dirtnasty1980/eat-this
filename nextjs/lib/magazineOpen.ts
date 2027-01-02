@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import classes from '@/app/components/MagazineOpen.module.css';
-import { coverAngle, div, makeSheet, sheetPose } from './magazineSheet';
+import { COVER_PERSPECTIVE, div, makeSheet, sheetPose } from './magazineSheet';
 /**
  * Ein Heft aufschlagen (02.10.2026, Ansage: „wenn man auf einen Artikel
  * klickt, öffnet sich das Magazin, und man landet im Artikel"). Läuft auf
@@ -53,7 +53,6 @@ const ENTER = { duration: 480, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
 const NAV = { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
 
 const TURN_STEPS = 48;
-const COVER_PERSPECTIVE = 4.25; // In Breiten des geschlossenen Hefts.
 
 let busy = false;
 
@@ -66,10 +65,14 @@ function turnCover(strips: HTMLElement[], gutter: HTMLElement, width: number, st
   const frames = turns.map(turn => sheetPose(turn, width, strips.length));
   const timing = { duration: OPEN.duration, fill: 'both' } as const;
   for (const [index, strip] of strips.entries()) {
-    strip.animate(frames.map(frame => ({ transform: frame[index] })), timing);
-    const across = index / (strips.length - 1);
-    const edge = turns.findIndex(turn => coverAngle(turn, across) >= 90);
-    const offset = Math.max(0, edge - .5) / TURN_STEPS;
+    strip.animate(frames.map(frame => ({ transform: frame[index].transform })), timing);
+    // Interpolate the instant this curved strip appears edge-on between
+    // the two keyframes. Its projected width crosses zero at that instant.
+    const edge = frames.findIndex(frame => frame[index].facing <= 0);
+    const before = edge > 0 ? frames[edge - 1][index].facing : 0;
+    const offset = edge > 0
+      ? (edge - 1 + before / (before - frames[edge][index].facing)) / TURN_STEPS
+      : 0;
     const [front, back] = strip.children;
     front.animate([{ opacity: 1 }, { opacity: 1, offset }, { opacity: 0, offset }, { opacity: 0 }], timing);
     back.animate([{ opacity: 0 }, { opacity: 0, offset }, { opacity: 1, offset }, { opacity: 1 }], timing);
