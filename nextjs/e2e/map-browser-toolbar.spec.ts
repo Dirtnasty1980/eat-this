@@ -1439,8 +1439,12 @@ test('active filters keep the first two list photos at the same 2:1 size', async
   }
   await page.locator('[data-reset-filters]').click();
   await expect(page.locator('[data-reset-filters]')).toBeHidden();
-  const first = (await photos.first().boundingBox())!;
-  expect(first.height).toBeCloseTo(first.width / 2, 0);
+  // Reset replaces the first photo while the filter button disappears.
+  await expect(page).toHaveURL(/\/map$/);
+  await expect.poll(async () => {
+    const first = await photos.first().boundingBox();
+    return first && first.width > 0 ? first.height - first.width / 2 : null;
+  }).toBeCloseTo(0, 0);
 });
 
 test('photo hearts have a fine outline and spots without photos show a short notice', async ({ page, isMobile }) => {
