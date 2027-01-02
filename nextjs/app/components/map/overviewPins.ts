@@ -111,7 +111,11 @@ export function installOverviewPins(map: L.Map, layers: OverviewLayers, props: (
           const { x, y } = map.project([spot.lat, spot.lng]);
           return { button, x, y };
         }), map.getZoom() - 1);
-        updatePinTabStop(map.getContainer());
+        // Hit testing reads the final logo positions. Let the browser lay
+        // out the new pins before measuring them for keyboard navigation.
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => updatePinTabStop(map.getContainer()));
+        });
       }
     }
     batch();

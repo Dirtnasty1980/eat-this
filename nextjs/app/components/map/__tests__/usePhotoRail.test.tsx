@@ -99,13 +99,18 @@ it('restores snapping only after settling and stops an old animation for a new g
   expect(rail.style.scrollSnapType).toBe('');
 });
 
-it('finishes on the same photo when the rail shrinks during smooth settling', () => {
+function trackResize() {
   let resized: (() => void) | undefined;
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: () => void) { resized = callback; }
     observe() {}
     disconnect() {}
   });
+  return () => act(() => resized?.());
+}
+
+it('finishes on the same photo when the rail shrinks during smooth settling', () => {
+  const resize = trackResize();
   const { getByTestId } = render(<Harness />);
   const rail = getByTestId('rail');
   rail.scrollLeft = 380;
@@ -115,7 +120,15 @@ it('finishes on the same photo when the rail shrinks during smooth settling', ()
   touch(rail, 'touchend', 184, 400);
   expect(rail.scrollTo).toHaveBeenLastCalledWith({ left: 760, behavior: 'smooth' });
   Object.defineProperty(rail, 'clientWidth', { value: 280 });
-  act(() => resized?.());
+  resize();
   expect(rail.scrollTo).toHaveBeenLastCalledWith({ left: 560, behavior: 'instant' });
   expect(rail.style.scrollSnapType).toBe('');
+});
+
+it('does not force layout for each untouched list gallery on mount or resize', () => {
+  const resize = trackResize();
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+  render(<Harness />);
+  resize();
+  expect(width).not.toHaveBeenCalled();
 });

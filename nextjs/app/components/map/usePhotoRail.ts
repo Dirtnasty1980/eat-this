@@ -41,7 +41,7 @@ export function usePhotoRail(
     const rail = railRef.current;
     if (!touchDrag || count < 2 || !rail) return;
     let gesture: { x: number; y: number; left: number; width: number; axis: 'x' | 'y' | null } | null = null;
-    let settleTarget: { page: number; left: number } | null = null;
+    let settleTarget: { page: number; left: number; width: number } | null = null;
     const finishScroll = () => {
       if (settleTarget === null || Math.abs(rail.scrollLeft - settleTarget.left) >= 1) return;
       settleTarget = null;
@@ -55,14 +55,15 @@ export function usePhotoRail(
         rail.style.removeProperty('scroll-snap-type');
         return;
       }
-      const from = Math.round(previous.left / rail.clientWidth);
+      const width = rail.clientWidth;
+      const from = Math.round(previous.left / width);
       const dx = (x ?? previous.x) - previous.x;
-      const next = cancelled ? Math.round(rail.scrollLeft / rail.clientWidth)
+      const next = cancelled ? Math.round(rail.scrollLeft / width)
         : from + (Math.abs(dx) >= 40 ? (dx < 0 ? 1 : -1) : 0);
       // Snap erst am Ziel aktivieren: sonst springt WebKit vor dem Gleiten
       // kurz zum vorherigen Foto zurück.
       const targetPage = Math.max(0, Math.min(count - 1, next));
-      settleTarget = { page: targetPage, left: targetPage * rail.clientWidth };
+      settleTarget = { page: targetPage, left: targetPage * width, width };
       rail.scrollTo({
         left: settleTarget.left,
         behavior: cancelled || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
@@ -98,12 +99,11 @@ export function usePhotoRail(
     };
     const end = (event: TouchEvent) => settle(false, event.changedTouches[0]?.clientX);
     const cancel = () => settle(true);
-    let width = rail.clientWidth;
     const resize = new ResizeObserver(() => {
-      const nextWidth = rail.clientWidth;
-      if (!nextWidth || nextWidth === width) return;
-      width = nextWidth;
+      // Only a drag or a pending snap needs its destination recalculated.
       if (!gesture && !settleTarget) return;
+      const width = rail.clientWidth;
+      if (!width || width === (gesture ?? settleTarget)?.width) return;
       const targetPage = settleTarget?.page ?? Math.round(gesture!.left / gesture!.width);
       gesture = null;
       settleTarget = null;
