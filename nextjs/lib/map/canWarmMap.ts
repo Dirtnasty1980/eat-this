@@ -16,7 +16,10 @@ export function canLoadStreets() {
 // The standalone loader and the React bundle have separate module caches.
 // A browser can expose WebGL2RenderingContext but deny context creation.
 declare global {
-  interface Window { mapWebGL2Available?: boolean }
+  interface Window {
+    mapWebGL2Available?: boolean;
+    mapWebGL2Probe?: Promise<boolean>;
+  }
 }
 
 export function checkStreetSupport() {
@@ -31,6 +34,45 @@ export function checkStreetSupport() {
     // An inconclusive probe leaves actual startup and recovery to MapLibre.
   }
   return window.mapWebGL2Available !== false;
+}
+
+// Cold GPU initialization can block the main thread. A successful worker
+// probe is sufficient. Some browsers support WebGL only on a DOM canvas,
+// so confirm a negative result there before choosing the 2D map.
+function probeInWorker(): Promise<boolean> {
+  const script = `const gl = new OffscreenCanvas(1, 1).getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    postMessage(!!gl);`;
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
+    let worker: Worker;
+    try {
+      worker = new Worker(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const timer = window.setTimeout(() => finish(false), 500);
+    function finish(supported: boolean) {
+      window.clearTimeout(timer);
+      worker.terminate();
+      resolve(supported);
+    }
+    worker.onmessage = event => finish(event.data === true);
+    worker.onerror = event => {
+      event.preventDefault();
+      finish(false);
+    };
+  });
+}
+
+export async function prepareStreetSupport() {
+  if (window.mapWebGL2Available === undefined && typeof OffscreenCanvas !== 'undefined') {
+    window.mapWebGL2Probe ??= probeInWorker().catch(() => false);
+    const supported = await window.mapWebGL2Probe;
+    delete window.mapWebGL2Probe;
+    if (supported) window.mapWebGL2Available = true;
+  }
+  return checkStreetSupport();
 }
 
 export function streetsUnsupported() {

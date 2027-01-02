@@ -20,29 +20,34 @@ import type MapSection from '../MapSection';
 import { PHONE_MEDIA } from '@/lib/map/cityOverview';
 import { currentTheme } from '@/lib/theme';
 import { loadBasemapStyle } from './basemapStyle';
-import { checkStreetSupport, shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
+import { prepareStreetSupport, shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
 import { releaseStreetWorkers, warmStreetRenderer, warmPhoneTiles } from './loadStreetLayer';
 import { warmStreetSource } from '@/lib/map/streetSource';
 import { preloadMapSurface } from './preloadMapSurface';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
+async function prepareMapSurface() {
+  if (typeof window === 'undefined') return;
+  // A compact phone can go from the interactive artwork straight to
+  // streets. Other views need the 2D controls alongside the controller.
+  const phone = shouldPreparePhoneStreets() && await prepareStreetSupport() && shouldPreparePhoneStreets();
+  const artwork = phone && matchMedia(PHONE_MEDIA).matches && document.querySelector('[data-phone-artwork]');
+  if (!artwork || window.location.search) void preloadMapSurface();
+  if (phone) {
+    void warmStreetSource();
+    void loadBasemapStyle(currentTheme()).catch(() => {});
+    warmStreetRenderer(true);
+    if (artwork) warmPhoneTiles();
+  }
+}
+
 // The native search and pins are ready while the controller loads.
 async function loadController() {
-  if (typeof window !== 'undefined') {
-    await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
-    // A compact phone can go from the interactive artwork straight to
-    // streets. Other views need the 2D controls alongside the controller.
-    const phone = shouldPreparePhoneStreets() && checkStreetSupport();
-    const artwork = phone && matchMedia(PHONE_MEDIA).matches && document.querySelector('[data-phone-artwork]');
-    if (!artwork || window.location.search) void preloadMapSurface();
-    if (phone) {
-      void warmStreetSource();
-      void loadBasemapStyle(currentTheme()).catch(() => {});
-      warmStreetRenderer(true);
-      if (artwork) warmPhoneTiles();
-    }
-  }
-  const controller = await import(/* webpackChunkName: "map-controller" */ '../MapSection');
+  if (typeof window !== 'undefined') await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
+  const [controller] = await Promise.all([
+    import(/* webpackChunkName: "map-controller" */ '../MapSection'),
+    prepareMapSurface(),
+  ]);
   if (typeof document !== 'undefined') {
     // Let an active tap finish on the same DOM nodes, even if the controller
     // finished downloading while the visitor was typing or touching a result.

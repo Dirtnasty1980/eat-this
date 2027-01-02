@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { canLoadStreets, canWarmMap, checkStreetSupport, limitMapPhotos, streetsUnsupported } from './canWarmMap';
+import { canLoadStreets, canWarmMap, checkStreetSupport, limitMapPhotos, prepareStreetSupport, streetsUnsupported } from './canWarmMap';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,4 +36,27 @@ it('keeps street recovery available when a probe throws', () => {
   }) });
   expect(checkStreetSupport()).toBe(true);
   expect(streetsUnsupported()).toBe(false);
+});
+
+it.each([true, false])('shares the worker probe and verifies negative results on a DOM canvas (%s)', async supported => {
+  const terminate = vi.fn();
+  const getContext = vi.fn(() => null);
+  const started = vi.fn();
+  vi.stubGlobal('window', { setTimeout, clearTimeout });
+  vi.stubGlobal('OffscreenCanvas', class {});
+  vi.stubGlobal('document', { createElement: () => ({ getContext }) });
+  vi.stubGlobal('Worker', class {
+    terminate = terminate;
+    onmessage?: (event: { data: boolean }) => void;
+    constructor() {
+      started();
+      queueMicrotask(() => this.onmessage?.({ data: supported }));
+    }
+  });
+  const result = await Promise.all([prepareStreetSupport(), prepareStreetSupport()]);
+  expect(result).toEqual([supported, supported]);
+  expect(started).toHaveBeenCalledOnce();
+  expect(terminate).toHaveBeenCalledOnce();
+  expect(getContext).toHaveBeenCalledTimes(supported ? 0 : 1);
+  expect(window.mapWebGL2Probe).toBeUndefined();
 });

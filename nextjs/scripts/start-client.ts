@@ -1,4 +1,4 @@
-import { shouldPreparePhoneStreets, canWarmMap, checkStreetSupport } from '../lib/map/canWarmMap';
+import { shouldPreparePhoneStreets, canWarmMap, prepareStreetSupport } from '../lib/map/canWarmMap';
 import { afterOpeningPaint } from '../app/components/map/afterOpeningPaint';
 import { afterOpeningMedia } from './afterOpeningMedia';
 
@@ -26,13 +26,11 @@ function start() {
     script.async = !ordered.includes(file);
     document.head.appendChild(script);
   }
-  // Yield after dispatching the runtime requests. GPU setup can be expensive
-  // on a cold device and the controls do not depend on it.
-  if (PHONE_FILES.length) setTimeout(preparePhoneFiles, 0);
+  if (PHONE_FILES.length && shouldPreparePhoneStreets()) void preparePhoneFiles();
 }
 
-function preparePhoneFiles() {
-  if (!shouldPreparePhoneStreets() || !checkStreetSupport()) return;
+async function preparePhoneFiles() {
+  if (!await prepareStreetSupport() || !shouldPreparePhoneStreets()) return;
   // The renderer starts its own worker. A fetch preload cannot be
   // shared with Worker on a cold visit when the HTTP cache is disabled.
   for (const file of PHONE_FILES) {
