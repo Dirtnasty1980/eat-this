@@ -8,7 +8,7 @@ import type { MapRestaurant } from '@/lib/types';
 const preloadDetail = vi.hoisted(() => vi.fn());
 vi.mock('./loadMapSheetDetail', () => ({ loadMapSheetDetail: preloadDetail }));
 
-const startup = vi.hoisted(() => ({ autoPaint: true, ready: () => {}, firstPaint: () => {}, mounted: [] as string[] }));
+const startup = vi.hoisted(() => ({ autoPaint: true, ready: () => {}, idle: () => {}, firstPaint: () => {}, mounted: [] as string[] }));
 
 // Stand-in for the maplibre surface: each Marker becomes a plain element so
 // the assertions below are about what MapCanvasLayer renders and in which
@@ -30,13 +30,16 @@ vi.mock('./MapCanvas', () => {
     children,
     onFirstPaint,
     onReady,
+    onStreetsReady,
   }: {
     children: React.ReactNode;
     onFirstPaint: () => void;
-    onReady: () => void;
+    onReady?: () => void;
+    onStreetsReady?: () => void;
   }) {
     startup.firstPaint = onFirstPaint;
-    startup.ready = onReady;
+    startup.ready = () => onReady?.();
+    startup.idle = () => onStreetsReady?.();
     useEffect(() => { if (startup.autoPaint) onFirstPaint(); }, [onFirstPaint]);
     return <div data-canvas>{children}</div>;
   }
@@ -72,12 +75,10 @@ function spread(...ids: string[]): MapRestaurant[] {
 function layer(
   spots: MapRestaurant[],
   selected: MapRestaurant | null = null,
-  focusedRestaurantId: string | null = selected?._id ?? null,
-  behindOverview = false
+  focusedRestaurantId: string | null = selected?._id ?? null
 ) {
   return (
     <MapCanvasLayer
-      behindOverview={behindOverview}
       mapRef={{ current: null }}
       getInitialCamera={() => null}
       onMapClick={vi.fn()}
@@ -91,12 +92,24 @@ function layer(
   );
 }
 
-it('mounts the last batch of a wide overview before handing over to streets', () => {
-  const spots = Array.from({ length: 83 }, (_, i) => spot(String(i)));
-  const { container } = render(layer(spots, null, null, true));
-  expect(container.querySelectorAll('[data-spot-pin]').length).toBeLessThan(spots.length);
-  act(() => startup.ready());
-  expect(container.querySelectorAll('[data-spot-pin]')).toHaveLength(spots.length);
+it.each([false, true])('finishes pin batches before handing over a fast street load (camera moving: %s)', async moving => {
+  const spots = Array.from({ length: 174 }, (_, i) => spot(String(i)));
+  const handover = vi.fn();
+  const ref = mapRefWithBounds(13.3, 52.45, 13.5, 52.58);
+  const map = ref.current.getMap();
+  map.isMoving.mockReturnValue(moving);
+  const { container } = render(layerWithRef(spots, ref, handover));
+  const count = () => container.querySelectorAll('[data-spot-pin]').length;
+  act(() => { startup.ready(); startup.idle(); });
+  expect(count()).toBeLessThan(spots.length);
+  expect(handover).not.toHaveBeenCalled();
+  await waitFor(() => expect(count()).toBe(spots.length));
+  if (moving) {
+    expect(handover).not.toHaveBeenCalled();
+    map.isMoving.mockReturnValue(false);
+    act(() => startup.idle());
+  }
+  expect(handover).toHaveBeenCalledTimes(1);
 });
 
 /* A map ref whose bounds cover Berlin-Mitte only, so the culling window can be
@@ -104,6 +117,8 @@ it('mounts the last batch of a wide overview before handing over to streets', ()
    what the assertions below depend on. */
 function mapRefWithBounds(west: number, south: number, east: number, north: number) {
   const map = {
+    loaded: () => true,
+    isMoving: vi.fn(() => false),
     getBounds: () => ({
       getWest: () => west,
       getSouth: () => south,
@@ -121,9 +136,11 @@ function mapRefWithBounds(west: number, south: number, east: number, north: numb
   return { current: { getMap: () => map } };
 }
 
-function layerWithRef(spots: MapRestaurant[], ref: { current: unknown }) {
+function layerWithRef(spots: MapRestaurant[], ref: { current: unknown }, onStreetsReady?: () => void) {
   return (
     <MapCanvasLayer
+      behindOverview={!!onStreetsReady}
+      onStreetsReady={onStreetsReady}
       mapRef={ref as { current: MapRef | null }}
       getInitialCamera={() => null}
       onMapClick={vi.fn()}

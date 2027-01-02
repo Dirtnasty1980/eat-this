@@ -37,31 +37,34 @@ export function useMapViewportVars(isActive: boolean): void {
          The touch screen bounds cover the area exposed when bars retract,
          even in browsers that report a changing large viewport. */
       const touchViewport = window.matchMedia('(pointer: coarse)').matches;
-      if (!touchViewport) {
-        canvasWidth = null;
-        written.delete('--map-canvas-height');
-        root.style.removeProperty('--map-canvas-height');
-      } else if (canvasWidth !== window.innerWidth) {
-        const probe = document.createElement('div');
-        probe.style.cssText = 'position:fixed;width:0;height:100lvh;visibility:hidden;pointer-events:none;';
-        document.body.appendChild(probe);
-        const portrait = window.matchMedia('(orientation: portrait)').matches;
-        const screenHeight = (portrait ? Math.max : Math.min)(window.screen.width, window.screen.height);
-        const height = Math.max(probe.offsetHeight, window.innerHeight, screenHeight);
-        probe.remove();
-        write('--map-canvas-height', `${height}px`);
-        canvasWidth = window.innerWidth;
-      }
-
+      // Read the viewport before changing inherited CSS variables. A layout
+      // read after a write would restyle the whole opening map synchronously.
+      const { innerWidth: width, innerHeight } = window;
       const visualViewport = window.visualViewport;
-      const visualHeight = visualViewport?.height ?? window.innerHeight;
+      const visualHeight = visualViewport?.height ?? innerHeight;
       const layoutHeight = Math.max(
-        window.innerHeight,
+        innerHeight,
         document.documentElement.clientHeight,
         visualHeight
       );
       const visualOffsetTop = visualViewport?.offsetTop ?? 0;
       const toolbarHeight = Math.max(0, layoutHeight - visualHeight - visualOffsetTop);
+
+      if (!touchViewport) {
+        canvasWidth = null;
+        written.delete('--map-canvas-height');
+        root.style.removeProperty('--map-canvas-height');
+      } else if (canvasWidth !== width) {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;width:0;height:100lvh;visibility:hidden;pointer-events:none;';
+        document.body.appendChild(probe);
+        const portrait = window.matchMedia('(orientation: portrait)').matches;
+        const screenHeight = (portrait ? Math.max : Math.min)(window.screen.width, window.screen.height);
+        const height = Math.max(probe.offsetHeight, innerHeight, screenHeight);
+        probe.remove();
+        write('--map-canvas-height', `${height}px`);
+        canvasWidth = width;
+      }
 
       write('--map-runtime-bar-overhang', `${Math.round(Math.max(96, toolbarHeight + 96))}px`);
 
