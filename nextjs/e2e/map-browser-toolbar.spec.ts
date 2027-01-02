@@ -942,6 +942,7 @@ test('spot detail shows current opening information on the photo and keeps the t
   await expect(summary).toHaveCSS('gap', '8px');
   const address = detail.locator('a[href*="maps/search"]');
   await expect(address).toHaveCSS('text-align', 'left');
+  await expect(address).toHaveAttribute('href', /[?&]query_place_id=[^&]+/);
   const facts = detail.locator('[data-detail-hero] [data-spot-facts]');
   await expect(facts).toBeVisible();
   const left = (await facts.boundingBox())!.x;
@@ -953,9 +954,9 @@ test('spot detail shows current opening information on the photo and keeps the t
     });
     expect(Math.abs(start - left)).toBeLessThan(1);
   }
-  const route = detail.getByRole('button', { name: 'Route', exact: true });
-  await expect(route.locator('svg')).toHaveCount(0);
-  const button = (await route.boundingBox())!;
+  const maps = detail.getByRole('button', { name: 'Route', exact: true });
+  await expect(maps.locator('svg')).toHaveCount(0);
+  const button = (await maps.boundingBox())!;
   const label = (await summary.boundingBox())!;
   const street = (await address.boundingBox())!;
   expect(button.x).toBeCloseTo(street.x, 0);
@@ -1146,7 +1147,24 @@ test('list preview follows a visible row without selecting it or changing the UR
   expect(page.url()).toBe(href);
 });
 
-test('location shows a separate distance and directions share only the destination', async ({ page, context }) => {
+async function checkSpotLinks(page: Page, appleLabel: string) {
+  const chooser = page.locator('[data-route-chooser]');
+  const name = await chooser.getByRole('heading').textContent();
+  const google = new URL((await chooser.getByRole('link', { name: 'Google Maps' }).getAttribute('href'))!);
+  const apple = new URL((await chooser.getByRole('link', { name: appleLabel }).getAttribute('href'))!);
+  const query = google.searchParams.get('query');
+  expect(query).toContain(`${name}, `);
+  expect(query).toMatch(/Berlin/i);
+  expect(google.origin + google.pathname).toBe('https://www.google.com/maps/search/');
+  const { query_place_id: placeId, ...search } = Object.fromEntries(google.searchParams);
+  expect(search).toEqual({ api: '1', query });
+  if (placeId !== undefined) expect(placeId).toMatch(/\S+/);
+  expect(apple.origin + apple.pathname).toBe('https://maps.apple.com/search');
+  expect(Object.fromEntries(apple.searchParams)).toEqual({ query });
+  return google.href;
+}
+
+test('location shows a separate distance and maps share only the selected spot', async ({ page, context }) => {
   await context.setGeolocation({ latitude: 52.5282, longitude: 13.4024 });
   await context.grantPermissions(['geolocation']);
   await page.goto('/map?cat=dinner&bezirk=mitte');
@@ -1162,25 +1180,16 @@ test('location shows a separate distance and directions share only the destinati
   await first.getByRole('button').first().click();
   const detail = page.locator('[data-detail-root="restaurant"]');
   await expect(detail.locator('[data-spot-distance]')).toHaveText(label!);
-  const route = detail.getByRole('button', { name: 'Route', exact: true });
-  await route.click();
-  const chooser = page.locator('[data-route-chooser]');
-  const url = new URL((await chooser.getByRole('link', { name: 'Google Maps' }).getAttribute('href'))!);
-  const apple = new URL((await chooser.getByRole('link', { name: 'Apple Karten' }).getAttribute('href'))!);
-  expect(apple.hostname).toBe('maps.apple.com');
-  expect(apple.pathname).toBe('/directions');
-  expect([...apple.searchParams.keys()]).toEqual(['destination']);
-  expect(apple.searchParams.get('destination')).toBe(url.searchParams.get('destination'));
+  const maps = detail.getByRole('button', { name: 'Route', exact: true });
+  await maps.click();
+  const google = await checkSpotLinks(page, 'Apple Karten');
   await page.keyboard.press('Escape');
-  await expect(chooser).toHaveCount(0);
-  expect(url.pathname).toBe('/maps/dir/');
-  expect([...url.searchParams.keys()]).toEqual(['api', 'destination']);
-  expect(url.searchParams.get('destination')).toMatch(/^52\.\d+,13\.\d+$/);
-  await expect(detail.locator('a[href*="maps/search"]')).toBeVisible();
+  await expect(page.locator('[data-route-chooser]')).toHaveCount(0);
+  await expect(detail.locator('a[href*="maps/search"]')).toHaveAttribute('href', google);
   const hours = detail.locator('summary').filter({ hasText: 'Öffnungszeiten' });
   await hours.click();
   await expect(detail.locator('details[open] dl')).toBeVisible();
-  await expect(route).toBeVisible();
+  await expect(maps).toBeVisible();
 });
 
 test('area search is explicit and clearing it keeps the selected filters', async ({ page, isMobile }) => {
@@ -1252,7 +1261,7 @@ test('pin preview closes with Escape and keeps the original map URL', async ({ p
   await expect(page).toHaveURL(/\/map\?cat=dinner$/);
 });
 
-test('preview actions show distance, link only the destination and request login for a guest heart', async ({ page, context }) => {
+test('preview actions show distance, link to the spot and request login for a guest heart', async ({ page, context }) => {
   await context.setGeolocation({ latitude: 52.5282, longitude: 13.4024 });
   await context.grantPermissions(['geolocation']);
   await page.addInitScript(() => localStorage.setItem('eatthis:map-location-welcome', '1'));
@@ -1264,14 +1273,11 @@ test('preview actions show distance, link only the destination and request login
   await pin.press('Enter');
   const preview = page.locator('[data-spot-preview]');
   await expect(preview.locator('[data-spot-distance]')).toHaveText(/\d+\s*(km|m)/);
-  await preview.getByRole('button', { name: 'Directions' }).click();
+  await preview.getByRole('button', { name: 'Directions', exact: true }).click();
   const chooser = page.locator('[data-route-chooser]');
-  await expect(chooser.getByRole('link', { name: 'Apple Maps' })).toBeVisible();
-  const url = new URL((await chooser.getByRole('link', { name: 'Google Maps' }).getAttribute('href'))!);
+  await checkSpotLinks(page, 'Apple Maps');
   await chooser.getByRole('button', { name: 'Cancel' }).click();
   await expect(chooser).toHaveCount(0);
-  expect([...url.searchParams.keys()]).toEqual(['api', 'destination']);
-  expect(url.searchParams.get('destination')).toMatch(/^52\.\d+,13\.\d+$/);
   await preview.locator('[data-preview-heart]').click();
   await expect(page.locator('[data-login-panel]')).toBeVisible();
   await expect(page.locator('[data-detail-root]')).toHaveCount(0);

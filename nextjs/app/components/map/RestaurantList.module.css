@@ -169,9 +169,10 @@
   top: 14px;
   left: 16px;
   z-index: 4;
-  max-width: calc(100% - 110px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: calc(100% - 76px);
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.15;
   pointer-events: none;
 }
 

@@ -82,9 +82,8 @@ export function shouldPreparePhoneStreets() {
   return isPhoneViewport() && canLoadStreets() && navigator.onLine && !document.hidden && !streetsUnsupported();
 }
 
-export function canWarmMap(minMbps = 0) {
-  const connection = network();
-  return canLoadStreets() && connection?.effectiveType !== '3g' && (connection?.downlink ?? 0) >= minMbps;
+export function canWarmMap() {
+  return canLoadStreets() && network()?.effectiveType !== '3g';
 }
 
 export function limitMapPhotos() {

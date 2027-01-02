@@ -68,7 +68,7 @@ const filteredUrl = hasMapViewParams(location.search);
     };
     const spots = () => index ??= JSON.parse(extra?.dataset.pinIndex || '[]');
     const rows = () => document.querySelectorAll('[data-list-slug]');
-    const allowed = except => new Map(spots().filter(spot => matches(spot, except, '')).map(spot => [spot[0], spot[7]]));
+    const allowed = except => new Set(spots().filter(spot => matches(spot, except, '')).map(spot => spot[0]));
     let search;
     let incomingRows;
     function applyFilters() {

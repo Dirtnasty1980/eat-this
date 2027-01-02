@@ -26,6 +26,7 @@ import { VisitIcon } from './icons';
 import {
   addressLines,
   classifyWebsite,
+  spotMapLinks,
 } from './restaurantDetail.helpers';
 import RouteChooser from './RouteChooser';
 import { normalizeName } from '@/lib/normalizeName';
@@ -209,9 +210,6 @@ export default function RestaurantDetail({
     ? `https://instagram.com/${r.instagramHandle}`
     : websiteInfo?.kind === 'instagram' ? websiteInfo.url : null;
 
-  const mapsHref = r.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name}, ${r.address}`)}`
-    : undefined;
   const trackMaps = () => trackEvent('restaurant_maps_clicked', {
     restaurant_id: r._id,
     restaurant_slug: r.slug,
@@ -291,7 +289,7 @@ export default function RestaurantDetail({
                     <a
                       className={styles.rdAddress}
                       aria-label={`${t('map.address')}: ${addressParts.join(' ')}`}
-                      href={mapsHref}
+                      href={spotMapLinks(r).google}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={trackMaps}

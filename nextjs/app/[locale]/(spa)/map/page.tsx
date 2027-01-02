@@ -18,7 +18,7 @@ import { INITIAL_LIST_ROWS } from '@/lib/map/listWindow';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const MAP_INPUT = '/map-input.js?v=20270102c';
+const MAP_INPUT = '/map-input.js?v=20270102d';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
