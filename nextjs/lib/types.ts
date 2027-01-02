@@ -268,7 +268,7 @@ export interface MapRestaurant {
   phone?: string;
   lat: number;
   lng: number;
-  mapsUrl?: string;
+  googlePlaceId?: string | null;
   website?: string;
   menuUrl?: string;
   instagramHandle?: string;

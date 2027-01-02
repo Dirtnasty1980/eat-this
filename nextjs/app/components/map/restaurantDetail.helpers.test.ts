@@ -3,7 +3,35 @@ import {
   addressLines,
   classifyWebsite,
   formatPriceLabel,
+  spotMapLinks,
 } from './restaurantDetail.helpers';
+
+describe('spotMapLinks', () => {
+  it('links to the venue and keeps punctuation inside the search query', () => {
+    const name = 'Café A & B #2';
+    const address = 'Hauptstraße 1, 10827 Berlin';
+    const links = spotMapLinks({ name, address, googlePlaceId: ' ChIJexample ' });
+    const google = new URL(links.google);
+    const apple = new URL(links.apple);
+    const query = `${name}, ${address}`;
+    expect(google.origin + google.pathname).toBe('https://www.google.com/maps/search/');
+    expect(Object.fromEntries(google.searchParams)).toEqual({ api: '1', query, query_place_id: 'ChIJexample' });
+    expect(apple.origin + apple.pathname).toBe('https://maps.apple.com/search');
+    expect(Object.fromEntries(apple.searchParams)).toEqual({ query });
+  });
+
+  it('uses the full venue search when the ID is missing', () => {
+    const links = spotMapLinks({ name: 'Bar', address: 'Straße 3, Berlin', googlePlaceId: null });
+    expect(Object.fromEntries(new URL(links.google).searchParams)).toEqual({ api: '1', query: 'Bar, Straße 3, Berlin' });
+  });
+
+  it('keeps the name and city if an address is unavailable', () => {
+    for (const link of Object.values(spotMapLinks({ name: 'Gazzo', googlePlaceId: ' ' }))) {
+      expect(new URL(link).searchParams.get('query')).toBe('Gazzo, Berlin');
+      expect(new URL(link).searchParams.has('query_place_id')).toBe(false);
+    }
+  });
+});
 
 describe('formatPriceLabel', () => {
   it('formats min and max with euro', () => {
