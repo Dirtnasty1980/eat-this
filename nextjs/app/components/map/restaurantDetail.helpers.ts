@@ -2,11 +2,15 @@
    component file so the .tsx reads as render-only and these are testable
    in isolation. None of them touch React or the DOM. */
 
-export function spotRoutes({ lat, lng }: { lat: number; lng: number }) {
-  const destination = `${lat},${lng}`;
+import type { MapRestaurant } from '@/lib/types';
+
+export function spotMapLinks({ name, address, googlePlaceId }: Pick<MapRestaurant, 'name' | 'address' | 'googlePlaceId'>) {
+  const query = encodeURIComponent(`${name.trim()}, ${address?.trim() || 'Berlin'}`);
+  const id = googlePlaceId?.trim();
   return {
-    apple: `https://maps.apple.com/directions?destination=${destination}`,
-    google: `https://www.google.com/maps/dir/?api=1&destination=${destination}`,
+    apple: `https://maps.apple.com/search?query=${query}`,
+    google: `https://www.google.com/maps/search/?api=1&query=${query}` +
+      (id ? `&query_place_id=${encodeURIComponent(id)}` : ''),
   };
 }
 

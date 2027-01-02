@@ -16,7 +16,6 @@ export interface RestaurantGalleryImage {
 interface RestaurantMapDetail {
   address?: string;
   phone?: string;
-  mapsUrl?: string;
   website?: string;
   menuUrl?: string;
   instagramHandle?: string;
