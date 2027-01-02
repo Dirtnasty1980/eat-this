@@ -36,6 +36,12 @@ export const MAP_FILTER_DEFAULTS: MapFilterState = {
    and the link shows the whole map. */
 const MAP_FILTER_KEYS = ['cat', 'bezirk', 'price', 'q', 'open', 'saved'] as const;
 
+// Campaign parameters don't change the opening camera or the selected spot.
+export function hasMapViewParams(search: string) {
+  const params = new URLSearchParams(search);
+  return params.has('r') || params.has('me') || MAP_FILTER_KEYS.some(key => params.has(key));
+}
+
 /** The current URL with `params` swapped in, path and hash untouched. Both map
  *  URL writers — the filters here and the ?r=/?me= detail sync in MapSection —
  *  need it to compare against location before touching the history stack. */

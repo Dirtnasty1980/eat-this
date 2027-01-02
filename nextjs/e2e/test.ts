@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { test as base, type BrowserContext } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test';
 
 export * from '@playwright/test';
 
@@ -27,6 +27,12 @@ export async function placeholderSanityPhotos(context: BrowserContext): Promise<
   await context.route('https://cdn.sanity.io/images/**', (route) =>
     route.fulfill({ body: placeholderFor(route.request().url()), contentType: 'image/webp' })
   );
+}
+
+// While the street style is held, request the interactive fallback by keyboard.
+export async function requestPhoneOverview(page: Page) {
+  await expect(page.locator('[inert] .maplibregl-canvas')).toBeAttached();
+  await page.keyboard.press('Tab');
 }
 
 // Keep the 2D map active for tests of the fallback and its loading states.

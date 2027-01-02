@@ -7,11 +7,12 @@ import styles from './MapOverview.module.css';
 import MapOpening, { type OpeningPlane } from './MapOpening';
 import { nearestPins } from './pinSpacing';
 import type { MapRestaurant } from '@/lib/types';
-import { MAP_ATTRIBUTION, PHONE_MEDIA } from '@/lib/map/cityOverview';
+import { MAP_ATTRIBUTION } from '@/lib/map/cityOverview';
 import { loadStreetLayer } from './loadStreetLayer';
 import { checkStreetSupport, shouldPreparePhoneStreets, streetsUnsupported } from '@/lib/map/canWarmMap';
 import { loadMapOverview } from './preloadMapSurface';
 import { usePreviewPan } from './usePreviewPan';
+import { hasMapViewParams } from '@/lib/map/mapFilterParams';
 import { afterOpeningPaint } from './afterOpeningPaint';
 import { afterStreetFrame } from './afterStreetFrame';
 import { warmSpotDetail } from './prepareSpotDetail';
@@ -139,13 +140,11 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     if (painted || Overview) return;
     let active = true;
     const intent = new AbortController();
-    let timer: number | undefined;
     syncThemeHint(currentTheme());
     const plane = container.current?.querySelector<OpeningPlane>('[data-opening-plane]');
     const overview = () => {
       if (intent.signal.aborted) return;
       intent.abort();
-      window.clearTimeout(timer);
       void loadMapOverview().then(module => {
         if (!active) return;
         const start = () => { if (active) setOverview(() => module.default); };
@@ -155,28 +154,21 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
         if (active) { setFailure(reason); open(); }
       });
     };
-    const cancel = afterOpeningPaint(() => {
-      // A fresh phone document already supports native pan, zoom and links.
-      // Keep that surface until WebGL paints instead of building the same
-      // pins again in Leaflet. Restored cameras and deep links need Leaflet.
-      if (!preparing || fallback || !plane?.hasGesture || plane.hasGesture() || window.location.search ||
-          !matchMedia(PHONE_MEDIA).matches || !plane.querySelector('[data-phone-artwork]') ||
-          plane.matches('[data-filtered], [data-resuming]')) {
-        overview();
-        return;
-      }
+    // The opening plane stays in place until the first complete street
+    // frame. Early input, saved cameras and deep links need 2D controls.
+    const useOpening = preparing && !fallback && plane?.hasGesture && !plane.hasGesture() &&
+      !hasMapViewParams(window.location.search) && !plane.matches('[data-filtered], [data-resuming]');
+    if (useOpening) {
       setDirect(true);
       for (const type of ['pointerdown', 'wheel', 'keydown', 'focusin', 'resize']) {
         window.addEventListener(type, overview, { signal: intent.signal, passive: true });
       }
-      // A slow worker or tile request must still allow the full 2D controls.
-      timer = window.setTimeout(overview, 1500);
-    });
+    }
+    const cancel = useOpening ? undefined : afterOpeningPaint(overview);
     return () => {
       active = false;
-      cancel();
+      cancel?.();
       intent.abort();
-      window.clearTimeout(timer);
     };
   }, [open, attempt, preparing, fallback, Overview, painted]);
 
@@ -295,8 +287,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     }
     finishHandover();
   }
-  // The timer can fetch Leaflet while the user is idle. Only an actual
-  // gesture requires its camera before the street canvas can take over.
+  // Transfer an active gesture through the 2D camera before revealing streets.
   function awaitingGesture() {
     return direct && !Overview && !failure &&
       container.current?.querySelector<OpeningPlane>('[data-opening-plane]')?.hasGesture?.();
@@ -325,6 +316,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       const moved = syncOverviewCamera();
       ready();
       // A spot flight must finish before the overview goes away.
+      if (direct && !streetsReady.current) return;
       if (!Overview || (!props.selectedRestaurant && !focusedRestaurantId && !location &&
           !moved && streetsReady.current)) revealDetail();
     });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './test';
+import { expect, requestPhoneOverview, test, type Page } from './test';
 
 async function geometry(page: Page) {
   return page.evaluate(() => {
@@ -447,6 +447,7 @@ for (const motion of ['reduce', 'no-preference'] as const) {
       await route.continue();
     });
     await page.goto('/map');
+    await requestPhoneOverview(page);
     const overview = page.locator('[data-overview-map]');
     await expect(page.locator('[data-opening-map]')).toHaveCount(0);
     await expect(overview.locator('[data-spot-pin]').first()).toBeVisible();
@@ -528,6 +529,7 @@ for (const timing of ['before pinch', 'during pinch'] as const) {
       await route.continue();
     });
     await page.goto('/map');
+    await requestPhoneOverview(page);
     const overview = page.locator('[data-overview-map]');
     const canvas = page.locator('.maplibregl-canvas');
     const prepared = timing === 'before pinch';
@@ -696,6 +698,7 @@ test('a pin held while streets arrive receives the click on release', async ({ i
   const overview = page.locator('[data-overview-map]');
   try {
     await page.goto('/map', { waitUntil: 'domcontentloaded' });
+    await requestPhoneOverview(page);
     await expect(overview.locator('[data-spot-pin]').first()).toBeVisible();
     const point = await overview.evaluate(root => {
       for (const pin of root.querySelectorAll('[data-spot-pin]')) {

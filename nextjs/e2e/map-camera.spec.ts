@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { expect, requestPhoneOverview, test } from './test';
 
 for (const english of [false, true]) {
   test(`map markers follow camera movement (${english ? 'EN' : 'DE'})`, async ({ page, isMobile }) => {
@@ -12,6 +12,7 @@ for (const english of [false, true]) {
       await route.continue();
     });
     await page.goto(`${english ? '/en' : ''}/map`, { waitUntil: 'domcontentloaded' });
+    if (isMobile) await requestPhoneOverview(page);
     const canvas = page.locator('[data-overview-map]');
     const marker = page.locator('[data-spot-pin]').first();
     await expect(canvas).toBeVisible();

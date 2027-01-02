@@ -1,4 +1,4 @@
-import { enableDataSaver, expect, test, type Page } from './test';
+import { enableDataSaver, expect, requestPhoneOverview, test, type Page } from './test';
 
 test('keeps the opening tiles anchored when browser bars reserve a taller canvas', async ({ isMobile, page }) => {
   test.skip(!isMobile, 'Only the phone reserves the full screen height.');
@@ -133,6 +133,7 @@ test('shows local Berlin tiles and switches from a draggable 2D overview to vect
     await route.continue();
   });
   await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  if (isMobile) await requestPhoneOverview(page);
   await expect(page.locator('[data-spot-pin]').first()).toBeVisible();
   // Phones may already be preparing streets behind the overview.
   if (!isMobile) expect(vectors).toHaveLength(0);
@@ -218,6 +219,7 @@ test('keeps pins unlabelled visually and opens the matching spot in either rende
   });
   for (const [url, surface] of [['/map', '[data-overview-map]'], ['/map?r=volk', '.maplibregl-map']]) {
     await page.goto(url);
+    if (isMobile && url === '/map') await requestPhoneOverview(page);
     const pins = page.locator(surface + ' [data-spot-pin][aria-pressed=false]');
     await expect(pins.first()).toBeVisible();
     if (surface === '.maplibregl-map' && isMobile) {
@@ -449,7 +451,7 @@ test('the detail gallery reuses the visible list photo', async ({ page }) => {
   await expect.poll(() => hero.evaluate((img: HTMLImageElement) => img.currentSrc), { timeout: 5000 }).toBe(src);
 });
 
-test('list to spot keeps the sharp overview until the destination streets are ready', async ({ page }) => {
+test('list to spot keeps the sharp overview until the destination streets are ready', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let tip = 0;
   const release = Promise.withResolvers<void>();
@@ -461,6 +463,7 @@ test('list to spot keeps the sharp overview until the destination streets are re
     await route.fulfill({ status: 204 });
   });
   await page.goto('/map', { waitUntil: 'domcontentloaded' });
+  if (isMobile) await requestPhoneOverview(page);
   const overview = page.locator('[data-overview-map] :is(.leaflet-tile-loaded, .leaflet-image-layer[src*="phone-"])').first();
   const canvas = page.locator('.maplibregl-canvas');
   await expect(overview).toBeVisible();

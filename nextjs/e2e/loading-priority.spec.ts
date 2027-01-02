@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { expect, test } from './test';
+import { expect, requestPhoneOverview, test } from './test';
 
 test.describe('phone hero artwork', () => {
   const phone = { width: 390, height: 844 };
@@ -18,6 +18,61 @@ test.describe('phone hero artwork', () => {
   }
 });
 
+for (const path of ['/map', '/en/map']) {
+  test(`phone vector startup keeps the first map until the streets are ready at ${path}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g', downlink: 2 } });
+    });
+    const image = Promise.withResolvers<void>();
+    let styleRequested = false;
+    const style = Promise.withResolvers<void>();
+    await page.route('**/phone-vector.svg.gz*', async route => {
+      await image.promise;
+      await route.continue();
+    });
+    await page.route('**/basemap/style*.json*', async route => {
+      styleRequested = true;
+      await style.promise;
+      await route.continue();
+    });
+    const overview: string[] = [];
+    page.on('request', request => {
+      if (request.url().includes('/map-overview.')) overview.push(request.url());
+    });
+    const canvas = page.locator('.maplibregl-canvas');
+    try {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[inert] .maplibregl-canvas')).toBeAttached();
+      const delay = await page.evaluate(() => {
+        const entries = performance.getEntriesByType('resource');
+        const loader = entries.find(e => e.name.includes('/chunks/start-'))!;
+        const runtime = entries.find(e => e.name.includes('/chunks/webpack-'))!;
+        return runtime.startTime - (loader.startTime + loader.duration);
+      });
+      await expect.poll(() => styleRequested).toBe(true);
+      const artwork = page.waitForResponse('**/phone-vector.svg.gz*');
+      image.resolve();
+      expect((await artwork).ok()).toBe(true);
+      await expect(page.locator('[data-phone-artwork]')).toBeVisible();
+      // Keep the style pending across a slow transfer, with no user input.
+      await page.waitForTimeout(2000);
+      await expect(page.locator('[data-opening-pin]').first()).toBeVisible();
+      await expect(canvas).toBeHidden();
+      expect(overview).toEqual([]);
+      expect(delay).toBeLessThan(2500);
+    } finally {
+      image.resolve();
+      style.resolve();
+    }
+    await expect(canvas).toBeVisible();
+    await expect(page.locator('.maplibregl-marker [data-spot-pin]').first()).toBeAttached();
+    await expect(page.locator('[data-opening-map], [data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
+    expect(overview).toEqual([]);
+  });
+}
+
 test('a direct phone map reaches interactive streets without the intermediate renderer', async ({ page, isMobile }) => {
   test.skip(!isMobile);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -28,7 +83,7 @@ test('a direct phone map reaches interactive streets without the intermediate re
     await route.continue();
   });
   try {
-    await page.goto('/en/map', { waitUntil: 'domcontentloaded' });
+    await page.goto('/en/map?utm_source=guide', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.maplibregl-marker [data-spot-pin]').first()).toBeAttached();
     await expect(page.locator('[data-opening-map], [data-overview-map], [inert] .maplibregl-canvas')).toHaveCount(0);
   } finally {
@@ -459,6 +514,7 @@ test('the first frame requests the same sharp tiles as the interactive map', asy
   } finally {
     held.resolve();
   }
+  if (isMobile) await requestPhoneOverview(page);
   await expect(page.locator('[data-opening-map]')).toHaveCount(0);
   expect(new Set(requests).size).toBe(requests.length);
   if (isMobile) {

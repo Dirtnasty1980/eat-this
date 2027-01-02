@@ -24,26 +24,27 @@ import { prepareStreetSupport, shouldPreparePhoneStreets } from '@/lib/map/canWa
 import { releaseStreetWorkers, warmStreetRenderer, warmPhoneTiles } from './loadStreetLayer';
 import { warmStreetSource } from '@/lib/map/streetSource';
 import { preloadMapSurface } from './preloadMapSurface';
+import { hasMapViewParams } from '@/lib/map/mapFilterParams';
 import { afterOpeningPaint } from './afterOpeningPaint';
 
 async function prepareMapSurface() {
   if (typeof window === 'undefined') return;
-  // A compact phone can go from the interactive artwork straight to
-  // streets. Other views need the 2D controls alongside the controller.
+  // The opening plane handles input while the phone prepares streets.
   const phone = shouldPreparePhoneStreets() && await prepareStreetSupport() && shouldPreparePhoneStreets();
-  const artwork = phone && matchMedia(PHONE_MEDIA).matches && document.querySelector('[data-phone-artwork]');
-  if (!artwork || window.location.search) void preloadMapSurface();
+  if (!phone || hasMapViewParams(window.location.search)) void preloadMapSurface();
   if (phone) {
     void warmStreetSource();
     void loadBasemapStyle(currentTheme()).catch(() => {});
     warmStreetRenderer(true);
-    if (artwork) warmPhoneTiles();
+    if (matchMedia(PHONE_MEDIA).matches && document.querySelector('[data-phone-artwork]')) warmPhoneTiles();
   }
 }
 
 // The native search and pins are ready while the controller loads.
 async function loadController() {
-  if (typeof window !== 'undefined') await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
+  if (typeof window !== 'undefined' && !shouldPreparePhoneStreets()) {
+    await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
+  }
   const [controller] = await Promise.all([
     import(/* webpackChunkName: "map-controller" */ '../MapSection'),
     prepareMapSurface(),

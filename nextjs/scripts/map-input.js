@@ -1,9 +1,10 @@
 import { PHONE_MEDIA } from '../lib/map/cityOverview';
+import { hasMapViewParams } from '../lib/map/mapFilterParams';
 import { bestRecovery } from '../lib/map/filterRecovery';
 import { filterOptionName } from '../lib/map/searchPresentation';
 import { connectOpeningSearch } from '../lib/map/openingSearch';
 
-const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.search);
+const filteredUrl = hasMapViewParams(location.search);
 
 // Deep links render selected filters before their React handlers are ready.
 {
