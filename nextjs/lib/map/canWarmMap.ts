@@ -13,8 +13,32 @@ export function canLoadStreets() {
   return !connection?.saveData && !/^(slow-2g|2g)$/.test(connection?.effectiveType ?? '');
 }
 
+// The standalone loader and the React bundle have separate module caches.
+// A browser can expose WebGL2RenderingContext but deny context creation.
+declare global {
+  interface Window { mapWebGL2Available?: boolean }
+}
+
+export function checkStreetSupport() {
+  if (window.mapWebGL2Available !== undefined) return window.mapWebGL2Available;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  try {
+    const gl = canvas.getContext('webgl2');
+    window.mapWebGL2Available = !!gl;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    // An inconclusive probe leaves actual startup and recovery to MapLibre.
+  }
+  return window.mapWebGL2Available !== false;
+}
+
+export function streetsUnsupported() {
+  return typeof window !== 'undefined' && window.mapWebGL2Available === false;
+}
+
 export function shouldPreparePhoneStreets() {
-  return isPhoneViewport() && canLoadStreets() && navigator.onLine && !document.hidden;
+  return isPhoneViewport() && canLoadStreets() && navigator.onLine && !document.hidden && !streetsUnsupported();
 }
 
 export function canWarmMap(minMbps = 0) {

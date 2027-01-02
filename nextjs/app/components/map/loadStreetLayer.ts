@@ -14,6 +14,8 @@ export function releaseStreetWorkers() {
   // react-map-gl removes its Map in a child cleanup.
   queueMicrotask(() => {
     if (document.querySelector('[data-map-canvas], .maplibregl-map')) return;
+    // A context denied under memory pressure can recover on the next visit.
+    if (window.mapWebGL2Available === false) delete window.mapWebGL2Available;
     releaseWorkers?.();
     releaseWorkers = undefined;
   });

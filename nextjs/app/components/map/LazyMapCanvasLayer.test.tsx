@@ -34,6 +34,7 @@ describe('Map canvas download', () => {
 
   it('starts on mount and honours filter changes while the phone downloads the map', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    vi.stubGlobal('mapWebGL2Available', true);
     vi.useFakeTimers();
     const props: ComponentProps<typeof LazyMapCanvasLayer> = {
       detailMap: { navigationRef: { current: null }, overviewRef: { current: null }, afterGesture: { current: fn => fn() }, overviewCamera: { current: null }, requested: false, open: vi.fn(), ready: vi.fn(), run: vi.fn() },

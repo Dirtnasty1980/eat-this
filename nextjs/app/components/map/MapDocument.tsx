@@ -20,7 +20,7 @@ import type MapSection from '../MapSection';
 import { PHONE_MEDIA } from '@/lib/map/cityOverview';
 import { currentTheme } from '@/lib/theme';
 import { loadBasemapStyle } from './basemapStyle';
-import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
+import { checkStreetSupport, shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
 import { releaseStreetWorkers, warmStreetRenderer, warmPhoneTiles } from './loadStreetLayer';
 import { warmStreetSource } from '@/lib/map/streetSource';
 import { preloadMapSurface } from './preloadMapSurface';
@@ -32,7 +32,7 @@ async function loadController() {
     await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
     // A compact phone can go from the interactive artwork straight to
     // streets. Other views need the 2D controls alongside the controller.
-    const phone = shouldPreparePhoneStreets();
+    const phone = shouldPreparePhoneStreets() && checkStreetSupport();
     const artwork = phone && matchMedia(PHONE_MEDIA).matches && document.querySelector('[data-phone-artwork]');
     if (!artwork || window.location.search) void preloadMapSurface();
     if (phone) {

@@ -13,7 +13,7 @@ describe('the Berlin map overview', () => {
       expect(fitsPhoneArtwork({ x: 63, y: 56 })).toBe(false);
       const path = 'public' + phoneArtwork(theme).split('?')[0];
       const bytes = readFileSync(path);
-      expect(bytes.length).toBeLessThan(80 * 1024);
+      expect(bytes.length).toBeLessThan(52 * 1024);
       const svg = gunzipSync(bytes);
       const { width, height, format } = await sharp(svg).metadata();
       expect([width, height, format]).toEqual([PHONE_VIEW.width, PHONE_VIEW.height, 'svg']);

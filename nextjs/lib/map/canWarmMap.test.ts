@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { canLoadStreets, canWarmMap, limitMapPhotos } from './canWarmMap';
+import { canLoadStreets, canWarmMap, checkStreetSupport, limitMapPhotos, streetsUnsupported } from './canWarmMap';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,4 +16,24 @@ it.each([
   expect(canWarmMap()).toBe(warm);
   expect(canLoadStreets()).toBe(load);
   expect(limitMapPhotos()).toBe(limit);
+});
+
+it('shares a successful WebGL probe and releases its context', () => {
+  const loseContext = vi.fn();
+  const getContext = vi.fn(() => ({ getExtension: () => ({ loseContext }) }));
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('document', { createElement: () => ({ getContext }) });
+  expect(checkStreetSupport()).toBe(true);
+  expect(checkStreetSupport()).toBe(true);
+  expect(getContext).toHaveBeenCalledExactlyOnceWith('webgl2');
+  expect(loseContext).toHaveBeenCalledOnce();
+});
+
+it('keeps street recovery available when a probe throws', () => {
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('document', { createElement: () => ({
+    getContext() { throw new Error('inconclusive'); },
+  }) });
+  expect(checkStreetSupport()).toBe(true);
+  expect(streetsUnsupported()).toBe(false);
 });

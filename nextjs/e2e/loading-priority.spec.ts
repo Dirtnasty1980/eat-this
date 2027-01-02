@@ -36,6 +36,46 @@ test('a direct phone map reaches interactive streets without the intermediate re
   }
 });
 
+for (const path of ['/map', '/en/map']) {
+  for (const start of ['online', 'reconnected', 'offline zoom']) {
+    test(`a phone without WebGL starts directly on the usable 2D map at ${path} (${start})`, async ({ page, isMobile }) => {
+      test.skip(!isMobile);
+      await page.addInitScript(offline => {
+        if (offline) Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+        HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+          apply(target, canvas, args) {
+            return args[0] === 'webgl2' ? null : Reflect.apply(target, canvas, args);
+          },
+        });
+      }, start !== 'online');
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      const streetFiles: string[] = [];
+      page.on('request', request => {
+        if (/\/(maplibre-gl-worker|map-streets)\./.test(request.url())) streetFiles.push(request.url());
+      });
+      await page.goto(path);
+      const overview = page.locator('[data-overview-map]');
+      await expect(overview).toBeVisible();
+      if (start === 'reconnected') await page.evaluate(() => {
+        Reflect.deleteProperty(navigator, 'onLine');
+        window.dispatchEvent(new Event('online'));
+      });
+      const pin = overview.locator('[data-spot-pin]').first();
+      await expect(pin).toBeVisible();
+      const position = () => pin.evaluate(el => el.getBoundingClientRect().left);
+      const before = await position();
+      await overview.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(async () => Math.abs(await position() - before)).toBeGreaterThan(15);
+      if (start === 'offline zoom') await page.keyboard.press('Equal');
+      await expect(page.getByRole('status').filter({ hasText: /Straßendetails|Street detail/ })).toBeAttached();
+      expect(errors).toEqual([]);
+      expect(streetFiles).toEqual([]);
+    });
+  }
+}
+
 test('direct phone map avoids a second worker download with cache disabled', async ({ page, isMobile, browserName }) => {
   test.skip(!isMobile || browserName !== 'chromium');
   const workers: string[] = [];

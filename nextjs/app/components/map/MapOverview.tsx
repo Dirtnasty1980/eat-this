@@ -277,7 +277,7 @@ export default function MapOverview(props: OverviewProps & {
     const down = (event: PointerEvent) => {
       interruptFit();
       pointers.add(event.pointerId);
-      if (needsStreets() && event.target instanceof Element && event.target.closest('[data-spot-pin]')) {
+      if (navigator.onLine && needsStreets() && event.target instanceof Element && event.target.closest('[data-spot-pin]')) {
         warmStreetRenderer();
       }
     };
@@ -298,7 +298,7 @@ export default function MapOverview(props: OverviewProps & {
     window.addEventListener('pointercancel', up);
     detailMap.afterGesture.current = callback => { transfer = callback; finish(); };
     map.on('zoomstart', () => {
-      if (!needsStreets() || latest.current.mapRef.current || applyingCamera.current || resizing) return;
+      if (!navigator.onLine || !needsStreets() || latest.current.mapRef.current || applyingCamera.current || resizing) return;
       warmStreetRenderer();
       void warmStreetSource();
     });
