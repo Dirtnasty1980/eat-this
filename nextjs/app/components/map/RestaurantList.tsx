@@ -19,7 +19,7 @@ import { detailPhotoSources } from '@/lib/map/spotPhoto';
 import { prefetchRestaurantDetail, useCachedRestaurantDetail } from '@/lib/map/useRestaurantDetail';
 import { rememberedSpotPhotoIndex, rememberSpotPhoto, spotGallery } from '@/lib/map/spotGallery';
 import { haversineDistance, distanceLabel } from '@/lib/map/distance';
-import { upcomingChange, useSpotStatus } from './useSpotStatus';
+import { listStatus } from './useSpotStatus';
 import { useBerlinMinute } from '@/lib/map/useBerlinMinute';
 import { limitMapPhotos } from '@/lib/map/canWarmMap';
 import { isPhoneViewport } from '@/lib/map/viewport';
@@ -59,9 +59,7 @@ interface ItemProps {
   restaurant: MapRestaurant;
   peek: Peek;
   meters: number | null;
-  /** Browser time, populated only after hydration. Keeping the SSR value null
-   *  prevents Cloud Run's UTC clock and the visitor's local timezone from
-   *  producing different opening-status markup during hydration. */
+  /** Berlin time shared by all visible rows. */
   now: Date | null;
   /** First row only: it is visible at the sheet's resting stop, so its photo
    *  is the LCP candidate and must not be lazy. */
@@ -78,10 +76,10 @@ function peekEqual(a: Peek, b: Peek): boolean {
 
 const Item = memo(
   function Item({ tip, markCurrent, plannedTime, restaurant, peek, meters, now, priority, fullPhotoLead }: ItemProps) {
-    const { t, lang } = useTranslation();
-    const loc = lang === 'de' ? 'de' : 'en';
-    const status = useSpotStatus(restaurant, now);
-    const current = status?.service ?? upcomingChange(status, loc) ?? status?.label.split(' · ')[0];
+    const translation = useTranslation();
+    const { t, lang: loc } = translation;
+    const status = listStatus(restaurant, now, translation);
+    const current = status?.label;
     const statusMain = plannedTime
       ? (loc === 'de' ? 'Geöffnet um ' : 'Open at ') + plannedTime.slice(11)
       : markCurrent && current ? (loc === 'de' ? 'Jetzt · ' : 'Now · ') + current : current;
@@ -304,6 +302,7 @@ const Item = memo(
 );
 
 interface RestaurantListProps {
+  initialBerlinTime?: Date;
   category?: string;
   plannedTime?: string;
   restaurants: MapRestaurant[];
@@ -337,6 +336,7 @@ interface RestaurantListProps {
 }
 
 export default function RestaurantList({
+  initialBerlinTime,
   category,
   plannedTime,
   restaurants,
@@ -360,7 +360,8 @@ export default function RestaurantList({
   visibleRows,
   onNeedMoreRows,
 }: RestaurantListProps) {
-  const { t, lang } = useTranslation();
+  const translation = useTranslation();
+  const { t, lang } = translation;
   const [fullPhotoLead, setFullPhotoLead] = useState(selectedId !== null);
   useEffect(() => {
     if (fullPhotoLead || !isPhoneViewport()) return;
@@ -369,7 +370,7 @@ export default function RestaurantList({
     return () => window.removeEventListener('scroll', expand);
   }, [fullPhotoLead]);
 
-  const now = useBerlinMinute();
+  const now = useBerlinMinute() ?? initialBerlinTime ?? null;
 
   /* Die Auswahl zählt immer ins Budget — ein von der Karte angetippter Spot
      muss als Zeile existieren, auch wenn er weit unten liegt, und nach dem
@@ -465,11 +466,12 @@ export default function RestaurantList({
                 categoryTips: restaurants.map(r => r.categoryTips),
                 photo: restaurants.map(r => r.photo),
                 priceRange: restaurants.map(r => r.priceRange),
+                status: restaurants.map(r => listStatus(r, now, translation)),
                 peek: restaurants.map(r => resolvePeek(primaryMustEats.get(r._id), unlockedIds, revealedMustEatIds)),
               },
               dishes: searchCards.filter(c => c.dish).map(c => ({ restaurant: { _id: c.restaurant._id }, dish: c.dish })),
               style: {
-                openPill: styles.openPill, open: t('map.open'), closed: t('map.closed'),
+                openPill: styles.openPill,
                 preview: hero.rdHeroPreview, photoNotice: hero.photoNotice, photosSoon: t('map.photosSoon'),
                 slot: styles.rcardSlot, card: styles.rcard, image: styles.rcardImg, photos: styles.rcardPhotos,
                 photo: styles.rcardPhoto, body: styles.rcardBody, name: styles.rcardName, meta: facts.facts,

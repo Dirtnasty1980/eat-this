@@ -145,7 +145,7 @@ export default async function BezirkDetailPage({ params }: PageProps) {
           {curated ? <FavoritesTitle /> : (
             <h2 className={styles.secTitle}>{de ? 'Wo du essen solltest' : 'Where to eat'}</h2>
           )}
-          <IssueSpots restaurants={opening} locale={loc} />
+          <IssueSpots restaurants={opening} locale={loc} favorites={curated} />
         </section>
 
         <IssueGuides guides={guides} locale={loc} />

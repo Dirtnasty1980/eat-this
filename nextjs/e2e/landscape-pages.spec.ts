@@ -27,6 +27,24 @@ for(const width of [667,844]) test('landscape signup '+width,async({page})=>{
  await expect(panel.getByRole('link').last()).toBeInViewport({ratio:1});
  await page.screenshot({path:`/tmp/eat-this-landscape-login-${width}.png`});
 });
+test('phone landscape keeps the district photos aligned and only marks favorites', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Touch layout');
+  await page.goto('/bezirk/mitte');
+  const top = page.locator('#restaurants');
+  const more = page.locator('[data-district-directory]');
+  for (const [width, height] of [[667, 375], [844, 390], [932, 430]]) {
+    await page.setViewportSize({ width, height });
+    await expect(top.locator('h2')).toHaveCSS('clip-path', 'inset(50%)');
+    await expect(top.getByRole('img', { name: 'Eat This Favorite', exact: true }).first()).toBeVisible();
+    await expect(more.locator('[aria-label="Eat This Favorite"]')).toHaveCount(0);
+    const first = (await top.locator('[data-spot-photo]').first().boundingBox())!;
+    const other = (await more.locator('[data-spot-photo]').first().boundingBox())!;
+    expect(other.width, String(width)).toBeCloseTo(first.width, 0);
+    expect(other.height, String(width)).toBeCloseTo(first.height, 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
 test('landscape cards align and district photos stay compact',async({page})=>{
  await page.setViewportSize({width:844,height:390});await page.goto('/must-eats',{waitUntil:'domcontentloaded'});
  const item=page.locator('[class*="MustEatsSection_featureItem"]').first();

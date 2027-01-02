@@ -12,9 +12,12 @@ import { alternativeLabel, completionMeta, detailCloseLabel, searchCountLabel, m
 import { normalizeName } from '@/lib/normalizeName';
 import { spotFacts, nameMeasure } from './spotTypography';
 import { mapCardThumbnail, type Peek } from './mustEatPeek';
-import type { MapRestaurant } from '@/lib/types';
+import type { MapRestaurant, OpenStatus } from '@/lib/types';
 
-type Row = SearchSpot & Pick<MapRestaurant, 'slug' | 'photo' | 'priceRange' | 'categoryTips'> & { peek: Peek };
+type Row = SearchSpot & Pick<MapRestaurant, 'slug' | 'photo' | 'priceRange' | 'categoryTips'> & {
+  peek: Peek;
+  status: Pick<OpenStatus, 'isOpen' | 'label'> | null;
+};
 type Catalogue = { rows: Row[]; dishes: SearchDish[]; style: Record<string, string> };
 
 export type OpeningCatalogue = Omit<Catalogue, 'rows'> & {
@@ -27,7 +30,7 @@ function readCatalogue(source: string): Catalogue {
     _id, slug: columns.slug[i], name: columns.name[i], district: columns.district[i],
     bezirk: columns.bezirk[i], categories: columns.categories[i], address: columns.address[i],
     cuisineType: columns.cuisineType[i], searchText: columns.searchText[i], photo: columns.photo[i],
-    priceRange: columns.priceRange[i], peek: columns.peek[i], categoryTips: columns.categoryTips[i],
+    status: columns.status[i], priceRange: columns.priceRange[i], peek: columns.peek[i], categoryTips: columns.categoryTips[i],
   }));
   return { rows, dishes, style };
 }
@@ -58,7 +61,7 @@ function factsFor(row: Row, className: string) {
   return meta;
 }
 
-function result(row: Row, open: number | null | undefined, css: Catalogue['style'], actions: Actions, openSpot: (row: Row) => void, tip?: string) {
+function result(row: Row, css: Catalogue['style'], actions: Actions, openSpot: (row: Row) => void, tip?: string) {
   const slot = element('div', css.slot);
   slot.dataset.listRow = row._id;
   const card = element('button', css.card);
@@ -101,9 +104,9 @@ function result(row: Row, open: number | null | undefined, css: Catalogue['style
     body.append(line);
   }
   card.append(image, body);
-  if (open != null) {
-    const tone = open ? 'et-label-open' : 'et-label-closed';
-    card.append(element('span', `et-label ${tone} ${css.openPill}`, open ? css.open : css.closed));
+  if (row.status) {
+    const tone = row.status.isOpen ? 'et-label-open' : 'et-label-closed';
+    card.append(element('span', `et-label ${tone} ${css.openPill}`, row.status.label));
   }
   if (row.peek.kind !== 'none') {
     const peek = element('span', css.peek);
@@ -121,7 +124,7 @@ function result(row: Row, open: number | null | undefined, css: Catalogue['style
 // Keep the full application out of the first keystroke. Both renderers use
 // the same matching, typo tolerance, completion, ranking and photo functions.
 export function connectOpeningSearch(
-  eligible: (except?: FilterRecovery['chip']) => Map<string, number | null>,
+  eligible: (except?: FilterRecovery['chip']) => Set<string>,
   changed: () => void,
   resetFilters: () => void,
   recovery: () => FilterRecovery | undefined
@@ -383,7 +386,7 @@ export function connectOpeningSearch(
     let count = 0;
     const append = (amount: number) => {
       results!.append(...filtered.slice(count, count + amount).map(row => result(
-        row, allowed.get(row.slug), data.style, actions, openSpot, listTip(row, locale(), category, submitted)
+        row, data.style, actions, openSpot, listTip(row, locale(), category, submitted)
       )));
       count += amount;
       more?.disconnect();
@@ -430,7 +433,7 @@ export function connectOpeningSearch(
           empty.querySelector('h3')!.textContent = alternativeLabel(alternatives.kind, locale());
         }
         for (const row of alternatives.spots) {
-          const card = result(row, allowed.get(row.slug), data.style, actions, openSpot);
+          const card = result(row, data.style, actions, openSpot);
           card.dataset.recommendation = alternatives.kind;
           results!.append(card);
         }

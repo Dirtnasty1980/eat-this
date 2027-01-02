@@ -37,6 +37,16 @@ describe('IssueSpots', () => {
     />
   );
 
+  it('only labels curated favorites, leaving the alphabetical opening and directory unmarked', () => {
+    const restaurants = [spot('first-1200x900'), spot('second-1200x900')];
+    const favorites = renderToStaticMarkup(<IssueSpots restaurants={restaurants} locale="de" favorites />);
+    const directory = renderToStaticMarkup(<IssueSpots restaurants={restaurants} locale="en" layout="directory" />);
+    expect(favorites.match(/aria-label="Eat This Favorite"/g)).toHaveLength(restaurants.length);
+    expect(html).not.toContain('Eat This Favorite');
+    expect(directory).not.toContain('Eat This Favorite');
+    expect(directory).toContain('w=640&amp;h=480');
+  });
+
   it('keeps a stable spot anchor', () => {
     expect(html).toContain(`id="${spotAnchor('romeos')}"`);
   });
