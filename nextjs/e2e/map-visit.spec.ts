@@ -1,5 +1,21 @@
 import { test, expect } from './test';
 
+test('the list and detail show the same opening time just before lunch', async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 690 });
+  await page.clock.setFixedTime(new Date('2026-12-17T11:45:00+01:00'));
+  await page.goto('/map?q=Gazzo');
+  const row = page.locator('[data-list-slug=gazzo]');
+  const label = row.locator('.et-label-closed');
+  await expect(label).toHaveText('Geschlossen · Öffnet 12:00');
+  expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const badge = (await label.boundingBox())!;
+  const heart = (await row.locator('[data-list-heart]').boundingBox())!;
+  expect(badge.x + badge.width).toBeLessThan(heart.x);
+  await row.getByRole('button').first().click();
+  await expect(page.locator('[data-detail-root=restaurant] [data-spot-status]'))
+    .toHaveText('Geschlossen · Öffnet 12:00');
+});
+
 test('planned Berlin opening survives reload and clearing keeps the search', async ({ page }) => {
   await page.goto('/map?q=Pizza');
   const picker = page.locator('[data-open-filter] button[value=open]');

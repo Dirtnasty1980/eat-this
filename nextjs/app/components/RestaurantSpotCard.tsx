@@ -8,6 +8,8 @@ import MapIntentLink from './MapIntentLink';
 import SpotLink from './SpotLink';
 import styles from './RestaurantSpotCard.module.css';
 
+const HUB_WIDTHS = [320, 400, 540, 640, 750, 828, 960, 1320];
+
 type Spot = Pick<RestaurantCard, 'name' | 'slug' | 'photo' | 'district' | 'priceRange' | 'cuisineType' | 'mustEatCount'>;
 
 interface Props {
@@ -15,6 +17,7 @@ interface Props {
   spotHref?: string;
   locale: 'de' | 'en';
   variant?: 'standard' | 'featured' | 'directory' | 'nearby' | 'article';
+  districtDirectory?: boolean;
   description?: string;
   tip?: string;
   photoAlt?: string;
@@ -29,7 +32,7 @@ interface Props {
 
 export default function RestaurantSpotCard({
   spot, spotHref, locale, variant = 'standard', description, tip, photoAlt = '', cardLink,
-  heart, mapLink, photoProps, priceLabel, distance, status,
+  heart, mapLink, photoProps, priceLabel, distance, status, districtDirectory,
 }: Props) {
   const { name, slug, photo, district } = spot;
   const href = spotHref ?? `/restaurant/${slug}`;
@@ -51,7 +54,10 @@ export default function RestaurantSpotCard({
     ? photo + (photo.includes('?') ? '&' : '?') + 'fp-y=0.675'
     : photo;
   const crop = source && hub
-    ? sanityCroppedSources(source, [320, 400, 540, 640, 750, 828, 960, 1320], directory ? 2.08 : 4 / 3, 75)
+    ? sanityCroppedSources(source, HUB_WIDTHS, directory ? 2.08 : 4 / 3, 75)
+    : undefined;
+  const mobileCrop = districtDirectory && source
+    ? sanityCroppedSources(source, HUB_WIDTHS, 4 / 3, 75)
     : undefined;
   const image = photo && (
     // eslint-disable-next-line @next/next/no-img-element
@@ -66,7 +72,16 @@ export default function RestaurantSpotCard({
   );
   const content = (
     <>
-      {hub && showMedia ? (
+      {mobileCrop ? (
+        <picture data-spot-photo="">
+          <source
+            media="(max-width: 767.98px), (pointer: coarse) and (max-width: 1023.98px) and (max-height: 500px)"
+            srcSet={mobileCrop.srcSet}
+            sizes="(min-width: 768px) 31vw, (orientation: landscape) and (max-height: 500px) 46vw, 92vw"
+          />
+          {image}
+        </picture>
+      ) : hub && showMedia ? (
         <span data-spot-photo="">
           {image || <span className={styles.initial} aria-hidden="true">{normalizeName(name).charAt(0)}</span>}
         </span>

@@ -281,6 +281,27 @@
   line-height: 1.29;
 }
 
+@media (max-width: 767.98px), (pointer: coarse) and (max-width: 1023.98px) and (max-height: 500px) {
+  [data-district-directory] .frame .spot {
+    background: var(--et-quiet) var(--et-grain, none) 0 0 / 192px;
+    padding-bottom: 5cqi;
+  }
+  [data-district-directory] .frame:not([data-media]) .spot { padding-top: 5cqi; }
+  [data-district-directory] .frame :is(.photo, [data-spot-photo]) { aspect-ratio: 4 / 3; }
+  [data-district-directory] .frame .caption { padding: 0 5cqi; }
+  [data-district-directory] .frame[data-media] .caption { margin-top: clamp(-28px, -6.5cqi, -18px); }
+  [data-district-directory] .frame[data-spot-variant] .name {
+    margin: 0;
+    max-width: 100%;
+    font-size: clamp(22px, 8.3cqi, 38px);
+  }
+  [data-district-directory] .frame .description {
+    margin: 8px 5cqi 0;
+    font-size: clamp(15px, 4.2cqi, 18px);
+    line-height: 1.42;
+  }
+}
+
 /* Spotartikel und Magazin verwenden dieselben Fotoetiketten. */
 .frame[data-spot-variant='nearby'] .spot {
   display: grid;

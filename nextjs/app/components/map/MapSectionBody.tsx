@@ -668,6 +668,7 @@ export default function MapSectionBody(props: MapSectionBodyProps) {
                 />
                 <div ref={setContentRef} className={sheetStyles.listScroll} data-sheet-content="">
                   <RestaurantList
+                    initialBerlinTime={props.initialBerlinTime}
                     category={category}
                     plannedTime={plannedTime}
                     restaurants={listRestaurants}

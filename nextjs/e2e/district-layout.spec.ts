@@ -107,7 +107,7 @@ test('district favorite labels stay white when the card is hovered', async ({ pa
   }
 });
 
-test('district map, photo directory and return to the district title', async ({ page }) => {
+test('district map, photo directory and return to the district title', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/bezirk/mitte');
   const header = page.locator('[data-district-header]');
@@ -129,8 +129,27 @@ test('district map, photo directory and return to the district title', async ({ 
   await expect(list.locator('.et-label-must-eat')).toHaveCount(0);
   const photo = (await entry.locator('[data-spot-photo]').boundingBox())!;
   const row = (await entry.boundingBox())!;
+  await expect(list.getByRole('img', { name: 'Eat This Favorite', includeHidden: true })).toHaveCount(0);
+  const favoriteCard = page.locator('#restaurants [data-spot-card]').first();
+  const badge = favoriteCard.getByRole('img', { name: 'Eat This Favorite', exact: true, includeHidden: true });
   expect(photo.width).toBeCloseTo(row.width, 0);
-  expect(photo.width / photo.height).toBeCloseTo(2.08, 2);
+  if (isMobile) {
+    const favorite = (await favoriteCard.locator('[data-spot-photo]').boundingBox())!;
+    expect(photo.width).toBeCloseTo(favorite.width, 0);
+    expect(photo.height).toBeCloseTo(favorite.height, 0);
+    expect(photo.width / photo.height).toBeCloseTo(4 / 3, 2);
+    await expect(badge).toBeVisible();
+    await expect(badge.locator('img')).toBeVisible();
+    const label = (await badge.boundingBox())!;
+    const name = (await favoriteCard.locator('h3').boundingBox())!;
+    expect(label.y).toBeGreaterThan(favorite.y);
+    expect(label.y + label.height).toBeLessThan(name.y);
+    expect(label.x + label.width).toBeLessThan(favorite.x + favorite.width);
+    await expect(entry).toHaveCSS('border-top-width', '0px');
+  } else {
+    await expect(badge).toBeHidden();
+    expect(photo.width / photo.height).toBeCloseTo(2.08, 2);
+  }
   await expect(back).toHaveCount(0);
   await page.evaluate(() => window.scrollBy(0, -180));
   await back.click();
@@ -191,31 +210,46 @@ test('the complete red district outline stays clear of the intro', async ({ page
   const title = (await heading.boundingBox())!;
   const intro = (await header.locator('p').boundingBox())!;
   const { width, height } = page.viewportSize()!;
-  expect(outline.height).toBeGreaterThan(Math.min(width * .3, height * .3, 350));
-  if (isMobile) expect(outline.x).toBeLessThan(title.x + title.width);
-  else expect(outline.x).toBeGreaterThanOrEqual(title.x + title.width);
-  expect(outline.y).toBeLessThan(title.y + title.height);
-  expect(outline.y + outline.height).toBeGreaterThan(title.y);
+  if (isMobile) {
+    expect(outline.y + outline.height).toBeLessThan(title.y);
+  } else {
+    expect(outline.height).toBeGreaterThan(Math.min(width * .3, height * .3, 350));
+    expect(outline.x).toBeGreaterThanOrEqual(title.x + title.width);
+    expect(outline.y).toBeLessThan(title.y + title.height);
+    expect(outline.y + outline.height).toBeGreaterThan(title.y);
+  }
   expect(outline.x + outline.width).toBeLessThan(page.viewportSize()!.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
   if (intro.x + intro.width > outline.x) expect(outline.y + outline.height).toBeLessThan(intro.y);
 });
 
-test('wide and tall district silhouettes fit inside the header gutters', async ({ page, isMobile }) => {
-  for (const slug of ['kreuzberg', 'schoeneberg', 'steglitz']) {
+test('district outlines fit beside Berlin on phones and beside the title on desktop', async ({ page, isMobile }) => {
+  for (const slug of ['charlottenburg', 'kreuzberg', 'prenzlauer-berg', 'schoeneberg', 'steglitz']) {
     await page.goto('/bezirk/' + slug);
     const header = page.locator('[data-district-header]');
     await page.evaluate(() => document.fonts.ready);
     for (const width of isMobile ? [320, 390, 488] : [900, 1280, 1920]) {
       await page.setViewportSize({ width, height: 804 });
-      const bounds = (await header.boundingBox())!;
-      const outline = (await header.locator('[data-district-outline] path').boundingBox())!;
-      const intro = (await header.locator('p').boundingBox())!;
-      expect(outline.x, slug).toBeGreaterThanOrEqual(bounds.x);
-      expect(outline.x + outline.width, slug).toBeLessThanOrEqual(bounds.x + bounds.width);
-      expect(outline.y, slug).toBeGreaterThan(bounds.y);
-      expect(outline.y + outline.height, slug).toBeLessThan(bounds.y + bounds.height);
-      expect(outline.x >= intro.x + intro.width || outline.y + outline.height < intro.y, slug).toBe(true);
+      await page.waitForFunction(target => window.innerWidth === target, width);
+      const { title, bounds, outline, intro, berlin } = await header.evaluate(el => ({
+        title: el.querySelector('h1')!.getBoundingClientRect().toJSON(),
+        bounds: el.getBoundingClientRect().toJSON(),
+        outline: el.querySelector('[data-district-outline] path')!.getBoundingClientRect().toJSON(),
+        intro: el.querySelector('p')!.getBoundingClientRect().toJSON(),
+        berlin: el.querySelector('a[href="/bezirk"]')!.getBoundingClientRect().toJSON(),
+      }));
+      if (isMobile) {
+        expect(outline.left, slug).toBeGreaterThan(berlin.right);
+        expect(outline.bottom, slug).toBeLessThan(title.top);
+        expect(outline.height, slug).toBeLessThanOrEqual(104);
+      } else {
+        expect(outline.left, slug).toBeGreaterThanOrEqual(title.right);
+      }
+      expect(outline.left, slug).toBeGreaterThanOrEqual(bounds.left);
+      expect(outline.right, slug).toBeLessThanOrEqual(bounds.right);
+      expect(outline.top, slug).toBeGreaterThan(bounds.top);
+      expect(outline.bottom, slug).toBeLessThan(bounds.bottom);
+      expect(outline.left >= intro.right || outline.bottom < intro.top, slug).toBe(true);
     }
   }
 });

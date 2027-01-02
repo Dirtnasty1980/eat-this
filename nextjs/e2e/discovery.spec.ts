@@ -208,7 +208,16 @@ test('Charlottenburg title, editorial cards, illustrated directory and next dist
   }
   await expect(cards.locator('details')).toHaveCount(0);
   await expect(page.locator('[data-favorite]')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Eat This Favorites', exact: true })).toBeVisible();
+  const favorites = page.getByRole('heading', { name: 'Eat This Favorites', exact: true });
+  if (isMobile) {
+    await expect(favorites).toHaveCSS('clip-path', 'inset(50%)');
+    const mapButton = (await page.locator('[data-district-header] .et-btn').boundingBox())!;
+    const first = (await cards.first().boundingBox())!;
+    expect(first.y - mapButton.y - mapButton.height).toBeCloseTo(28, 0);
+  } else {
+    await expect(favorites).toHaveCSS('clip-path', 'none');
+    await expect(favorites).toBeVisible();
+  }
   await cards.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: `/tmp/eat-this-kiez-qa/${test.info().project.name}-compact-spots.png` });
   const directory = page.getByRole('region', { name: 'Weitere Spots in Charlottenburg', exact: true });
