@@ -63,6 +63,7 @@ const stations = overviewStations(OVERVIEW_GRID.tileSize * OVERVIEW_GRID.columns
 // The async input script attaches only to the initial document. SPA
 // navigation and cached history entries may already have the full controller.
 export interface OpeningPlane extends HTMLDivElement {
+  hasGesture?: () => boolean;
   whenReleased?: (start: () => void) => void;
   takeCamera?: () => DOMRect | null;
   controlled?: boolean;
@@ -86,8 +87,10 @@ function MapOpening({ spots, selected, interactive, fitOpening, onSelect }: Prop
   const opening = useMemo(() => {
     const center = openingPosition(selected ?? medianPoint(spots) ?? { lng: BERLIN_VIEW.longitude, lat: BERLIN_VIEW.latitude });
     const available = selected ? [selected, ...spots.filter(s => s._id !== selected._id)] : spots;
-    const candidates = available.map(spot => ({ spot, ...openingPosition(spot) }))
-      .sort((a, b) => Math.hypot(a.x - center.x, a.y - center.y) - Math.hypot(b.x - center.x, b.y - center.y));
+    const candidates = available.map(spot => {
+      const { x, y } = openingPosition(spot);
+      return { spot, x, y, distance: Math.hypot(x - center.x, y - center.y) };
+    }).sort((a, b) => a.distance - b.distance);
     const phone = !selected && fitsPhoneArtwork(center);
     const links: typeof candidates = [];
     for (const candidate of candidates) {
@@ -101,8 +104,8 @@ function MapOpening({ spots, selected, interactive, fitOpening, onSelect }: Prop
       }
     }
     // Only the unhydrated document needs this small, projected public index.
-    const now = berlinNow();
-    const index = typeof window === 'undefined' && !selected ? JSON.stringify(candidates.map(({ spot, x, y }) => [
+    const now = typeof window === 'undefined' && !selected ? berlinNow() : null;
+    const index = now ? JSON.stringify(candidates.map(({ spot, x, y }) => [
       spot.slug, spot.name, +x.toFixed(4), +y.toFixed(4),
       [...(spot.categories ?? []).map(c => c.slug), ...(spot.mustEatCount ? [MUST_EATS_CATEGORY] : [])],
       spot.bezirk?.name ?? spot.district, priceBucketOf(spot),
@@ -158,9 +161,10 @@ function MapOpening({ spots, selected, interactive, fitOpening, onSelect }: Prop
           {[...signs].map(letter => <b key={letter} data-line={letter}>{letter}</b>)}
         </span>
       )}
+      {/* The input script marks clipped targets before hydration. */}
       {interactive && opening.links.map(({ spot, x, y }, index) => (
         <Link key={spot._id} href={{ pathname: '/map', query: { r: spot.slug } }} prefetch={false}
-          aria-label={spot.name} data-opening-pin="" aria-current={spot._id === selected?._id ? 'location' : undefined}
+          aria-label={spot.name} suppressHydrationWarning data-opening-pin="" aria-current={spot._id === selected?._id ? 'location' : undefined}
           className={pins.pinLogo + (spot._id === selected?._id ? ' ' + pins.pinLogoActive : '') + (spot.mustEatCount ? ' ' + pins.pinLogoHasMust : '')}
           style={{ left: Number(x.toFixed(4)) + '%', top: Number(y.toFixed(4)) + '%',
             '--pin-order': Math.round(y * 1000) } as CSSProperties} onClick={event => {

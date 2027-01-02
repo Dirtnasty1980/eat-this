@@ -93,7 +93,7 @@ export async function preparePeek(page: HTMLElement, slug: string, signal: Abort
     page.dataset.turn = String(state.turn);
     sheet.style.setProperty('--bend', String(state.turn / PEEK));
     const pose = sheetPose(state.turn, width, strips.length);
-    strips.forEach((strip, i) => { strip.style.transform = pose[i]; });
+    strips.forEach((strip, i) => { strip.style.transform = pose[i].transform; });
   }
   const clear = () => {
     gsap.killTweensOf(state);

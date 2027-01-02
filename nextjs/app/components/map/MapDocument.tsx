@@ -17,6 +17,7 @@ import './MapLayout.module.css';
 import './MapSheet.module.css';
 import { InitialMapDetail } from './InitialMapDetail';
 import type MapSection from '../MapSection';
+import { PHONE_MEDIA } from '@/lib/map/cityOverview';
 import { currentTheme } from '@/lib/theme';
 import { loadBasemapStyle } from './basemapStyle';
 import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
@@ -29,14 +30,16 @@ import { afterOpeningPaint } from './afterOpeningPaint';
 async function loadController() {
   if (typeof window !== 'undefined') {
     await new Promise<void>(resolve => afterOpeningPaint(() => resolve()));
-    // The runtime is ready. Warm Leaflet in parallel with the remaining
-    // controls, without making search or menu hydration wait for it.
-    void preloadMapSurface();
-    if (shouldPreparePhoneStreets()) {
+    // A compact phone can go from the interactive artwork straight to
+    // streets. Other views need the 2D controls alongside the controller.
+    const phone = shouldPreparePhoneStreets();
+    const artwork = phone && matchMedia(PHONE_MEDIA).matches && document.querySelector('[data-phone-artwork]');
+    if (!artwork || window.location.search) void preloadMapSurface();
+    if (phone) {
       void warmStreetSource();
       void loadBasemapStyle(currentTheme()).catch(() => {});
       warmStreetRenderer(true);
-      if (document.querySelector<HTMLElement>('[data-phone-artwork]')?.offsetWidth) warmPhoneTiles();
+      if (artwork) warmPhoneTiles();
     }
   }
   const controller = await import(/* webpackChunkName: "map-controller" */ '../MapSection');

@@ -7,7 +7,7 @@ import styles from './MapOverview.module.css';
 import MapOpening, { type OpeningPlane } from './MapOpening';
 import { nearestPins } from './pinSpacing';
 import type { MapRestaurant } from '@/lib/types';
-import { MAP_ATTRIBUTION } from '@/lib/map/cityOverview';
+import { MAP_ATTRIBUTION, PHONE_MEDIA } from '@/lib/map/cityOverview';
 import { loadStreetLayer } from './loadStreetLayer';
 import { shouldPreparePhoneStreets } from '@/lib/map/canWarmMap';
 import { loadMapOverview } from './preloadMapSurface';
@@ -129,28 +129,54 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   }
   const wantsDetail = detailMap.requested || !!focusedRestaurantId || !!location;
   const [attempt, setAttempt] = useState(0);
+  const [preparing, setPreparing] = useState(shouldPreparePhoneStreets);
+  const [direct, setDirect] = useState(false);
+  const failed = !!failure;
   useEffect(() => {
+    if (painted || Overview) return;
     let active = true;
+    const intent = new AbortController();
+    let timer: number | undefined;
     syncThemeHint(currentTheme());
-    // The geographic links work before hydration. Load Leaflet and its stylesheet
-    // together so neither blocks the opening map or its links.
-    const cancel = afterOpeningPaint(() => {
+    const plane = container.current?.querySelector<OpeningPlane>('[data-opening-plane]');
+    const overview = () => {
+      if (intent.signal.aborted) return;
+      intent.abort();
+      window.clearTimeout(timer);
       void loadMapOverview().then(module => {
         if (!active) return;
-        const plane = container.current?.querySelector<OpeningPlane>('[data-opening-plane]');
         const start = () => { if (active) setOverview(() => module.default); };
         if (plane?.whenReleased) plane.whenReleased(start);
         else start();
       }, reason => {
         if (active) { setFailure(reason); open(); }
       });
+    };
+    const cancel = afterOpeningPaint(() => {
+      // A fresh phone document already supports native pan, zoom and links.
+      // Keep that surface until WebGL paints instead of building the same
+      // pins again in Leaflet. Restored cameras and deep links need Leaflet.
+      if (!preparing || failed || !plane?.hasGesture || plane.hasGesture() || window.location.search ||
+          !matchMedia(PHONE_MEDIA).matches || !plane.querySelector('[data-phone-artwork]') ||
+          plane.matches('[data-filtered], [data-resuming]')) {
+        overview();
+        return;
+      }
+      setDirect(true);
+      for (const type of ['pointerdown', 'wheel', 'keydown', 'focusin', 'resize']) {
+        window.addEventListener(type, overview, { signal: intent.signal, passive: true });
+      }
+      // A slow worker or tile request must still allow the full 2D controls.
+      timer = window.setTimeout(overview, 1500);
     });
-    return () => { active = false; cancel(); };
-  }, [open, attempt]);
+    return () => {
+      active = false;
+      cancel();
+      intent.abort();
+      window.clearTimeout(timer);
+    };
+  }, [open, attempt, preparing, failed, Overview, painted]);
 
-  // Import WebGL alongside Leaflet, but let the overview establish the camera
-  // before mounting its canvas. An early pinch stays on the original surface.
-  const [preparing, setPreparing] = useState(shouldPreparePhoneStreets);
   useEffect(() => {
     if (preparing || wantsDetail) return;
     const resume = () => {
@@ -259,13 +285,19 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     }
     finishHandover();
   }
+  // The timer can fetch Leaflet while the user is idle. Only an actual
+  // gesture requires its camera before the street canvas can take over.
+  function awaitingGesture() {
+    return direct && !Overview && !failure &&
+      container.current?.querySelector<OpeningPlane>('[data-opening-plane]')?.hasGesture?.();
+  }
   function finishHandover() {
     if (!streetsReady.current) {
       streetsReady.current = true;
       if (pinching.current) followPinch();
       // Give a settled phone map the next gesture directly. activate() keeps
       // any gesture already in progress on its original surface.
-      else if (preparing && !wantsDetail && isPhoneViewport()) open();
+      else if (preparing && !wantsDetail && isPhoneViewport() && !awaitingGesture()) open();
     }
     if (detailMap.navigationRef.current === props.mapRef.current) {
       detailMap.afterGesture.current(() => {
@@ -277,6 +309,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   const finishFrame = useRef(finishHandover);
   finishFrame.current = finishHandover;
   function activate() {
+    if (awaitingGesture()) return;
     detailMap.afterGesture.current(() => {
       pinching.current = false;
       const moved = syncOverviewCamera();
@@ -296,7 +329,8 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
   });
   useEffect(() => {
     if (wantsDetail) activatePrepared();
-  }, [wantsDetail]);
+    else if (Overview && preparing && streetsReady.current && isPhoneViewport()) open();
+  }, [wantsDetail, Overview, preparing, open]);
   const mapRef = props.mapRef;
   const overviewCamera = detailMap.overviewCamera;
   const unavailable = useCallback((error: Error) => {
@@ -355,6 +389,7 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
     };
   }, [needsRetry, onRetry, painted]);
 
+  const covered = !painted && (!!Overview || direct);
   return <div ref={container} data-live-zoom={liveZoom && !painted || undefined} onPointerDownCapture={event => {
     const { clientX: x, clientY: y, target } = event;
     pointerStart.current = { x, y };
@@ -384,8 +419,8 @@ export default function LazyMapCanvasLayer(props: OverviewProps) {
       {failure ? (props.locale === 'en' ? 'Street detail unavailable.' : 'Straßendetails nicht verfügbar.')
         : (props.locale === 'en' ? 'Map styling could not be loaded.' : 'Die Kartendarstellung konnte nicht geladen werden.')}
     </span>}
-    {Detail && (Overview || wantsDetail) && <div inert={!painted && !!Overview} className={styles.detail + (!painted && Overview && !liveZoom ? ' ' + styles.pending : '')}>
-      <Detail {...props} behindOverview={!painted && !!Overview} onUserMoveStart={collapseCredit} getInitialCamera={initialCamera}
+    {Detail && (Overview || direct || wantsDetail) && <div inert={covered} className={styles.detail + (covered && !liveZoom ? ' ' + styles.pending : '')}>
+      <Detail {...props} behindOverview={covered} onUserMoveStart={collapseCredit} getInitialCamera={initialCamera}
         onReady={onReady} onStreetsReady={painted ? undefined : onStreetsReady} onUnavailable={unavailable} />
     </div>}
   </div>;

@@ -29,6 +29,11 @@ export async function placeholderSanityPhotos(context: BrowserContext): Promise<
   );
 }
 
+// Keep the 2D map active for tests of the fallback and its loading states.
+export function enableDataSaver() {
+  Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+}
+
 export const test = base.extend<{ sanityPhotoPlaceholder: void }>({
   sanityPhotoPlaceholder: [
     async ({ context }, use) => {
