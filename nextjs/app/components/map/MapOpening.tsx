@@ -161,9 +161,10 @@ function MapOpening({ spots, selected, interactive, fitOpening, onSelect }: Prop
           {[...signs].map(letter => <b key={letter} data-line={letter}>{letter}</b>)}
         </span>
       )}
+      {/* The input script marks clipped targets before hydration. */}
       {interactive && opening.links.map(({ spot, x, y }, index) => (
         <Link key={spot._id} href={{ pathname: '/map', query: { r: spot.slug } }} prefetch={false}
-          aria-label={spot.name} data-opening-pin="" aria-current={spot._id === selected?._id ? 'location' : undefined}
+          aria-label={spot.name} suppressHydrationWarning data-opening-pin="" aria-current={spot._id === selected?._id ? 'location' : undefined}
           className={pins.pinLogo + (spot._id === selected?._id ? ' ' + pins.pinLogoActive : '') + (spot.mustEatCount ? ' ' + pins.pinLogoHasMust : '')}
           style={{ left: Number(x.toFixed(4)) + '%', top: Number(y.toFixed(4)) + '%',
             '--pin-order': Math.round(y * 1000) } as CSSProperties} onClick={event => {

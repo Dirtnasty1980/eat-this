@@ -41,6 +41,16 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     const pending = new Map();
     const extra = plane.querySelector('[data-first-pins]');
     const template = plane.querySelector('[data-opening-pin]');
+    // A pin must extend at least 24px past the map edges to be a
+    // usable target. Keep its layout so a pan can bring it back into view.
+    const edges = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute('data-clipped', !entry.isIntersecting);
+    }, {root: plane.closest('[data-map-canvas]'), rootMargin: '-24px'});
+    function watchPins(container) {
+      edges.disconnect();
+      for (const pin of container.querySelectorAll(':scope > [data-opening-pin]')) edges.observe(pin);
+    }
+    watchPins(plane);
     let index;
     const vector = plane.querySelector('[data-phone-artwork]');
     let moved = false;
@@ -93,6 +103,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
       plane.dataset.filtered = '';
       extra.replaceChildren(...pins.map(({slug, name, x, y, categories}) => {
         const link = template.cloneNode(true);
+        link.removeAttribute('data-clipped');
         const url = new URL(link.href);
         url.searchParams.set('r', slug);
         link.href = url.href;
@@ -104,6 +115,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         link.querySelector('img').removeAttribute('fetchpriority');
         return link;
       }));
+      watchPins(extra);
     }
     let dragged = false;
     let ready;
@@ -251,6 +263,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
     plane.takeCamera = () => {
       restoreLinks();
       cancelAnimationFrame(zoomFrame);
+      edges.disconnect();
       incomingRows?.disconnect();
       search?.close();
       controller.abort();
@@ -379,7 +392,7 @@ const filteredUrl = /[?&](cat|bezirk|price|open|q|saved|r|me)=/.test(location.se
         hydrated = true;
         extra?.replaceChildren();
         plane.removeAttribute('data-filtered');
-        results.disconnect();
+        watchPins(plane);
       });
       results.observe(plane, { childList: true });
       controller.signal.addEventListener('abort', () => results.disconnect(), { once: true });

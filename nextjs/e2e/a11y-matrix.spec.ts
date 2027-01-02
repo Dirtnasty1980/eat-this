@@ -62,6 +62,9 @@ const STATES: State[] = [
     open: async (page, locale) => {
       await page.goto(`${prefix(locale)}/map`);
       await expect(page.locator('[data-list-row]').first()).toBeVisible();
+      // Allow the first intersection update to clip edge links before axe
+      // snapshots the opening map, even while the street layer is loading.
+      await expect(page.locator('[data-map-canvas]')).toBeInViewport();
       return undefined;
     },
   },
