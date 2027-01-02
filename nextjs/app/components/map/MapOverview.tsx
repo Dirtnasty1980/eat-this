@@ -4,7 +4,7 @@ import * as L from 'leaflet';
 import { currentTheme, subscribeTheme } from '@/lib/theme';
 import { isPhoneViewport, isSheetViewport } from '@/lib/map/viewport';
 import { BERLIN_VIEW } from '@/lib/map/defaultView';
-import { OVERVIEW_GRID, overviewBounds, overviewAsset, PHONE_VIEW, phoneArtwork } from '@/lib/map/cityOverview';
+import { OVERVIEW_GRID, overviewBounds, overviewAsset, PHONE_MEDIA, PHONE_VIEW, phoneArtwork } from '@/lib/map/cityOverview';
 import { transferPadding } from '@/lib/map/useDetailMap';
 import { phoneSpotPadding, type InitialCamera } from '@/lib/map/useMapCamera';
 import type { OpeningPlane } from './MapOpening';
@@ -153,13 +153,16 @@ export default function MapOverview(props: OverviewProps & {
     };
     // Match the exact pixel under the viewport centre, including the sheet's
     // asymmetric padding. Leaflet's world is 256 * 2^zoom pixels across.
-    const hostRect = target.getBoundingClientRect();
-    const center = frame
-      ? map.unproject(map.project(bounds.getNorthWest(), zoom).add([
-          hostRect.left + hostRect.width / 2 - frame.left,
-          hostRect.top + hostRect.height / 2 - frame.top,
-        ]), zoom)
-      : map.unproject(map.project([opening.latitude, opening.longitude], zoom).subtract(offset()), zoom);
+    let center: L.LatLng;
+    if (frame) {
+      const hostRect = target.getBoundingClientRect();
+      center = map.unproject(map.project(bounds.getNorthWest(), zoom).add([
+        hostRect.left + hostRect.width / 2 - frame.left,
+        hostRect.top + hostRect.height / 2 - frame.top,
+      ]), zoom);
+    } else {
+      center = map.unproject(map.project([opening.latitude, opening.longitude], zoom).subtract(offset()), zoom);
+    }
     map.setView(center, zoom);
     const sizePins = () => {
       const { art, scale } = pinSizes(map.getZoom() - 1);
@@ -212,13 +215,13 @@ export default function MapOverview(props: OverviewProps & {
     map.on('move zoom resize', positionOpening);
     // The initial rectangle stays opaque until the matching Leaflet image
     // has decoded. A drag loads only the surrounding grid it actually needs.
-    const phone = plane?.querySelector<HTMLElement>('[data-phone-artwork]');
+    const phone = matchMedia(PHONE_MEDIA).matches && plane?.querySelector('[data-phone-artwork]');
     const phoneUrl = () => phoneArtwork(currentTheme());
     let artwork: L.ImageOverlay | undefined;
     fillEdges.current = () => { if (artwork) addTiles(); };
     tiles.on('tileerror', loadTiles);
-    if (!plane || (moved && (!phone?.offsetWidth || plane.hasAttribute('data-moved')))) loadTiles();
-    if (phone?.offsetWidth && !selected && !latest.current.location) {
+    if (!plane || (moved && (!phone || plane.hasAttribute('data-moved')))) loadTiles();
+    if (phone && !selected && !latest.current.location) {
       const { left, top, width, height } = PHONE_VIEW;
       const origin = map.project(bounds.getNorthWest(), nativeZoom);
       const area = L.latLngBounds(map.unproject(origin.add([left, top]), nativeZoom),
@@ -242,7 +245,7 @@ export default function MapOverview(props: OverviewProps & {
     const removeStations = addOverviewStations(map, layers);
     function saveCamera(center = map.getCenter(), z = map.getZoom()) {
       const p = map.unproject(map.project(center, z).add(offset()), z);
-      const camera = { longitude: p.lng, latitude: p.lat, zoom: z - 1, padding, viewportHeight: target.clientHeight };
+      const camera = { longitude: p.lng, latitude: p.lat, zoom: z - 1, padding, viewportHeight: map.getSize().y };
       detailMap.overviewCamera.current = camera;
       return camera;
     }

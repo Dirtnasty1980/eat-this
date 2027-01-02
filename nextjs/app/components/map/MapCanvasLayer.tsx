@@ -180,6 +180,22 @@ export default function MapCanvasLayer({
     return () => cancelAnimationFrame(frame);
   }, [batchSize, painted, pinLimit, pins.length]);
 
+  // Fast tiles can finish before the last marker batch. Keep the opening
+  // surface usable until the pins are committed, even on a warm cache.
+  const batching = preparing && (!painted || pinLimit < pins.length);
+  const pendingIdle = useRef(false);
+  function streetsIdle() {
+    pendingIdle.current = !!batching;
+    if (!batching) onStreetsReady?.();
+  }
+  useEffect(() => {
+    if (batching || !pendingIdle.current) return;
+    pendingIdle.current = false;
+    const map = mapRef.current?.getMap();
+    // A changed camera will send a fresh idle event when it settles.
+    if (!map || (map.loaded() && !map.isMoving())) onStreetsReady?.();
+  }, [batching, mapRef, onStreetsReady]);
+
   // The overview hands off input independently of the visible map. Keep
   // the projected pins mounted across those wrapper-only renders.
   const markerPlane = useMemo(() => {
@@ -218,13 +234,8 @@ export default function MapCanvasLayer({
       onMoveEnd={event => {
         if (!('overviewPinch' in event || 'previewPan' in event)) onMoveEnd(event);
       }}
-      onReady={() => {
-        // A fast tile cache can beat the last batch, especially on zoom-out.
-        // Commit any remaining pins in the same update as the handover.
-        if (preparing && pinLimit < pins.length) setPinLimit(pins.length);
-        onReady?.();
-      }}
-      onStreetsReady={onStreetsReady}
+      onReady={onReady}
+      onStreetsReady={onStreetsReady && streetsIdle}
       onUnavailable={onUnavailable}
       onFirstPaint={reveal}
       onPreparePins={preparing && !painted ? reveal : undefined}
